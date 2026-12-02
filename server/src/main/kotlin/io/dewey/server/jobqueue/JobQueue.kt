@@ -1,133 +1,136 @@
 package io.dewey.server.jobqueue
 
-import io.dewey.openapi.serializion.kotlin.OpenApiJson
-import io.github.oshai.kotlinlogging.KotlinLogging.logger
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicLong
 import kotlin.coroutines.cancellation.CancellationException
-import kotlin.time.Duration.Companion.milliseconds
-import kotlin.time.Duration.Companion.seconds
 
-private val log = logger {}
-
-/**
- * Runs on the default Exposed database, which must already be migrated. Recovers the tasks the previous process left
- * running before any queue starts, so constructing it blocks on the database. Handlers run in [parentScope] until
- * [close].
- */
 class JobQueue(
-    parentScope: CoroutineScope,
+    private val scope: CoroutineScope,
     queues: List<Queue<*, *>>,
 ) {
-    private val queues = queues.associateBy { it.name }
-    private val store = JobStore(this.queues.mapValues { it.value.keepLast })
-    private val board = ProgressBoard()
-    private val job = SupervisorJob(parentScope.coroutineContext[Job])
-    private val scope = CoroutineScope(parentScope.coroutineContext + job)
-    private val dispatchers = this.queues.mapValues { Dispatcher(it.value) }
+    private val ids = AtomicLong()
+    private val lanes = queues.associateWith { Lane(it) }
 
     init {
-        require(this.queues.size == queues.size) {
-            "Queue names must be unique, got ${queues.groupBy { it.name }.filterValues { it.size > 1 }.keys} twice"
-        }
-        store.recoverInterrupted()
-        dispatchers.values.forEach { it.start() }
+        lanes.values.forEach { it.start() }
     }
 
-    suspend fun <P, R> submit(
+    fun <P, R> submit(
         queue: Queue<P, R>,
         tasks: List<P>,
         dedupKey: String? = null,
-    ): JobHandle<R> {
-        requireOwn(queue)
-        val payloads = tasks.map { OpenApiJson.encodeToJsonElement(queue.payloadSerializer, it) }
-        val submitted = store.submit(queue.name, dedupKey, payloads)
-        if (submitted.status == JobStatus.ACTIVE) dispatchers.getValue(queue.name).signal()
-        return JobHandle(submitted.jobId, queue.resultSerializer, store, board)
-    }
+    ): JobHandle<R> = JobHandle(lane(queue).submit(tasks, dedupKey))
 
     /** Null once the job has been pruned. */
-    suspend fun <R> getJob(
+    fun <R> getJob(
         queue: Queue<*, R>,
         jobId: Long,
-    ): JobHandle<R>? {
-        requireOwn(queue)
-        val jobQueue = store.queueOf(jobId) ?: return null
-        require(jobQueue == queue.name) { "Job $jobId belongs to queue $jobQueue, not ${queue.name}" }
-        return JobHandle(jobId, queue.resultSerializer, store, board)
-    }
+    ): JobHandle<R>? = lane(queue).jobs[jobId]?.let(::JobHandle)
 
-    /** Running handlers are cancelled and their tasks stay RUNNING until the next start marks them interrupted. */
-    suspend fun close() = job.cancelAndJoin()
+    @Suppress("UNCHECKED_CAST")
+    private fun <P, R> lane(queue: Queue<P, R>): Lane<P, R> =
+        requireNotNull(lanes[queue]) { "Queue ${queue.name} was not passed to this JobQueue" } as Lane<P, R>
 
-    private fun requireOwn(queue: Queue<*, *>) =
-        require(queues[queue.name] === queue) { "Queue ${queue.name} was not passed to this JobQueue" }
-
-    private inner class Dispatcher<P, R>(
+    private inner class Lane<P, R>(
         private val queue: Queue<P, R>,
     ) {
+        val jobs = ConcurrentHashMap<Long, JobState<P, R>>()
+        private val lock = Any()
+        private var active: JobState<P, R>? = null
+        private val waiting = ArrayDeque<JobState<P, R>>()
+        private val finished = ArrayDeque<JobState<P, R>>()
+        private val unfinishedByKey = HashMap<String, JobState<P, R>>()
         private val wake = Channel<Unit>(Channel.CONFLATED)
 
-        fun signal() {
-            wake.trySend(Unit)
-        }
-
         fun start() = repeat(queue.concurrency) { scope.launch { work() } }
+
+        fun submit(
+            tasks: List<P>,
+            dedupKey: String?,
+        ): JobState<P, R> =
+            synchronized(lock) {
+                dedupKey?.let(unfinishedByKey::get)?.let { return it }
+                val job = JobState<P, R>(ids.incrementAndGet(), dedupKey, tasks)
+                jobs[job.id] = job
+                if (dedupKey != null) unfinishedByKey[dedupKey] = job
+                when {
+                    tasks.isEmpty() -> finish(job)
+                    active == null -> activate(job)
+                    else -> waiting += job
+                }
+                job
+            }
 
         // A signal wakes one idle worker, which passes it on after each claim, so every idle worker wakes up as long
         // as there are tasks left to claim
         private suspend fun work() {
             while (true) {
-                val task = retrying("claim a task of queue ${queue.name}") { store.claim(queue.name) }
-                if (task == null) {
+                val claimed = claim()
+                if (claimed == null) {
                     wake.receive()
                     continue
                 }
-                signal()
-                val result = run(task)
-                val transition = retrying("record the outcome of task ${task.id}") { store.complete(task, result) }
-                board.publish(transition.progress)
-                transition.promoted?.let(board::publish)
+                wake.trySend(Unit)
+                val (job, index) = claimed
+                complete(job, index, run(job.tasks[index]))
             }
         }
 
-        private suspend fun run(task: ClaimedTask): TaskResult =
-            try {
-                val payload = OpenApiJson.decodeFromJsonElement(queue.payloadSerializer, task.payload)
-                val result = queue.handler(payload)
-                TaskResult.Succeeded(OpenApiJson.encodeToJsonElement(queue.resultSerializer, result))
-            } catch (e: Throwable) {
-                // Cancelled by close: the task stays RUNNING and the next startup marks it interrupted. A handler
-                // that throws a CancellationException of its own, such as a timeout, has failed like any other.
-                if (e is CancellationException) currentCoroutineContext().ensureActive()
-                TaskResult.Failed(e.message ?: e.toString())
+        private fun claim(): Pair<JobState<P, R>, Int>? =
+            synchronized(lock) {
+                val job = active?.takeIf { it.nextTask < it.tasks.size } ?: return null
+                job to job.nextTask++
             }
-    }
-}
 
-// The queue's writes only fail when the database does, and giving up would leave a task RUNNING and its whole
-// queue stalled until the next restart, so they are retried for as long as the queue is open
-private suspend fun <T> retrying(
-    action: String,
-    write: suspend () -> T,
-): T {
-    var backoff = 100.milliseconds
-    while (true) {
-        try {
-            return write()
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            log.warn(e) { "Could not $action, retrying in $backoff" }
-            delay(backoff)
-            backoff = (backoff * 2).coerceAtMost(30.seconds)
+        private suspend fun run(task: P): TaskOutcome<R> =
+            try {
+                TaskOutcome.Succeeded(queue.handler(task))
+            } catch (e: Throwable) {
+                // Cancelled with the scope, the task stays pending. A handler that throws a CancellationException of its
+                // own, such as a timeout, has failed like any other.
+                if (e is CancellationException) currentCoroutineContext().ensureActive()
+                TaskOutcome.Failed(e)
+            }
+
+        private fun complete(
+            job: JobState<P, R>,
+            index: Int,
+            outcome: TaskOutcome<R>,
+        ) = synchronized(lock) {
+            job.outcomes[index] = outcome
+            job.progress.update {
+                when (outcome) {
+                    is TaskOutcome.Succeeded -> it.copy(succeeded = it.succeeded + 1)
+                    else -> it.copy(failed = it.failed + 1)
+                }
+            }
+            val progress = job.progress.value
+            if (progress.succeeded + progress.failed == progress.total) finish(job)
+        }
+
+        private fun activate(job: JobState<P, R>) {
+            active = job
+            job.progress.update { it.copy(status = JobStatus.ACTIVE) }
+            wake.trySend(Unit)
+        }
+
+        private fun finish(job: JobState<P, R>) {
+            job.progress.update {
+                it.copy(status = if (it.failed == 0) JobStatus.SUCCEEDED else JobStatus.COMPLETED_WITH_FAILURES)
+            }
+            job.dedupKey?.let { unfinishedByKey.remove(it, job) }
+            finished.addFirst(job)
+            while (finished.size > queue.keepLast) jobs -= finished.removeLast().id
+            if (active === job) {
+                active = null
+                waiting.removeFirstOrNull()?.let(::activate)
+            }
         }
     }
 }
