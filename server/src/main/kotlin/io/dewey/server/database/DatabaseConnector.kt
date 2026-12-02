@@ -9,7 +9,6 @@ import org.jetbrains.exposed.v1.core.DatabaseConfig
 import org.jetbrains.exposed.v1.core.vendors.SQLiteDialect
 import org.jetbrains.exposed.v1.core.vendors.currentDialect
 import org.jetbrains.exposed.v1.jdbc.Database
-import org.jetbrains.exposed.v1.jdbc.transactions.TransactionManager
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
@@ -85,8 +84,6 @@ object DatabaseConnector : KoinComponent {
                 "Unsupported database dialect '${dialect.name}'. Dewey runs on SQLite."
             }
         }
-        // Otherwise the last database connected becomes the default, which would be the schema check's reference
-        TransactionManager.defaultDatabase = database
 
         log.info { "Migrating database" }
         DatabaseMigrator().migrateDatabase()
