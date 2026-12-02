@@ -64,6 +64,7 @@ object DatabaseConnector : KoinComponent {
         log.info { "Migrating database" }
         DatabaseMigrator().migrateDatabase()
         log.info { "Migrations done" }
+        verifySchema(dbInstance, config.sqliteFile)
     }
 
     fun connect(dataSource: javax.sql.DataSource): Database {

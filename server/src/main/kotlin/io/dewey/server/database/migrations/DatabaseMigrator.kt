@@ -77,7 +77,6 @@ class DatabaseMigrator {
     fun migrateDatabase() {
         transaction { SchemaUtils.create(SchemaTrackerTable) }
         migrateTo(latestAppliedVersion)
-        verifySchema()
     }
 
     private fun migrateTo(latestDbVersion: Int) {
