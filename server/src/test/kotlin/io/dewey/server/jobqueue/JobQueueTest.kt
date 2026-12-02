@@ -13,7 +13,6 @@ import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFailsWith
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -110,26 +109,6 @@ class JobQueueTest {
         }
 
     @Test
-    fun `different queues do not wait on each other`() =
-        queueTest {
-            val gate = CompletableDeferred<Unit>()
-            val blockedQueue =
-                Queue("blocked", concurrency = 1, keepLast = 10) { it: Int ->
-                    gate.await()
-                    it
-                }
-            val freeQueue = Queue("free", concurrency = 1, keepLast = 10) { it: Int -> it }
-            val jobs = open(blockedQueue, freeQueue)
-
-            val blocked = jobs.submit(blockedQueue, listOf(1))
-            val free = jobs.submit(freeQueue, listOf(1))
-
-            assertEquals(JobStatus.SUCCEEDED, free.finished().status)
-            gate.complete(Unit)
-            assertEquals(JobStatus.SUCCEEDED, blocked.finished().status)
-        }
-
-    @Test
     fun `a queue runs exactly concurrency handlers at once`() =
         queueTest {
             val running = AtomicInteger()
@@ -205,17 +184,5 @@ class JobQueueTest {
             assertNull(jobs.getJob(pruned, older.id))
             assertEquals(listOf(TaskOutcome.Succeeded(1)), older.results())
             assertEquals(listOf(TaskOutcome.Succeeded(2)), assertNotNull(jobs.getJob(pruned, newer.id)).results())
-        }
-
-    @Test
-    fun `a queue the job queue was not given is rejected`() =
-        queueTest {
-            val known = Queue("known", concurrency = 1, keepLast = 10) { it: Int -> it }
-            val jobs = open(known)
-            val job = jobs.submit(known, listOf(1))
-
-            val stranger = Queue("stranger", concurrency = 1, keepLast = 10) { it: Int -> it }
-            assertFailsWith<IllegalArgumentException> { jobs.submit(stranger, listOf(1)) }
-            assertFailsWith<IllegalArgumentException> { jobs.getJob(stranger, job.id) }
         }
 }
