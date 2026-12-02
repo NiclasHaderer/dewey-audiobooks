@@ -1,120 +1,133 @@
 package io.dewey.server.jobqueue
 
+import io.dewey.openapi.serializion.kotlin.OpenApiJson
+import io.github.oshai.kotlinlogging.KotlinLogging.logger
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.flow.Flow
-import kotlinx.serialization.KSerializer
-import kotlinx.serialization.serializer
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.launch
+import kotlin.coroutines.cancellation.CancellationException
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 
-enum class JobStatus {
-    WAITING,
-    ACTIVE,
-    SUCCEEDED,
-    COMPLETED_WITH_FAILURES,
-    ;
+private val log = logger {}
 
-    val isFinished get() = this == SUCCEEDED || this == COMPLETED_WITH_FAILURES
-}
+/**
+ * Runs on the default Exposed database, which must already be migrated. Recovers the tasks the previous process left
+ * running before any queue starts, so constructing it blocks on the database. Handlers run in [parentScope] until
+ * [close].
+ */
+class JobQueue(
+    parentScope: CoroutineScope,
+    queues: List<Queue<*, *>>,
+) {
+    private val queues = queues.associateBy { it.name }
+    private val store = JobStore(this.queues.mapValues { it.value.keepLast })
+    private val board = ProgressBoard()
+    private val job = SupervisorJob(parentScope.coroutineContext[Job])
+    private val scope = CoroutineScope(parentScope.coroutineContext + job)
+    private val dispatchers = this.queues.mapValues { Dispatcher(it.value) }
 
-enum class TaskStatus {
-    PENDING,
-    RUNNING,
-    SUCCEEDED,
-    FAILED,
-}
+    init {
+        require(this.queues.size == queues.size) {
+            "Queue names must be unique, got ${queues.groupBy { it.name }.filterValues { it.size > 1 }.keys} twice"
+        }
+        store.recoverInterrupted()
+        dispatchers.values.forEach { it.start() }
+    }
 
-data class JobProgress(
-    val jobId: Long,
-    val status: JobStatus,
-    val total: Int,
-    val succeeded: Int,
-    val failed: Int,
-)
-
-sealed interface TaskOutcome<out R> {
-    val taskId: Long
-
-    data class Succeeded<R>(
-        override val taskId: Long,
-        val result: R,
-    ) : TaskOutcome<R>
-
-    data class Failed(
-        override val taskId: Long,
-        val error: String,
-    ) : TaskOutcome<Nothing>
-
-    data class Pending(
-        override val taskId: Long,
-    ) : TaskOutcome<Nothing>
-}
-
-interface JobHandle<R> {
-    val id: Long
-
-    /**
-     * The job's counters from the database, then live updates; completes once the job has finished. Completes
-     * without emitting when the job was pruned before collection started.
-     */
-    val progress: Flow<JobProgress>
-
-    /** One outcome per task, in submit order; null once the job has been pruned. */
-    suspend fun results(): List<TaskOutcome<R>>?
-}
-
-interface JobQueue : AutoCloseable {
-    /** The tasks must be of the payload type [queue] was declared with. */
     suspend fun <P, R> submit(
-        queue: String,
+        queue: Queue<P, R>,
         tasks: List<P>,
         dedupKey: String? = null,
-    ): JobHandle<R>
-
-    /** Null once the job has been pruned; [R] must be the result type of the job's queue. */
-    suspend fun <R> getJob(jobId: Long): JobHandle<R>?
-
-    companion object {
-        /**
-         * Runs on the default Exposed database, which must already be migrated. Recovers the tasks the previous
-         * process left running before any queue starts, so this blocks on the database. Handlers run in [scope]
-         * until [close].
-         */
-        fun open(
-            scope: CoroutineScope,
-            configure: JobQueueBuilder.() -> Unit,
-        ): JobQueue = DatabaseJobQueue(scope, JobQueueBuilder().apply(configure).queues)
+    ): JobHandle<R> {
+        requireOwn(queue)
+        val payloads = tasks.map { OpenApiJson.encodeToJsonElement(queue.payloadSerializer, it) }
+        val submitted = store.submit(queue.name, dedupKey, payloads)
+        if (submitted.status == JobStatus.ACTIVE) dispatchers.getValue(queue.name).signal()
+        return JobHandle(submitted.jobId, queue.resultSerializer, store, board)
     }
-}
 
-class JobQueueBuilder internal constructor() {
-    internal val queues = mutableListOf<QueueDefinition<*, *>>()
+    /** Null once the job has been pruned. */
+    suspend fun <R> getJob(
+        queue: Queue<*, R>,
+        jobId: Long,
+    ): JobHandle<R>? {
+        requireOwn(queue)
+        val jobQueue = store.queueOf(jobId) ?: return null
+        require(jobQueue == queue.name) { "Job $jobId belongs to queue $jobQueue, not ${queue.name}" }
+        return JobHandle(jobId, queue.resultSerializer, store, board)
+    }
 
-    inline fun <reified P, reified R> queue(
-        name: String,
-        concurrency: Int,
-        keepLast: Int,
-        noinline handler: suspend (P) -> R,
-    ) = queue(name, concurrency, keepLast, serializer<P>(), serializer<R>(), handler)
+    /** Running handlers are cancelled and their tasks stay RUNNING until the next start marks them interrupted. */
+    suspend fun close() = job.cancelAndJoin()
 
-    fun <P, R> queue(
-        name: String,
-        concurrency: Int,
-        keepLast: Int,
-        payloadSerializer: KSerializer<P>,
-        resultSerializer: KSerializer<R>,
-        handler: suspend (P) -> R,
+    private fun requireOwn(queue: Queue<*, *>) =
+        require(queues[queue.name] === queue) { "Queue ${queue.name} was not passed to this JobQueue" }
+
+    private inner class Dispatcher<P, R>(
+        private val queue: Queue<P, R>,
     ) {
-        require(concurrency >= 1) { "Queue $name needs a concurrency of at least 1, got $concurrency" }
-        require(keepLast >= 0) { "Queue $name cannot keep a negative number of finished jobs, got $keepLast" }
-        require(queues.none { it.name == name }) { "Queue $name is declared twice" }
-        queues += QueueDefinition(name, concurrency, keepLast, payloadSerializer, resultSerializer, handler)
+        private val wake = Channel<Unit>(Channel.CONFLATED)
+
+        fun signal() {
+            wake.trySend(Unit)
+        }
+
+        fun start() = repeat(queue.concurrency) { scope.launch { work() } }
+
+        // A signal wakes one idle worker, which passes it on after each claim, so every idle worker wakes up as long
+        // as there are tasks left to claim
+        private suspend fun work() {
+            while (true) {
+                val task = retrying("claim a task of queue ${queue.name}") { store.claim(queue.name) }
+                if (task == null) {
+                    wake.receive()
+                    continue
+                }
+                signal()
+                val result = run(task)
+                val transition = retrying("record the outcome of task ${task.id}") { store.complete(task, result) }
+                board.publish(transition.progress)
+                transition.promoted?.let(board::publish)
+            }
+        }
+
+        private suspend fun run(task: ClaimedTask): TaskResult =
+            try {
+                val payload = OpenApiJson.decodeFromJsonElement(queue.payloadSerializer, task.payload)
+                val result = queue.handler(payload)
+                TaskResult.Succeeded(OpenApiJson.encodeToJsonElement(queue.resultSerializer, result))
+            } catch (e: Throwable) {
+                // Cancelled by close: the task stays RUNNING and the next startup marks it interrupted. A handler
+                // that throws a CancellationException of its own, such as a timeout, has failed like any other.
+                if (e is CancellationException) currentCoroutineContext().ensureActive()
+                TaskResult.Failed(e.message ?: e.toString())
+            }
     }
 }
 
-internal class QueueDefinition<P, R>(
-    val name: String,
-    val concurrency: Int,
-    val keepLast: Int,
-    val payloadSerializer: KSerializer<P>,
-    val resultSerializer: KSerializer<R>,
-    val handler: suspend (P) -> R,
-)
+// The queue's writes only fail when the database does, and giving up would leave a task RUNNING and its whole
+// queue stalled until the next restart, so they are retried for as long as the queue is open
+private suspend fun <T> retrying(
+    action: String,
+    write: suspend () -> T,
+): T {
+    var backoff = 100.milliseconds
+    while (true) {
+        try {
+            return write()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            log.warn(e) { "Could not $action, retrying in $backoff" }
+            delay(backoff)
+            backoff = (backoff * 2).coerceAtMost(30.seconds)
+        }
+    }
+}

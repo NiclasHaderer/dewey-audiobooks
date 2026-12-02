@@ -112,26 +112,23 @@ internal class JobStore(
             JobProgress(jobId.value, status, payloads.size, 0, 0)
         }
 
-    suspend fun claim(
-        queue: String,
-        limit: Int,
-    ): List<ClaimedTask> =
+    suspend fun claim(queue: String): ClaimedTask? =
         write {
-            val jobId = activeJob(queue) ?: return@write emptyList()
-            val claimed =
+            val jobId = activeJob(queue) ?: return@write null
+            val task =
                 JobTaskTable
                     .select(JobTaskTable.id, JobTaskTable.payload)
                     .where { (JobTaskTable.job eq jobId) and (JobTaskTable.status eq TaskStatus.PENDING) }
                     .orderBy(JobTaskTable.id)
-                    .limit(limit)
-                    .map { ClaimedTask(it[JobTaskTable.id].value, jobId, it[JobTaskTable.payload]) }
-            if (claimed.isNotEmpty()) {
-                JobTaskTable.update({ JobTaskTable.id inList claimed.map { it.id } }) {
-                    it[status] = TaskStatus.RUNNING
-                    it[startedAt] = Clock.System.now()
-                }
+                    .limit(1)
+                    .singleOrNull()
+                    ?.let { ClaimedTask(it[JobTaskTable.id].value, jobId, it[JobTaskTable.payload]) }
+                    ?: return@write null
+            JobTaskTable.update({ JobTaskTable.id eq task.id }) {
+                it[status] = TaskStatus.RUNNING
+                it[startedAt] = Clock.System.now()
             }
-            claimed
+            task
         }
 
     suspend fun complete(
