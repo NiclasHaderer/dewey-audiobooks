@@ -59,14 +59,13 @@ object DatabaseConnector : KoinComponent {
     private lateinit var dbInstance: Database
 
     fun connect() {
-        dbInstance = connect(sqliteDataSource(config.sqliteFile, config.importThreads))
-
-        log.info { "Migrating database" }
-        DatabaseMigrator().migrateDatabase()
-        log.info { "Migrations done" }
+        dbInstance = connect(sqliteDataSource(config.sqliteFile, config.importThreads), config.sqliteFile)
     }
 
-    fun connect(dataSource: javax.sql.DataSource): Database {
+    fun connect(
+        dataSource: javax.sql.DataSource,
+        databaseFile: Path,
+    ): Database {
         val database =
             Database.connect(
                 dataSource,
@@ -85,6 +84,11 @@ object DatabaseConnector : KoinComponent {
                 "Unsupported database dialect '${dialect.name}'. Dewey runs on SQLite."
             }
         }
+
+        log.info { "Migrating database" }
+        DatabaseMigrator().migrateDatabase()
+        log.info { "Migrations done" }
+        verifySchema(database, databaseFile)
         return database
     }
 }

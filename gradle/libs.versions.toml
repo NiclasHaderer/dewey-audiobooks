@@ -76,6 +76,7 @@ exposed-core = { module = "org.jetbrains.exposed:exposed-core", version.ref = "e
 exposed-json = { module = "org.jetbrains.exposed:exposed-json", version.ref = "exposed" }
 exposed-jdbc = { module = "org.jetbrains.exposed:exposed-jdbc", version.ref = "exposed" }
 exposed-kotlin-datetime = { module = "org.jetbrains.exposed:exposed-kotlin-datetime", version.ref = "exposed" }
+exposed-migration-jdbc = { module = "org.jetbrains.exposed:exposed-migration-jdbc", version.ref = "exposed" }
 
 # Database drivers / pooling
 sqlite-jdbc = { module = "org.xerial:sqlite-jdbc", version.ref = "sqlite" }
@@ -119,7 +120,7 @@ logback-classic = { module = "ch.qos.logback:logback-classic", version.ref = "lo
 slf4j-jul-to-slf4j = { module = "org.slf4j:jul-to-slf4j", version.ref = "slf4j" }
 
 [bundles]
-exposed = ["exposed-core", "exposed-json", "exposed-jdbc", "exposed-kotlin-datetime"]
+exposed = ["exposed-core", "exposed-json", "exposed-jdbc", "exposed-kotlin-datetime", "exposed-migration-jdbc"]
 hoplite = ["hoplite-core", "hoplite-json", "hoplite-yaml", "hoplite-toml", "hoplite-hocon"]
 koin = ["koin-ktor", "koin-logger-slf4j"]
 bouncycastle = ["bouncycastle-prov", "bouncycastle-pkix"]
