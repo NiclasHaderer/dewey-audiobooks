@@ -9,12 +9,12 @@ import org.jetbrains.exposed.v1.jdbc.transactions.transaction
 import org.jetbrains.exposed.v1.jdbc.vendors.currentDialectMetadata
 import java.nio.file.Path
 
-private val SCHEMA_TABLES: List<Table> by lazy { DEWEY_TABLES.toList() + SchemaTrackerTable }
+private val SCHEMA_TABLES: Array<Table> by lazy { DEWEY_TABLES + SchemaTrackerTable }
 
 /**
  * Fails when [database] differs from what the tables of this build would create. Migrations keep a database in step
  * with the tables, so a difference means it was damaged or changed outside Dewey, and every write past this point
- * could make it worse.
+ * could make it worse. Tables Dewey does not define are left alone, since backup tools such as Litestream add their own.
  */
 fun verifySchema(
     database: Database,
@@ -23,11 +23,7 @@ fun verifySchema(
     val actual = transaction(database) { schemaSnapshot() }
     val expected = referenceSchema()
     val differences =
-        (expected.keys + actual.keys).sorted().mapNotNull { table ->
-            val wanted = expected[table] ?: absent(table)
-            val found = actual[table] ?: absent(table)
-            "Expected:\n${wanted}Found:\n$found".takeIf { wanted != found }
-        }
+        SCHEMA_TABLES.filter { expected[it] != actual[it] }.map { "Expected:\n${expected[it]}Found:\n${actual[it]}" }
     check(differences.isEmpty()) {
         "The database $databaseFile does not have the layout this version of Dewey expects, so it was damaged or " +
             "changed outside Dewey. Dewey stops so it does not write to it. Restore the file from a backup, or " +
@@ -36,14 +32,12 @@ fun verifySchema(
     }
 }
 
-// Connecting makes the reference the default database until it is unregistered, so this runs at startup only,
-// before anything opens a transaction without naming its database
-private fun referenceSchema(): Map<String, String> {
+private fun referenceSchema(): Map<Table, String> {
     val reference = Database.connect("jdbc:sqlite::memory:", driver = "org.sqlite.JDBC")
     try {
         // An in-memory database lives as long as its connection, which is one transaction
         return transaction(reference) {
-            SchemaUtils.create(*SCHEMA_TABLES.toTypedArray())
+            SchemaUtils.create(*SCHEMA_TABLES)
             schemaSnapshot()
         }
     } finally {
@@ -51,10 +45,7 @@ private fun referenceSchema(): Map<String, String> {
     }
 }
 
-private fun absent(table: String) = "$table present=false\n"
-
-/** Every table of this build and every table in the database, by name. */
-private fun schemaSnapshot(): Map<String, String> {
+private fun schemaSnapshot(): Map<Table, String> {
     currentDialectMetadata.resetCaches()
     val existing = currentDialectMetadata.allTablesNames().map { it.substringAfterLast('.').lowercase() }.toSet()
     val present = SCHEMA_TABLES.filter { it.tableName.lowercase() in existing }.toTypedArray()
@@ -62,23 +53,32 @@ private fun schemaSnapshot(): Map<String, String> {
     val columns = present.metadata { currentDialectMetadata.tableColumns(*it) }
     val indices = present.metadata { currentDialectMetadata.existingIndices(*it) }
     val primaryKeys = present.metadata { currentDialectMetadata.existingPrimaryKeys(*it) }
-
-    val known =
-        present.associate { table ->
-            table.tableName.lowercase() to
-                buildString {
-                    appendLine("${table.tableName.lowercase()} present=true")
-                    columns[table].orEmpty().sortedBy { it.name }.forEach { appendLine("  column $it") }
-                    indices[table]
-                        .orEmpty()
-                        .map { "  index $it" }
-                        .sorted()
-                        .forEach { appendLine(it) }
-                    appendLine("  primaryKey ${primaryKeys[table]}")
+    val foreignKeys =
+        present.metadata { tables ->
+            currentDialectMetadata
+                .columnConstraints(*tables)
+                .entries
+                .groupBy({ it.key.first }, { it.value })
+                .mapValues { (_, constraints) ->
+                    constraints.flatten().map {
+                        "${it.from} -> ${it.target} onDelete=${it.deleteRule} onUpdate=${it.updateRule}"
+                    }
                 }
         }
-    val unknown = (existing - known.keys).associateWith { "$it present=true\n" }
-    return known + unknown
+
+    return SCHEMA_TABLES.associateWith { table ->
+        buildString {
+            appendLine("${table.tableName} present=${table in present}")
+            columns[table].orEmpty().sortedBy { it.name }.forEach { appendLine("  column $it") }
+            indices[table]
+                .orEmpty()
+                .map { "  index $it" }
+                .sorted()
+                .forEach { appendLine(it) }
+            foreignKeys[table].orEmpty().sorted().forEach { appendLine("  foreignKey $it") }
+            appendLine("  primaryKey ${primaryKeys[table]}")
+        }
+    }
 }
 
 private fun <T> Array<Table>.metadata(read: (Array<Table>) -> Map<Table, T>): Map<Table, T> =

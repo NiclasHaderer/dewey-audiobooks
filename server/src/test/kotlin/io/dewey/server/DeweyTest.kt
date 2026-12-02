@@ -3,7 +3,6 @@ package io.dewey.server
 import com.zaxxer.hikari.HikariDataSource
 import io.dewey.server.config.DeweyConfig
 import io.dewey.server.database.DatabaseConnector
-import io.dewey.server.database.migrations.DatabaseMigrator
 import io.dewey.server.database.sqliteDataSource
 import io.dewey.server.di.deweyModule
 import io.dewey.server.file.scanner.LibraryImportPipeline
@@ -17,9 +16,7 @@ import kotlin.io.path.createTempDirectory
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 
-abstract class DeweyTest(
-    private val migrate: Boolean = true,
-) {
+abstract class DeweyTest {
     protected lateinit var dataDir: Path
         private set
 
@@ -40,8 +37,7 @@ abstract class DeweyTest(
         startKoin { modules(deweyModule(config)) }
 
         dataSource = sqliteDataSource(config.sqliteFile, config.importThreads, busyTimeoutMillis = 500)
-        database = DatabaseConnector.connect(dataSource)
-        if (migrate) DatabaseMigrator().migrateDatabase()
+        database = DatabaseConnector.connect(dataSource, config.sqliteFile)
         getKoin().get<LibraryImportPipeline>().start()
     }
 
