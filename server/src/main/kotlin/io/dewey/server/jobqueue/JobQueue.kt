@@ -71,13 +71,11 @@ class JobQueue(
         // as there are tasks left to claim
         private suspend fun work() {
             while (true) {
-                val claimed = claim()
-                if (claimed == null) {
+                val (job, index) = claim() ?: run {
                     wake.receive()
                     continue
                 }
                 wake.trySend(Unit)
-                val (job, index) = claimed
                 complete(job, index, run(job.tasks[index]))
             }
         }
