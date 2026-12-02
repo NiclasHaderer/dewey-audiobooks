@@ -6,6 +6,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.JsonElement
 import org.jetbrains.exposed.v1.core.Op
 import org.jetbrains.exposed.v1.core.ResultRow
 import org.jetbrains.exposed.v1.core.SortOrder
@@ -26,14 +27,14 @@ import kotlin.time.Clock
 internal data class ClaimedTask(
     val id: Long,
     val jobId: Long,
-    val payload: String,
+    val payload: JsonElement,
 )
 
 internal sealed interface TaskResult {
     val status: TaskStatus
 
     data class Succeeded(
-        val json: String,
+        val json: JsonElement,
     ) : TaskResult {
         override val status get() = TaskStatus.SUCCEEDED
     }
@@ -72,7 +73,7 @@ internal class JobStore(
     suspend fun submit(
         queue: String,
         dedupKey: String?,
-        payloads: List<String>,
+        payloads: List<JsonElement>,
     ): JobProgress =
         write {
             if (dedupKey != null) {

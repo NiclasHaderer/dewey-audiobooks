@@ -49,7 +49,7 @@ internal class DatabaseJobQueue(
         dedupKey: String?,
     ): JobHandle<R> {
         val definition = definition<P, R>(queue)
-        val payloads = tasks.map { OpenApiJson.encodeToString(definition.payloadSerializer, it) }
+        val payloads = tasks.map { OpenApiJson.encodeToJsonElement(definition.payloadSerializer, it) }
         val submitted = store.submit(queue, dedupKey, payloads)
         if (submitted.status == JobStatus.ACTIVE) dispatchers.getValue(queue).signal()
         return Handle(submitted.jobId, definition)
@@ -115,9 +115,9 @@ internal class DatabaseJobQueue(
 
         private suspend fun run(task: ClaimedTask): TaskResult =
             try {
-                val payload = OpenApiJson.decodeFromString(definition.payloadSerializer, task.payload)
+                val payload = OpenApiJson.decodeFromJsonElement(definition.payloadSerializer, task.payload)
                 val result = definition.handler(payload)
-                TaskResult.Succeeded(OpenApiJson.encodeToString(definition.resultSerializer, result))
+                TaskResult.Succeeded(OpenApiJson.encodeToJsonElement(definition.resultSerializer, result))
             } catch (e: Throwable) {
                 // Cancelled by close: the task stays RUNNING and the next startup marks it interrupted. A handler
                 // that throws a CancellationException of its own, such as a timeout, has failed like any other.
@@ -157,7 +157,7 @@ internal class DatabaseJobQueue(
 
                     is TaskResult.Succeeded -> TaskOutcome.Succeeded(
                         task.id,
-                        OpenApiJson.decodeFromString(definition.resultSerializer, result.json),
+                        OpenApiJson.decodeFromJsonElement(definition.resultSerializer, result.json),
                     )
 
                     is TaskResult.Failed -> TaskOutcome.Failed(task.id, result.error)

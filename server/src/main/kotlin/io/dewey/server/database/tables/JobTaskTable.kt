@@ -1,16 +1,18 @@
 package io.dewey.server.database.tables
 
+import io.dewey.server.database.extensions.json
 import io.dewey.server.database.extensions.timestampMillis
 import io.dewey.server.jobqueue.TaskStatus
+import kotlinx.serialization.json.JsonElement
 import org.jetbrains.exposed.v1.core.ReferenceOption
 import org.jetbrains.exposed.v1.core.dao.id.LongIdTable
 import org.jetbrains.exposed.v1.core.eq
 
 object JobTaskTable : LongIdTable("job_task") {
     val job = reference("job_id", JobTable, onDelete = ReferenceOption.CASCADE).index()
-    val status = enumerationByName<TaskStatus>("status", 32)
-    val payload = text("payload")
-    val result = text("result").nullable()
+    val status = enumerationByName<TaskStatus>("status", TaskStatus.entries.maxOf { it.name.length })
+    val payload = json<JsonElement>("payload")
+    val result = json<JsonElement>("result").nullable()
     val error = text("error").nullable()
     val startedAt = timestampMillis("started_at").nullable()
     val finishedAt = timestampMillis("finished_at").nullable()

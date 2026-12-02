@@ -12,7 +12,7 @@ import org.jetbrains.exposed.v1.core.isNotNull
 object JobTable : LongIdTable("job") {
     val queue = text("queue")
     val dedupKey = text("dedup_key").nullable()
-    val status = enumerationByName<JobStatus>("status", 32)
+    val status = enumerationByName<JobStatus>("status", JobStatus.entries.maxOf { it.name.length })
     val total = integer("total")
     val succeeded = integer("succeeded").default(0)
     val failed = integer("failed").default(0)
