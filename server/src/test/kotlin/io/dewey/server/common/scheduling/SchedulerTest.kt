@@ -27,18 +27,8 @@ class SchedulerTest {
     private suspend fun CoroutineScope.startScheduler(scheduler: Scheduler = Scheduler()): Pair<Scheduler, Job> {
         val job = launch(Dispatchers.Default) { scheduler.start() }
         val ready = CompletableDeferred<Unit>()
-        val probe = EventTask<Unit>("ready probe") { ready.complete(Unit) }
-        withTimeout(5.seconds) {
-            while (true) {
-                try {
-                    scheduler.dispatch(probe.build(Unit))
-                    break
-                } catch (e: IllegalStateException) {
-                    delay(1.milliseconds)
-                }
-            }
-            ready.await()
-        }
+        scheduler.launchNow(CronTask("ready probe", nextNewYear) { ready.complete(Unit) })
+        withTimeout(5.seconds) { ready.await() }
         return scheduler to job
     }
 
@@ -57,11 +47,11 @@ class SchedulerTest {
         runBlocking {
             val (scheduler, job) = startScheduler()
             val ran = CompletableDeferred<String>()
-            val failing = EventTask<Unit>("failing") { throw IllegalStateException("task blew up") }
-            val healthy = EventTask<Unit>("healthy") { ran.complete("ran") }
+            val failing = CronTask("failing", nextNewYear) { throw IllegalStateException("task blew up") }
+            val healthy = CronTask("healthy", nextNewYear) { ran.complete("ran") }
 
-            scheduler.dispatch(failing.build(Unit))
-            scheduler.dispatch(healthy.build(Unit))
+            scheduler.launchNow(failing)
+            scheduler.launchNow(healthy)
 
             assertEquals("ran", withTimeout(5.seconds) { ran.await() })
             assertTrue(job.isActive, "the scheduler stopped running")
@@ -159,24 +149,24 @@ class SchedulerTest {
         }
 
     @Test
-    fun `an event dispatched while a task runs is not lost`() =
+    fun `a task launched while another runs is not lost`() =
         runBlocking {
             val (scheduler, job) = startScheduler()
             val order = CopyOnWriteArrayList<String>()
             val entered = CompletableDeferred<Unit>()
             val release = CompletableDeferred<Unit>()
             val slow =
-                EventTask<Unit>("slow") {
+                CronTask("slow", nextNewYear) {
                     entered.complete(Unit)
                     release.await()
                     order.add("slow")
                 }
-            val quick = EventTask<Unit>("quick") { order.add("quick") }
+            val quick = CronTask("quick", nextNewYear) { order.add("quick") }
 
-            scheduler.dispatch(slow.build(Unit))
+            scheduler.launchNow(slow)
             withTimeout(5.seconds) { entered.await() }
             // The loop is busy running the slow task, so it is not waiting on the wake-up channel
-            scheduler.dispatch(quick.build(Unit))
+            scheduler.launchNow(quick)
             release.complete(Unit)
 
             withTimeout(5.seconds) {
@@ -187,14 +177,6 @@ class SchedulerTest {
             assertEquals(listOf("slow", "quick"), order.toList())
             job.cancel()
         }
-
-    @Test
-    fun `dispatching before the scheduler is started fails`() {
-        val scheduler = Scheduler()
-        val event = EventTask<Unit>("event") {}
-
-        assertFailsWith<IllegalStateException> { scheduler.dispatch(event.build(Unit)) }
-    }
 
     @Test
     fun `stop lets start return`() =
@@ -211,28 +193,14 @@ class SchedulerTest {
     fun `it can be started again after it was stopped`() =
         runBlocking {
             val (scheduler, job) = startScheduler()
-            val event = EventTask<Unit>("event") {}
 
             scheduler.stop()
             withTimeout(5.seconds) { job.join() }
-            assertFailsWith<IllegalStateException>("dispatching worked while stopped") {
-                scheduler.dispatch(event.build(Unit))
-            }
 
             val ranAfterRestart = CompletableDeferred<Unit>()
-            val afterRestart = EventTask<Unit>("after restart") { ranAfterRestart.complete(Unit) }
+            scheduler.launchNow(CronTask("after restart", nextNewYear) { ranAfterRestart.complete(Unit) })
             val restarted = launch(Dispatchers.Default) { scheduler.start() }
-            withTimeout(5.seconds) {
-                while (true) {
-                    try {
-                        scheduler.dispatch(afterRestart.build(Unit))
-                        break
-                    } catch (e: IllegalStateException) {
-                        delay(1.milliseconds)
-                    }
-                }
-                ranAfterRestart.await()
-            }
+            withTimeout(5.seconds) { ranAfterRestart.await() }
             restarted.cancel()
         }
 

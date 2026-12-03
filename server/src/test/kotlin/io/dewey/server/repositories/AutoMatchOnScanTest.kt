@@ -8,6 +8,7 @@ import io.dewey.server.DeweyTest
 import io.dewey.server.database.tables.BookTable
 import io.dewey.server.file.scanner.LibraryImportPipeline
 import io.dewey.server.newLibrary
+import io.dewey.server.scanToEnd
 import io.dewey.server.schedules.AutoMatcher
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
@@ -69,7 +70,7 @@ class AutoMatchOnScanTest : DeweyTest() {
                 metadataAgents = listOf(NamedMetadataAgent("fake")),
             )
 
-        pipeline.scanLibrary(libId)
+        pipeline.scanToEnd(libId)
 
         eventually(describe = { "the scan to import a book" }) { books() > 0 }
         eventually(describe = { "the imported books to be matched, ${matched()} of ${books()} are" }) {

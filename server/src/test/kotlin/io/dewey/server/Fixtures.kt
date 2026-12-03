@@ -20,6 +20,10 @@ import io.dewey.server.database.tables.create
 import io.dewey.server.database.tables.insert
 import io.dewey.server.database.tables.replaceBookAuthors
 import io.dewey.server.database.tables.replaceBookSeries
+import io.dewey.server.file.scanner.LibraryImportPipeline
+import io.dewey.server.jobqueue.TaskOutcome
+import kotlinx.coroutines.flow.last
+import kotlinx.coroutines.runBlocking
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.jdbc.insert
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
@@ -145,3 +149,13 @@ fun newUser(
         }
         id
     }
+
+/** Runs a scan to its end and rethrows whatever failed it. */
+fun LibraryImportPipeline.scanToEnd(
+    libraryId: Uuid,
+    reanalyze: Boolean = false,
+) = runBlocking {
+    val job = scan(libraryId, reanalyze)
+    job.progress.last()
+    (job.results().single() as? TaskOutcome.Failed)?.let { throw it.error }
+}

@@ -5,6 +5,7 @@ import io.dewey.server.DeweyTest
 import io.dewey.server.database.tables.BookTable
 import io.dewey.server.database.tables.TrackTable
 import io.dewey.server.newLibrary
+import io.dewey.server.scanToEnd
 import org.jetbrains.exposed.v1.jdbc.selectAll
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
 import org.koin.mp.KoinPlatform.getKoin
@@ -44,7 +45,7 @@ class LibraryScannerSymlinkTest : DeweyTest() {
             fileScanners = listOf(FileScanner("AudioTagScanner"), FileScanner("AudioFolderScanner")),
         )
 
-    private fun scan(id: Uuid) = pipeline.scanLibrary(id)
+    private fun scan(id: Uuid) = pipeline.scanToEnd(id)
 
     private fun titles() = transaction { BookTable.selectAll().mapNotNull { it[BookTable.title] }.sorted() }
 

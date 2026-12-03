@@ -132,15 +132,14 @@ fun Application.routing() {
 }
 
 fun Application.startBackgroundJobs() {
+    // Before the scheduler, whose full scan submits to it straight away
+    val pipeline = get<LibraryImportPipeline>().also { it.start() }
     val scheduler = get<Scheduler>()
     val deweySchedules = get<DeweySchedules>()
     scheduler.schedule(deweySchedules.fullScan)
     scheduler.launchNow(deweySchedules.fullScan)
     launch { scheduler.start() }
     val autoMatcher = get<AutoMatcher>().also { it.start() }
-    val pipeline = get<LibraryImportPipeline>().also {
-        it.start()
-    }
     val watcher = get<LibraryWatcher>().also {
         launch { it.start() }
     }

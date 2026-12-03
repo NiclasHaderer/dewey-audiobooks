@@ -27,7 +27,10 @@ class JobQueue(
         queue: Queue<P, R>,
         tasks: List<P>,
         dedupKey: String? = null,
-    ): JobHandle<R> = JobHandle(lane(queue).submit(tasks, dedupKey))
+    ): JobHandle<R> = JobHandle(lane(queue).create(tasks, dedupKey, completed = true))
+
+    fun <P, R> open(queue: Queue<P, R>): OpenJob<P, R> =
+        lane(queue).let { OpenJob(it, it.create(emptyList(), dedupKey = null, completed = false)) }
 
     fun <T : Any, P> batching(
         queue: Queue<P, *>,
@@ -52,7 +55,7 @@ class JobQueue(
     private fun <P, R> lane(queue: Queue<P, R>): Lane<P, R> =
         lanes.computeIfAbsent(queue) { Lane(queue).also { it.start() } } as Lane<P, R>
 
-    private inner class Lane<P, R>(
+    internal inner class Lane<P, R>(
         private val queue: Queue<P, R>,
     ) {
         private val lock = Any()
@@ -62,39 +65,72 @@ class JobQueue(
 
         fun start() = repeat(queue.concurrency) { scope.launch { work() } }
 
-        fun submit(
+        fun create(
             tasks: List<P>,
             dedupKey: String?,
+            completed: Boolean,
         ): JobState<P, R> =
             synchronized(lock) {
                 // Only waiting jobs: a running one may already be past whatever a new request asks for
                 dedupKey?.let { key -> waiting.firstOrNull { it.dedupKey == key } }?.let { return it }
-                val job = JobState<P, R>(ids.incrementAndGet(), dedupKey, tasks)
+                val job = JobState<P, R>(ids.incrementAndGet(), dedupKey)
+                tasks.forEach { enqueue(job, it) }
+                job.completed = completed
                 when {
-                    tasks.isEmpty() -> finish(job)
+                    job.isDone -> finish(job)
                     active == null -> activate(job)
                     else -> waiting += job
                 }
                 job
             }
 
+        fun add(
+            job: JobState<P, R>,
+            task: P,
+        ) = synchronized(lock) {
+            // Whoever feeds a job stops along with the queue, instead of filling one that will never run
+            scope.ensureActive()
+            check(!job.completed) { "Job ${job.id} of queue ${queue.name} is already complete" }
+            enqueue(job, task)
+            if (active === job) wake.trySend(Unit)
+        }
+
+        fun complete(job: JobState<P, R>) =
+            synchronized(lock) {
+                if (job.completed) return
+                job.completed = true
+                if (job.isDone) finish(job)
+            }
+
+        private fun enqueue(
+            job: JobState<P, R>,
+            task: P,
+        ) {
+            job.pending += task
+            job.outcomes += TaskOutcome.Pending
+            job.progress.update { it.copy(total = it.total + 1) }
+        }
+
         // A signal wakes one idle worker, which passes it on after each claim, so every idle worker wakes up as long
         // as there are tasks left to claim
         private suspend fun work() {
             while (true) {
-                val (job, index) = claim() ?: run {
+                // Handlers that block never suspend, so a busy worker would otherwise miss the cancellation
+                currentCoroutineContext().ensureActive()
+                val (job, index, task) = claim() ?: run {
                     wake.receive()
                     continue
                 }
                 wake.trySend(Unit)
-                complete(job, index, run(job.tasks[index]))
+                complete(job, index, run(task))
             }
         }
 
-        private fun claim(): Pair<JobState<P, R>, Int>? =
+        private fun claim(): Triple<JobState<P, R>, Int, P>? =
             synchronized(lock) {
-                val job = active?.takeIf { it.nextTask < it.tasks.size } ?: return null
-                job to job.nextTask++
+                val job = active ?: return null
+                val task = job.pending.removeFirstOrNull() ?: return null
+                Triple(job, job.claimed++, task)
             }
 
         private suspend fun run(task: P): TaskOutcome<R> =
@@ -119,8 +155,7 @@ class JobQueue(
                     else -> it.copy(failed = it.failed + 1)
                 }
             }
-            val progress = job.progress.value
-            if (progress.succeeded + progress.failed == progress.total) finish(job)
+            if (job.isDone) finish(job)
         }
 
         private fun activate(job: JobState<P, R>) {
@@ -136,6 +171,8 @@ class JobQueue(
             if (active === job) {
                 active = null
                 waiting.removeFirstOrNull()?.let(::activate)
+            } else {
+                waiting -= job
             }
         }
     }

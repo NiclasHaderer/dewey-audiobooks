@@ -7,6 +7,7 @@ import io.dewey.server.database.tables.AuthorTable
 import io.dewey.server.database.tables.BookTable
 import io.dewey.server.database.tables.TrackTable
 import io.dewey.server.newLibrary
+import io.dewey.server.scanToEnd
 import org.jetbrains.exposed.v1.core.isNull
 import org.jetbrains.exposed.v1.jdbc.selectAll
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
@@ -57,7 +58,7 @@ class LibraryScannerIgnoreTest : DeweyTest() {
         return folder
     }
 
-    private fun scan() = pipeline.scanLibrary(libId)
+    private fun scan() = pipeline.scanToEnd(libId)
 
     private fun titles() =
         transaction {

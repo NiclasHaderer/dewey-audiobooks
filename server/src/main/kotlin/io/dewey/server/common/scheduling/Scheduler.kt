@@ -31,7 +31,7 @@ class Scheduler {
     val queue: List<QueuedTask>
         get() =
             synchronized(taskQueue) {
-                taskQueue.map { QueuedTask(it.task.name, it.executeAt, it.task.type) }
+                taskQueue.map { QueuedTask(it.task.name, it.executeAt) }
             }
 
     suspend fun start() {
@@ -64,14 +64,6 @@ class Scheduler {
         synchronized(taskQueue) { taskQueue.add(ScheduledManualTask(task)) }
         wakeUp()
         log.info { "Queued schedule '${task.name}'" }
-    }
-
-    fun <T> dispatch(event: EventTask.Event<T>) {
-        check(state.get() == SchedulerState.RUNNING) { "Scheduler not started" }
-
-        synchronized(taskQueue) { taskQueue.add(ScheduledEventTask(event)) }
-        wakeUp()
-        log.info { "Dispatched event '${event.name}' to schedule '${event.origin.name}'" }
     }
 
     private fun wakeUp() {
@@ -107,7 +99,7 @@ class Scheduler {
             if (waitFor > Duration.ZERO) {
                 log.debug {
                     "Next task '${next.task.name}' will be executed in ${waitFor.toHumanReadable()}. " +
-                        "Triggered by ${next.task.type}:${next.cause}"
+                        "Triggered by ${next.cause}"
                 }
                 if (withTimeoutOrNull(waitFor.toKotlinDuration()) { queueChanged.receive() } != null) continue
             }

@@ -2,8 +2,6 @@ package io.dewey.server.file.scanner
 
 import io.dewey.server.common.extensions.canonical
 import io.dewey.server.common.extensions.hasAudioExtension
-import io.dewey.server.common.scheduling.Scheduler
-import io.dewey.server.schedules.DeweySchedules
 import io.github.oshai.kotlinlogging.KotlinLogging.logger
 import io.methvin.watcher.DirectoryChangeEvent
 import io.methvin.watcher.DirectoryWatcher
@@ -30,8 +28,6 @@ class LibraryWatcherImpl :
     private val log = logger {}
     private val pipeline by inject<LibraryImportPipeline>()
     private val roots by inject<LibraryRoots>()
-    private val scheduler by inject<Scheduler>()
-    private val schedules by inject<DeweySchedules>()
 
     private val lock = ReentrantLock()
     private var watcher: DirectoryWatcher? = null
@@ -87,7 +83,7 @@ class LibraryWatcherImpl :
             val root = event.rootPath()?.canonical() ?: return
             val library = roots.owning(root) ?: return
             log.info { "Watch events were dropped, rescanning library '${library.name}'" }
-            scheduler.dispatch(schedules.scanLibrary.build(ScanRequest(library.id)))
+            pipeline.scan(library.id)
             return
         }
 
