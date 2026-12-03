@@ -35,9 +35,6 @@ import io.dewey.server.repositories.SeriesRepository
 import io.dewey.server.repositories.SeriesRepositoryImpl
 import io.dewey.server.schedules.AutoMatcher
 import io.dewey.server.schedules.DeweySchedules
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
 import org.koin.core.context.startKoin
 import org.koin.dsl.module
 import org.koin.logger.slf4jLogger
@@ -53,7 +50,7 @@ fun deweyModule(config: DeweyConfig) =
         single { LibraryRoots() }
         single { LibraryCleanup() }
         single { TrackManager() }
-        single { JobQueue(CoroutineScope(SupervisorJob() + Dispatchers.IO)) }
+        single { JobQueue() }
         single<LibraryImportPipeline> { LibraryImportPipeline() }
         single<LibraryWatcher> { LibraryWatcherImpl() }
         single<BookRepository> { BookRepositoryImpl() }

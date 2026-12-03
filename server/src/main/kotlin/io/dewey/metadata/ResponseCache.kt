@@ -2,9 +2,7 @@ package io.dewey.metadata
 
 import com.github.benmanes.caffeine.cache.AsyncCache
 import com.github.benmanes.caffeine.cache.Caffeine
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
+import io.dewey.server.common.backgroundScope
 import kotlinx.coroutines.async
 import kotlinx.coroutines.future.asCompletableFuture
 import kotlinx.coroutines.future.await
@@ -15,7 +13,7 @@ private const val MAX_CACHED_BYTES = 32L * 1024 * 1024
 private val ENTRY_LIFETIME = Duration.ofHours(1)
 
 internal class ResponseCache {
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val scope = backgroundScope()
 
     private val cache: AsyncCache<String, CachedBody> =
         Caffeine

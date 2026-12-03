@@ -1,5 +1,6 @@
 package io.dewey.server.file.scanner
 
+import io.dewey.server.common.backgroundScope
 import io.dewey.server.common.extensions.hasAudioExtension
 import io.dewey.server.config.DeweyConfig
 import io.dewey.server.database.tables.LibraryTable
@@ -10,8 +11,6 @@ import io.dewey.server.jobqueue.JobStatus
 import io.dewey.server.jobqueue.Queue
 import io.github.oshai.kotlinlogging.KotlinLogging.logger
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
@@ -101,7 +100,7 @@ class LibraryImportPipeline : KoinComponent {
     // Not thread safe
     fun start() {
         if (::scope.isInitialized && scope.isActive) return
-        scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        scope = backgroundScope()
         log.info { "Import pipeline started with ${config.importThreads} worker(s)" }
     }
 

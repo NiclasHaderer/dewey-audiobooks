@@ -1,5 +1,6 @@
 package io.dewey.server.jobqueue
 
+import io.dewey.server.common.backgroundScope
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.channels.Channel
@@ -16,7 +17,7 @@ import java.util.concurrent.atomic.AtomicLong
 import kotlin.coroutines.cancellation.CancellationException
 
 class JobQueue(
-    private val scope: CoroutineScope,
+    private val scope: CoroutineScope = backgroundScope(),
 ) {
     private val ids = AtomicLong()
     private val lanes = ConcurrentHashMap<Queue<*, *>, Lane<*, *>>()
@@ -100,12 +101,13 @@ class JobQueue(
             if (active === job) wake.trySend(Unit)
         }
 
-        fun complete(job: JobState<P, R>) =
+        fun complete(job: JobState<P, R>) {
             synchronized(lock) {
                 if (job.completed) return
                 job.completed = true
                 if (job.isDone) finish(job)
             }
+        }
 
         private fun enqueue(
             job: JobState<P, R>,
