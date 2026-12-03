@@ -6,6 +6,7 @@ import io.dewey.server.database.DatabaseConnector
 import io.dewey.server.database.sqliteDataSource
 import io.dewey.server.di.deweyModule
 import io.dewey.server.file.scanner.LibraryImportPipeline
+import io.dewey.server.jobqueue.JobQueue
 import org.jetbrains.exposed.v1.jdbc.Database
 import org.jetbrains.exposed.v1.jdbc.transactions.TransactionManager
 import org.koin.core.context.startKoin
@@ -44,6 +45,7 @@ abstract class DeweyTest {
     @AfterTest
     fun stopApplication() {
         getKoin().get<LibraryImportPipeline>().stop()
+        getKoin().get<JobQueue>().stop()
         TransactionManager.closeAndUnregister(database)
         dataSource.close()
         stopKoin()

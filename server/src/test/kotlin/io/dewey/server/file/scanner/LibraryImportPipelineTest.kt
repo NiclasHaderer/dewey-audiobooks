@@ -14,6 +14,7 @@ import io.dewey.server.database.tables.LibraryTable
 import io.dewey.server.database.tables.SeriesTable
 import io.dewey.server.database.tables.TrackTable
 import io.dewey.server.jobqueue.JobHandle
+import io.dewey.server.jobqueue.JobQueue
 import io.dewey.server.jobqueue.JobStatus
 import io.dewey.server.newLibrary
 import io.dewey.server.newUser
@@ -630,7 +631,7 @@ class LibraryImportPipelineTest : DeweyTest() {
     }
 
     @Test
-    fun `stopping mid-scan returns promptly and sweeps nothing`() {
+    fun `stopping the job queue mid-scan returns promptly and sweeps nothing`() {
         val root = dataDir.resolve("library").also { it.createDirectories() }
         repeat(60) { index -> book(root, "An Author", "Book $index", copies = 3) }
         val libId = library(root)
@@ -641,7 +642,7 @@ class LibraryImportPipelineTest : DeweyTest() {
         val scan = pipeline.scan(libId)
         eventually(describe = { "the scan to start" }) { scan.isRunning() }
         val start = System.nanoTime()
-        pipeline.stop()
+        getKoin().get<JobQueue>().stop()
         val took = (System.nanoTime() - start) / 1_000_000
 
         assertTrue(took < 20_000, "stop took ${took}ms")

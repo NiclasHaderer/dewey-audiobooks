@@ -27,6 +27,7 @@ import io.dewey.server.database.DatabaseConnector
 import io.dewey.server.di.setupDependencyInjection
 import io.dewey.server.file.scanner.LibraryImportPipeline
 import io.dewey.server.file.scanner.LibraryWatcher
+import io.dewey.server.jobqueue.JobQueue
 import io.dewey.server.plugins.auth.configureAuthentication
 import io.dewey.server.plugins.configureMonitoring
 import io.dewey.server.plugins.configureOpenApi
@@ -132,7 +133,6 @@ fun Application.routing() {
 }
 
 fun Application.startBackgroundJobs() {
-    // Before the scheduler, whose full scan submits to it straight away
     val pipeline = get<LibraryImportPipeline>().also { it.start() }
     val scheduler = get<Scheduler>()
     val deweySchedules = get<DeweySchedules>()
@@ -147,5 +147,6 @@ fun Application.startBackgroundJobs() {
         watcher.stop()
         pipeline.stop()
         autoMatcher.stop()
+        get<JobQueue>().stop()
     }
 }

@@ -13,10 +13,11 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancelAndJoin
-import kotlinx.coroutines.channels.SendChannel
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.last
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
@@ -83,23 +84,24 @@ class LibraryImportPipeline : KoinComponent {
 
     private val settling = ConcurrentHashMap.newKeySet<Path>()
 
+    private val jobs by inject<JobQueue>()
+
+    // A scan holds the queue too, so changes that arrive during one wait and are merged into the batch after it, and
+    // a burst of events costs one check per folder
+    private val watchChanges by lazy {
+        jobs.batching(libraryWork, LibraryWork::WatchChange, MutableSet<Path>::addCovering)
+    }
+
     // Files are analyzed in parallel but written one at a time: tracks imported together share authors and series,
     // and with no unique index on either, two concurrent writers would each create them
     private val writeLock = ReentrantLock()
 
     private lateinit var scope: CoroutineScope
-    private lateinit var jobs: JobQueue
-
-    // A scan holds the queue too, so changes that arrive during one wait and are merged into the batch after it, and
-    // a burst of events costs one check per folder
-    private lateinit var watchChanges: SendChannel<Path>
 
     // Not thread safe
     fun start() {
         if (::scope.isInitialized && scope.isActive) return
         scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-        jobs = JobQueue(scope)
-        watchChanges = jobs.batching(libraryWork, LibraryWork::WatchChange, MutableSet<Path>::addCovering)
         log.info { "Import pipeline started with ${config.importThreads} worker(s)" }
     }
 
@@ -187,10 +189,11 @@ class LibraryImportPipeline : KoinComponent {
         }
     }
 
-    private fun walk(
+    private suspend fun walk(
         library: LibraryEntityModel,
         onAudioFile: (Path) -> Unit,
     ) {
+        val context = currentCoroutineContext()
         for (root in library.folders) {
             // an unreadable or empty root is far more likely to be a broken mount
             // than a library someone emptied, and the sweep cannot tell the difference.
@@ -203,7 +206,7 @@ class LibraryImportPipeline : KoinComponent {
             walkIgnoreAware(
                 root,
                 // Blocking, so this is where a stop reaches a walk through folders without any audio files
-                onDirectory = { scope.ensureActive() },
+                onDirectory = { context.ensureActive() },
                 onIgnoredDirectory = { log.debug { "Ignoring directory '$it'" } },
                 onFailure = { path, failure ->
                     // Its files were never listed, so there is nothing to stamp by name. Stamping by prefix
