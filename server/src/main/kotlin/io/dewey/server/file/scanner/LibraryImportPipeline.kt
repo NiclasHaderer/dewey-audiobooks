@@ -60,7 +60,6 @@ private sealed interface LibraryWork {
     ) : LibraryWork
 }
 
-// A folder stands for its whole subtree, so it covers every descendant already waiting
 internal fun MutableSet<Path>.addCovering(path: Path) {
     if (any { path.startsWith(it) }) return
     removeAll { it.startsWith(path) }

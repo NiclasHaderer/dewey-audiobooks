@@ -17,11 +17,9 @@ class JobHandle<R> internal constructor(
             !it.status.isFinished
         }
 
-    /** One outcome per task, in the order they were added. */
     fun results(): List<TaskOutcome<R>> = synchronized(job.outcomes) { job.outcomes.toList() }
 }
 
-/** A job that takes tasks until [complete] is called, and only finishes after that. */
 class OpenJob<P, R> internal constructor(
     private val lane: JobQueue.Lane<P, R>,
     private val job: JobState<P, R>,
