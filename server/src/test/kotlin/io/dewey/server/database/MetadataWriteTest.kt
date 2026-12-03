@@ -130,7 +130,8 @@ class MetadataWriteTest : DeweyTest() {
         val book = bookRepository.raw(bookId(), libId)
         assertEquals("B017V4IM1G", book.providerID)
         assertEquals("From the ASIN", book.description)
-        assertEquals(0, agent.searchCalls.get())
+        // Only the book's own search, since the inserted author and series are matched in the background
+        assertEquals(emptyList(), agent.searchQueries.filter { it.title != null })
     }
 
     @Test

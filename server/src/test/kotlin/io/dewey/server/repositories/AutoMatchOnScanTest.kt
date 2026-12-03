@@ -11,7 +11,6 @@ import io.dewey.server.database.tables.BookTable
 import io.dewey.server.file.scanner.LibraryImportPipeline
 import io.dewey.server.newLibrary
 import io.dewey.server.scanToEnd
-import io.dewey.server.schedules.AutoMatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
@@ -24,7 +23,6 @@ import org.koin.mp.KoinPlatform.getKoin
 import java.nio.file.Path
 import kotlin.io.path.absolutePathString
 import kotlin.io.path.isDirectory
-import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertTrue
 import kotlin.time.Duration
@@ -43,11 +41,6 @@ class AutoMatchOnScanTest : DeweyTest() {
         listOf("Angels and Demons", "Da Vinci Code").map {
             searchHit(it, authors = listOf("Dan Brown"), series = listOf("Robert Langdon"))
         }
-
-    @BeforeTest
-    fun startMatcher() {
-        getKoin().get<AutoMatcher>().start()
-    }
 
     @Test
     fun `a new library matches its books against its metadata agent`() {

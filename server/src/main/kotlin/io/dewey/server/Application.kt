@@ -35,7 +35,6 @@ import io.dewey.server.plugins.configureRouting
 import io.dewey.server.plugins.configureSecurityHeaders
 import io.dewey.server.plugins.configureSerialization
 import io.dewey.server.plugins.configureSockets
-import io.dewey.server.schedules.AutoMatcher
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.Application
 import io.ktor.server.application.ApplicationStopping
@@ -132,8 +131,6 @@ fun Application.routing() {
 }
 
 fun Application.startBackgroundJobs() {
-    // Before the pipeline, or the books its startup scan imports are never matched
-    get<AutoMatcher>().start()
     get<LibraryImportPipeline>().start()
     val watcher = get<LibraryWatcher>().also {
         launch { it.start() }

@@ -11,7 +11,6 @@ import io.dewey.server.repositories.BookRepository
 import io.dewey.server.repositories.SeriesRepository
 import io.github.oshai.kotlinlogging.KotlinLogging.logger
 import io.ktor.http.HttpStatusCode
-import kotlinx.coroutines.channels.SendChannel
 import org.jetbrains.exposed.v1.core.Transaction
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.core.statements.StatementInterceptor
@@ -55,14 +54,7 @@ class AutoMatcher : KoinComponent {
 
     private val jobs by inject<JobQueue>()
 
-    // Null until started, so the tests that do not ask for matching never reach the real metadata providers
-    @Volatile
-    private var requests: SendChannel<AutoMatchRequest>? = null
-
-    // Not thread safe
-    fun start() {
-        if (requests == null) requests = jobs.batching(matches)
-    }
+    private val requests by lazy { jobs.batching(matches) }
 
     // The matcher reads through its own connection, which cannot see the new row before the commit
     context(_: Transaction)
@@ -70,7 +62,7 @@ class AutoMatcher : KoinComponent {
         TransactionManager.current().registerInterceptor(
             object : StatementInterceptor {
                 override fun afterCommit(transaction: Transaction) {
-                    requests?.trySend(request)
+                    requests.trySend(request)
                 }
             },
         )
