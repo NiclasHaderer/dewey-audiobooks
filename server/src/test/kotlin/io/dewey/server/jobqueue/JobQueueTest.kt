@@ -298,7 +298,7 @@ class JobQueueTest {
                     }
                     handled += it
                 }
-            val requests = jobs.batching(gated, toTask = { it: Int -> it })
+            val requests = jobs.batching(gated)
 
             requests.send(0)
             started.await()

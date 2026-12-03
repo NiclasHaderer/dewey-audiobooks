@@ -13,11 +13,10 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancelAndJoin
-import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.channels.SendChannel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.last
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
@@ -82,7 +81,6 @@ class LibraryImportPipeline : KoinComponent {
     private val libraryWork =
         Queue("library", concurrency = config.importThreads) { work: LibraryWork -> handle(work) }
 
-    private val watchChanges = Channel<Path>(Channel.UNLIMITED)
     private val settling = ConcurrentHashMap.newKeySet<Path>()
 
     // Files are analyzed in parallel but written one at a time: tracks imported together share authors and series,
@@ -92,12 +90,16 @@ class LibraryImportPipeline : KoinComponent {
     private lateinit var scope: CoroutineScope
     private lateinit var jobs: JobQueue
 
+    // A scan holds the queue too, so changes that arrive during one wait and are merged into the batch after it, and
+    // a burst of events costs one check per folder
+    private lateinit var watchChanges: SendChannel<Path>
+
     // Not thread safe
     fun start() {
         if (::scope.isInitialized && scope.isActive) return
         scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
         jobs = JobQueue(scope)
-        scope.launch { submitWatchChanges() }
+        watchChanges = jobs.batching(libraryWork, LibraryWork::WatchChange, MutableSet<Path>::addCovering)
         log.info { "Import pipeline started with ${config.importThreads} worker(s)" }
     }
 
@@ -219,19 +221,6 @@ class LibraryImportPipeline : KoinComponent {
         path: Path,
         libraryId: Uuid,
     ) = write { trackManager.touchFolder(path, libraryId) }
-
-    // Changes that arrive while a batch runs, or while a scan holds the queue, wait in the channel and are merged into
-    // the next batch, so a burst of events costs one check per folder
-    private suspend fun submitWatchChanges() {
-        val batch = LinkedHashSet<Path>()
-        while (true) {
-            batch.addCovering(watchChanges.receive())
-            while (true) batch.addCovering(watchChanges.tryReceive().getOrNull() ?: break)
-            val job = jobs.submit(libraryWork, batch.map(LibraryWork::WatchChange))
-            batch.clear()
-            job.progress.last()
-        }
-    }
 
     private fun handle(work: LibraryWork) {
         try {

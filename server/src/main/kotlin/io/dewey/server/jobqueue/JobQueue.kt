@@ -32,6 +32,11 @@ class JobQueue(
     fun <P, R> open(queue: Queue<P, R>): OpenJob<P, R> =
         lane(queue).let { OpenJob(it, it.create(emptyList(), dedupKey = null, completed = false)) }
 
+    fun <P : Any> batching(
+        queue: Queue<P, *>,
+        merge: MutableSet<P>.(P) -> Unit = { add(it) },
+    ): SendChannel<P> = batching(queue, { it }, merge)
+
     fun <T : Any, P> batching(
         queue: Queue<P, *>,
         toTask: (T) -> P,
