@@ -5,10 +5,12 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.last
+import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import java.util.concurrent.CopyOnWriteArrayList
@@ -311,7 +313,7 @@ class JobQueueTest {
         }
 
     @Test
-    fun `stopping returns while a handler is still suspended`() =
+    fun `cancelling the scope returns while a handler is still suspended`() =
         queueTest {
             val started = CompletableDeferred<Unit>()
             val stuck =
@@ -323,6 +325,6 @@ class JobQueueTest {
             jobs.submit(stuck, listOf(1))
             started.await()
 
-            jobs.stop()
+            scope.coroutineContext.job.cancelAndJoin()
         }
 }

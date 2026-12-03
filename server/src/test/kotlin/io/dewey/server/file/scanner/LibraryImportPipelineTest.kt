@@ -5,6 +5,7 @@ import io.dewey.models.FileScanner
 import io.dewey.openapi.common.Patch
 import io.dewey.server.DeweyTest
 import io.dewey.server.common.extensions.canonical
+import io.dewey.server.common.stop
 import io.dewey.server.config.DeweyConfig
 import io.dewey.server.copySettled
 import io.dewey.server.database.sqliteUrl
@@ -15,12 +16,12 @@ import io.dewey.server.database.tables.LibraryTable
 import io.dewey.server.database.tables.SeriesTable
 import io.dewey.server.database.tables.TrackTable
 import io.dewey.server.jobqueue.JobHandle
-import io.dewey.server.jobqueue.JobQueue
 import io.dewey.server.jobqueue.JobStatus
 import io.dewey.server.newLibrary
 import io.dewey.server.newUser
 import io.dewey.server.repositories.BookRepository
 import io.dewey.server.scanToEnd
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.last
@@ -621,7 +622,7 @@ class LibraryImportPipelineTest : DeweyTest() {
     }
 
     @Test
-    fun `stopping the job queue mid-scan returns promptly and sweeps nothing`() {
+    fun `stopping the background work mid-scan returns promptly and sweeps nothing`() {
         val root = dataDir.resolve("library").also { it.createDirectories() }
         repeat(60) { index -> book(root, "An Author", "Book $index", copies = 3) }
         val libId = library(root)
@@ -632,7 +633,7 @@ class LibraryImportPipelineTest : DeweyTest() {
         val scan = pipeline.scan(libId)
         eventually(describe = { "the scan to start" }) { scan.isRunning() }
         val start = System.nanoTime()
-        getKoin().get<JobQueue>().stop()
+        getKoin().get<CoroutineScope>().stop()
         val took = (System.nanoTime() - start) / 1_000_000
 
         assertTrue(took < 20_000, "stop took ${took}ms")

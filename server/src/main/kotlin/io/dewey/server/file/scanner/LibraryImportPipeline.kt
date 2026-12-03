@@ -1,6 +1,5 @@
 package io.dewey.server.file.scanner
 
-import io.dewey.server.common.backgroundScope
 import io.dewey.server.common.extensions.hasAudioExtension
 import io.dewey.server.config.DeweyConfig
 import io.dewey.server.database.tables.LibraryTable
@@ -11,16 +10,12 @@ import io.dewey.server.jobqueue.JobStatus
 import io.dewey.server.jobqueue.Queue
 import io.github.oshai.kotlinlogging.KotlinLogging.logger
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.last
-import kotlinx.coroutines.isActive
-import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.jdbc.select
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
@@ -96,19 +91,7 @@ class LibraryImportPipeline : KoinComponent {
     // and with no unique index on either, two concurrent writers would each create them
     private val writeLock = ReentrantLock()
 
-    private lateinit var scope: CoroutineScope
-
-    // Not thread safe
-    fun start() {
-        if (::scope.isInitialized && scope.isActive) return
-        scope = backgroundScope()
-        log.info { "Import pipeline started with ${config.importThreads} worker(s)" }
-    }
-
-    // Not thread safe
-    fun stop() {
-        if (::scope.isInitialized) runBlocking { scope.coroutineContext.job.cancelAndJoin() }
-    }
+    private val scope by inject<CoroutineScope>()
 
     fun enqueue(path: Path) {
         watchChanges.trySend(path)

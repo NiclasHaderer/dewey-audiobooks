@@ -5,6 +5,9 @@ import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.job
+import kotlinx.coroutines.runBlocking
 
 private val log = logger {}
 
@@ -14,3 +17,8 @@ fun backgroundScope() =
         SupervisorJob() + Dispatchers.IO +
             CoroutineExceptionHandler { _, failure -> log.error(failure) { "A background coroutine failed" } },
     )
+
+fun CoroutineScope.stop() {
+    val job = coroutineContext.job
+    runBlocking { job.cancelAndJoin() }
+}

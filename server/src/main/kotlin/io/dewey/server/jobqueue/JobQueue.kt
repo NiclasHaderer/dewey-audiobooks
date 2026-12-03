@@ -1,28 +1,22 @@
 package io.dewey.server.jobqueue
 
-import io.dewey.server.common.backgroundScope
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.SendChannel
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.last
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicLong
 import kotlin.coroutines.cancellation.CancellationException
 
 class JobQueue(
-    private val scope: CoroutineScope = backgroundScope(),
+    private val scope: CoroutineScope,
 ) {
     private val ids = AtomicLong()
     private val lanes = ConcurrentHashMap<Queue<*, *>, Lane<*, *>>()
-
-    fun stop() = runBlocking { scope.coroutineContext.job.cancelAndJoin() }
 
     fun <P, R> submit(
         queue: Queue<P, R>,
