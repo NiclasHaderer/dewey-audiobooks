@@ -36,6 +36,7 @@ import java.nio.file.attribute.BasicFileAttributes
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.locks.ReentrantLock
 import kotlin.concurrent.withLock
+import kotlin.io.path.getLastModifiedTime
 import kotlin.io.path.name
 import kotlin.io.path.readAttributes
 import kotlin.uuid.Uuid
@@ -109,10 +110,8 @@ class LibraryImportPipeline : KoinComponent {
         if (::scope.isInitialized) runBlocking { scope.coroutineContext.job.cancelAndJoin() }
     }
 
-    // A file is first looked at a settle interval after its first event, and from then on its mtime decides
-    // whether it is still changing. Folders and ignore markers are checked at once.
     fun enqueue(path: Path) {
-        if (path.hasAudioExtension()) settle(path, config.settleMillis) else watchChanges.trySend(path)
+        watchChanges.trySend(path)
     }
 
     // Events for a file that is already waiting change nothing, so a file that keeps getting them is not postponed
@@ -202,7 +201,7 @@ class LibraryImportPipeline : KoinComponent {
                 keepSubtree(root, library.id)
                 continue
             }
-            walkIgnoreAware(
+            walkAudioFiles(
                 root,
                 // Blocking, so this is where a stop reaches a walk through folders without any audio files
                 onDirectory = { context.ensureActive() },
@@ -213,9 +212,8 @@ class LibraryImportPipeline : KoinComponent {
                     log.error(failure) { "Could not read '$path'" }
                     keepSubtree(path, library.id)
                 },
-            ) { file, attrs ->
-                if (!attrs.isSymbolicLink && file.hasAudioExtension()) onAudioFile(file)
-            }
+                onAudioFile = onAudioFile,
+            )
         }
     }
 
@@ -280,24 +278,11 @@ class LibraryImportPipeline : KoinComponent {
         }
 
         if (attributes.isDirectory) {
-            walkIgnoreAware(
-                path,
-                onIgnoredDirectory = { removeSubtree(it, library.id) },
-            ) { file, attrs ->
-                if (!attrs.isSymbolicLink && file.hasAudioExtension()) watchChanges.trySend(file)
-            }
+            walkAudioFiles(path, onIgnoredDirectory = { removeSubtree(it, library.id) }) { watchChanges.trySend(it) }
             return
         }
 
         if (!path.hasAudioExtension()) return
-
-        // A file that is still being copied parses as a valid but wrong track, so wait until it stops changing.
-        // A future mtime is a file server whose clock runs ahead, which must not mean "never import this".
-        val age = System.currentTimeMillis() - attributes.lastModifiedTime().toMillis()
-        if (age in 0..<config.settleMillis) {
-            settle(path, config.settleMillis - age)
-            return
-        }
 
         importFile(path, library)
     }
@@ -307,6 +292,15 @@ class LibraryImportPipeline : KoinComponent {
         library: LibraryEntityModel,
         reanalyze: Boolean = false,
     ) {
+        // A file that is still being copied parses as a valid but wrong track, so wait until it stops changing.
+        // A future mtime is a file server whose clock runs ahead, which must not mean "never import this".
+        val age = System.currentTimeMillis() - path.getLastModifiedTime().toMillis()
+        if (age in 0..<config.settleMillis) {
+            // A file being copied over keeps its old track until then, instead of a scan sweeping it
+            touch(path, library.id)
+            settle(path, config.settleMillis - age)
+            return
+        }
         if (!reanalyze && !trackManager.needsAnalysis(path)) {
             touch(path, library.id)
             return

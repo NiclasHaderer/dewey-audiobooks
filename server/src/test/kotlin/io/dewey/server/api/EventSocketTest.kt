@@ -17,6 +17,7 @@ import io.dewey.server.api
 import io.dewey.server.bearer
 import io.dewey.server.common.extensions.canonical
 import io.dewey.server.config.DeweyConfig
+import io.dewey.server.copySettled
 import io.dewey.server.deweyServer
 import io.dewey.server.file.scanner.LibraryImportPipeline
 import io.dewey.server.grant
@@ -188,7 +189,7 @@ class EventSocketTest : DeweyTest() {
             events(login("admin")) {
                 assertEquals(emptyList(), nextBatch())
 
-                sourceMp3.copyTo(file.createParentDirectories())
+                sourceMp3.copySettled(file.createParentDirectories())
                 pipeline.scanToEnd(libId)
                 val author = getKoin().get<AuthorRepository>().findByTaggedName("Terry Pratchett", libId)!!.id
                 val book = getKoin().get<BookRepository>().findByTaggedName("Good Omens", listOf(author), libId)!!.id

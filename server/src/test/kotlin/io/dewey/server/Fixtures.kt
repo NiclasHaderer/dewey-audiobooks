@@ -28,8 +28,17 @@ import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.jdbc.insert
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
 import org.jetbrains.exposed.v1.jdbc.update
+import java.nio.file.Path
 import kotlin.time.Instant
 import kotlin.uuid.Uuid
+
+// A freshly copied file reads as one still being written, which a scan postpones instead of importing
+fun Path.copySettled(target: Path): Path {
+    toFile().copyRecursively(target.toFile(), overwrite = true)
+    val past = System.currentTimeMillis() - 60_000
+    target.toFile().walk().forEach { it.setLastModified(past) }
+    return target
+}
 
 // Cover art is only stored if it sniffs as a real image, so test art needs a valid header
 fun pngBytes(vararg payload: Byte): ByteArray =

@@ -6,6 +6,7 @@ import io.dewey.openapi.common.Patch
 import io.dewey.server.DeweyTest
 import io.dewey.server.common.extensions.canonical
 import io.dewey.server.config.DeweyConfig
+import io.dewey.server.copySettled
 import io.dewey.server.database.sqliteUrl
 import io.dewey.server.database.tables.AuthorTable
 import io.dewey.server.database.tables.BookField
@@ -97,7 +98,7 @@ class LibraryImportPipelineTest : DeweyTest() {
         copies: Int = 1,
     ): Path {
         val folder = root.resolve(author).resolve(title).also { it.createDirectories() }
-        repeat(copies) { index -> sourceMp3.copyTo(folder.resolve("$title $index.mp3"), overwrite = true) }
+        repeat(copies) { index -> sourceMp3.copySettled(folder.resolve("$title $index.mp3")) }
         return folder
     }
 
@@ -187,7 +188,7 @@ class LibraryImportPipelineTest : DeweyTest() {
         // Two books sharing an author and a series, analyzed in parallel by every worker at once. Any design
         // that writes from more than one thread duplicates the author or the series here, because neither
         // table has a unique index to fall back on.
-        testResources.resolve("Dan Brown").toFile().copyRecursively(root.resolve("Dan Brown").toFile())
+        testResources.resolve("Dan Brown").copySettled(root.resolve("Dan Brown"))
 
         scan(library(root))
 
@@ -416,6 +417,39 @@ class LibraryImportPipelineTest : DeweyTest() {
 
         assertEquals(emptyList(), analyzedWhileGrowing, "a file still being written must not be analyzed")
         eventually(describe = { "the settled file, saw ${titles()}" }) { titles() == listOf("A Book") }
+    }
+
+    @Test
+    fun `a scan postpones files still being written and keeps the track of one being copied over`() {
+        val root = dataDir.resolve("library").also { it.createDirectories() }
+        val folder = book(root, "An Author", "A Book")
+        val id = library(root)
+        scan(id)
+        val overwritten = folder.resolve("A Book 0.mp3")
+        val added = folder.resolve("A Book 1.mp3").also { sourceMp3.copyTo(it) }
+
+        // Faster than the settle interval, so both files read as still being written for the whole scan
+        val writing = AtomicBoolean(true)
+        val writer =
+            Thread {
+                while (writing.get()) {
+                    val now = FileTime.fromMillis(System.currentTimeMillis())
+                    Files.setLastModifiedTime(overwritten, now)
+                    Files.setLastModifiedTime(added, now)
+                    Thread.sleep(10)
+                }
+            }.also { it.start() }
+        val tracksDuringWrite =
+            try {
+                scan(id)
+                tracks()
+            } finally {
+                writing.set(false)
+                writer.join()
+            }
+
+        assertEquals(1L, tracksDuringWrite, "the scan must neither import the new file nor sweep the old track")
+        eventually(describe = { "both settled files, saw ${tracks()} tracks" }) { tracks() == 2L }
     }
 
     @Test

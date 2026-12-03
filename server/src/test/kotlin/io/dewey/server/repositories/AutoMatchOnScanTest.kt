@@ -5,6 +5,7 @@ import io.dewey.metadata.MetadataAgents
 import io.dewey.metadata.searchHit
 import io.dewey.models.NamedMetadataAgent
 import io.dewey.server.DeweyTest
+import io.dewey.server.copySettled
 import io.dewey.server.database.tables.BookTable
 import io.dewey.server.file.scanner.LibraryImportPipeline
 import io.dewey.server.newLibrary
@@ -59,10 +60,7 @@ class AutoMatchOnScanTest : DeweyTest() {
     fun `a new library matches its books against its metadata agent`() {
         // The author is read from the folder above the series, and a match is only accepted for that author
         val root = dataDir.resolve("library")
-        testResources
-            .resolve("Dan Brown/Robert Langdon")
-            .toFile()
-            .copyRecursively(root.resolve("Dan Brown/Robert Langdon").toFile())
+        testResources.resolve("Dan Brown/Robert Langdon").copySettled(root.resolve("Dan Brown/Robert Langdon"))
         val libId =
             newLibrary(
                 "fake",
