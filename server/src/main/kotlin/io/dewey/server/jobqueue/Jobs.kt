@@ -34,11 +34,9 @@ sealed interface TaskOutcome<out R> {
 class Queue<P, R>(
     val name: String,
     val concurrency: Int,
-    val keepLast: Int,
     internal val handler: suspend (P) -> R,
 ) {
     init {
         require(concurrency >= 1) { "Queue $name needs a concurrency of at least 1, got $concurrency" }
-        require(keepLast >= 0) { "Queue $name cannot keep a negative number of finished jobs, got $keepLast" }
     }
 }

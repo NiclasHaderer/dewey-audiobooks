@@ -1,25 +1,27 @@
 package io.dewey.server.jobqueue
 
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.channels.SendChannel
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.last
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicLong
 import kotlin.coroutines.cancellation.CancellationException
 
 class JobQueue(
     private val scope: CoroutineScope,
-    queues: List<Queue<*, *>>,
 ) {
     private val ids = AtomicLong()
-    private val lanes = queues.associateWith { Lane(it) }
+    private val lanes = ConcurrentHashMap<Queue<*, *>, Lane<*, *>>()
 
-    init {
-        lanes.values.forEach { it.start() }
-    }
+    fun stop() = runBlocking { scope.coroutineContext.job.cancelAndJoin() }
 
     fun <P, R> submit(
         queue: Queue<P, R>,
@@ -27,25 +29,35 @@ class JobQueue(
         dedupKey: String? = null,
     ): JobHandle<R> = JobHandle(lane(queue).submit(tasks, dedupKey))
 
-    /** Null once the job has been pruned. */
-    fun <R> getJob(
-        queue: Queue<*, R>,
-        jobId: Long,
-    ): JobHandle<R>? = lane(queue).jobs[jobId]?.let(::JobHandle)
+    fun <T : Any, P> batching(
+        queue: Queue<P, *>,
+        toTask: (T) -> P,
+        merge: MutableSet<T>.(T) -> Unit = { add(it) },
+    ): SendChannel<T> {
+        val requests = Channel<T>(Channel.UNLIMITED)
+        scope.launch {
+            val batch = LinkedHashSet<T>()
+            while (true) {
+                batch.merge(requests.receive())
+                while (true) batch.merge(requests.tryReceive().getOrNull() ?: break)
+                val job = submit(queue, batch.map(toTask))
+                batch.clear()
+                job.progress.last()
+            }
+        }
+        return requests
+    }
 
     @Suppress("UNCHECKED_CAST")
     private fun <P, R> lane(queue: Queue<P, R>): Lane<P, R> =
-        requireNotNull(lanes[queue]) { "Queue ${queue.name} was not passed to this JobQueue" } as Lane<P, R>
+        lanes.computeIfAbsent(queue) { Lane(queue).also { it.start() } } as Lane<P, R>
 
     private inner class Lane<P, R>(
         private val queue: Queue<P, R>,
     ) {
-        val jobs = ConcurrentHashMap<Long, JobState<P, R>>()
         private val lock = Any()
         private var active: JobState<P, R>? = null
         private val waiting = ArrayDeque<JobState<P, R>>()
-        private val finished = ArrayDeque<JobState<P, R>>()
-        private val unfinishedByKey = HashMap<String, JobState<P, R>>()
         private val wake = Channel<Unit>(Channel.CONFLATED)
 
         fun start() = repeat(queue.concurrency) { scope.launch { work() } }
@@ -55,10 +67,9 @@ class JobQueue(
             dedupKey: String?,
         ): JobState<P, R> =
             synchronized(lock) {
-                dedupKey?.let(unfinishedByKey::get)?.let { return it }
+                // Only waiting jobs: a running one may already be past whatever a new request asks for
+                dedupKey?.let { key -> waiting.firstOrNull { it.dedupKey == key } }?.let { return it }
                 val job = JobState<P, R>(ids.incrementAndGet(), dedupKey, tasks)
-                jobs[job.id] = job
-                if (dedupKey != null) unfinishedByKey[dedupKey] = job
                 when {
                     tasks.isEmpty() -> finish(job)
                     active == null -> activate(job)
@@ -122,9 +133,6 @@ class JobQueue(
             job.progress.update {
                 it.copy(status = if (it.failed == 0) JobStatus.SUCCEEDED else JobStatus.COMPLETED_WITH_FAILURES)
             }
-            job.dedupKey?.let { unfinishedByKey.remove(it, job) }
-            finished.addFirst(job)
-            while (finished.size > queue.keepLast) jobs -= finished.removeLast().id
             if (active === job) {
                 active = null
                 waiting.removeFirstOrNull()?.let(::activate)

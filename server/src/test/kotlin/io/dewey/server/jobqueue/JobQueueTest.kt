@@ -3,19 +3,19 @@ package io.dewey.server.jobqueue
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.last
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
-import kotlin.test.assertNotNull
-import kotlin.test.assertNull
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
@@ -25,7 +25,7 @@ class JobQueueTest {
     @AfterTest
     fun cancelQueues() = scope.cancel()
 
-    private fun open(vararg queues: Queue<*, *>) = JobQueue(scope, queues.toList())
+    private val jobs = JobQueue(scope)
 
     private fun queueTest(block: suspend () -> Unit) = runBlocking { withTimeout(20.seconds) { block() } }
 
@@ -34,8 +34,7 @@ class JobQueueTest {
     @Test
     fun `a job runs every task and reports the results in submit order`() =
         queueTest {
-            val double = Queue("double", concurrency = 3, keepLast = 10) { it: Int -> it * 2 }
-            val jobs = open(double)
+            val double = Queue("double", concurrency = 3) { it: Int -> it * 2 }
 
             val job = jobs.submit(double, listOf(1, 2, 3, 4))
 
@@ -47,11 +46,10 @@ class JobQueueTest {
     fun `a failing task does not stop the others`() =
         queueTest {
             val flaky =
-                Queue("flaky", concurrency = 1, keepLast = 10) { it: Int ->
+                Queue("flaky", concurrency = 1) { it: Int ->
                     if (it == 2) error("cannot handle $it")
                     it
                 }
-            val jobs = open(flaky)
 
             val job = jobs.submit(flaky, listOf(1, 2, 3))
 
@@ -68,11 +66,10 @@ class JobQueueTest {
     fun `a handler's own cancellation exception fails its task`() =
         queueTest {
             val timeout =
-                Queue("timeout", concurrency = 1, keepLast = 10) { it: Int ->
+                Queue("timeout", concurrency = 1) { it: Int ->
                     withTimeout(1.milliseconds) { delay(10.seconds) }
                     it
                 }
-            val jobs = open(timeout)
 
             val job = jobs.submit(timeout, listOf(1))
 
@@ -85,12 +82,11 @@ class JobQueueTest {
             val gate = CompletableDeferred<Unit>()
             val started = mutableListOf<Int>()
             val serial =
-                Queue("serial", concurrency = 4, keepLast = 10) { it: Int ->
+                Queue("serial", concurrency = 4) { it: Int ->
                     synchronized(started) { started += it }
                     if (it == 0) gate.await()
                     it
                 }
-            val jobs = open(serial)
 
             val first = jobs.submit(serial, listOf(0))
             val second = jobs.submit(serial, listOf(1))
@@ -114,13 +110,12 @@ class JobQueueTest {
             val running = AtomicInteger()
             val peak = AtomicInteger()
             val capped =
-                Queue("capped", concurrency = 2, keepLast = 10) { it: Int ->
+                Queue("capped", concurrency = 2) { it: Int ->
                     peak.accumulateAndGet(running.incrementAndGet(), ::maxOf)
                     delay(50.milliseconds)
                     running.decrementAndGet()
                     it
                 }
-            val jobs = open(capped)
 
             val job = jobs.submit(capped, (1..8).toList())
 
@@ -129,36 +124,33 @@ class JobQueueTest {
         }
 
     @Test
-    fun `a dedup key returns the unfinished job and is free again once it finishes`() =
+    fun `a dedup key returns the waiting job, but not one that already runs`() =
         queueTest {
             val gate = CompletableDeferred<Unit>()
             val dedup =
-                Queue("dedup", concurrency = 1, keepLast = 10) { it: Int ->
+                Queue("dedup", concurrency = 1) { it: Int ->
                     gate.await()
                     it
                 }
-            val jobs = open(dedup)
 
-            val first = jobs.submit(dedup, listOf(1), dedupKey = "album:42")
-            val duplicate = jobs.submit(dedup, listOf(2, 3), dedupKey = "album:42")
-            assertEquals(first.id, duplicate.id)
+            val running = jobs.submit(dedup, listOf(1), dedupKey = "album:42")
+            val waiting = jobs.submit(dedup, listOf(2), dedupKey = "album:42")
+            val duplicate = jobs.submit(dedup, listOf(3, 4), dedupKey = "album:42")
+            assertNotEquals(running.id, waiting.id)
+            assertEquals(waiting.id, duplicate.id)
 
             gate.complete(Unit)
             assertEquals(
-                JobProgress(first.id, JobStatus.SUCCEEDED, total = 1, succeeded = 1, failed = 0),
-                first.finished(),
+                JobProgress(waiting.id, JobStatus.SUCCEEDED, total = 1, succeeded = 1, failed = 0),
+                waiting.finished(),
             )
-
-            val again = jobs.submit(dedup, listOf(4), dedupKey = "album:42")
-            assertNotEquals(first.id, again.id)
-            assertEquals(JobStatus.SUCCEEDED, again.finished().status)
+            assertEquals(JobStatus.SUCCEEDED, running.finished().status)
         }
 
     @Test
     fun `a job without tasks succeeds at once and does not hold up its queue`() =
         queueTest {
-            val empty = Queue("empty", concurrency = 1, keepLast = 10) { it: Int -> it }
-            val jobs = open(empty)
+            val empty = Queue("empty", concurrency = 1) { it: Int -> it }
 
             val nothing = jobs.submit(empty, emptyList())
             assertEquals(
@@ -171,18 +163,44 @@ class JobQueueTest {
         }
 
     @Test
-    fun `finished jobs beyond keepLast can no longer be looked up, but their handles keep working`() =
+    fun `requests sent while a batch runs are merged into the next one without duplicates`() =
         queueTest {
-            val pruned = Queue("pruned", concurrency = 1, keepLast = 1) { it: Int -> it }
-            val jobs = open(pruned)
+            val started = CompletableDeferred<Unit>()
+            val gate = CompletableDeferred<Unit>()
+            val handled = CopyOnWriteArrayList<Int>()
+            val gated =
+                Queue("gated", concurrency = 1) { it: Int ->
+                    if (it == 0) {
+                        started.complete(Unit)
+                        gate.await()
+                    }
+                    handled += it
+                }
+            val requests = jobs.batching(gated, toTask = { it: Int -> it })
 
-            val older = jobs.submit(pruned, listOf(1))
-            older.finished()
-            val newer = jobs.submit(pruned, listOf(2))
-            newer.finished()
+            requests.send(0)
+            started.await()
+            listOf(1, 2, 1).forEach { requests.send(it) }
+            gate.complete(Unit)
 
-            assertNull(jobs.getJob(pruned, older.id))
-            assertEquals(listOf(TaskOutcome.Succeeded(1)), older.results())
-            assertEquals(listOf(TaskOutcome.Succeeded(2)), assertNotNull(jobs.getJob(pruned, newer.id)).results())
+            while (handled.size < 3) delay(10.milliseconds)
+            delay(100.milliseconds)
+            assertEquals(listOf(0, 1, 2), handled)
+        }
+
+    @Test
+    fun `stopping returns while a handler is still suspended`() =
+        queueTest {
+            val started = CompletableDeferred<Unit>()
+            val stuck =
+                Queue("stuck", concurrency = 1) { _: Int ->
+                    started.complete(Unit)
+                    awaitCancellation()
+                }
+
+            jobs.submit(stuck, listOf(1))
+            started.await()
+
+            jobs.stop()
         }
 }
