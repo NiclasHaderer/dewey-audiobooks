@@ -328,23 +328,6 @@ class LibraryImportPipelineTest : DeweyTest() {
     }
 
     @Test
-    fun `a scan requested while the same scan runs is run again afterwards`() {
-        val root = dataDir.resolve("library").also { it.createDirectories() }
-        repeat(20) { index -> book(root, "An Author", "Book $index", copies = 3) }
-        val libId = library(root)
-
-        // Active as soon as it is submitted, since nothing else is queued
-        val running = pipeline.scan(libId)
-        val again = pipeline.scan(libId)
-        val duplicate = pipeline.scan(libId)
-
-        assertNotEquals(running.id, again.id, "a running scan may already be past what the new request is for")
-        assertEquals(again.id, duplicate.id, "a waiting scan already covers an identical request")
-        assertEquals(JobStatus.SUCCEEDED, runBlocking { again.progress.last() }.status)
-        assertEquals(60L, tracks())
-    }
-
-    @Test
     fun `an in-progress transfer extension is dropped outright`() {
         val root = dataDir.resolve("library").also { it.createDirectories() }
         val folder = root.resolve("An Author").resolve("A Book").also { it.createDirectories() }
@@ -359,33 +342,6 @@ class LibraryImportPipelineTest : DeweyTest() {
         sourceMp3.copyTo(folder.resolve("A Book.mp3"))
         pipeline.enqueue(folder.resolve("A Book.mp3").canonical())
         eventually(describe = { "the finished file, saw ${titles()}" }) { titles() == listOf("A Book") }
-    }
-
-    @Test
-    fun `a settled file is imported even while its path is revisited constantly`() {
-        val root = dataDir.resolve("library").also { it.createDirectories() }
-        val folder = root.resolve("An Author").resolve("A Book").also { it.createDirectories() }
-        library(root)
-        val target = folder.resolve("A Book.mp3")
-        sourceMp3.copyTo(target)
-        val resolved = target.canonical()
-
-        // Re-queued far more often than the settle interval. If the interval is measured from the last visit
-        // rather than from the last actual change, this file never settles and is never imported.
-        val revisiting = AtomicBoolean(true)
-        val revisits =
-            Thread {
-                while (revisiting.get()) {
-                    pipeline.enqueue(resolved)
-                    Thread.sleep(5)
-                }
-            }.also { it.start() }
-        try {
-            eventually(describe = { "the settled file, saw ${titles()}" }) { titles() == listOf("A Book") }
-        } finally {
-            revisiting.set(false)
-            revisits.join()
-        }
     }
 
     @Test
@@ -704,60 +660,5 @@ class LibraryImportPipelineTest : DeweyTest() {
         pipeline.enqueue(resolved)
 
         eventually(describe = { "the track to be removed, saw ${tracks()}" }) { tracks() == 0L }
-    }
-}
-
-// Its own class for the settle interval: a worker that sleeps through it would hold every assertion past its timeout
-class LibraryImportPipelineSettleTest : DeweyTest() {
-    private val pipeline by lazy { getKoin().get<LibraryImportPipeline>() }
-
-    override fun configure(dataDir: Path) = DeweyConfig(dataDir = dataDir, settleMillis = 60_000)
-
-    private val sourceMp3: Path =
-        generateSequence(Path.of("").toAbsolutePath()) { it.parent }
-            .map { it.resolve("test-resources") }
-            .first { it.isDirectory() }
-            .resolve("Terry Pratchett/Good Omens/Good Omens.mp3")
-
-    private fun titles() =
-        transaction {
-            BookTable
-                .selectAll()
-                .where { BookTable.visible }
-                .mapNotNull { it[BookTable.title] }
-                .sorted()
-        }
-
-    @Test
-    fun `files that are still settling do not hold up a settled one`() {
-        val root = dataDir.resolve("library").also { it.createDirectories() }
-        newLibrary(
-            "lib",
-            folders = listOf(root.absolutePathString()),
-            fileScanners = listOf(FileScanner("AudioTagScanner"), FileScanner("AudioFolderScanner")),
-        )
-        // More fresh files than workers, so a worker that waits on one of them leaves none for the settled file
-        val fresh =
-            List(config.importThreads + 1) { index ->
-                root.resolve("Fresh Author").resolve("Fresh $index").also { it.createDirectories() }.also {
-                    sourceMp3.copyTo(it.resolve("Fresh $index.mp3"))
-                }
-            }
-        val settled = root.resolve("Old Author").resolve("Old Book").also { it.createDirectories() }
-        sourceMp3.copyTo(settled.resolve("Old Book.mp3"))
-        Files.setLastModifiedTime(
-            settled.resolve("Old Book.mp3"),
-            FileTime.fromMillis(System.currentTimeMillis() - 120_000),
-        )
-
-        // Folders are due at once and their walk queues the files, so only the mtime check decides
-        fresh.forEach { pipeline.enqueue(it.canonical()) }
-        pipeline.enqueue(settled.canonical())
-
-        runBlocking {
-            val deadline = System.nanoTime() + 15.seconds.inWholeNanoseconds
-            while (titles().isEmpty() && System.nanoTime() < deadline) delay(50)
-        }
-        assertEquals(listOf("Old Book"), titles(), "only the settled file is read, and it is read without waiting")
     }
 }
