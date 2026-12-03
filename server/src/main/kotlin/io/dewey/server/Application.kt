@@ -21,11 +21,11 @@ import io.dewey.server.api.progressRouting
 import io.dewey.server.api.scannerRouting
 import io.dewey.server.api.seriesRouting
 import io.dewey.server.api.versionRouting
-import io.dewey.server.common.scheduling.Scheduler
 import io.dewey.server.common.stop
 import io.dewey.server.config.DeweyConfig
 import io.dewey.server.database.DatabaseConnector
 import io.dewey.server.di.setupDependencyInjection
+import io.dewey.server.file.scanner.LibraryImportPipeline
 import io.dewey.server.file.scanner.LibraryWatcher
 import io.dewey.server.plugins.auth.configureAuthentication
 import io.dewey.server.plugins.configureMonitoring
@@ -36,7 +36,6 @@ import io.dewey.server.plugins.configureSecurityHeaders
 import io.dewey.server.plugins.configureSerialization
 import io.dewey.server.plugins.configureSockets
 import io.dewey.server.schedules.AutoMatcher
-import io.dewey.server.schedules.DeweySchedules
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.Application
 import io.ktor.server.application.ApplicationStopping
@@ -133,11 +132,7 @@ fun Application.routing() {
 }
 
 fun Application.startBackgroundJobs() {
-    val scheduler = get<Scheduler>()
-    val deweySchedules = get<DeweySchedules>()
-    scheduler.schedule(deweySchedules.fullScan)
-    scheduler.launchNow(deweySchedules.fullScan)
-    launch { scheduler.start() }
+    get<LibraryImportPipeline>().start()
     val autoMatcher = get<AutoMatcher>().also { it.start() }
     val watcher = get<LibraryWatcher>().also {
         launch { it.start() }

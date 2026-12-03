@@ -9,6 +9,7 @@ import com.sksamuel.hoplite.StringNode
 import com.sksamuel.hoplite.decoder.NullHandlingDecoder
 import com.sksamuel.hoplite.fp.invalid
 import com.sksamuel.hoplite.fp.valid
+import io.dewey.server.common.extensions.nextExecution
 import io.dewey.server.common.extensions.toCron
 import kotlin.reflect.KType
 
@@ -21,7 +22,13 @@ class CronDecoder : NullHandlingDecoder<Cron> {
         context: DecoderContext,
     ): ConfigResult<Cron> =
         if (node is StringNode) {
-            runCatching { node.value.toCron().valid() }.getOrElse { ConfigFailure.DecodeError(node, type).invalid() }
+            // One that parses but can never fire, such as "0 0 30 2 *", is as wrong as one that does not parse
+            runCatching {
+                node.value
+                    .toCron()
+                    .also { it.nextExecution() }
+                    .valid()
+            }.getOrElse { ConfigFailure.DecodeError(node, type).invalid() }
         } else {
             ConfigFailure.DecodeError(node, type).invalid()
         }

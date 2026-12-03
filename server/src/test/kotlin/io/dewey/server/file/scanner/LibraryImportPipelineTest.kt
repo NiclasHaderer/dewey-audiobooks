@@ -147,6 +147,22 @@ class LibraryImportPipelineTest : DeweyTest() {
     }
 
     @Test
+    fun `starting the pipeline scans every library`() {
+        val first = dataDir.resolve("first").also { it.createDirectories() }
+        val second = dataDir.resolve("second").also { it.createDirectories() }
+        book(first, "An Author", "A Book")
+        book(second, "An Author", "B Book")
+        library(first)
+        library(second)
+
+        pipeline.start()
+
+        eventually(describe = { "both libraries to be scanned, saw ${titles()}" }) {
+            titles() == listOf("A Book", "B Book")
+        }
+    }
+
+    @Test
     fun `only a scan that asks for it re-reads a file that has not changed`() {
         val root = dataDir.resolve("library").also { it.createDirectories() }
         book(root, "An Author", "A Book")
