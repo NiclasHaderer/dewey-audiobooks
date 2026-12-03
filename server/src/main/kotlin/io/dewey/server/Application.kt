@@ -132,14 +132,14 @@ fun Application.routing() {
 }
 
 fun Application.startBackgroundJobs() {
+    // Before the pipeline, or the books its startup scan imports are never matched
+    get<AutoMatcher>().start()
     get<LibraryImportPipeline>().start()
-    val autoMatcher = get<AutoMatcher>().also { it.start() }
     val watcher = get<LibraryWatcher>().also {
         launch { it.start() }
     }
     monitor.subscribe(ApplicationStopping) {
         watcher.stop()
-        autoMatcher.stop()
         get<CoroutineScope>().stop()
     }
 }

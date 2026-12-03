@@ -2,6 +2,7 @@ package io.dewey.server.common
 
 import io.dewey.openapi.ktor.errors.ErrorResponse
 import io.dewey.server.pngBytes
+import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Tag
 import java.util.Base64
 import kotlin.test.Test
@@ -13,46 +14,48 @@ import kotlin.test.assertTrue
 class ImageDownloaderTest {
     private val downloader = ImageDownloader()
 
+    private fun download(source: String?) = runBlocking { downloader.download(source) }
+
     private fun dataUrl(bytes: ByteArray) = "data:image/png;base64," + Base64.getEncoder().encodeToString(bytes)
 
     @Test
     fun `a null source downloads nothing`() {
-        assertNull(downloader.download(null))
+        assertNull(download(null))
     }
 
     @Test
     fun `a base64 data url is decoded`() {
         val bytes = pngBytes(1, 2, 3, 4)
-        assertContentEquals(bytes, downloader.download(dataUrl(bytes)))
+        assertContentEquals(bytes, download(dataUrl(bytes)))
     }
 
     @Test
     fun `a data url that is not an image is rejected`() {
         // An svg would run its scripts against our own origin once somebody opened the image url directly
         val svg = "<svg xmlns=\"http://www.w3.org/2000/svg\"><script>alert(1)</script></svg>"
-        assertFailsWith<ErrorResponse> { downloader.download(dataUrl(svg.toByteArray())) }
-        assertFailsWith<ErrorResponse> { downloader.download(dataUrl("<html>hi</html>".toByteArray())) }
-        assertFailsWith<ErrorResponse> { downloader.download(dataUrl(byteArrayOf(1, 2, 3, 4))) }
+        assertFailsWith<ErrorResponse> { download(dataUrl(svg.toByteArray())) }
+        assertFailsWith<ErrorResponse> { download(dataUrl("<html>hi</html>".toByteArray())) }
+        assertFailsWith<ErrorResponse> { download(dataUrl(byteArrayOf(1, 2, 3, 4))) }
     }
 
     @Test
     fun `a data url that is not base64 is rejected`() {
-        assertFailsWith<ErrorResponse> { downloader.download("data:image/svg+xml,<svg/>") }
-        assertFailsWith<ErrorResponse> { downloader.download("data:image/png;base64,not valid base64!") }
+        assertFailsWith<ErrorResponse> { download("data:image/svg+xml,<svg/>") }
+        assertFailsWith<ErrorResponse> { download("data:image/png;base64,not valid base64!") }
     }
 
     @Test
     fun `an oversized data url is rejected before it is decoded`() {
         val huge = "data:image/png;base64," + "A".repeat(32 * 1024 * 1024)
-        assertFailsWith<ErrorResponse> { downloader.download(huge) }
+        assertFailsWith<ErrorResponse> { download(huge) }
     }
 
     @Test
     fun `non http schemes are rejected`() {
-        assertFailsWith<ErrorResponse> { downloader.download("file:///etc/passwd") }
-        assertFailsWith<ErrorResponse> { downloader.download("ftp://example.com/cover.png") }
-        assertFailsWith<ErrorResponse> { downloader.download("jar:file:///tmp/x.jar!/cover.png") }
-        assertFailsWith<ErrorResponse> { downloader.download("/etc/passwd") }
+        assertFailsWith<ErrorResponse> { download("file:///etc/passwd") }
+        assertFailsWith<ErrorResponse> { download("ftp://example.com/cover.png") }
+        assertFailsWith<ErrorResponse> { download("jar:file:///tmp/x.jar!/cover.png") }
+        assertFailsWith<ErrorResponse> { download("/etc/passwd") }
     }
 
     @Test
@@ -69,13 +72,13 @@ class ImageDownloaderTest {
             "http://[fd00::1]/cover.png",
             "http://0.0.0.0/cover.png",
         ).forEach { url ->
-            assertFailsWith<ErrorResponse>("$url must be rejected") { downloader.download(url) }
+            assertFailsWith<ErrorResponse>("$url must be rejected") { download(url) }
         }
     }
 
     @Test
     fun `a host that does not resolve is rejected`() {
-        assertFailsWith<ErrorResponse> { downloader.download("http://nothing.invalid/cover.png") }
+        assertFailsWith<ErrorResponse> { download("http://nothing.invalid/cover.png") }
     }
 
     @Tag("live")
@@ -88,7 +91,7 @@ class ImageDownloaderTest {
             "https://cdn.audiobookdb.org/" +
                 "ec1e0d1a4ebb4193802a63d5c6319447089494beb549e4a86a1a325cf78d0e17/source.jpg:book",
         ).forEach { url ->
-            assertTrue(downloader.download(url)!!.isNotEmpty(), "$url downloaded nothing")
+            assertTrue(download(url)!!.isNotEmpty(), "$url downloaded nothing")
         }
     }
 }

@@ -4,11 +4,14 @@ import io.dewey.openapi.ktor.errors.ErrorResponse
 import io.dewey.server.database.tables.AuthorTable
 import io.dewey.server.database.tables.BookTable
 import io.dewey.server.database.tables.SeriesTable
+import io.dewey.server.jobqueue.JobQueue
+import io.dewey.server.jobqueue.Queue
 import io.dewey.server.repositories.AuthorRepository
 import io.dewey.server.repositories.BookRepository
 import io.dewey.server.repositories.SeriesRepository
 import io.github.oshai.kotlinlogging.KotlinLogging.logger
 import io.ktor.http.HttpStatusCode
+import kotlinx.coroutines.channels.SendChannel
 import org.jetbrains.exposed.v1.core.Transaction
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.core.statements.StatementInterceptor
@@ -17,9 +20,7 @@ import org.jetbrains.exposed.v1.jdbc.transactions.TransactionManager
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
-import java.util.concurrent.LinkedBlockingQueue
-import java.util.concurrent.TimeUnit
-import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.coroutines.cancellation.CancellationException
 import kotlin.uuid.Uuid
 
 enum class MatchableEntity {
@@ -44,58 +45,38 @@ class AutoMatcher : KoinComponent {
     private val seriesRepository: SeriesRepository by inject()
 
     private val log = logger {}
-    private val queue = LinkedBlockingQueue<AutoMatchRequest>()
-    private val running = AtomicBoolean(false)
-    private var workers: List<Thread> = emptyList()
 
+    private val matches =
+        Queue("auto-match", concurrency = WORKERS) { request: AutoMatchRequest ->
+            runCatching { match(request) }
+                .onFailure { if (it !is CancellationException) log.error(it) { "Could not auto match $request" } }
+                .getOrThrow()
+        }
+
+    private val jobs by inject<JobQueue>()
+
+    // Null until started, so the tests that do not ask for matching never reach the real metadata providers
+    @Volatile
+    private var requests: SendChannel<AutoMatchRequest>? = null
+
+    // Not thread safe
     fun start() {
-        if (!running.compareAndSet(false, true)) return
-        workers =
-            (1..WORKERS).map { index ->
-                Thread(::work, "auto-match-$index").also {
-                    it.isDaemon = true
-                    it.start()
-                }
-            }
+        if (requests == null) requests = jobs.batching(matches)
     }
 
-    fun stop() {
-        if (!running.compareAndSet(true, false)) return
-        workers.forEach { it.interrupt() }
-        workers.forEach { it.join(1000) }
-        workers = emptyList()
-        queue.clear()
-    }
-
-    // The workers read through their own connection, which cannot see the new row before the commit
+    // The matcher reads through its own connection, which cannot see the new row before the commit
     context(_: Transaction)
     fun matchOnCommit(request: AutoMatchRequest) {
         TransactionManager.current().registerInterceptor(
             object : StatementInterceptor {
                 override fun afterCommit(transaction: Transaction) {
-                    if (running.get()) queue.add(request)
+                    requests?.trySend(request)
                 }
             },
         )
     }
 
-    private fun work() {
-        while (running.get()) {
-            val request =
-                try {
-                    queue.poll(200, TimeUnit.MILLISECONDS)
-                } catch (_: InterruptedException) {
-                    return
-                } ?: continue
-            try {
-                match(request)
-            } catch (throwable: Throwable) {
-                log.error(throwable) { "Could not auto match $request" }
-            }
-        }
-    }
-
-    private fun match(request: AutoMatchRequest) {
+    private suspend fun match(request: AutoMatchRequest) {
         if (transaction { alreadyMatched(request) }) return
         try {
             when (request.entity) {

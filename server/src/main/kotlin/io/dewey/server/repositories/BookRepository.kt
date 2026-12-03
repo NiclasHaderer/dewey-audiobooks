@@ -208,7 +208,9 @@ class BookRepositoryImpl :
     ): Book {
         val currentCover = raw(id, libraryId).coverID
         val newCover =
-            imageDownloader.download(partial.cover.orElse(null)?.takeUnless { it == currentCover?.toString() })
+            runBlocking {
+                imageDownloader.download(partial.cover.orElse(null)?.takeUnless { it == currentCover?.toString() })
+            }
         // Queued after the commit: the pipeline reads through its own connection
         var reread = emptyList<Path>()
         return transaction {
@@ -306,7 +308,7 @@ class BookRepositoryImpl :
             findByTaggedName(bookName, authors, libraryId) ?: create(bookName, libraryId, authors, series)
         }
 
-    override fun autoMatch(
+    override suspend fun autoMatch(
         userId: Uuid,
         id: Uuid,
         libraryId: Uuid,
@@ -328,18 +330,16 @@ class BookRepositoryImpl :
             }
 
         val bookMetadata =
-            runBlocking {
-                metadataWrapper.bestBookMatch(
-                    bookName = bookName,
-                    region = region,
-                    authorName = authorName,
-                    narrator = narrator,
-                    language = language,
-                    asin = asin,
-                )
-            } ?: throw noMatch(bookName)
+            metadataWrapper.bestBookMatch(
+                bookName = bookName,
+                region = region,
+                authorName = authorName,
+                narrator = narrator,
+                language = language,
+                asin = asin,
+            ) ?: throw noMatch(bookName)
         val matchedChapters =
-            runBlocking { metadataWrapper.getBookChapters(bookMetadata.id.provider, bookMetadata.id.itemID, region) }
+            metadataWrapper.getBookChapters(bookMetadata.id.provider, bookMetadata.id.itemID, region)
 
         val newCover = imageDownloader.download(bookMetadata.coverURL)
         // `bookMetadata.authors` and `.series` are deliberately dropped. Matching an entity updates that

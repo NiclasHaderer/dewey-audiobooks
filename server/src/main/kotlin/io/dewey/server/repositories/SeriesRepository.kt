@@ -210,7 +210,9 @@ class SeriesRepositoryImpl :
     ): Series {
         val currentCover = raw(id, libraryId).coverID
         val newCover =
-            imageDownloader.download(partial.cover.orElse(null)?.takeUnless { it == currentCover?.toString() })
+            runBlocking {
+                imageDownloader.download(partial.cover.orElse(null)?.takeUnless { it == currentCover?.toString() })
+            }
         return transaction {
             val series = raw(id, libraryId)
             val edit = UserEdit(series.locked, partial.unlock)
@@ -267,7 +269,7 @@ class SeriesRepositoryImpl :
             .orderBy(BookTable.title to SortOrder.ASC)
             .map { it.toBookRow() }
 
-    override fun autoMatch(
+    override suspend fun autoMatch(
         userId: Uuid,
         id: Uuid,
         libraryId: Uuid,
@@ -287,9 +289,7 @@ class SeriesRepositoryImpl :
             }
 
         val seriesMetadata =
-            runBlocking {
-                metadataWrapper.bestSeriesMatch(title, region, authorName, language)
-            } ?: throw noMatch(title)
+            metadataWrapper.bestSeriesMatch(title, region, authorName, language) ?: throw noMatch(title)
 
         val newCover = imageDownloader.download(seriesMetadata.coverURL)
         return transaction {

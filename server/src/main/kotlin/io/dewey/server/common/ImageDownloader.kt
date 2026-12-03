@@ -10,7 +10,6 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.http.URLBuilder
 import io.ktor.http.takeFrom
 import io.ktor.utils.io.readAvailable
-import kotlinx.coroutines.runBlocking
 import java.net.InetAddress
 import java.util.Base64
 
@@ -34,9 +33,9 @@ class ImageDownloader(
             }
         },
 ) {
-    fun download(source: String?): ByteArray? {
+    suspend fun download(source: String?): ByteArray? {
         if (source == null) return null
-        val bytes = if (source.startsWith("data:")) decodeDataUrl(source) else runBlocking { fetch(source) }
+        val bytes = if (source.startsWith("data:")) decodeDataUrl(source) else fetch(source)
         if (imageContentType(bytes) == null) {
             throw ErrorResponse.userError("Image is not a png, jpeg, gif, webp, avif or bmp")
         }
