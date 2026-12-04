@@ -132,11 +132,6 @@ fun Application.routing() {
 
 fun Application.startBackgroundJobs() {
     get<LibraryImportPipeline>().start()
-    val watcher = get<LibraryWatcher>().also {
-        launch { it.start() }
-    }
-    monitor.subscribe(ApplicationStopping) {
-        watcher.stop()
-        get<CoroutineScope>().stop()
-    }
+    launch { get<LibraryWatcher>().watch() }
+    monitor.subscribe(ApplicationStopping) { get<CoroutineScope>().stop() }
 }
