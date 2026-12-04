@@ -7,19 +7,14 @@ import io.dewey.openapi.ktor.errors.ErrorResponse
 import io.dewey.openapi.ktor.get
 import io.dewey.openapi.ktor.patch
 import io.dewey.openapi.ktor.post
-import io.dewey.server.common.scheduling.Scheduler
 import io.dewey.server.plugins.auth.deweyPrincipal
 import io.dewey.server.repositories.LibraryRepository
 import io.dewey.server.repositories.SearchRepository
-import io.dewey.server.schedules.DeweySchedules
 import io.ktor.server.routing.Routing
 import io.ktor.server.routing.RoutingContext
 import org.koin.ktor.ext.inject
 
 fun Routing.libraryRouting() {
-    val scheduler by inject<Scheduler>()
-    val schedules by inject<DeweySchedules>()
-
     val libraryRepository by inject<LibraryRepository>()
 
     get<Api.Libraries, List<Library>> {

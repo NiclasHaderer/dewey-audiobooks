@@ -5,7 +5,6 @@ import io.dewey.metadata.audible.AudibleMetadataAgent
 import io.dewey.metadata.audiobookdb.AudiobookDbMetadataAgent
 import io.dewey.server.common.ImageDownloader
 import io.dewey.server.common.backgroundScope
-import io.dewey.server.common.scheduling.Scheduler
 import io.dewey.server.config.DeweyConfig
 import io.dewey.server.events.ChangeEvents
 import io.dewey.server.file.TrackManager
@@ -35,7 +34,6 @@ import io.dewey.server.repositories.ProgressRepositoryImpl
 import io.dewey.server.repositories.SeriesRepository
 import io.dewey.server.repositories.SeriesRepositoryImpl
 import io.dewey.server.schedules.AutoMatcher
-import io.dewey.server.schedules.DeweySchedules
 import org.koin.core.context.startKoin
 import org.koin.dsl.module
 import org.koin.logger.slf4jLogger
@@ -64,8 +62,6 @@ fun deweyModule(config: DeweyConfig) =
         single<LibraryRepository> { LibraryRepositoryImpl() }
         single<ProgressRepository> { ProgressRepositoryImpl() }
         single<AccessTokenRepository> { AccessTokenRepositoryImpl() }
-        single { Scheduler() }
-        single { DeweySchedules() }
         single { AutoMatcher() }
         single { ChangeEvents() }
     }

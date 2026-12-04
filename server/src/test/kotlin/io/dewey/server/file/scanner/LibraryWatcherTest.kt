@@ -5,19 +5,13 @@ import io.dewey.openapi.common.Patch
 import io.dewey.server.DeweyTest
 import io.dewey.server.api.PartialUpdateLibrary
 import io.dewey.server.common.extensions.canonical
-import io.dewey.server.common.scheduling.Scheduler
 import io.dewey.server.config.DeweyConfig
 import io.dewey.server.database.tables.BookTable
 import io.dewey.server.database.tables.TrackTable
 import io.dewey.server.newLibrary
 import io.dewey.server.repositories.LibraryRepository
 import io.methvin.watcher.DirectoryChangeEvent
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.jdbc.selectAll
@@ -43,10 +37,6 @@ import kotlin.uuid.Uuid
 class LibraryWatcherTest : DeweyTest() {
     private val watcher by lazy { getKoin().get<LibraryWatcher>() as LibraryWatcherImpl }
 
-    // An overflow is answered by dispatching a scan, so the scheduler has to actually be running
-    private val scheduler by lazy { getKoin().get<Scheduler>() }
-    private val schedulerScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-
     private lateinit var libraryRoot: Path
     private var libId: Uuid = Uuid.random()
 
@@ -68,7 +58,6 @@ class LibraryWatcherTest : DeweyTest() {
                 folders = listOf(libraryRoot.absolutePathString()),
                 fileScanners = listOf(FileScanner("AudioTagScanner"), FileScanner("AudioFolderScanner")),
             )
-        schedulerScope.launch { scheduler.start() }
         // Blocks until the tree is registered; watchAsync still has to get its event loop going after that
         watcher.start()
         Thread.sleep(300)
@@ -77,8 +66,6 @@ class LibraryWatcherTest : DeweyTest() {
     @AfterTest
     fun stopWatcher() {
         watcher.stop()
-        scheduler.stop()
-        schedulerScope.cancel()
     }
 
     private fun addBook(
