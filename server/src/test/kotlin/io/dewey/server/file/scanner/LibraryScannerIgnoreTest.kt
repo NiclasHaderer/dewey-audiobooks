@@ -3,17 +3,18 @@ package io.dewey.server.file.scanner
 import io.dewey.models.FileScanner
 import io.dewey.server.DeweyTest
 import io.dewey.server.common.extensions.canonical
+import io.dewey.server.copySettled
 import io.dewey.server.database.tables.AuthorTable
 import io.dewey.server.database.tables.BookTable
 import io.dewey.server.database.tables.TrackTable
 import io.dewey.server.newLibrary
+import io.dewey.server.scanToEnd
 import org.jetbrains.exposed.v1.core.isNull
 import org.jetbrains.exposed.v1.jdbc.selectAll
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
 import org.koin.mp.KoinPlatform.getKoin
 import java.nio.file.Path
 import kotlin.io.path.absolutePathString
-import kotlin.io.path.copyTo
 import kotlin.io.path.createDirectories
 import kotlin.io.path.createFile
 import kotlin.io.path.deleteExisting
@@ -53,11 +54,11 @@ class LibraryScannerIgnoreTest : DeweyTest() {
         title: String,
     ): Path {
         val folder = libraryRoot.resolve(author).resolve(title).also { it.createDirectories() }
-        sourceMp3.copyTo(folder.resolve("$title.mp3"), overwrite = true)
+        sourceMp3.copySettled(folder.resolve("$title.mp3"))
         return folder
     }
 
-    private fun scan() = pipeline.scanLibrary(libId)
+    private fun scan() = pipeline.scanToEnd(libId)
 
     private fun titles() =
         transaction {

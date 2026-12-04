@@ -1,6 +1,7 @@
 package io.dewey.server.file.scanner
 
 import io.dewey.server.common.extensions.canonical
+import io.dewey.server.common.extensions.hasAudioExtension
 import io.methvin.watcher.visitor.FileTreeVisitor
 import java.io.IOException
 import java.nio.file.FileVisitResult
@@ -72,6 +73,16 @@ fun walkIgnoreAware(
             }
         },
     )
+}
+
+fun walkAudioFiles(
+    root: Path,
+    onDirectory: (Path) -> Unit = {},
+    onIgnoredDirectory: (Path) -> Unit = {},
+    onFailure: (path: Path, failure: IOException) -> Unit = { _, _ -> },
+    onAudioFile: (Path) -> Unit,
+) = walkIgnoreAware(root, onDirectory, onIgnoredDirectory, onFailure) { file, attrs ->
+    if (!attrs.isSymbolicLink && file.hasAudioExtension()) onAudioFile(file)
 }
 
 object IgnoreAwareVisitor : FileTreeVisitor {

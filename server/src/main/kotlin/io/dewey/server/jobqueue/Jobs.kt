@@ -16,7 +16,10 @@ data class JobProgress(
     val total: Int,
     val succeeded: Int,
     val failed: Int,
-)
+) {
+    /** Every task added so far has run. An open job can still get more. */
+    val tasksDone get() = succeeded + failed == total
+}
 
 sealed interface TaskOutcome<out R> {
     data class Succeeded<R>(

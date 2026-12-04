@@ -8,7 +8,6 @@ import io.dewey.openapi.ktor.errors.ErrorResponse
 import io.dewey.server.api.PartialUpdateLibrary
 import io.dewey.server.api.UpdateLibrary
 import io.dewey.server.common.extensions.canonical
-import io.dewey.server.common.scheduling.Scheduler
 import io.dewey.server.database.tables.BookTable
 import io.dewey.server.database.tables.LibraryRow
 import io.dewey.server.database.tables.LibraryTable
@@ -17,10 +16,9 @@ import io.dewey.server.database.tables.insert
 import io.dewey.server.database.tables.toLibraryRow
 import io.dewey.server.database.tables.update
 import io.dewey.server.file.scanner.LibraryCleanup
+import io.dewey.server.file.scanner.LibraryImportPipeline
 import io.dewey.server.file.scanner.LibraryRoots
 import io.dewey.server.file.scanner.LibraryWatcher
-import io.dewey.server.file.scanner.ScanRequest
-import io.dewey.server.schedules.DeweySchedules
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
@@ -61,8 +59,7 @@ interface LibraryRepository {
 class LibraryRepositoryImpl :
     LibraryRepository,
     KoinComponent {
-    private val scheduler by inject<Scheduler>()
-    private val schedules by inject<DeweySchedules>()
+    private val pipeline by inject<LibraryImportPipeline>()
     private val watcher by inject<LibraryWatcher>()
     private val roots by inject<LibraryRoots>()
     private val cleanup by inject<LibraryCleanup>()
@@ -87,7 +84,7 @@ class LibraryRepositoryImpl :
 
     override fun rescan(id: Uuid) {
         val library = raw(id)
-        scheduler.dispatch(schedules.scanLibrary.build(ScanRequest(library.id)))
+        pipeline.scan(library.id)
     }
 
     override fun get(id: Uuid): Library = raw(id)
@@ -133,7 +130,7 @@ class LibraryRepositoryImpl :
 
             if (needsScan) {
                 watcher.restart()
-                scheduler.dispatch(schedules.scanLibrary.build(ScanRequest(model.id, reanalyze = reanalyze)))
+                pipeline.scan(model.id, reanalyze)
             }
             model
         }
@@ -163,7 +160,7 @@ class LibraryRepositoryImpl :
                 }
 
             watcher.restart()
-            scheduler.dispatch(schedules.scanLibrary.build(ScanRequest(model.id)))
+            pipeline.scan(model.id)
             model
         }
 

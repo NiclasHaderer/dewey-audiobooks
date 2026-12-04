@@ -4,6 +4,7 @@ import io.dewey.metadata.MetadataAgents
 import io.dewey.metadata.audible.AudibleMetadataAgent
 import io.dewey.metadata.audiobookdb.AudiobookDbMetadataAgent
 import io.dewey.server.common.ImageDownloader
+import io.dewey.server.common.backgroundScope
 import io.dewey.server.common.scheduling.Scheduler
 import io.dewey.server.config.DeweyConfig
 import io.dewey.server.events.ChangeEvents
@@ -16,6 +17,7 @@ import io.dewey.server.file.scanner.LibraryImportPipeline
 import io.dewey.server.file.scanner.LibraryRoots
 import io.dewey.server.file.scanner.LibraryWatcher
 import io.dewey.server.file.scanner.LibraryWatcherImpl
+import io.dewey.server.jobqueue.JobQueue
 import io.dewey.server.repositories.AccessTokenRepository
 import io.dewey.server.repositories.AccessTokenRepositoryImpl
 import io.dewey.server.repositories.AuthorRepository
@@ -49,6 +51,9 @@ fun deweyModule(config: DeweyConfig) =
         single { LibraryRoots() }
         single { LibraryCleanup() }
         single { TrackManager() }
+        // Everything the server runs in the background, so a shutdown stops all of it at once
+        single { backgroundScope() }
+        single { JobQueue(get()) }
         single<LibraryImportPipeline> { LibraryImportPipeline() }
         single<LibraryWatcher> { LibraryWatcherImpl() }
         single<BookRepository> { BookRepositoryImpl() }

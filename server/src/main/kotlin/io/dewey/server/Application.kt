@@ -22,10 +22,10 @@ import io.dewey.server.api.scannerRouting
 import io.dewey.server.api.seriesRouting
 import io.dewey.server.api.versionRouting
 import io.dewey.server.common.scheduling.Scheduler
+import io.dewey.server.common.stop
 import io.dewey.server.config.DeweyConfig
 import io.dewey.server.database.DatabaseConnector
 import io.dewey.server.di.setupDependencyInjection
-import io.dewey.server.file.scanner.LibraryImportPipeline
 import io.dewey.server.file.scanner.LibraryWatcher
 import io.dewey.server.plugins.auth.configureAuthentication
 import io.dewey.server.plugins.configureMonitoring
@@ -43,6 +43,7 @@ import io.ktor.server.application.ApplicationStopping
 import io.ktor.server.engine.embeddedServer
 import io.ktor.server.netty.Netty
 import io.ktor.server.routing.routing
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import org.koin.ktor.ext.get
 import org.slf4j.bridge.SLF4JBridgeHandler
@@ -138,15 +139,12 @@ fun Application.startBackgroundJobs() {
     scheduler.launchNow(deweySchedules.fullScan)
     launch { scheduler.start() }
     val autoMatcher = get<AutoMatcher>().also { it.start() }
-    val pipeline = get<LibraryImportPipeline>().also {
-        it.start()
-    }
     val watcher = get<LibraryWatcher>().also {
         launch { it.start() }
     }
     monitor.subscribe(ApplicationStopping) {
         watcher.stop()
-        pipeline.stop()
         autoMatcher.stop()
+        get<CoroutineScope>().stop()
     }
 }

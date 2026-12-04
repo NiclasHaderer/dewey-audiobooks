@@ -1,11 +1,12 @@
 package io.dewey.server
 
 import com.zaxxer.hikari.HikariDataSource
+import io.dewey.server.common.stop
 import io.dewey.server.config.DeweyConfig
 import io.dewey.server.database.DatabaseConnector
 import io.dewey.server.database.sqliteDataSource
 import io.dewey.server.di.deweyModule
-import io.dewey.server.file.scanner.LibraryImportPipeline
+import kotlinx.coroutines.CoroutineScope
 import org.jetbrains.exposed.v1.jdbc.Database
 import org.jetbrains.exposed.v1.jdbc.transactions.TransactionManager
 import org.koin.core.context.startKoin
@@ -38,12 +39,11 @@ abstract class DeweyTest {
 
         dataSource = sqliteDataSource(config.sqliteFile, config.importThreads, busyTimeoutMillis = 500)
         database = DatabaseConnector.connect(dataSource, config.sqliteFile)
-        getKoin().get<LibraryImportPipeline>().start()
     }
 
     @AfterTest
     fun stopApplication() {
-        getKoin().get<LibraryImportPipeline>().stop()
+        getKoin().get<CoroutineScope>().stop()
         TransactionManager.closeAndUnregister(database)
         dataSource.close()
         stopKoin()

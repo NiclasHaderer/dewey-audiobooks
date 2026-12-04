@@ -169,13 +169,6 @@ class TrackManager : KoinComponent {
         }
     }
 
-    fun removeFile(
-        path: Path,
-        libraryId: Uuid,
-    ) = transaction {
-        TrackTable.remove((TrackTable.path eq path.canonicalString()) and (TrackTable.library eq libraryId))
-    }
-
     fun removeFolder(
         path: Path,
         libraryId: Uuid,

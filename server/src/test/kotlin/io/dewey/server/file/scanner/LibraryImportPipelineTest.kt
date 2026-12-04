@@ -5,7 +5,9 @@ import io.dewey.models.FileScanner
 import io.dewey.openapi.common.Patch
 import io.dewey.server.DeweyTest
 import io.dewey.server.common.extensions.canonical
+import io.dewey.server.common.stop
 import io.dewey.server.config.DeweyConfig
+import io.dewey.server.copySettled
 import io.dewey.server.database.sqliteUrl
 import io.dewey.server.database.tables.AuthorTable
 import io.dewey.server.database.tables.BookField
@@ -13,10 +15,16 @@ import io.dewey.server.database.tables.BookTable
 import io.dewey.server.database.tables.LibraryTable
 import io.dewey.server.database.tables.SeriesTable
 import io.dewey.server.database.tables.TrackTable
+import io.dewey.server.jobqueue.JobHandle
+import io.dewey.server.jobqueue.JobStatus
 import io.dewey.server.newLibrary
 import io.dewey.server.newUser
 import io.dewey.server.repositories.BookRepository
+import io.dewey.server.scanToEnd
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.last
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.jdbc.select
@@ -46,6 +54,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFails
 import kotlin.test.assertFalse
+import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
@@ -90,11 +99,11 @@ class LibraryImportPipelineTest : DeweyTest() {
         copies: Int = 1,
     ): Path {
         val folder = root.resolve(author).resolve(title).also { it.createDirectories() }
-        repeat(copies) { index -> sourceMp3.copyTo(folder.resolve("$title $index.mp3"), overwrite = true) }
+        repeat(copies) { index -> sourceMp3.copySettled(folder.resolve("$title $index.mp3")) }
         return folder
     }
 
-    private fun scan(id: Uuid) = pipeline.scanLibrary(id)
+    private fun scan(id: Uuid) = pipeline.scanToEnd(id)
 
     private fun titles() =
         transaction {
@@ -106,6 +115,8 @@ class LibraryImportPipelineTest : DeweyTest() {
         }
 
     private fun tracks() = transaction { TrackTable.selectAll().count() }
+
+    private fun JobHandle<*>.isRunning() = runBlocking { progress.first() }.status == JobStatus.ACTIVE
 
     private fun trackTitles() = transaction { TrackTable.selectAll().map { it[TrackTable.title] }.sorted() }
 
@@ -149,7 +160,7 @@ class LibraryImportPipelineTest : DeweyTest() {
         scan(id)
         assertEquals(listOf("Stale"), trackTitles(), "an unchanged file must not be read again")
 
-        pipeline.scanLibrary(id, reanalyze = true)
+        pipeline.scanToEnd(id, reanalyze = true)
         assertEquals(imported, trackTitles(), "a re-analyzing scan must read it regardless of its mtime")
     }
 
@@ -178,7 +189,7 @@ class LibraryImportPipelineTest : DeweyTest() {
         // Two books sharing an author and a series, analyzed in parallel by every worker at once. Any design
         // that writes from more than one thread duplicates the author or the series here, because neither
         // table has a unique index to fall back on.
-        testResources.resolve("Dan Brown").toFile().copyRecursively(root.resolve("Dan Brown").toFile())
+        testResources.resolve("Dan Brown").copySettled(root.resolve("Dan Brown"))
 
         scan(library(root))
 
@@ -303,13 +314,13 @@ class LibraryImportPipelineTest : DeweyTest() {
                     .first()[LibraryTable.id]
                     .value
             }
-        val scanning = Thread { scan(scannedId) }.also { it.start() }
-        // The pool drains one queue at a time, so this sits in the watch queue until the scan is done
-        while (!pipeline.scanning && scanning.isAlive) Thread.sleep(1)
-        val caughtMidScan = pipeline.scanning
+        val scan = pipeline.scan(scannedId)
+        // A track written means the scan holds the queue, so the watch change has to wait behind it
+        eventually(describe = { "the scan to import something" }) { tracks() > 0 }
+        val caughtMidScan = scan.isRunning()
         pipeline.enqueue(late.canonical())
-        val importedDuringScan = pipeline.scanning && titles().contains("Late Book")
-        scanning.join()
+        val importedDuringScan = scan.isRunning() && titles().contains("Late Book")
+        runBlocking { scan.progress.last() }
 
         // Without this the test quietly degrades into an ordinary watch import whenever the scan wins the race
         assertTrue(caughtMidScan, "the scan finished before the event was queued, so nothing was buffered")
@@ -333,33 +344,6 @@ class LibraryImportPipelineTest : DeweyTest() {
         sourceMp3.copyTo(folder.resolve("A Book.mp3"))
         pipeline.enqueue(folder.resolve("A Book.mp3").canonical())
         eventually(describe = { "the finished file, saw ${titles()}" }) { titles() == listOf("A Book") }
-    }
-
-    @Test
-    fun `a settled file is imported even while its path is revisited constantly`() {
-        val root = dataDir.resolve("library").also { it.createDirectories() }
-        val folder = root.resolve("An Author").resolve("A Book").also { it.createDirectories() }
-        library(root)
-        val target = folder.resolve("A Book.mp3")
-        sourceMp3.copyTo(target)
-        val resolved = target.canonical()
-
-        // Re-queued far more often than the settle interval. If the interval is measured from the last visit
-        // rather than from the last actual change, this file never settles and is never imported.
-        val revisiting = AtomicBoolean(true)
-        val revisits =
-            Thread {
-                while (revisiting.get()) {
-                    pipeline.enqueue(resolved)
-                    Thread.sleep(5)
-                }
-            }.also { it.start() }
-        try {
-            eventually(describe = { "the settled file, saw ${titles()}" }) { titles() == listOf("A Book") }
-        } finally {
-            revisiting.set(false)
-            revisits.join()
-        }
     }
 
     @Test
@@ -437,6 +421,39 @@ class LibraryImportPipelineTest : DeweyTest() {
     }
 
     @Test
+    fun `a scan postpones files still being written and keeps the track of one being copied over`() {
+        val root = dataDir.resolve("library").also { it.createDirectories() }
+        val folder = book(root, "An Author", "A Book")
+        val id = library(root)
+        scan(id)
+        val overwritten = folder.resolve("A Book 0.mp3")
+        val added = folder.resolve("A Book 1.mp3").also { sourceMp3.copyTo(it) }
+
+        // Faster than the settle interval, so both files read as still being written for the whole scan
+        val writing = AtomicBoolean(true)
+        val writer =
+            Thread {
+                while (writing.get()) {
+                    val now = FileTime.fromMillis(System.currentTimeMillis())
+                    Files.setLastModifiedTime(overwritten, now)
+                    Files.setLastModifiedTime(added, now)
+                    Thread.sleep(10)
+                }
+            }.also { it.start() }
+        val tracksDuringWrite =
+            try {
+                scan(id)
+                tracks()
+            } finally {
+                writing.set(false)
+                writer.join()
+            }
+
+        assertEquals(1L, tracksDuringWrite, "the scan must neither import the new file nor sweep the old track")
+        eventually(describe = { "both settled files, saw ${tracks()} tracks" }) { tracks() == 2L }
+    }
+
+    @Test
     fun `a scan whose writes fail does not sweep anything`() {
         val root = dataDir.resolve("library").also { it.createDirectories() }
         book(root, "An Author", "A Book")
@@ -450,11 +467,12 @@ class LibraryImportPipelineTest : DeweyTest() {
         val snapshot = getKoin().get<LibraryRoots>().of(libId)!!
 
         // A competing connection holding the write lock for the whole scan, which is the real shape of the
-        // hazard: busy_timeout and the writer's own retries both run out and the stamps are never written.
+        // hazard: busy_timeout and the connection's retries both run out and the stamps are never written.
         DriverManager.getConnection(sqliteUrl(config.sqliteFile)).use { blocker ->
             blocker.createStatement().use { it.execute("BEGIN EXCLUSIVE") }
             try {
-                pipeline.walkLibrary(snapshot)
+                // The sweep is a write too, so it fails along with the stamps
+                assertFails { runBlocking { pipeline.walkLibrary(snapshot) } }
             } finally {
                 blocker.createStatement().use { it.execute("ROLLBACK") }
             }
@@ -481,7 +499,6 @@ class LibraryImportPipelineTest : DeweyTest() {
             }
         }
 
-        assertFalse(pipeline.scanning)
         assertEquals(1L, tracks(), "a scan that never walked must not sweep")
         val late = book(root, "An Author", "Late Book")
         pipeline.enqueue(late.canonical())
@@ -513,13 +530,17 @@ class LibraryImportPipelineTest : DeweyTest() {
                     Thread.sleep(150)
                     Thread {
                         // The bump of scanLibrary, with a look at the watch import first
-                        pipeline.walkLibrary(snapshot) {
-                            writtenBeforeBump = tracks() == 2L
-                            pipeline.bumpScanIndex(libId)
+                        runBlocking {
+                            pipeline.walkLibrary(snapshot) {
+                                writtenBeforeBump = tracks() == 2L
+                                pipeline.bumpScanIndex(libId)
+                            }
                         }
                     }.also {
                         it.start()
-                        while (!pipeline.scanning && it.isAlive) Thread.sleep(1)
+                        // Time for the scan to reach the held write. The walk cannot start before the rollback,
+                        // because the scan waits for that write first, so the delete always comes before the walk.
+                        Thread.sleep(150)
                         Files.delete(late)
                     }
                 } finally {
@@ -533,7 +554,7 @@ class LibraryImportPipelineTest : DeweyTest() {
     }
 
     @Test
-    fun `a retried write does not lose the batch it had already coalesced`() {
+    fun `a write that is briefly locked out is retried instead of lost`() {
         val root = dataDir.resolve("library").also { it.createDirectories() }
         repeat(150) { index -> book(root, "An Author", "Book $index") }
         val libId = library(root)
@@ -541,23 +562,23 @@ class LibraryImportPipelineTest : DeweyTest() {
         assertEquals(150L, tracks(), "sanity: everything imports first")
 
         // Bumped here rather than through scanLibrary, so the locked window below contains nothing but the
-        // scan's own writes. An unchanged rescan is all batched touches, which is where coalescing happens.
+        // scan's own writes: an unchanged rescan, so one stamp per file
         pipeline.bumpScanIndex(libId)
         val snapshot = getKoin().get<LibraryRoots>().of(libId)!!
 
-        // Held from the start so the first batch fails, and released well inside the retry budget so a later
-        // attempt succeeds. Whatever the failed attempt had already coalesced has to survive into that retry.
-        // The hold has to stay under the total backoff, because these conflicts come back immediately rather
-        // than going through busy_timeout - which is the whole reason the writer backs off itself.
+        // Held from the start so the first stamps fail, and released well inside the retry budget so a later
+        // attempt succeeds. A stamp that is lost instead would let the sweep take its track. The hold has to stay
+        // under the total backoff of the transaction retries, because these conflicts come back immediately
+        // rather than going through busy_timeout.
         val blocker = DriverManager.getConnection(sqliteUrl(config.sqliteFile))
         blocker.createStatement().use { it.execute("BEGIN EXCLUSIVE") }
-        val scanning = Thread { pipeline.walkLibrary(snapshot) }.also { it.start() }
+        val scanning = Thread { runBlocking { pipeline.walkLibrary(snapshot) } }.also { it.start() }
         Thread.sleep(120)
         blocker.createStatement().use { it.execute("ROLLBACK") }
         blocker.close()
         scanning.join(120_000)
 
-        assertEquals(150L, tracks(), "every unchanged file must still be stamped after a retried batch")
+        assertEquals(150L, tracks(), "every unchanged file must still be stamped after a retried write")
     }
 
     @Test
@@ -601,20 +622,20 @@ class LibraryImportPipelineTest : DeweyTest() {
     }
 
     @Test
-    fun `stopping mid-scan returns promptly and sweeps nothing`() {
+    fun `stopping the background work mid-scan returns promptly and sweeps nothing`() {
         val root = dataDir.resolve("library").also { it.createDirectories() }
         repeat(60) { index -> book(root, "An Author", "Book $index", copies = 3) }
         val libId = library(root)
         scan(libId)
         assertEquals(180L, tracks(), "sanity: everything imports first")
 
-        val scanning = Thread { scan(libId) }.also { it.start() }
-        while (!pipeline.scanning && scanning.isAlive) Thread.sleep(1)
+        // Not awaited: a job whose queue is stopped never finishes
+        val scan = pipeline.scan(libId)
+        eventually(describe = { "the scan to start" }) { scan.isRunning() }
         val start = System.nanoTime()
-        pipeline.stop()
+        getKoin().get<CoroutineScope>().stop()
         val took = (System.nanoTime() - start) / 1_000_000
 
-        scanning.join(30_000)
         assertTrue(took < 20_000, "stop took ${took}ms")
         assertEquals(180L, tracks(), "an interrupted scan must lose time, not tracks")
     }
@@ -674,60 +695,5 @@ class LibraryImportPipelineTest : DeweyTest() {
         pipeline.enqueue(resolved)
 
         eventually(describe = { "the track to be removed, saw ${tracks()}" }) { tracks() == 0L }
-    }
-}
-
-// Its own class for the settle interval: a worker that sleeps through it would hold every assertion past its timeout
-class LibraryImportPipelineSettleTest : DeweyTest() {
-    private val pipeline by lazy { getKoin().get<LibraryImportPipeline>() }
-
-    override fun configure(dataDir: Path) = DeweyConfig(dataDir = dataDir, settleMillis = 60_000)
-
-    private val sourceMp3: Path =
-        generateSequence(Path.of("").toAbsolutePath()) { it.parent }
-            .map { it.resolve("test-resources") }
-            .first { it.isDirectory() }
-            .resolve("Terry Pratchett/Good Omens/Good Omens.mp3")
-
-    private fun titles() =
-        transaction {
-            BookTable
-                .selectAll()
-                .where { BookTable.visible }
-                .mapNotNull { it[BookTable.title] }
-                .sorted()
-        }
-
-    @Test
-    fun `files that are still settling do not hold up a settled one`() {
-        val root = dataDir.resolve("library").also { it.createDirectories() }
-        newLibrary(
-            "lib",
-            folders = listOf(root.absolutePathString()),
-            fileScanners = listOf(FileScanner("AudioTagScanner"), FileScanner("AudioFolderScanner")),
-        )
-        // More fresh files than workers, so a worker that waits on one of them leaves none for the settled file
-        val fresh =
-            List(config.importThreads + 1) { index ->
-                root.resolve("Fresh Author").resolve("Fresh $index").also { it.createDirectories() }.also {
-                    sourceMp3.copyTo(it.resolve("Fresh $index.mp3"))
-                }
-            }
-        val settled = root.resolve("Old Author").resolve("Old Book").also { it.createDirectories() }
-        sourceMp3.copyTo(settled.resolve("Old Book.mp3"))
-        Files.setLastModifiedTime(
-            settled.resolve("Old Book.mp3"),
-            FileTime.fromMillis(System.currentTimeMillis() - 120_000),
-        )
-
-        // Folders are due at once and their walk queues the files, so only the mtime check decides
-        fresh.forEach { pipeline.enqueue(it.canonical()) }
-        pipeline.enqueue(settled.canonical())
-
-        runBlocking {
-            val deadline = System.nanoTime() + 15.seconds.inWholeNanoseconds
-            while (titles().isEmpty() && System.nanoTime() < deadline) delay(50)
-        }
-        assertEquals(listOf("Old Book"), titles(), "only the settled file is read, and it is read without waiting")
     }
 }

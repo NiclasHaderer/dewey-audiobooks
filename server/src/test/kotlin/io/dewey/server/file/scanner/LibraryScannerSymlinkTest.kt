@@ -2,16 +2,17 @@ package io.dewey.server.file.scanner
 
 import io.dewey.models.FileScanner
 import io.dewey.server.DeweyTest
+import io.dewey.server.copySettled
 import io.dewey.server.database.tables.BookTable
 import io.dewey.server.database.tables.TrackTable
 import io.dewey.server.newLibrary
+import io.dewey.server.scanToEnd
 import org.jetbrains.exposed.v1.jdbc.selectAll
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
 import org.koin.mp.KoinPlatform.getKoin
 import java.nio.file.Files
 import java.nio.file.Path
 import kotlin.io.path.absolutePathString
-import kotlin.io.path.copyTo
 import kotlin.io.path.createDirectories
 import kotlin.io.path.isDirectory
 import kotlin.test.Test
@@ -33,7 +34,7 @@ class LibraryScannerSymlinkTest : DeweyTest() {
         title: String,
     ): Path {
         val folder = parent.resolve(author).resolve(title).also { it.createDirectories() }
-        sourceMp3.copyTo(folder.resolve("$title.mp3"), overwrite = true)
+        sourceMp3.copySettled(folder.resolve("$title.mp3"))
         return folder
     }
 
@@ -44,7 +45,7 @@ class LibraryScannerSymlinkTest : DeweyTest() {
             fileScanners = listOf(FileScanner("AudioTagScanner"), FileScanner("AudioFolderScanner")),
         )
 
-    private fun scan(id: Uuid) = pipeline.scanLibrary(id)
+    private fun scan(id: Uuid) = pipeline.scanToEnd(id)
 
     private fun titles() = transaction { BookTable.selectAll().mapNotNull { it[BookTable.title] }.sorted() }
 
