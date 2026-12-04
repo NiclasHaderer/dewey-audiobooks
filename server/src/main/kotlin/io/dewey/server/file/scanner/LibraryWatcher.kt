@@ -5,74 +5,65 @@ import io.dewey.server.common.extensions.hasAudioExtension
 import io.github.oshai.kotlinlogging.KotlinLogging.logger
 import io.methvin.watcher.DirectoryChangeEvent
 import io.methvin.watcher.DirectoryWatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.asExecutor
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.future.await
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
 import java.util.concurrent.locks.ReentrantLock
 import kotlin.concurrent.withLock
 import kotlin.io.path.name
 
-// All three block. Registering means querying the libraries and walking their trees to build the watcher's
-// index, so whether that happens in the background is the caller's decision, not this class's: boot launches
-// it so readiness is not delayed, while a library mutation waits so no event can be missed afterwards.
-interface LibraryWatcher {
-    fun start()
-
-    fun restart()
-
-    fun stop()
-}
-
-class LibraryWatcherImpl :
-    LibraryWatcher,
-    KoinComponent {
+class LibraryWatcher : KoinComponent {
     private val log = logger {}
     private val pipeline by inject<LibraryImportPipeline>()
     private val roots by inject<LibraryRoots>()
+    private val scope by inject<CoroutineScope>()
 
     private val lock = ReentrantLock()
-    private var watcher: DirectoryWatcher? = null
+    internal var watching: Job? = null
+        private set
 
-    override fun start() = lock.withLock { openWatcher() }
-
-    private fun openWatcher() {
-        val folders = roots.all().flatMap { it.folders }.filter { it.toFile().isDirectory }
-        if (folders.isEmpty()) {
-            log.info { "No library folders to watch" }
-            return
-        }
-
-        watcher =
-            DirectoryWatcher
-                .builder()
-                .paths(folders)
-                // Hashing costs a full-tree stat sweep on boot and a resident hash per file, and only
-                // buys duplicate suppression, which needsAnalysis already does from the database.
-                .fileHashing(false)
-                .fileTreeVisitor(IgnoreAwareVisitor)
-                .listener(::onEvent)
-                .build()
-                .also { watcher ->
-                    // Nothing ever observes this future, so a watch loop that dies takes its exception with it
-                    watcher.watchAsync().whenComplete { _, error ->
-                        if (error != null) log.error(error) { "Watcher stopped" }
-                    }
-                }
-        log.info { "Watching ${folders.size} library folder(s)" }
-    }
-
-    private fun closeWatcher() {
-        watcher?.close()
-        watcher = null
-    }
-
-    // Both halves under one lock, or two interleaved restarts leave a watcher open that nothing can close
-    override fun restart() =
+    // Blocks until the folders are registered, which means querying the libraries and walking their trees, so
+    // whether that happens in the background is the caller's decision: boot launches it so readiness is not
+    // delayed, while a library mutation waits so no event can be missed afterwards. Closing the old watcher and
+    // opening the new one share the lock, or two interleaved calls leave a watcher open that nothing can close.
+    fun watch() =
         lock.withLock {
-            closeWatcher()
-            openWatcher()
+            stop()
+            val folders = roots.all().flatMap { it.folders }.filter { it.toFile().isDirectory }
+            if (folders.isEmpty()) {
+                log.info { "No library folders to watch" }
+                return
+            }
+
+            val watcher =
+                DirectoryWatcher
+                    .builder()
+                    .paths(folders)
+                    // Hashing costs a full-tree stat sweep on boot and a resident hash per file, and only
+                    // buys duplicate suppression, which needsAnalysis already does from the database.
+                    .fileHashing(false)
+                    .fileTreeVisitor(IgnoreAwareVisitor)
+                    .listener(::onEvent)
+                    .build()
+            val eventLoop = watcher.watchAsync(Dispatchers.IO.asExecutor())
+            // A completion handler rather than a finally, so the watcher is closed even when the scope is already
+            // cancelled and the coroutine never runs
+            watching = scope.launch { eventLoop.await() }.apply { invokeOnCompletion { watcher.close() } }
+            log.info { "Watching ${folders.size} library folder(s)" }
         }
 
-    override fun stop() = lock.withLock { closeWatcher() }
+    internal fun stop() =
+        lock.withLock {
+            watching?.let { runBlocking { it.cancelAndJoin() } }
+            watching = null
+        }
 
     // Nothing but classification: whether a path is ignored, gone, still being copied or already current is
     // decided by the worker that picks the item up, so there is exactly one place that knows those rules.

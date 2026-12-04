@@ -34,6 +34,7 @@ import io.dewey.server.repositories.AuthorRepository
 import io.dewey.server.repositories.BookRepository
 import io.dewey.server.repositories.DEFER_DELETION_GRACE
 import io.dewey.server.repositories.SeriesRepository
+import kotlinx.coroutines.runBlocking
 import org.jetbrains.exposed.v1.core.SortOrder
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.core.isNotNull
@@ -124,12 +125,13 @@ class MetadataWriteTest : DeweyTest() {
         useAgent(agent)
         trackManager.insert(scan(asin = "B017V4IM1G"), libId)
 
-        bookRepository.autoMatch(userId, bookId(), libId)
+        runBlocking { bookRepository.autoMatch(userId, bookId(), libId) }
 
         val book = bookRepository.raw(bookId(), libId)
         assertEquals("B017V4IM1G", book.providerID)
         assertEquals("From the ASIN", book.description)
-        assertEquals(0, agent.searchCalls.get())
+        // Only the book's own search, since the inserted author and series are matched in the background
+        assertEquals(emptyList(), agent.searchQueries.filter { it.title != null })
     }
 
     @Test
@@ -213,8 +215,8 @@ class MetadataWriteTest : DeweyTest() {
         val fileWins = transaction { bookRepository.findByTaggedName("A Book", emptyList(), preferring)!!.id }
         bookRepository.modify(userId, locked, libId, bookUpdate(title = "Mine"))
 
-        bookRepository.autoMatch(userId, locked, libId)
-        bookRepository.autoMatch(userId, fileWins, preferring)
+        runBlocking { bookRepository.autoMatch(userId, locked, libId) }
+        runBlocking { bookRepository.autoMatch(userId, fileWins, preferring) }
 
         val matched = bookRepository.raw(locked, libId)
         assertEquals("Mine", matched.title, "a locked field is never matched over")
@@ -480,12 +482,12 @@ class MetadataWriteTest : DeweyTest() {
         val id = bookId()
         bookRepository.modify(userId, id, libId, bookUpdate(description = "Mine"))
 
-        bookRepository.autoMatch(userId, id, libId)
+        runBlocking { bookRepository.autoMatch(userId, id, libId) }
         assertEquals("Mine", bookRepository.raw(id, libId).description)
         assertEquals(setOf(BookField.DESCRIPTION), bookRepository.raw(id, libId).locked, "a match releases no lock")
 
         bookRepository.modify(userId, id, libId, BookUpdate(unlock = Patch.Set(listOf(BookField.DESCRIPTION))))
-        bookRepository.autoMatch(userId, id, libId)
+        runBlocking { bookRepository.autoMatch(userId, id, libId) }
         assertEquals("From the agent", bookRepository.raw(id, libId).description)
     }
 
@@ -543,13 +545,13 @@ class MetadataWriteTest : DeweyTest() {
         val id = authorRepository.findByTaggedName("An Author", libId)!!.id
         authorRepository.modify(userId, id, libId, AuthorUpdate(biography = Patch.Set("Mine")))
 
-        authorRepository.autoMatch(userId, id, libId)
+        runBlocking { authorRepository.autoMatch(userId, id, libId) }
         assertEquals("Mine", authorRepository.raw(id, libId).biography)
         assertEquals("fake", authorRepository.raw(id, libId).provider)
 
         authorRepository.modify(userId, id, libId, AuthorUpdate(unlock = Patch.Set(listOf(AuthorField.BIOGRAPHY))))
         assertEquals("Mine", authorRepository.raw(id, libId).biography, "unlocking alone changes no value")
-        authorRepository.autoMatch(userId, id, libId)
+        runBlocking { authorRepository.autoMatch(userId, id, libId) }
         assertEquals("From the agent", authorRepository.raw(id, libId).biography)
     }
 
@@ -566,12 +568,12 @@ class MetadataWriteTest : DeweyTest() {
         val id = seriesRepository.findByTaggedName("Tagged Series", libId)!!.id
         seriesRepository.modify(userId, id, libId, SeriesUpdate(description = Patch.Set("Mine")))
 
-        seriesRepository.autoMatch(userId, id, libId)
+        runBlocking { seriesRepository.autoMatch(userId, id, libId) }
         assertEquals("Mine", seriesRepository.raw(id, libId).description)
         assertEquals("fake", seriesRepository.raw(id, libId).provider)
 
         seriesRepository.modify(userId, id, libId, SeriesUpdate(unlock = Patch.Set(listOf(SeriesField.DESCRIPTION))))
-        seriesRepository.autoMatch(userId, id, libId)
+        runBlocking { seriesRepository.autoMatch(userId, id, libId) }
         assertEquals("From the agent", seriesRepository.raw(id, libId).description)
     }
 
@@ -585,7 +587,7 @@ class MetadataWriteTest : DeweyTest() {
         )
         val id = authorRepository.createManual("My Author", libId).id
 
-        authorRepository.autoMatch(userId, id, libId)
+        runBlocking { authorRepository.autoMatch(userId, id, libId) }
 
         val author = authorRepository.raw(id, libId)
         assertEquals("My Author", author.name)

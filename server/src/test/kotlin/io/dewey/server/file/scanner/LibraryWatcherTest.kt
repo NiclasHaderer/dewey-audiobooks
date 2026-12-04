@@ -5,12 +5,14 @@ import io.dewey.openapi.common.Patch
 import io.dewey.server.DeweyTest
 import io.dewey.server.api.PartialUpdateLibrary
 import io.dewey.server.common.extensions.canonical
+import io.dewey.server.common.stop
 import io.dewey.server.config.DeweyConfig
 import io.dewey.server.database.tables.BookTable
 import io.dewey.server.database.tables.TrackTable
 import io.dewey.server.newLibrary
 import io.dewey.server.repositories.LibraryRepository
 import io.methvin.watcher.DirectoryChangeEvent
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.exposed.v1.core.eq
@@ -26,16 +28,16 @@ import kotlin.io.path.createFile
 import kotlin.io.path.deleteExisting
 import kotlin.io.path.deleteRecursively
 import kotlin.io.path.isDirectory
-import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 import kotlin.uuid.Uuid
 
 class LibraryWatcherTest : DeweyTest() {
-    private val watcher by lazy { getKoin().get<LibraryWatcher>() as LibraryWatcherImpl }
+    private val watcher by lazy { getKoin().get<LibraryWatcher>() }
 
     private lateinit var libraryRoot: Path
     private var libId: Uuid = Uuid.random()
@@ -59,13 +61,8 @@ class LibraryWatcherTest : DeweyTest() {
                 fileScanners = listOf(FileScanner("AudioTagScanner"), FileScanner("AudioFolderScanner")),
             )
         // Blocks until the tree is registered; watchAsync still has to get its event loop going after that
-        watcher.start()
+        watcher.watch()
         Thread.sleep(300)
-    }
-
-    @AfterTest
-    fun stopWatcher() {
-        watcher.stop()
     }
 
     private fun addBook(
@@ -207,8 +204,16 @@ class LibraryWatcherTest : DeweyTest() {
     }
 
     @Test
-    fun `concurrent restarts leave no watcher behind after stop`() {
-        List(8) { Thread { watcher.restart() }.also { it.start() } }.forEach { it.join() }
+    fun `stopping the background scope stops the watcher`() {
+        val watching = watcher.watching!!
+        getKoin().get<CoroutineScope>().stop()
+
+        assertTrue(watching.isCompleted)
+    }
+
+    @Test
+    fun `concurrent watch calls leave no watcher behind after stop`() {
+        List(8) { Thread { watcher.watch() }.also { it.start() } }.forEach { it.join() }
         Thread.sleep(1000)
 
         watcher.stop()
