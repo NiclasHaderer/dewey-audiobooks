@@ -16,7 +16,7 @@ export default defineConfig({
   server: {
     host: "0.0.0.0",
     proxy: {
-      "/api": `http://localhost:${process.env.DEWEY_PORT ?? 8080}`,
+      "/api": { target: `http://localhost:${process.env.DEWEY_PORT ?? 8080}`, ws: true },
     },
   },
 })

@@ -1,0 +1,288 @@
+import { cn } from "cn"
+import { ChevronRightIcon, PlayIcon, TriangleAlertIcon } from "lucide-react"
+import { FC, ReactNode, useState } from "react"
+import { JobKind, JobSummary, MatchableEntity, ScanReason, TaskSubject, UUID } from "@dewey/client"
+import { Link } from "@dewey/components/link.tsx"
+import { JobToStart, RunJobDialog } from "@dewey/components/settings/run-job"
+import { SettingsSection } from "@dewey/components/settings/settings-section"
+import { Badge } from "@dewey/components/ui/badge"
+import { Button } from "@dewey/components/ui/button"
+import { Empty, EmptyDescription, EmptyHeader } from "@dewey/components/ui/empty"
+import { useJobs } from "@dewey/hooks/use-jobs"
+import { useLibrary } from "@dewey/queries/library-queries"
+
+type Card = "SCAN" | "REANALYZE" | "AUTO_MATCH" | "FILE_CHANGES"
+
+const CARDS: Record<Card, { label: string; description: string; unit: string; start?: JobToStart }> = {
+  SCAN: {
+    label: "Scan",
+    description: "Reads the library folders for new, changed and removed files",
+    unit: "files",
+    start: { type: "scan", reanalyze: false },
+  },
+  REANALYZE: {
+    label: "Reanalysis",
+    description: "Reads every file in the library folders again, whether it changed or not",
+    unit: "files",
+    start: { type: "scan", reanalyze: true },
+  },
+  AUTO_MATCH: {
+    label: "Auto match",
+    description: "Looks up metadata for books, authors and series that have no match yet",
+    unit: "items",
+    start: { type: "auto-match" },
+  },
+  FILE_CHANGES: {
+    label: "File changes",
+    description: "Runs on its own whenever files in a library change",
+    unit: "changes",
+  },
+}
+
+const cardOf = (kind: JobKind): Card => {
+  switch (kind.type) {
+    case "scan":
+      return kind.reanalyze ? "REANALYZE" : "SCAN"
+    case "auto-match":
+      return "AUTO_MATCH"
+    case "file-changes":
+      return "FILE_CHANGES"
+  }
+}
+
+const REASONS: Record<ScanReason, string> = {
+  REQUESTED: "Started by hand",
+  STARTUP: "At startup",
+  SCHEDULE: "On schedule",
+  LIBRARY_CHANGED: "Library settings changed",
+  MISSED_FILE_CHANGES: "File changes were missed",
+}
+
+const STATUS: Record<
+  JobSummary["progress"]["status"],
+  { label: string; variant: "default" | "secondary" | "destructive" }
+> = {
+  WAITING: { label: "Waiting", variant: "secondary" },
+  ACTIVE: { label: "Running", variant: "default" },
+  SUCCEEDED: { label: "Done", variant: "secondary" },
+  COMPLETED_WITH_FAILURES: { label: "Failed", variant: "destructive" },
+}
+
+const ENTITIES: Record<MatchableEntity, { label: string; path: string }> = {
+  BOOK: { label: "Book", path: "books" },
+  AUTHOR: { label: "Author", path: "authors" },
+  SERIES: { label: "Series", path: "series" },
+}
+
+const LibraryName: FC<{ libraryId: UUID }> = ({ libraryId }) => useLibrary(libraryId)?.name ?? "Deleted library"
+
+// Right to left only so the line starts scrolled to its end, where a path names the file
+const FilePath: FC<{ path: string }> = ({ path }) => (
+  <span dir="rtl" className="[scrollbar-width:none] overflow-x-auto whitespace-nowrap">
+    <bdi>
+      <span className="text-muted-foreground">{path.slice(0, path.lastIndexOf("/") + 1)}</span>
+      <span className="font-medium">{path.slice(path.lastIndexOf("/") + 1)}</span>
+    </bdi>
+  </span>
+)
+
+const Subject: FC<{ subject: TaskSubject }> = ({ subject }) => {
+  switch (subject.type) {
+    case "file":
+      return <FilePath path={subject.path} />
+    case "item": {
+      const { label, path } = ENTITIES[subject.entity]
+      return (
+        <Link href={`/libraries/${subject.libraryId}/${path}/${subject.id}`} className="font-medium underline">
+          {label}
+        </Link>
+      )
+    }
+  }
+}
+
+const libraryOf = (kind: JobKind): UUID | null => (kind.type === "file-changes" ? null : kind.libraryId)
+
+const time = (iso: string) => new Date(iso).toLocaleTimeString()
+
+const seconds = (from: string, to: string) => {
+  const ms = new Date(to).getTime() - new Date(from).getTime()
+  return ms < 1000 ? `${ms} ms` : `${(ms / 1000).toFixed(1)} s`
+}
+
+const when = (job: JobSummary): string[] => {
+  if (job.finishedAt) {
+    return [`Finished ${time(job.finishedAt)}`, `took ${seconds(job.startedAt ?? job.createdAt, job.finishedAt)}`]
+  }
+  if (job.startedAt) return [`Started ${time(job.startedAt)}`]
+  return [`Queued ${time(job.createdAt)}`]
+}
+
+const Status: FC<{ job: JobSummary }> = ({ job }) => {
+  const { label, variant } = STATUS[job.progress.status]
+  return <Badge variant={variant}>{label}</Badge>
+}
+
+const Separated: FC<{ parts: ReactNode[] }> = ({ parts }) => (
+  <span className="flex min-w-0 flex-wrap items-center gap-x-2 max-sm:flex-col max-sm:items-start">
+    {parts.map((part, index) => (
+      <span key={index} className="flex items-center gap-x-2">
+        {index > 0 && <span aria-hidden className="bg-muted-foreground/60 size-1 rounded-full max-sm:hidden" />}
+        {part}
+      </span>
+    ))}
+  </span>
+)
+
+// Name and status on top, then what and when on the left and how far on the right, which moves below on a narrow
+// screen
+const RunLines: FC<{ name: ReactNode; status: ReactNode; facts: ReactNode[]; progress?: ReactNode }> = ({
+  name,
+  status,
+  facts,
+  progress,
+}) => (
+  <span className="flex min-w-0 grow flex-col gap-1">
+    <span className="flex items-center justify-between gap-3">
+      {name}
+      {status}
+    </span>
+    <span className="text-muted-foreground flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-sm">
+      <Separated parts={facts} />
+      {progress}
+    </span>
+  </span>
+)
+
+const Progress: FC<{ job: JobSummary; unit: string }> = ({ job, unit }) => {
+  const { status, total, succeeded, failed } = job.progress
+  if (status === "WAITING") return null
+  return (
+    <span className="flex shrink-0 items-center gap-3 whitespace-nowrap tabular-nums">
+      <span>
+        <span className="text-foreground">
+          {succeeded + failed}/{total}
+        </span>{" "}
+        {unit}
+      </span>
+      {failed > 0 && <span className="text-destructive">{failed} failed</span>}
+    </span>
+  )
+}
+
+const Failures: FC<{ job: JobSummary }> = ({ job }) => {
+  if (job.errors.length === 0) return null
+  return (
+    <ul className="border-destructive/30 bg-destructive/5 mt-1 flex flex-col gap-2 rounded-lg border p-3 text-sm">
+      {job.errors.map((error, index) => (
+        <li key={index} className="flex min-w-0 gap-2">
+          <TriangleAlertIcon className="text-destructive mt-0.5 size-4 shrink-0" />
+          <span className="flex min-w-0 flex-col">
+            {error.subject && <Subject subject={error.subject} />}
+            <span className="text-muted-foreground line-clamp-2 break-words">{error.message}</span>
+          </span>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+const facts = (job: JobSummary): ReactNode[] => {
+  const libraryId = libraryOf(job.kind)
+  return [
+    libraryId && (
+      <span className="text-foreground">
+        <LibraryName libraryId={libraryId} />
+      </span>
+    ),
+    job.kind.type === "scan" && REASONS[job.kind.reason],
+    ...when(job),
+  ].filter(Boolean)
+}
+
+const JobCard: FC<{ card: Card; runs: JobSummary[] }> = ({ card, runs }) => {
+  const { label, description, unit, start } = CARDS[card]
+  const [expanded, setExpanded] = useState(false)
+  const [running, setRunning] = useState(false)
+  const latest = runs[0]
+
+  return (
+    <div className="bg-muted/50 rounded-xl">
+      <div className="flex items-center gap-3 p-3">
+        <button
+          type="button"
+          aria-expanded={expanded}
+          disabled={runs.length === 0}
+          onClick={() => setExpanded(!expanded)}
+          className="flex min-w-0 grow items-start gap-3 text-left"
+        >
+          <ChevronRightIcon
+            className={cn(
+              "text-muted-foreground mt-1 size-4 shrink-0 transition-transform",
+              expanded && "rotate-90",
+              runs.length === 0 && "invisible"
+            )}
+          />
+          <RunLines
+            name={<span className="font-medium">{label}</span>}
+            status={latest ? <Status job={latest} /> : <span className="text-muted-foreground text-sm">Never ran</span>}
+            facts={latest ? facts(latest) : [description]}
+            progress={latest && <Progress job={latest} unit={unit} />}
+          />
+        </button>
+        {start && (
+          <>
+            <Button
+              variant="outline"
+              size="sm"
+              aria-label={`Run ${label.toLowerCase()}`}
+              onPress={() => setRunning(true)}
+            >
+              <PlayIcon />
+              <span className="max-sm:hidden">Run</span>
+            </Button>
+            <RunJobDialog job={start} label={label} isOpen={running} onOpenChange={setRunning} />
+          </>
+        )}
+      </div>
+      {expanded && (
+        <ul className="flex flex-col gap-1 px-3 pb-3 pl-10">
+          {runs.map(job => (
+            <li key={job.progress.jobId} className="flex flex-col gap-1 rounded-md px-3 py-2">
+              <RunLines
+                name={label}
+                status={<Status job={job} />}
+                facts={facts(job)}
+                progress={<Progress job={job} unit={unit} />}
+              />
+              <Failures job={job} />
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  )
+}
+
+export const SettingsJobsOutlet = () => {
+  const { connected, jobs } = useJobs()
+  const runs = [...jobs].sort((a, b) => b.progress.jobId - a.progress.jobId)
+
+  return (
+    <SettingsSection title="Jobs">
+      {!connected && jobs.length === 0 ? (
+        <Empty>
+          <EmptyHeader>
+            <EmptyDescription>Connecting...</EmptyDescription>
+          </EmptyHeader>
+        </Empty>
+      ) : (
+        <div className="flex flex-col gap-2">
+          {Object.keys(CARDS).map(card => (
+            <JobCard key={card} card={card} runs={runs.filter(job => cardOf(job.kind) === card)} />
+          ))}
+        </div>
+      )}
+    </SettingsSection>
+  )
+}
