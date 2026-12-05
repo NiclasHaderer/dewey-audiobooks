@@ -1,16 +1,55 @@
 package io.dewey.server.jobqueue
 
+import io.github.oshai.kotlinlogging.KotlinLogging.logger
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.SendChannel
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.last
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicLong
+import kotlin.coroutines.AbstractCoroutineContextElement
+import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.cancellation.CancellationException
+import kotlin.time.Clock
+import kotlin.time.Duration
+import kotlin.time.Instant
+
+internal const val FINISHED_RUNS_KEPT = 50
+
+private val log = logger {}
+
+// Messages tend to name what failed, like "Could not read /a/long/path.mp3", which the task already says. A name that is
+// no path only goes in quotes, so a library called "file" leaves "The database file is locked" alone, and a path only
+// as a whole, so "/a/b.mp3" leaves "/a/b.mp3.part" alone.
+internal fun taskError(
+    task: String,
+    error: Throwable,
+): TaskError {
+    val quotes = if ('/' in task) "['\"]?" else "['\"]"
+    val mention = Regex("""(?<![\w./])($quotes)${Regex.escape(task)}\1(?![\w./])""")
+    val message =
+        mention
+            .replace(error.message ?: "", "")
+            .trim()
+            .removeSuffix(":")
+            .trim()
+    return TaskError(task, message.ifEmpty { null } ?: error::class.simpleName ?: "Unknown error")
+}
+
+private class RunningJob(
+    val id: Long,
+) : AbstractCoroutineContextElement(RunningJob) {
+    companion object Key : CoroutineContext.Key<RunningJob>
+}
 
 class JobQueue(
     private val scope: CoroutineScope,
@@ -18,22 +57,76 @@ class JobQueue(
     private val ids = AtomicLong()
     private val lanes = ConcurrentHashMap<Queue<*, *>, Lane<*, *>>()
 
+    private val tracking = Any()
+    private val unfinished = LinkedHashMap<Long, JobState<*, *>>()
+    private val finished = ArrayDeque<JobSummary>()
+
+    // Bumped after every change instead of carrying it: a watcher that falls behind skips to the latest revision and
+    // reads the jobs as they are then, so no job's last state can be lost, however many changes it missed
+    private val revision = MutableStateFlow(0L)
+
+    private fun changed() = revision.update { it + 1 }
+
+    /**
+     * Every job not yet finished and the last [FINISHED_RUNS_KEPT] finished runs of each type, then, at most every
+     * [interval], the jobs that changed and the ones no longer kept.
+     */
+    fun watch(interval: Duration): Flow<JobChanges> =
+        flow {
+            var sent: Map<Long, JobSummary>? = null
+            revision.collect {
+                val current = jobs().associateBy { it.progress.jobId }
+                val changed = current.values.filter { job -> sent?.get(job.progress.jobId) != job }
+                val removed = sent.orEmpty().keys - current.keys
+                if (sent == null || changed.isNotEmpty() || removed.isNotEmpty()) {
+                    emit(JobChanges(changed, removed.toList()))
+                }
+                sent = current
+                delay(interval)
+            }
+        }
+
+    private fun jobs(): List<JobSummary> = synchronized(tracking) { finished + unfinished.values.map { it.summary() } }
+
+    // Counted per type, so a stream of file changes cannot push the last scan out, and a run goes with its parts, so
+    // no part outlives the run it belongs to
+    private fun forgetOldRuns(type: JobType) {
+        val runs = finished.filter { it.type == type && it.parentId == null }
+        if (runs.size <= FINISHED_RUNS_KEPT) return
+        val oldest = runs.first().progress.jobId
+        finished.removeAll { it.progress.jobId == oldest || it.parentId == oldest }
+    }
+
     fun <P, R> submit(
+        type: JobType,
         queue: Queue<P, R>,
         tasks: List<P>,
+        detail: String? = null,
         dedupKey: String? = null,
-    ): JobHandle<R> = JobHandle(lane(queue).create(tasks, dedupKey, completed = true))
+    ): JobHandle<R> = JobHandle(lane(queue).create(tasks, type, detail, parentId = null, dedupKey, completed = true))
 
-    fun <P, R> open(queue: Queue<P, R>): OpenJob<P, R> =
-        lane(queue).let { OpenJob(it, it.create(emptyList(), dedupKey = null, completed = false)) }
+    /** Opened while a task of another job runs, the job is part of that one. */
+    suspend fun <P, R> open(
+        type: JobType,
+        queue: Queue<P, R>,
+        detail: String? = null,
+    ): OpenJob<P, R> {
+        val parentId = currentCoroutineContext()[RunningJob]?.id
+        val lane = lane(queue)
+        return OpenJob(lane, lane.create(emptyList(), type, detail, parentId, dedupKey = null, completed = false))
+    }
 
     fun <P : Any> batching(
+        type: JobType,
         queue: Queue<P, *>,
+        detail: String? = null,
         merge: MutableSet<P>.(P) -> Unit = { add(it) },
-    ): SendChannel<P> = batching(queue, { it }, merge)
+    ): SendChannel<P> = batching(type, queue, detail, { it }, merge)
 
     fun <T : Any, P> batching(
+        type: JobType,
         queue: Queue<P, *>,
+        detail: String?,
         toTask: (T) -> P,
         merge: MutableSet<T>.(T) -> Unit = { add(it) },
     ): SendChannel<T> {
@@ -43,7 +136,7 @@ class JobQueue(
             while (true) {
                 batch.merge(requests.receive())
                 while (true) batch.merge(requests.tryReceive().getOrNull() ?: break)
-                val job = submit(queue, batch.map(toTask))
+                val job = submit(type, queue, batch.map(toTask), detail)
                 batch.clear()
                 job.progress.last()
             }
@@ -67,20 +160,25 @@ class JobQueue(
 
         fun create(
             tasks: List<P>,
+            type: JobType,
+            detail: String?,
+            parentId: Long?,
             dedupKey: String?,
             completed: Boolean,
         ): JobState<P, R> =
             synchronized(lock) {
                 // Only waiting jobs: a running one may already be past whatever a new request asks for
                 dedupKey?.let { key -> waiting.firstOrNull { it.dedupKey == key } }?.let { return it }
-                val job = JobState<P, R>(ids.incrementAndGet(), dedupKey)
+                val job = JobState<P, R>(ids.incrementAndGet(), queue.name, type, detail, parentId, dedupKey)
                 tasks.forEach { enqueue(job, it) }
                 job.completed = completed
+                synchronized(tracking) { unfinished[job.id] = job }
                 when {
                     job.isDone -> finish(job)
                     active == null -> activate(job)
                     else -> waiting += job
                 }
+                changed()
                 job
             }
 
@@ -92,6 +190,7 @@ class JobQueue(
             scope.ensureActive()
             check(!job.completed) { "Job ${job.id} of queue ${queue.name} is already complete" }
             enqueue(job, task)
+            changed()
             if (active === job) wake.trySend(Unit)
         }
 
@@ -100,6 +199,7 @@ class JobQueue(
                 if (job.completed) return
                 job.completed = true
                 if (job.isDone) finish(job)
+                changed()
             }
         }
 
@@ -123,7 +223,7 @@ class JobQueue(
                     continue
                 }
                 wake.trySend(Unit)
-                complete(job, index, run(task))
+                complete(job, index, task, withContext(RunningJob(job.id)) { run(task) })
             }
         }
 
@@ -147,6 +247,7 @@ class JobQueue(
         private fun complete(
             job: JobState<P, R>,
             index: Int,
+            task: P,
             outcome: TaskOutcome<R>,
         ) = synchronized(lock) {
             job.outcomes[index] = outcome
@@ -156,19 +257,50 @@ class JobQueue(
                     else -> it.copy(failed = it.failed + 1)
                 }
             }
+            if (outcome is TaskOutcome.Failed && job.errors.size < TASK_ERRORS_KEPT) {
+                job.errors += taskError(queue.describe(task), outcome.error)
+            }
             if (job.isDone) finish(job)
+            changed()
         }
 
         private fun activate(job: JobState<P, R>) {
             active = job
+            job.startedAt = Clock.System.now()
             job.progress.update { it.copy(status = JobStatus.ACTIVE) }
             wake.trySend(Unit)
         }
 
-        private fun finish(job: JobState<P, R>) {
-            job.progress.update {
-                it.copy(status = if (it.failed == 0) JobStatus.SUCCEEDED else JobStatus.COMPLETED_WITH_FAILURES)
+        private fun logFinished(
+            job: JobState<P, R>,
+            progress: JobProgress,
+            finishedAt: Instant,
+        ) {
+            val took = job.startedAt?.let { finishedAt - it } ?: Duration.ZERO
+            val what = listOfNotNull(job.type.name.lowercase(), job.detail).joinToString(" of ")
+            val counts = "${progress.succeeded} succeeded, ${progress.failed} failed"
+            if (progress.failed == 0) {
+                log.info { "Job ${job.id} ($what) finished in $took: $counts" }
+            } else {
+                log.warn { "Job ${job.id} ($what) finished in $took: $counts, first: ${job.errors.firstOrNull()}" }
             }
+        }
+
+        private fun finish(job: JobState<P, R>) {
+            val finishedAt = Clock.System.now()
+            job.finishedAt = finishedAt
+            val progress =
+                job.progress.value.let {
+                    it.copy(status = if (it.failed == 0) JobStatus.SUCCEEDED else JobStatus.COMPLETED_WITH_FAILURES)
+                }
+            // Into the history before the job reads as finished, so whoever saw it finish also finds it there
+            synchronized(tracking) {
+                unfinished -= job.id
+                finished += job.summary().copy(progress = progress)
+                forgetOldRuns(job.type)
+            }
+            job.progress.value = progress
+            logFinished(job, progress, finishedAt)
             if (active === job) {
                 active = null
                 waiting.removeFirstOrNull()?.let(::activate)

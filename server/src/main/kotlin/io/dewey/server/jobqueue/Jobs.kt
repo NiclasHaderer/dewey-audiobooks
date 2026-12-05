@@ -1,5 +1,10 @@
 package io.dewey.server.jobqueue
 
+import io.dewey.openapi.ktor.Description
+import kotlinx.serialization.Serializable
+import kotlin.time.Instant
+
+@Serializable
 enum class JobStatus {
     WAITING,
     ACTIVE,
@@ -10,6 +15,7 @@ enum class JobStatus {
     val isFinished get() = this == SUCCEEDED || this == COMPLETED_WITH_FAILURES
 }
 
+@Serializable
 data class JobProgress(
     val jobId: Long,
     val status: JobStatus,
@@ -20,6 +26,46 @@ data class JobProgress(
     /** Every task added so far has run. An open job can still get more. */
     val tasksDone get() = succeeded + failed == total
 }
+
+@Serializable
+enum class JobType {
+    SCAN,
+    AUTO_MATCH,
+    FILE_CHANGES,
+}
+
+@Serializable
+data class JobSummary(
+    val queue: String,
+    val type: JobType,
+    @Description("What this run was for, like the library it scanned")
+    val detail: String?,
+    @Description("The job this one does part of the work for, like the file imports of a scan")
+    val parentId: Long?,
+    val progress: JobProgress,
+    @Description("The first failures of the job, at most $TASK_ERRORS_KEPT")
+    val errors: List<TaskError>,
+    val createdAt: Instant,
+    val startedAt: Instant?,
+    val finishedAt: Instant?,
+)
+
+@Serializable
+data class JobChanges(
+    val changed: List<JobSummary>,
+    @Description("Jobs that dropped out of the kept history")
+    val removed: List<Long>,
+)
+
+// A job can fail on every one of thousands of files, and the first few say what went wrong as well as all of them
+internal const val TASK_ERRORS_KEPT = 5
+
+@Serializable
+data class TaskError(
+    @Description("What the task worked on, like the file it imported")
+    val task: String,
+    val message: String,
+)
 
 sealed interface TaskOutcome<out R> {
     data class Succeeded<R>(
@@ -33,10 +79,14 @@ sealed interface TaskOutcome<out R> {
     data object Pending : TaskOutcome<Nothing>
 }
 
-/** Jobs of one queue run one at a time; [handler] runs on up to [concurrency] of the active job's tasks at once. */
+/**
+ * Jobs of one queue run one at a time; [handler] runs on up to [concurrency] of the active job's tasks at once.
+ * [describe] names a task in the errors of its job, so a failure says what it failed on.
+ */
 class Queue<P, R>(
     val name: String,
     val concurrency: Int,
+    internal val describe: (P) -> String = { it.toString() },
     internal val handler: suspend (P) -> R,
 ) {
     init {

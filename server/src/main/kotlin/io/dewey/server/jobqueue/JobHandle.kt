@@ -4,6 +4,9 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.transformWhile
 import java.util.Collections
+import java.util.concurrent.CopyOnWriteArrayList
+import kotlin.time.Clock
+import kotlin.time.Instant
 
 class JobHandle<R> internal constructor(
     private val job: JobState<*, R>,
@@ -33,8 +36,23 @@ class OpenJob<P, R> internal constructor(
 
 internal class JobState<P, R>(
     val id: Long,
+    val queue: String,
+    val type: JobType,
+    val detail: String?,
+    val parentId: Long?,
     val dedupKey: String?,
 ) {
+    val createdAt = Clock.System.now()
+
+    // Written under the lane's lock, but a summary of all jobs is taken without it, errors included
+    @Volatile
+    var startedAt: Instant? = null
+
+    @Volatile
+    var finishedAt: Instant? = null
+
+    val errors = CopyOnWriteArrayList<TaskError>()
+
     // Tasks leave this once claimed, so a job that is fed while it runs only holds the ones not yet started
     val pending = ArrayDeque<P>()
     val outcomes: MutableList<TaskOutcome<R>> = Collections.synchronizedList(ArrayList())
@@ -43,4 +61,7 @@ internal class JobState<P, R>(
     var completed = false
 
     val isDone get() = completed && progress.value.tasksDone
+
+    fun summary() =
+        JobSummary(queue, type, detail, parentId, progress.value, errors.toList(), createdAt, startedAt, finishedAt)
 }
