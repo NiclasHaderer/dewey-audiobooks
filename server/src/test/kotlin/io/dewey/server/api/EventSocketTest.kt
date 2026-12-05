@@ -8,6 +8,7 @@ import io.dewey.client.models.ChangeType
 import io.dewey.client.models.ChangedEntity
 import io.dewey.client.models.CreateAccessToken
 import io.dewey.client.models.LibraryPermissionLevel
+import io.dewey.client.models.PasswordConfirmation
 import io.dewey.models.FileScanner
 import io.dewey.openapi.serializion.kotlin.OpenApiJson
 import io.dewey.server.DeweyTest
@@ -36,6 +37,7 @@ import io.ktor.serialization.kotlinx.KotlinxWebsocketSerializationConverter
 import io.ktor.server.testing.ApplicationTestBuilder
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.withTimeout
 import org.koin.mp.KoinPlatform.getKoin
 import java.nio.file.Path
@@ -142,16 +144,28 @@ class EventSocketTest : DeweyTest() {
         }
 
     @Test
-    fun `an access token is turned away`() =
+    fun `an access token listens until it is revoked`() =
         deweyServer {
+            val library = newLibrary("library")
             val all = AccessTokenPermissions(isAdmin = true, libraries = null)
+            val login = bearer(login("admin"))
             val created =
-                api.createAccessToken(
-                    CreateAccessToken(name = "events", permissions = all, password = TEST_PASSWORD),
-                    bearer(login("admin")),
-                )
+                api
+                    .createAccessToken(
+                        CreateAccessToken(name = "events", permissions = all, password = TEST_PASSWORD),
+                        login,
+                    ).body()
 
-            assertFails { events(created.body().token) { nextBatch() } }
+            events(created.token) {
+                assertEquals(emptyList(), nextBatch())
+                val bookId = newBook("Dune", library)
+                assertEquals(newBookIn(library, bookId), nextBatch())
+
+                api.revokeAccessToken(created.accessToken.id, PasswordConfirmation(TEST_PASSWORD), login)
+                newBook("Hidden", library)
+
+                assertEquals(emptyList(), withTimeout(5.seconds) { incoming.toList() })
+            }
         }
 
     private suspend fun ApiSocket<Nothing, ChangeEventBatch>.awaitEvents(vararg expected: ChangeEvent) {

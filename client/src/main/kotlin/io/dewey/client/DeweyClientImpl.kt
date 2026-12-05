@@ -1034,7 +1034,7 @@ abstract class DeweyClientImpl(
                     headers = headers,
                     body = Unit,
                     shouldLogin = true,
-                    securitySchema = "media-login",
+                    securitySchema = "media",
                 ),
                 typeInfo<Unit>(),
                 typeInfo<ChangeEventBatch>(),

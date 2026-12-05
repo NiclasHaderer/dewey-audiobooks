@@ -2,7 +2,12 @@ package io.dewey.openapi.ktor
 
 import io.dewey.openapi.ktor.plugins.OpenAPIConfigurationKey
 import io.ktor.http.HttpMethod
+import io.ktor.server.application.Application
 import io.ktor.server.application.plugin
+import io.ktor.server.auth.Authentication
+import io.ktor.server.auth.AuthenticationContext
+import io.ktor.server.auth.AuthenticationProvider
+import io.ktor.server.auth.allProviders
 import io.ktor.server.auth.authenticate
 import io.ktor.server.resources.Resources
 import io.ktor.server.resources.resource
@@ -14,8 +19,13 @@ import io.ktor.server.websocket.sendSerialized
 import io.ktor.server.websocket.webSocket
 import io.ktor.util.reflect.TypeInfo
 import io.ktor.util.reflect.typeInfo
+import io.ktor.websocket.CloseReason
+import io.ktor.websocket.close
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.ClosedReceiveChannelException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.serialization.serializer
@@ -32,19 +42,43 @@ class TypedWebSocketSession<IN, OUT>(
     private val session: DefaultWebSocketServerSession,
     private val incomingType: TypeInfo,
     private val outgoingType: TypeInfo,
+    private val guard: AuthenticationProvider?,
 ) : CoroutineScope by session {
     val call get() = session.call
 
-    suspend fun send(message: OUT) = session.sendSerialized(message, outgoingType)
+    suspend fun send(message: OUT) {
+        ensureAuthenticated()
+        session.sendSerialized(message, outgoingType)
+    }
 
     // Completes once the client has closed the socket
     val incoming: Flow<IN> =
         flow {
             try {
-                while (true) emit(session.receiveDeserialized(incomingType))
+                while (true) {
+                    val message = session.receiveDeserialized<IN>(incomingType)
+                    ensureAuthenticated()
+                    emit(message)
+                }
             } catch (_: ClosedReceiveChannelException) {
             }
         }
+
+    private suspend fun ensureAuthenticated() {
+        if (guard == null) return
+        val context = AuthenticationContext(call)
+        guard.onAuthenticate(context)
+        if (context.principal<Any>() != null) return
+        session.close(CloseReason(CloseReason.Codes.VIOLATED_POLICY, "Not authenticated anymore, log in again"))
+        session.cancel("Not authenticated anymore")
+        currentCoroutineContext().ensureActive()
+    }
+}
+
+fun Application.authenticationProvider(name: String): AuthenticationProvider {
+    var provider: AuthenticationProvider? = null
+    plugin(Authentication).configure { provider = allProviders()[name] }
+    return checkNotNull(provider) { "No authentication provider named $name, register it in install(Authentication)" }
 }
 
 // OpenAPI cannot describe a websocket, so the route is guarded and typed like the others but left out of the spec.
@@ -56,10 +90,11 @@ inline fun <reified PARAMS : Any, reified IN, reified OUT> Route.webSocket(
     val serializer = serializer<PARAMS>()
     val route = OpenApiRoute.create<PARAMS, IN, OUT>(HttpMethod.Get, this)
     application.attributes[OpenAPIConfigurationKey].routeCollector.addWebSocket(route)
+    val guard = route.secured?.let { application.authenticationProvider(it.name) }
     guarded(route) {
         resource<PARAMS> {
             webSocket {
-                TypedWebSocketSession<IN, OUT>(this, typeInfo<IN>(), typeInfo<OUT>())
+                TypedWebSocketSession<IN, OUT>(this, typeInfo<IN>(), typeInfo<OUT>(), guard)
                     .handler(format.decodeFromParameters(serializer, call.parameters))
             }
         }

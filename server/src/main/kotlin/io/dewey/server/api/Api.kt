@@ -922,10 +922,8 @@ class Api {
         }
     }
 
-    // The token is only checked at the handshake, so a socket opened with one would keep listening after the token
-    // was revoked or expired
     @Summary("Listen to events", method = "GET")
-    @Secured(Guards.MediaLogin)
+    @Secured(Guards.Media)
     @Resource("events")
     data class Events(
         private val parent: Api,
