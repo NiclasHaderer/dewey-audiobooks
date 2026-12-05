@@ -29,8 +29,6 @@ fun Routing.libraryRouting() {
         libraryRepository.modify(id, patchLibrary)
     }
 
-    post<Api.Libraries.Id.Rescan, Unit, Unit> { route, _ -> libraryRepository.rescan(route.libraryId) }
-
     post<Api.Libraries, UpdateLibrary, Library> { _, postLibrary ->
         requireAdmin("create")
         libraryRepository.create(postLibrary)

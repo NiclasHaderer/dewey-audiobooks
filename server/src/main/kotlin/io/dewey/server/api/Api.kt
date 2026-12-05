@@ -388,20 +388,6 @@ class Api {
                 assertLibraryPermissions(libraryId)
             }
 
-            @Summary(
-                "Rescan library",
-                method = "POST",
-                status = 202,
-                description = "Rescan a library in the background",
-            )
-            @Resource("rescan")
-            data class Rescan(
-                private val parent: Id,
-            ) {
-                val libraryId
-                    get() = parent.libraryId
-            }
-
             @Resource("books")
             @Tagged("Books", description = "Books and your progress in them", group = "Library")
             data class Books(
@@ -930,6 +916,13 @@ class Api {
     )
 
     @Secured(Guards.Admin)
+    @Summary(
+        "Start jobs",
+        method = "POST",
+        status = 202,
+        command = "start",
+        description = "Scan or auto match libraries in the background",
+    )
     @Tagged("Jobs", description = "Background work like scans and auto matching", group = "Server")
     @Resource("jobs")
     data class Jobs(

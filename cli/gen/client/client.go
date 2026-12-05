@@ -681,15 +681,6 @@ func (c *Client) RegisterUser(ctx context.Context, body models.DeweyRegisterUser
 	return out, err
 }
 
-func (c *Client) RescanLibrary(ctx context.Context, libraryID models.UUID) error {
-	r := request{
-		method:  "POST",
-		path:    "/api/libraries/" + pathValue(libraryID) + "/rescan",
-		secured: true,
-	}
-	return c.json(ctx, r, nil)
-}
-
 func (c *Client) RetrieveJwks(ctx context.Context) (models.DeweyJWKs, error) {
 	r := request{
 		method:  "GET",
@@ -861,6 +852,17 @@ func (c *Client) SetBookProgress(ctx context.Context, libraryID models.UUID, id 
 	r := request{
 		method:  "PUT",
 		path:    "/api/libraries/" + pathValue(libraryID) + "/books/" + pathValue(id) + "/progress",
+		body:    body,
+		hasBody: true,
+		secured: true,
+	}
+	return c.json(ctx, r, nil)
+}
+
+func (c *Client) StartJobs(ctx context.Context, body models.StartJobs) error {
+	r := request{
+		method:  "POST",
+		path:    "/api/jobs",
 		body:    body,
 		hasBody: true,
 		secured: true,

@@ -1154,29 +1154,6 @@ abstract class DeweyClientImpl(
             )
         }
 
-    override suspend fun rescanLibrary(
-        libraryId: Uuid,
-        headers: Headers,
-        onBeforeRequest: OnBeforeRequest<Unit>,
-        onAfterRequest: OnAfterRequest<Unit, Unit>,
-    ): OpenApiHttpResponse<Unit> =
-        run {
-            makeRequest(
-                RequestMetadata(
-                    path = "/api/libraries/$libraryId/rescan",
-                    method = HttpMethod("POST"),
-                    headers = headers,
-                    body = Unit,
-                    shouldLogin = true,
-                    securitySchema = "normal",
-                ),
-                typeInfo<Unit>(),
-                typeInfo<Unit>(),
-                onBeforeRequest = onBeforeRequest,
-                onAfterRequest = onAfterRequest,
-            )
-        }
-
     override suspend fun retrieveJwks(
         headers: Headers,
         onBeforeRequest: OnBeforeRequest<Unit>,
@@ -1431,6 +1408,29 @@ abstract class DeweyClientImpl(
                     securitySchema = "normal",
                 ),
                 typeInfo<ProgressUpdate>(),
+                typeInfo<Unit>(),
+                onBeforeRequest = onBeforeRequest,
+                onAfterRequest = onAfterRequest,
+            )
+        }
+
+    override suspend fun startJobs(
+        body: StartJobs,
+        headers: Headers,
+        onBeforeRequest: OnBeforeRequest<StartJobs>,
+        onAfterRequest: OnAfterRequest<StartJobs, Unit>,
+    ): OpenApiHttpResponse<Unit> =
+        run {
+            makeRequest(
+                RequestMetadata(
+                    path = "/api/jobs",
+                    method = HttpMethod("POST"),
+                    headers = headers,
+                    body = body,
+                    shouldLogin = true,
+                    securitySchema = "admin",
+                ),
+                typeInfo<StartJobs>(),
                 typeInfo<Unit>(),
                 onBeforeRequest = onBeforeRequest,
                 onAfterRequest = onAfterRequest,

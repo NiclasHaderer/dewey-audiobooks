@@ -372,13 +372,6 @@ interface DeweyClient {
         onAfterRequest: OnAfterRequest<DeweyRegisterUser, DeweyUser> = { _, _ -> },
     ): OpenApiHttpResponse<DeweyUser>
 
-    suspend fun rescanLibrary(
-        libraryId: Uuid,
-        headers: Headers = Headers.Empty,
-        onBeforeRequest: OnBeforeRequest<Unit> = { _, _ -> },
-        onAfterRequest: OnAfterRequest<Unit, Unit> = { _, _ -> },
-    ): OpenApiHttpResponse<Unit>
-
     suspend fun retrieveJwks(
         headers: Headers = Headers.Empty,
         onBeforeRequest: OnBeforeRequest<Unit> = { _, _ -> },
@@ -466,6 +459,13 @@ interface DeweyClient {
         headers: Headers = Headers.Empty,
         onBeforeRequest: OnBeforeRequest<ProgressUpdate> = { _, _ -> },
         onAfterRequest: OnAfterRequest<ProgressUpdate, Unit> = { _, _ -> },
+    ): OpenApiHttpResponse<Unit>
+
+    suspend fun startJobs(
+        body: StartJobs,
+        headers: Headers = Headers.Empty,
+        onBeforeRequest: OnBeforeRequest<StartJobs> = { _, _ -> },
+        onAfterRequest: OnAfterRequest<StartJobs, Unit> = { _, _ -> },
     ): OpenApiHttpResponse<Unit>
 
     suspend fun updateAccessToken(
