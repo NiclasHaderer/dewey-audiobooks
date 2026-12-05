@@ -155,7 +155,7 @@ class AuthorServiceImpl :
             raw(id, libraryId)
         }
 
-    override fun autoMatch(
+    override suspend fun autoMatch(
         userId: Uuid,
         id: Uuid,
         libraryId: Uuid,
@@ -171,10 +171,7 @@ class AuthorServiceImpl :
                     library.preferEmbeddedMetadata,
                 )
             }
-        val result =
-            runBlocking {
-                metadataAgent.bestAuthorMatch(authorName, region, language)
-            } ?: throw noMatch(authorName)
+        val result = metadataAgent.bestAuthorMatch(authorName, region, language) ?: throw noMatch(authorName)
         val newImage = imageDownloader.download(result.imageURL)
 
         return transaction {
@@ -270,7 +267,9 @@ class AuthorServiceImpl :
     ): Author {
         val currentImage = raw(id, libraryId).imageID
         val newImage =
-            imageDownloader.download(partial.image.orElse(null)?.takeUnless { it == currentImage?.toString() })
+            runBlocking {
+                imageDownloader.download(partial.image.orElse(null)?.takeUnless { it == currentImage?.toString() })
+            }
         return transaction {
             val author = raw(id, libraryId)
             val edit = UserEdit(author.locked, partial.unlock)

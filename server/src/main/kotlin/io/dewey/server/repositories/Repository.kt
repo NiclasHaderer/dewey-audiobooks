@@ -129,7 +129,7 @@ interface Repository<RAW, NORMAL, DETAILED, PARTIAL_API> {
         partial: PARTIAL_API,
     ): NORMAL
 
-    fun autoMatch(
+    suspend fun autoMatch(
         userId: Uuid,
         id: Uuid,
         libraryId: Uuid,

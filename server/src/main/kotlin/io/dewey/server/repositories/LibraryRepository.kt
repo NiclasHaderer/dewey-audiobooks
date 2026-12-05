@@ -129,7 +129,7 @@ class LibraryRepositoryImpl :
                 }
 
             if (needsScan) {
-                watcher.restart()
+                watcher.watch()
                 pipeline.scan(model.id, reanalyze)
             }
             model
@@ -159,7 +159,7 @@ class LibraryRepositoryImpl :
                     row.toModel(0)
                 }
 
-            watcher.restart()
+            watcher.watch()
             pipeline.scan(model.id)
             model
         }
@@ -170,7 +170,7 @@ class LibraryRepositoryImpl :
                 if (!LibraryTable.delete(id)) throw ErrorResponse.notFound("Library", id)
                 cleanup.removeOrphanedImages()
             }
-            watcher.restart()
+            watcher.watch()
         }
     }
 

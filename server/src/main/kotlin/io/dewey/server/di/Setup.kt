@@ -15,7 +15,6 @@ import io.dewey.server.file.scanner.LibraryCleanup
 import io.dewey.server.file.scanner.LibraryImportPipeline
 import io.dewey.server.file.scanner.LibraryRoots
 import io.dewey.server.file.scanner.LibraryWatcher
-import io.dewey.server.file.scanner.LibraryWatcherImpl
 import io.dewey.server.jobqueue.JobQueue
 import io.dewey.server.repositories.AccessTokenRepository
 import io.dewey.server.repositories.AccessTokenRepositoryImpl
@@ -53,7 +52,7 @@ fun deweyModule(config: DeweyConfig) =
         single { backgroundScope() }
         single { JobQueue(get()) }
         single<LibraryImportPipeline> { LibraryImportPipeline() }
-        single<LibraryWatcher> { LibraryWatcherImpl() }
+        single { LibraryWatcher() }
         single<BookRepository> { BookRepositoryImpl() }
         single<AuthorRepository> { AuthorServiceImpl() }
         single<SeriesRepository> { SeriesRepositoryImpl() }

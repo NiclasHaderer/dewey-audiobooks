@@ -21,6 +21,7 @@ import io.dewey.server.newTrack
 import io.dewey.server.newUser
 import io.dewey.server.pngBytes
 import io.ktor.http.HttpStatusCode
+import kotlinx.coroutines.runBlocking
 import org.jetbrains.exposed.v1.core.SortOrder
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.jdbc.deleteWhere
@@ -511,11 +512,11 @@ class RepositoryTest : DeweyTest() {
         val book = newBook("No Book", agentless, authors = listOf(author), series = listOf(series))
 
         listOf(
-            "No Book" to { bookRepository.autoMatch(userId, book, agentless) },
-            "Nobody" to { authorRepository.autoMatch(userId, author, agentless) },
-            "No Series" to { seriesRepository.autoMatch(userId, series, agentless) },
+            "No Book" to suspend { bookRepository.autoMatch(userId, book, agentless) },
+            "Nobody" to suspend { authorRepository.autoMatch(userId, author, agentless) },
+            "No Series" to suspend { seriesRepository.autoMatch(userId, series, agentless) },
         ).forEach { (searchedFor, match) ->
-            val error = assertFailsWith<ErrorResponse>(searchedFor) { match() }
+            val error = assertFailsWith<ErrorResponse>(searchedFor) { runBlocking { match() } }
             assertEquals(HttpStatusCode.NotFound, error.status)
             assertEquals("No metadata agent of the library had a match for '$searchedFor'", error.error)
         }

@@ -1,6 +1,7 @@
 package io.dewey.server
 
 import com.zaxxer.hikari.HikariDataSource
+import io.dewey.metadata.MetadataAgents
 import io.dewey.server.common.stop
 import io.dewey.server.config.DeweyConfig
 import io.dewey.server.database.DatabaseConnector
@@ -11,6 +12,7 @@ import org.jetbrains.exposed.v1.jdbc.Database
 import org.jetbrains.exposed.v1.jdbc.transactions.TransactionManager
 import org.koin.core.context.startKoin
 import org.koin.core.context.stopKoin
+import org.koin.dsl.module
 import org.koin.mp.KoinPlatform.getKoin
 import java.nio.file.Path
 import kotlin.io.path.createTempDirectory
@@ -35,7 +37,8 @@ abstract class DeweyTest {
     fun startApplication() {
         dataDir = createTempDirectory("dewey-test")
         config = configure(dataDir)
-        startKoin { modules(deweyModule(config)) }
+        // No agents by default, so nothing a test creates is auto-matched against the real metadata providers
+        startKoin { modules(deweyModule(config), module { single { MetadataAgents(emptyList()) } }) }
 
         dataSource = sqliteDataSource(config.sqliteFile, config.importThreads, busyTimeoutMillis = 500)
         database = DatabaseConnector.connect(dataSource, config.sqliteFile)

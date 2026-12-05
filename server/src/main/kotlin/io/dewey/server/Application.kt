@@ -35,7 +35,6 @@ import io.dewey.server.plugins.configureRouting
 import io.dewey.server.plugins.configureSecurityHeaders
 import io.dewey.server.plugins.configureSerialization
 import io.dewey.server.plugins.configureSockets
-import io.dewey.server.schedules.AutoMatcher
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.Application
 import io.ktor.server.application.ApplicationStopping
@@ -133,13 +132,6 @@ fun Application.routing() {
 
 fun Application.startBackgroundJobs() {
     get<LibraryImportPipeline>().start()
-    val autoMatcher = get<AutoMatcher>().also { it.start() }
-    val watcher = get<LibraryWatcher>().also {
-        launch { it.start() }
-    }
-    monitor.subscribe(ApplicationStopping) {
-        watcher.stop()
-        autoMatcher.stop()
-        get<CoroutineScope>().stop()
-    }
+    launch { get<LibraryWatcher>().watch() }
+    monitor.subscribe(ApplicationStopping) { get<CoroutineScope>().stop() }
 }
