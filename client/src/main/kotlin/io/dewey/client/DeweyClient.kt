@@ -534,4 +534,9 @@ interface DeweyClient {
         onBeforeRequest: OnBeforeRequest<DeweyRenameUser> = { _, _ -> },
         onAfterRequest: OnAfterRequest<DeweyRenameUser, DeweyUser> = { _, _ -> },
     ): OpenApiHttpResponse<DeweyUser>
+
+    suspend fun watchJobs(
+        headers: Headers = Headers.Empty,
+        onBeforeRequest: OnBeforeRequest<Unit> = { _, _ -> },
+    ): ApiSocket<Nothing, JobChanges>
 }

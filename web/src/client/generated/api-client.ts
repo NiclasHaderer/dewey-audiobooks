@@ -37,6 +37,7 @@ import type {
   FileSystemItem,
   Genre,
   GenreDetailed,
+  JobChanges,
   Library,
   LibrarySearchResult,
   ListeningHistoryEntry,
@@ -1168,6 +1169,9 @@ export const createApi = (
         executor,
         true
       )
+    },
+    watchJobs: (interceptors: ApiSocketInterceptor[] = []): Promise<ApiSocket<never, JobChanges>> => {
+      return _socket(`/api/jobs/watch`, [...defaultSocketInterceptors, ...interceptors], socketExecutor, true)
     },
   } as const
 }
