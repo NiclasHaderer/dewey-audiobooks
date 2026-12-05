@@ -1,7 +1,8 @@
 import { cn } from "cn"
-import { SettingsIcon } from "lucide-react"
+import { ArrowLeftIcon, SettingsIcon } from "lucide-react"
 import { FC, ReactNode, useEffect } from "react"
 import { useLocation } from "wouter"
+import { Link } from "@dewey/components/link"
 import { CollapsibleLabel } from "@dewey/components/menu/collapsible-label"
 import { adminItems, adminPaths, licensesItem, userItems } from "@dewey/components/menu/settings-nav"
 import { SideMenu } from "@dewey/components/menu/side-menu"
@@ -25,9 +26,10 @@ export const SettingsLayout: FC<{ children: ReactNode }> = ({ children }) => {
   if (!user) return null
 
   const navItems = isAdmin ? [...userItems, ...adminItems] : userItems
+  const section = [...navItems, licensesItem].find(item => pathname.startsWith(item.href))
 
   return (
-    <div className="flex min-h-0 grow overflow-hidden max-md:-mb-(--bottom-height)">
+    <div className="flex min-h-0 grow overflow-hidden max-md:-mb-(--bottom-height) max-md:flex-col">
       {isDesktop ? (
         <SideMenu
           items={[...navItems, licensesItem]}
@@ -40,7 +42,15 @@ export const SettingsLayout: FC<{ children: ReactNode }> = ({ children }) => {
             </div>
           )}
         />
-      ) : null}
+      ) : (
+        // The You page lists the settings on a phone, so that is where back leads
+        <header className="flex h-14 shrink-0 items-center gap-2 border-b px-2">
+          <Link href="/you" aria-label="Back to all settings" className="rounded-md p-2">
+            <ArrowLeftIcon className="size-5" />
+          </Link>
+          <h1 className="truncate text-lg font-medium">{section?.label ?? "Settings"}</h1>
+        </header>
+      )}
       <main className="flex min-w-0 grow flex-col overflow-y-auto p-4 pb-4 max-md:pb-[calc(var(--bottom-height)+--spacing(4))] sm:p-8 md:pb-8">
         {children}
       </main>
