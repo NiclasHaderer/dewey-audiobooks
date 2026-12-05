@@ -11,6 +11,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.last
 import kotlinx.coroutines.job
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import java.util.concurrent.CopyOnWriteArrayList
@@ -21,6 +22,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNotEquals
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
@@ -41,7 +43,7 @@ class JobQueueTest {
         queueTest {
             val double = Queue("double", concurrency = 3) { it: Int -> it * 2 }
 
-            val job = jobs.submit(double, listOf(1, 2, 3, 4))
+            val job = jobs.submit(JobType.SCAN, double, listOf(1, 2, 3, 4))
 
             assertEquals(JobProgress(job.id, JobStatus.SUCCEEDED, total = 4, succeeded = 4, failed = 0), job.finished())
             assertEquals(listOf(2, 4, 6, 8), job.results().map { (it as TaskOutcome.Succeeded).result })
@@ -56,7 +58,7 @@ class JobQueueTest {
                     it
                 }
 
-            val job = jobs.submit(flaky, listOf(1, 2, 3))
+            val job = jobs.submit(JobType.SCAN, flaky, listOf(1, 2, 3))
 
             assertEquals(
                 JobProgress(job.id, JobStatus.COMPLETED_WITH_FAILURES, total = 3, succeeded = 2, failed = 1),
@@ -76,7 +78,7 @@ class JobQueueTest {
                     it
                 }
 
-            val job = jobs.submit(timeout, listOf(1))
+            val job = jobs.submit(JobType.SCAN, timeout, listOf(1))
 
             assertEquals(JobStatus.COMPLETED_WITH_FAILURES, job.finished().status)
         }
@@ -93,8 +95,8 @@ class JobQueueTest {
                     it
                 }
 
-            val first = jobs.submit(serial, listOf(0))
-            val second = jobs.submit(serial, listOf(1))
+            val first = jobs.submit(JobType.SCAN, serial, listOf(0))
+            val second = jobs.submit(JobType.SCAN, serial, listOf(1))
 
             assertEquals(
                 JobProgress(second.id, JobStatus.WAITING, total = 1, succeeded = 0, failed = 0),
@@ -122,7 +124,7 @@ class JobQueueTest {
                     it
                 }
 
-            val job = jobs.submit(capped, (1..8).toList())
+            val job = jobs.submit(JobType.SCAN, capped, (1..8).toList())
 
             assertEquals(JobStatus.SUCCEEDED, job.finished().status)
             assertEquals(2, peak.get())
@@ -138,9 +140,9 @@ class JobQueueTest {
                     it
                 }
 
-            val running = jobs.submit(dedup, listOf(1), dedupKey = "album:42")
-            val waiting = jobs.submit(dedup, listOf(2), dedupKey = "album:42")
-            val duplicate = jobs.submit(dedup, listOf(3, 4), dedupKey = "album:42")
+            val running = jobs.submit(JobType.SCAN, dedup, listOf(1), dedupKey = "album:42")
+            val waiting = jobs.submit(JobType.SCAN, dedup, listOf(2), dedupKey = "album:42")
+            val duplicate = jobs.submit(JobType.SCAN, dedup, listOf(3, 4), dedupKey = "album:42")
             assertNotEquals(running.id, waiting.id)
             assertEquals(waiting.id, duplicate.id)
 
@@ -162,9 +164,9 @@ class JobQueueTest {
                     it
                 }
 
-            val first = jobs.submit(gated, listOf(0))
-            val empty = jobs.open(gated)
-            val last = jobs.submit(gated, listOf(1))
+            val first = jobs.submit(JobType.SCAN, gated, listOf(0))
+            val empty = jobs.open(JobType.SCAN, gated)
+            val last = jobs.submit(JobType.SCAN, gated, listOf(1))
             empty.complete()
             assertEquals(JobStatus.SUCCEEDED, empty.handle.finished().status)
 
@@ -177,7 +179,7 @@ class JobQueueTest {
     fun `adding to an open job fails once its queue is cancelled`() =
         queueTest {
             val echo = Queue("echo", concurrency = 1) { it: Int -> it }
-            val job = jobs.open(echo)
+            val job = jobs.open(JobType.SCAN, echo)
 
             scope.cancel()
 
@@ -189,13 +191,13 @@ class JobQueueTest {
         queueTest {
             val empty = Queue("empty", concurrency = 1) { it: Int -> it }
 
-            val nothing = jobs.submit(empty, emptyList())
+            val nothing = jobs.submit(JobType.SCAN, empty, emptyList())
             assertEquals(
                 JobProgress(nothing.id, JobStatus.SUCCEEDED, total = 0, succeeded = 0, failed = 0),
                 nothing.finished(),
             )
 
-            val next = jobs.submit(empty, listOf(1))
+            val next = jobs.submit(JobType.SCAN, empty, listOf(1))
             assertEquals(JobStatus.SUCCEEDED, next.finished().status)
         }
 
@@ -209,7 +211,7 @@ class JobQueueTest {
                     it
                 }
 
-            val job = jobs.open(echo)
+            val job = jobs.open(JobType.SCAN, echo)
             job.add(1)
             assertEquals(1, ran.receive())
             job.add(2)
@@ -229,8 +231,8 @@ class JobQueueTest {
         queueTest {
             val echo = Queue("echo", concurrency = 1) { it: Int -> it }
 
-            val holding = jobs.open(echo)
-            val next = jobs.submit(echo, listOf(1))
+            val holding = jobs.open(JobType.SCAN, echo)
+            val next = jobs.submit(JobType.SCAN, echo, listOf(1))
             delay(200.milliseconds)
             assertEquals(JobStatus.WAITING, next.progress.first().status)
 
@@ -249,8 +251,8 @@ class JobQueueTest {
                     it
                 }
 
-            val first = jobs.submit(gated, listOf(0))
-            val second = jobs.open(gated)
+            val first = jobs.submit(JobType.SCAN, gated, listOf(0))
+            val second = jobs.open(JobType.SCAN, gated)
             second.add(1)
             second.complete()
             assertEquals(
@@ -276,7 +278,7 @@ class JobQueueTest {
                     it
                 }
 
-            jobs.submit(blocking, (1..100).toList())
+            jobs.submit(JobType.SCAN, blocking, (1..100).toList())
             while (started.get() == 0) delay(1.milliseconds)
             scope.cancel()
             delay(100.milliseconds)
@@ -300,7 +302,7 @@ class JobQueueTest {
                     }
                     handled += it
                 }
-            val requests = jobs.batching(gated)
+            val requests = jobs.batching(JobType.SCAN, gated)
 
             requests.send(0)
             started.await()
@@ -313,6 +315,159 @@ class JobQueueTest {
         }
 
     @Test
+    fun `watching starts with the unfinished jobs and the last finished runs of each type`() =
+        queueTest {
+            val instant = Queue("instant", concurrency = 1) { it: Int -> it }
+            val oldestScan = jobs.submit(JobType.SCAN, instant, listOf(0)).also { it.finished() }.id
+            val change = jobs.submit(JobType.FILE_CHANGES, instant, listOf(0)).also { it.finished() }.id
+            repeat(FINISHED_RUNS_KEPT) { jobs.submit(JobType.SCAN, instant, listOf(it)).finished() }
+            val gate = CompletableDeferred<Unit>()
+            val gated = Queue("gated", concurrency = 1) { _: Int -> gate.await() }
+            val running = jobs.submit(JobType.SCAN, gated, listOf(1))
+            running.progress.first { it.status == JobStatus.ACTIVE }
+
+            val snapshot = jobs.watch(Duration.ZERO).first().changed
+            val ids = snapshot.map { it.progress.jobId }
+
+            assertEquals(FINISHED_RUNS_KEPT + 2, snapshot.size)
+            assertEquals(false, oldestScan in ids, "the oldest scan makes room for the newest")
+            assertEquals(true, change in ids, "scans do not push out a job of another type")
+            val last = snapshot.last()
+            assertEquals(running.id to "gated", last.progress.jobId to last.queue)
+            assertEquals(JobStatus.ACTIVE, last.progress.status)
+            assertNotEquals(null, last.startedAt)
+            assertEquals(null, last.finishedAt)
+            gate.complete(Unit)
+        }
+
+    @Test
+    fun `a run that drops out of the history takes its parts along and is reported as removed`() =
+        queueTest {
+            val parts = Queue("parts", concurrency = 1) { it: Int -> it }
+            val runs =
+                Queue("runs", concurrency = 1) { _: Int ->
+                    jobs
+                        .open(JobType.SCAN, parts)
+                        .apply { complete() }
+                        .handle.id
+                }
+            val first = jobs.submit(JobType.SCAN, runs, listOf(1)).also { it.finished() }
+            val part = (first.results().single() as TaskOutcome.Succeeded).result
+            val changes = Channel<JobChanges>(Channel.UNLIMITED)
+            val watching = scope.launch { jobs.watch(Duration.ZERO).collect { changes.send(it) } }
+            changes.receive()
+
+            repeat(FINISHED_RUNS_KEPT) { jobs.submit(JobType.SCAN, runs, listOf(it)).finished() }
+
+            val removed = mutableSetOf<Long>()
+            while (first.id !in removed) removed += changes.receive().removed
+            watching.cancel()
+            assertEquals(setOf(first.id, part), removed)
+        }
+
+    @Test
+    fun `a watcher that falls behind still ends up with every job's latest state`() =
+        queueTest {
+            val views = Channel<List<JobSummary>>(Channel.UNLIMITED)
+            val resume = CompletableDeferred<Unit>()
+            val watching =
+                scope.launch {
+                    jobs.watch(Duration.ZERO).collect {
+                        views.send(it.changed)
+                        resume.await()
+                    }
+                }
+            assertEquals(emptyList(), views.receive(), "nothing has run yet")
+
+            val done = jobs.submit(JobType.SCAN, Queue("instant", concurrency = 1) { it: Int -> it }, listOf(1))
+            done.finished()
+            val gate = CompletableDeferred<Unit>()
+            val busy = jobs.open(JobType.SCAN, Queue("gated", concurrency = 1) { _: Int -> gate.await() })
+            repeat(1000) { busy.add(it) }
+            resume.complete(Unit)
+
+            val latest = mutableMapOf<Long, JobSummary>()
+            while (latest[busy.handle.id]?.progress?.total != 1000 || done.id !in latest) {
+                views.receive().associateByTo(latest) { it.progress.jobId }
+            }
+            watching.cancel()
+            gate.complete(Unit)
+            busy.complete()
+            assertEquals(
+                JobProgress(done.id, JobStatus.SUCCEEDED, total = 1, succeeded = 1, failed = 0),
+                latest.getValue(done.id).progress,
+            )
+            assertNotEquals(null, latest.getValue(done.id).finishedAt)
+        }
+
+    @Test
+    fun `a job opened by a task belongs to that task's job, one opened elsewhere to none`() =
+        queueTest {
+            val children = Queue("children", concurrency = 1) { it: Int -> it }
+            val parents =
+                Queue("parents", concurrency = 1) { _: Int ->
+                    jobs
+                        .open(JobType.SCAN, children, "child")
+                        .apply { complete() }
+                        .handle.id
+                }
+
+            val parent = jobs.submit(JobType.SCAN, parents, listOf(1), detail = "parent")
+            parent.finished()
+            val child = (parent.results().single() as TaskOutcome.Succeeded).result
+            val unrelated =
+                jobs
+                    .open(JobType.FILE_CHANGES, children)
+                    .apply { complete() }
+                    .handle.id
+
+            val byId =
+                jobs
+                    .watch(Duration.ZERO)
+                    .first()
+                    .changed
+                    .associateBy { it.progress.jobId }
+            assertEquals("parent" to null, byId.getValue(parent.id).let { it.detail to it.parentId })
+            assertEquals("child" to parent.id, byId.getValue(child).let { it.detail to it.parentId })
+            assertEquals(JobType.FILE_CHANGES to null, byId.getValue(unrelated).let { it.type to it.parentId })
+        }
+
+    @Test
+    fun `a job keeps its first failures with the task each failed on`() =
+        queueTest {
+            val failing =
+                Queue<Int, Unit>("failing", concurrency = 1, describe = { "task $it" }) { error("broken $it") }
+
+            val job = jobs.submit(JobType.SCAN, failing, (1..TASK_ERRORS_KEPT + 2).toList())
+            job.finished()
+
+            val errors = jobs
+                .watch(Duration.ZERO)
+                .first()
+                .changed
+                .single { it.progress.jobId == job.id }
+                .errors
+            assertEquals((1..TASK_ERRORS_KEPT).map { TaskError("task $it", "broken $it") }, errors)
+        }
+
+    @Test
+    fun `an error message leaves out a whole mention of its task and nothing else`() {
+        val cases =
+            listOf(
+                Triple("/books/a.mp3", "Could not read /books/a.mp3", "Could not read"),
+                Triple("/books/a.mp3", "Could not process '/books/a.mp3':", "Could not process"),
+                Triple("/a/b.mp3", "Could not read /a/b.mp3.part", "Could not read /a/b.mp3.part"),
+                Triple("Big", "Could not scan 'Big'", "Could not scan"),
+                Triple("file", "The database file is locked", "The database file is locked"),
+                Triple("Audio", "Could not scan 'Audiobooks'", "Could not scan 'Audiobooks'"),
+            )
+        for ((task, message, kept) in cases) {
+            assertEquals(TaskError(task, kept), taskError(task, IllegalStateException(message)), message)
+        }
+        assertEquals(TaskError("/books/a.mp3", "IOException"), taskError("/books/a.mp3", java.io.IOException()))
+    }
+
+    @Test
     fun `cancelling the scope returns while a handler is still suspended`() =
         queueTest {
             val started = CompletableDeferred<Unit>()
@@ -322,7 +477,7 @@ class JobQueueTest {
                     awaitCancellation()
                 }
 
-            jobs.submit(stuck, listOf(1))
+            jobs.submit(JobType.SCAN, stuck, listOf(1))
             started.await()
 
             scope.coroutineContext.job.cancelAndJoin()

@@ -8,6 +8,7 @@ import io.dewey.server.file.TrackManager
 import io.dewey.server.jobqueue.JobHandle
 import io.dewey.server.jobqueue.JobQueue
 import io.dewey.server.jobqueue.JobStatus
+import io.dewey.server.jobqueue.JobType
 import io.dewey.server.jobqueue.Queue
 import io.github.oshai.kotlinlogging.KotlinLogging.logger
 import kotlinx.coroutines.CoroutineScope
@@ -42,6 +43,8 @@ import kotlin.uuid.Uuid
 
 data class ScanRequest(
     val libraryId: Uuid,
+    // Looked up when the scan is asked for, so naming a failed scan does not need the database the failure may be about
+    val libraryName: String,
     val reanalyze: Boolean = false,
 )
 
@@ -73,13 +76,17 @@ class LibraryImportPipeline : KoinComponent {
     private val cleanup by inject<LibraryCleanup>()
 
     private val scans =
-        Queue("scans", concurrency = 1) { request: ScanRequest ->
-            scanLibrary(request.libraryId, request.reanalyze)
-        }
+        Queue(
+            "scans",
+            concurrency = 1,
+            describe = ScanRequest::libraryName,
+        ) { request -> scanLibrary(request.libraryId, request.reanalyze) }
 
     // Scans and watch changes share this queue, so its one active job at a time is what keeps them apart
     private val libraryWork =
-        Queue("library", concurrency = config.importThreads) { work: LibraryWork -> handle(work) }
+        Queue("library", concurrency = config.importThreads, describe = { "${it.path}" }) { work: LibraryWork ->
+            handle(work)
+        }
 
     private val settling = ConcurrentHashMap.newKeySet<Path>()
 
@@ -88,7 +95,7 @@ class LibraryImportPipeline : KoinComponent {
     // A scan holds the queue too, so changes that arrive during one wait and are merged into the batch after it, and
     // a burst of events costs one check per folder
     private val watchChanges by lazy {
-        jobs.batching(libraryWork, LibraryWork::WatchChange, MutableSet<Path>::addCovering)
+        jobs.batching(JobType.FILE_CHANGES, libraryWork, null, LibraryWork::WatchChange, MutableSet<Path>::addCovering)
     }
 
     // Files are analyzed in parallel but written one at a time: tracks imported together share authors and series,
@@ -124,8 +131,16 @@ class LibraryImportPipeline : KoinComponent {
     fun scan(
         libraryId: Uuid,
         reanalyze: Boolean = false,
-    ): JobHandle<Unit> =
-        jobs.submit(scans, listOf(ScanRequest(libraryId, reanalyze)), dedupKey = "$libraryId:$reanalyze")
+    ): JobHandle<Unit> {
+        val name = roots.of(libraryId)?.name ?: "$libraryId"
+        return jobs.submit(
+            JobType.SCAN,
+            scans,
+            listOf(ScanRequest(libraryId, name, reanalyze)),
+            detail = if (reanalyze) "$name, full reanalysis" else name,
+            dedupKey = "$libraryId:$reanalyze",
+        )
+    }
 
     private suspend fun scanOnSchedule() {
         while (true) {
@@ -168,7 +183,7 @@ class LibraryImportPipeline : KoinComponent {
         reanalyze: Boolean = false,
         onWatchEventsWritten: () -> Unit = {},
     ) {
-        val job = jobs.open(libraryWork)
+        val job = jobs.open(JobType.SCAN, libraryWork, library.name)
         try {
             // Active means every earlier job of the queue has finished, and a task only finishes once it has written,
             // so every watch change is in the database by now
