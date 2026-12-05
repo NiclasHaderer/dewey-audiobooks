@@ -2,6 +2,7 @@ package io.dewey.server.jobqueue
 
 import io.github.oshai.kotlinlogging.KotlinLogging.logger
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.SendChannel
 import kotlinx.coroutines.currentCoroutineContext
@@ -13,6 +14,8 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.last
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.selects.onTimeout
+import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.withContext
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicLong
@@ -21,7 +24,9 @@ import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.time.Clock
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
+import kotlin.time.TimeSource
 
 internal const val FINISHED_RUNS_KEPT = 50
 
@@ -53,8 +58,19 @@ private class RunningJob(
     companion object Key : CoroutineContext.Key<RunningJob>
 }
 
+/**
+ * A batch is sent once no request came for [quiet], it holds [maxSize] requests, or its first request waited
+ * [maxWait], whichever comes first.
+ */
+data class BatchLimits(
+    val quiet: Duration = 1.seconds,
+    val maxSize: Int = 1000,
+    val maxWait: Duration = 10.seconds,
+)
+
 class JobQueue(
     private val scope: CoroutineScope,
+    private val batches: BatchLimits = BatchLimits(),
 ) {
     private val ids = AtomicLong()
     private val lanes = ConcurrentHashMap<Queue<*, *>, Lane<*, *>>()
@@ -124,6 +140,7 @@ class JobQueue(
         merge: MutableSet<P>.(P) -> Unit = { add(it) },
     ): SendChannel<P> = batching(type, queue, { it }, merge)
 
+    @OptIn(ExperimentalCoroutinesApi::class)
     fun <T : Any, P> batching(
         type: JobType,
         queue: Queue<P, *>,
@@ -135,7 +152,19 @@ class JobQueue(
             val batch = LinkedHashSet<T>()
             while (true) {
                 batch.merge(requests.receive())
-                while (true) batch.merge(requests.tryReceive().getOrNull() ?: break)
+                val deadline = TimeSource.Monotonic.markNow() + batches.maxWait
+                while (batch.size < batches.maxSize) {
+                    val wait = minOf(batches.quiet, -deadline.elapsedNow())
+                    if (!wait.isPositive()) break
+                    // A select, not withTimeoutOrNull around receive: a timeout that cancels a receive which already
+                    // took a request drops that request
+                    val next =
+                        select<T?> {
+                            requests.onReceive { it }
+                            onTimeout(wait) { null }
+                        }
+                    batch.merge(next ?: break)
+                }
                 val job = submit(type, queue, batch.map(toTask))
                 batch.clear()
                 job.progress.last()
