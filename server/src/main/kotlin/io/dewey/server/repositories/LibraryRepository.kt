@@ -41,8 +41,6 @@ private val libraryMutationLock = ReentrantLock()
 interface LibraryRepository {
     fun raw(id: Uuid): Library
 
-    fun rescan(id: Uuid)
-
     fun get(id: Uuid): Library
 
     fun getAll(): List<Library>
@@ -82,11 +80,6 @@ class LibraryRepositoryImpl :
                 ?.toLibraryRow()
                 ?: throw ErrorResponse.notFound("Library", id)
         }
-
-    override fun rescan(id: Uuid) {
-        val library = raw(id)
-        pipeline.scan(library.id, ScanReason.REQUESTED)
-    }
 
     override fun get(id: Uuid): Library = raw(id)
 

@@ -63,6 +63,7 @@ import type {
   SeriesUpdate,
   SetDismissed,
   SetFinished,
+  StartJobs,
   ThirdPartyLicense,
   TitledId,
   UUID,
@@ -829,22 +830,6 @@ export const createApi = (
         false
       )
     },
-    rescanLibrary: (
-      { libraryId }: { libraryId: UUID },
-      headers: HeadersInit = {},
-      interceptors: ApiInterceptor[] = []
-    ): Promise<ApiResponse<Empty>> => {
-      return _request(
-        `/api/libraries/${libraryId}/rescan`,
-        "POST",
-        "text",
-        _mergeHeaders(defaultHeadersImpl, headers),
-        undefined,
-        [...defaultInterceptors, ...interceptors],
-        executor,
-        true
-      )
-    },
     retrieveJwks: (headers: HeadersInit = {}, interceptors: ApiInterceptor[] = []): Promise<ApiResponse<DeweyJWKs>> => {
       return _request(
         `/api/auth/jwks.json`,
@@ -1026,6 +1011,22 @@ export const createApi = (
       return _request(
         `/api/libraries/${libraryId}/books/${id}/progress`,
         "PUT",
+        "text",
+        _mergeHeaders(defaultHeadersImpl, headers),
+        body,
+        [...defaultInterceptors, ...interceptors],
+        executor,
+        true
+      )
+    },
+    startJobs: (
+      body: StartJobs,
+      headers: HeadersInit = {},
+      interceptors: ApiInterceptor[] = []
+    ): Promise<ApiResponse<Empty>> => {
+      return _request(
+        `/api/jobs`,
+        "POST",
         "text",
         _mergeHeaders(defaultHeadersImpl, headers),
         body,

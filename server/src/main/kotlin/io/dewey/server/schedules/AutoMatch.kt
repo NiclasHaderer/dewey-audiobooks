@@ -3,7 +3,10 @@ package io.dewey.server.schedules
 import io.dewey.openapi.ktor.errors.ErrorResponse
 import io.dewey.server.database.tables.AuthorTable
 import io.dewey.server.database.tables.BookTable
+import io.dewey.server.database.tables.LibraryEntityTable
 import io.dewey.server.database.tables.SeriesTable
+import io.dewey.server.file.scanner.LibraryEntityModel
+import io.dewey.server.jobqueue.JobHandle
 import io.dewey.server.jobqueue.JobKind
 import io.dewey.server.jobqueue.JobQueue
 import io.dewey.server.jobqueue.Queue
@@ -13,8 +16,11 @@ import io.dewey.server.repositories.BookRepository
 import io.dewey.server.repositories.SeriesRepository
 import io.github.oshai.kotlinlogging.KotlinLogging.logger
 import io.ktor.http.HttpStatusCode
+import org.jetbrains.exposed.v1.core.Column
 import org.jetbrains.exposed.v1.core.Transaction
+import org.jetbrains.exposed.v1.core.and
 import org.jetbrains.exposed.v1.core.eq
+import org.jetbrains.exposed.v1.core.isNull
 import org.jetbrains.exposed.v1.core.statements.StatementInterceptor
 import org.jetbrains.exposed.v1.jdbc.select
 import org.jetbrains.exposed.v1.jdbc.transactions.TransactionManager
@@ -24,10 +30,13 @@ import org.koin.core.component.inject
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.uuid.Uuid
 
-enum class MatchableEntity {
-    BOOK,
-    AUTHOR,
-    SERIES,
+enum class MatchableEntity(
+    val table: LibraryEntityTable,
+    val provider: Column<String?>,
+) {
+    BOOK(BookTable, BookTable.provider),
+    AUTHOR(AuthorTable, AuthorTable.provider),
+    SERIES(SeriesTable, SeriesTable.provider),
 }
 
 data class AutoMatchRequest(
@@ -60,7 +69,7 @@ class AutoMatcher : KoinComponent {
 
     private val jobs by inject<JobQueue>()
 
-    private val requests by lazy { jobs.batching(JobKind.AutoMatch, matches) }
+    private val requests by lazy { jobs.batching(JobKind.AutoMatch(null), matches) }
 
     // The matcher reads through its own connection, which cannot see the new row before the commit
     context(_: Transaction)
@@ -88,18 +97,28 @@ class AutoMatcher : KoinComponent {
         }
     }
 
+    fun matchUnmatched(library: LibraryEntityModel): JobHandle<Unit> =
+        jobs.run(JobKind.AutoMatch(library.id), matches, dedup = true) {
+            val unmatched =
+                transaction {
+                    MatchableEntity.entries.flatMap { entity ->
+                        val table = entity.table
+                        table
+                            .select(table.id)
+                            .where { (table.library eq library.id) and entity.provider.isNull() and table.visible }
+                            .map { AutoMatchRequest(entity, it[table.id].value, library.id) }
+                    }
+                }
+            unmatched.forEach(::add)
+        }
+
     context(_: Transaction)
     private fun alreadyMatched(request: AutoMatchRequest): Boolean {
-        val (table, provider) =
-            when (request.entity) {
-                MatchableEntity.BOOK -> BookTable to BookTable.provider
-                MatchableEntity.AUTHOR -> AuthorTable to AuthorTable.provider
-                MatchableEntity.SERIES -> SeriesTable to SeriesTable.provider
-            }
+        val table = request.entity.table
         return table
-            .select(provider)
+            .select(request.entity.provider)
             .where { table.id eq request.id }
             .firstOrNull()
-            ?.get(provider) != null
+            ?.get(request.entity.provider) != null
     }
 }
