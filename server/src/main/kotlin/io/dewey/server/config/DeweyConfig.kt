@@ -20,6 +20,8 @@ data class DeweyConfig(
     val scanThreads: Int = 0,
     // How long a file has to keep the mtime before it is read
     val settleMillis: Long = 2000,
+    // How long file changes and new items wait for more of their kind, so a burst becomes one job instead of many
+    val batchQuietMillis: Long = 1000,
     // Progress older than this drops out of "continue listening", but stays resumable
     val continueListeningWeeks: Int = 8,
 ) {

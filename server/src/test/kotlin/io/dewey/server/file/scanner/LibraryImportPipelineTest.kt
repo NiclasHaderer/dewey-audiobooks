@@ -67,7 +67,8 @@ import kotlin.uuid.Uuid
 class LibraryImportPipelineTest : DeweyTest() {
     private val pipeline by lazy { getKoin().get<LibraryImportPipeline>() }
 
-    override fun configure(dataDir: Path) = DeweyConfig(dataDir = dataDir, settleMillis = 50)
+    // Without a quiet period every change is queued at once, which the ordering and settling tests here rely on
+    override fun configure(dataDir: Path) = DeweyConfig(dataDir = dataDir, settleMillis = 50, batchQuietMillis = 0)
 
     private val testResources: Path =
         generateSequence(Path.of("").toAbsolutePath()) { it.parent }
