@@ -4,8 +4,10 @@ import io.dewey.openapi.ktor.errors.ErrorResponse
 import io.dewey.server.database.tables.AuthorTable
 import io.dewey.server.database.tables.BookTable
 import io.dewey.server.database.tables.SeriesTable
+import io.dewey.server.jobqueue.JobKind
 import io.dewey.server.jobqueue.JobQueue
 import io.dewey.server.jobqueue.Queue
+import io.dewey.server.jobqueue.TaskSubject
 import io.dewey.server.repositories.AuthorRepository
 import io.dewey.server.repositories.BookRepository
 import io.dewey.server.repositories.SeriesRepository
@@ -46,7 +48,11 @@ class AutoMatcher : KoinComponent {
     private val log = logger {}
 
     private val matches =
-        Queue("auto-match", concurrency = WORKERS) { request: AutoMatchRequest ->
+        Queue(
+            "auto-match",
+            concurrency = WORKERS,
+            subject = { request: AutoMatchRequest -> TaskSubject.Item(request.libraryId, request.entity, request.id) },
+        ) { request ->
             runCatching { match(request) }
                 .onFailure { if (it !is CancellationException) log.error(it) { "Could not auto match $request" } }
                 .getOrThrow()
@@ -54,7 +60,7 @@ class AutoMatcher : KoinComponent {
 
     private val jobs by inject<JobQueue>()
 
-    private val requests by lazy { jobs.batching(matches) }
+    private val requests by lazy { jobs.batching(JobKind.AutoMatch(null), matches) }
 
     // The matcher reads through its own connection, which cannot see the new row before the commit
     context(_: Transaction)
