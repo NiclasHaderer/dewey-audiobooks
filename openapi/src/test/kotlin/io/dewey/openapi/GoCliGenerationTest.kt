@@ -95,6 +95,25 @@ class GoCliGenerationTest {
     }
 
     @Test
+    fun `the help lists the variants of a union with their tags and samples the first`() {
+        val move =
+            generatedFiles { fileWriter ->
+                subjectRoutes()
+                generateGoCli(
+                    packageName = "commands",
+                    clientImportPath = "example.com/generated/client",
+                    savePath = "",
+                    fileWriter = fileWriter,
+                    cleanDistPackage = false,
+                )
+            }.getValue("commands.go").substringAfter("func moveSubjectCommand").substringBefore("cmd.RunE")
+
+        assertContains(move, "subject   one of SubjectEverything, SubjectFileChange, SubjectLibrary")
+        assertContains(move, "SubjectFileChange\\n  type  \\\"file-change\\\"\\n  path  string\\n")
+        assertContains(move, "--body '{\\\"subject\\\": {\\\"type\\\": \\\"everything\\\"}")
+    }
+
+    @Test
     fun `the tag is the group and the summary without the tag's noun the command`() {
         assertEquals(CommandName("books", "get"), commandName("Get book", "Books"))
         assertEquals(CommandName("books", "set-progress"), commandName("Set book progress", "Books"))

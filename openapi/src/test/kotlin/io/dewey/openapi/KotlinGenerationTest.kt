@@ -90,4 +90,27 @@ class KotlinGenerationTest {
         val functions = "suspend fun (\\w+)".toRegex().findAll(client).map { it.groupValues[1] }.toList()
         assertEquals(functions.sorted(), functions, "client functions are ordered by name")
     }
+
+    @Test
+    fun `a sealed class is a sealed interface whose cases carry their tag as serial name`() {
+        val generated =
+            generatedFiles { fileWriter ->
+                subjectRoutes()
+                generateKotlinClient(
+                    apiClientPackageName = "io.dewey.test",
+                    apiClientName = "TestClient",
+                    savePath = "",
+                    fileWriter = fileWriter,
+                    cleanDistPackage = false,
+                    errorHandling = KtErrorHandling.Exception,
+                )
+            }
+        assertContains(
+            generated.getValue("models/Subject.kt"),
+            "@JsonClassDiscriminator(\"type\")\nsealed interface Subject",
+        )
+        val fileChange = generated.getValue("models/SubjectFileChange.kt")
+        assertContains(fileChange, "@SerialName(\"file-change\")\ndata class SubjectFileChange(")
+        assertContains(fileChange, ") : Subject")
+    }
 }

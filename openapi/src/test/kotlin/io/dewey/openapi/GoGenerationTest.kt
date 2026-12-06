@@ -104,4 +104,41 @@ class GoGenerationTest {
     fun `the event socket is left out`() {
         assertFalse("Listen" in generated.getValue("client.go"))
     }
+
+    @Test
+    fun `a sealed class is a struct around its variant that writes and reads the tag`() {
+        val subjects =
+            generatedFiles { fileWriter ->
+                subjectRoutes()
+                generateGoClient(
+                    packageName = "client",
+                    importPath = "example.com/generated/client",
+                    savePath = "",
+                    fileWriter = fileWriter,
+                    cleanDistPackage = false,
+                )
+            }
+        val union = words(subjects.getValue("models/subject.go"))
+        assertContains(union, "type Subject struct { Value interface{ isSubject() } }")
+        assertContains(
+            union,
+            words(
+                """
+                case SubjectFileChange: return marshalVariant("type", "file-change", value)
+                case *SubjectFileChange: return marshalVariant("type", "file-change", value)
+                """,
+            ),
+        )
+        assertContains(
+            union,
+            words(
+                "case \"file-change\": var value SubjectFileChange err = json.Unmarshal(data, &value) u.Value = value",
+            ),
+        )
+        assertContains(subjects.getValue("models/subject_file_change.go"), "func (SubjectFileChange) isSubject() {}")
+        assertContains(
+            words(subjects.getValue("models/subject_holder.go")),
+            words("Subject Subject `json:\"subject\"` Previous *Subject `json:\"previous\"` All List[Subject]"),
+        )
+    }
 }

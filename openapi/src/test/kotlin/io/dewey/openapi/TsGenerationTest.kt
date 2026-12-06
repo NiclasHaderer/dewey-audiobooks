@@ -193,6 +193,23 @@ class TsGenerationTest {
         }
         assertContains(error.message!!, "UUID")
     }
+
+    @Test
+    fun `a sealed class is a union of interfaces that each carry their tag`() {
+        val generated =
+            generatedFiles { fileWriter ->
+                subjectRoutes()
+                generateTsClient(dist = "", fileWriter = fileWriter, cleanDistPackage = false)
+            }
+        assertContains(
+            generated.getValue("models/subject.ts"),
+            "export type Subject = SubjectEverything | SubjectFileChange | SubjectLibrary",
+        )
+        assertContains(
+            generated.getValue("models/subject-file-change.ts"),
+            "export interface SubjectFileChange {\n  type: 'file-change';\n  path: string;",
+        )
+    }
 }
 
 @Serializable

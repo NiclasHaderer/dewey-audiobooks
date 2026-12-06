@@ -20,6 +20,7 @@ import kotlinx.serialization.descriptors.getContextualDescriptor
 import kotlinx.serialization.descriptors.nonNullOriginal
 import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
+import kotlinx.serialization.json.JsonClassDiscriminator
 import kotlinx.serialization.modules.SerializersModule
 import kotlinx.serialization.serializer
 import kotlin.reflect.KClass
@@ -81,6 +82,22 @@ data class ObjectDeclaration(
     val typeParameters: List<TypeParameterDeclaration>,
     val properties: List<Property>,
     val description: String?,
+    val variant: Variant? = null,
+) : Declaration
+
+/** An object that is one case of [union], written with its [discriminator] set to [tag] in front of its own fields. */
+data class Variant(
+    val union: String,
+    val discriminator: String,
+    val tag: String,
+)
+
+/** A sealed class, written as whichever of its [variants] (tag to declaration name) the value is. */
+data class UnionDeclaration(
+    override val name: String,
+    val discriminator: String,
+    val variants: Map<String, String>,
+    val description: String?,
 ) : Declaration
 
 data class TypeParameterDeclaration(
@@ -136,6 +153,23 @@ class WireModel(
 ) {
     private val declared = linkedMapOf<String, Pair<SerialDescriptor, Declaration>>()
 
+    private val variantClasses = mutableSetOf<String>()
+    private val plainClasses = mutableSetOf<String>()
+
+    // kotlinx writes the discriminator only through the sealed class, so a case of one that is also used on its own
+    // would be two shapes under one name
+    private fun used(
+        serialName: String,
+        asCase: Boolean,
+    ) {
+        val (uses, otherUses) = if (asCase) variantClasses to plainClasses else plainClasses to variantClasses
+        check(serialName !in otherUses) {
+            "$serialName is used on its own and as the case of a sealed class, but only the latter writes its " +
+                "discriminator. Use the sealed class or a class of its own."
+        }
+        uses += serialName
+    }
+
     val declarations: List<Declaration> get() = declared.values.map { it.second }
 
     fun declaration(name: String): Declaration = declared.getValue(name).second
@@ -155,7 +189,11 @@ class WireModel(
 
     fun description(type: KType): String? {
         val named = (body(type) as? Body.Json)?.type as? WireType.Named ?: return null
-        return (declaration(named.name) as? ObjectDeclaration)?.description
+        return when (val declaration = declaration(named.name)) {
+            is ObjectDeclaration -> declaration.description
+            is UnionDeclaration -> declaration.description
+            is EnumDeclaration -> null
+        }
     }
 
     /**
@@ -258,13 +296,57 @@ class WireModel(
                 type(contextual).withNullable(nullable)
             }
 
-            is PolymorphicKind -> {
+            PolymorphicKind.SEALED -> {
+                WireType.Named(declare(original) { unionDeclaration(it, original) }, emptyList(), nullable)
+            }
+
+            PolymorphicKind.OPEN -> {
                 error(
-                    "${original.serialName} is polymorphic, which neither the schema nor the clients can describe. " +
-                        "Use a concrete @Serializable class instead.",
+                    "${original.serialName} is open polymorphic, so the clients cannot know its subclasses. " +
+                        "Make it a sealed class or interface.",
                 )
             }
         }
+    }
+
+    // kotlinx describes a sealed class as a "type" and a "value" element, whose elements are the subclasses by serial
+    // name. A subclass without a @SerialName would put its Kotlin class name on the wire, so a move or rename of the
+    // class would break every client.
+    private fun unionDeclaration(
+        name: String,
+        descriptor: SerialDescriptor,
+    ): UnionDeclaration {
+        // Each use of a generic one would share the cases declared from the first, with its type arguments
+        check(classOf(descriptor.serialName)?.kotlin?.typeParameters.isNullOrEmpty()) {
+            "${descriptor.serialName} is a generic sealed class, whose type arguments the clients cannot carry into " +
+                "its cases. Make it non-generic."
+        }
+        val discriminator =
+            descriptor.annotations
+                .filterIsInstance<JsonClassDiscriminator>()
+                .firstOrNull()
+                ?.discriminator
+                ?: OpenApiJson.configuration.classDiscriminator
+        val subclasses = descriptor.getElementDescriptor(1)
+        check(subclasses.elementsCount > 0) { "${descriptor.serialName} has no @Serializable subclass to send" }
+        val variants =
+            (0 until subclasses.elementsCount).associate { index ->
+                val tag = subclasses.getElementName(index)
+                val subclass = subclasses.getElementDescriptor(index)
+                check(classOf(tag) == null) {
+                    "$tag of ${descriptor.serialName} has no @SerialName, give it one to send as its \"$discriminator\""
+                }
+                check((0 until subclass.elementsCount).none { subclass.getElementName(it) == discriminator }) {
+                    "$tag of ${descriptor.serialName} has a property \"$discriminator\", which is what tells its " +
+                        "cases apart. Rename the property."
+                }
+                used(tag, asCase = true)
+                tag to
+                    declare(subclass, name + pascalCase(tag)) {
+                        objectDeclaration(it, emptyList(), subclass).copy(variant = Variant(name, discriminator, tag))
+                    }
+            }
+        return UnionDeclaration(name, discriminator, variants, descriptor.annotations.description())
     }
 
     // A descriptor only exists for an instance like PaginatedResponse<Book>. Asking kotlinx for the same class with
@@ -274,6 +356,7 @@ class WireModel(
         descriptor: SerialDescriptor,
         nullable: Boolean,
     ): WireType.Named {
+        used(descriptor.serialName, asCase = false)
         val clazz = classOf(descriptor.serialName)?.kotlin
         val parameters =
             clazz?.typeParameters.orEmpty().map { parameter ->
@@ -361,9 +444,9 @@ class WireModel(
     // Registers the name before the declaration is built, so a type that refers to itself ends in a reference
     private fun declare(
         descriptor: SerialDescriptor,
+        name: String = descriptor.serialName.substringAfterLast('.'),
         build: (name: String) -> Declaration,
     ): String {
-        val name = descriptor.serialName.substringAfterLast('.')
         val existing = declared[name]
         if (existing != null) {
             check(existing.first == descriptor) {
@@ -439,6 +522,12 @@ class WireModel(
         }
 
         fun List<Annotation>.description(): String? = filterIsInstance<Description>().firstOrNull()?.description
+
+        fun pascalCase(tag: String): String =
+            tag
+                .split(Regex("[^A-Za-z0-9]+"))
+                .filter { it.isNotEmpty() }
+                .joinToString("") { word -> word.replaceFirstChar(Char::uppercaseChar) }
     }
 }
 

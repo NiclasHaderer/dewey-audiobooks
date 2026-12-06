@@ -10,6 +10,7 @@ import io.dewey.openapi.wire.EnumDeclaration
 import io.dewey.openapi.wire.ObjectDeclaration
 import io.dewey.openapi.wire.Parameter
 import io.dewey.openapi.wire.ScalarKind
+import io.dewey.openapi.wire.UnionDeclaration
 import io.dewey.openapi.wire.WireModel
 import io.dewey.openapi.wire.WireType
 import io.ktor.server.application.Application
@@ -150,6 +151,13 @@ private class SchemaText(
                             pending.addLast(name to { fields(declaration, arguments, "  ") })
                             name
                         }
+
+                        is UnionDeclaration -> {
+                            declaration.variants.values.forEach { variant ->
+                                text(WireType.Named(variant, emptyList(), false))
+                            }
+                            "one of ${declaration.variants.values.joinToString(", ")}"
+                        }
                     }
                 }
             }
@@ -182,10 +190,11 @@ private class SchemaText(
             .zip(arguments)
             .toMap()
         return table(
-            declaration.properties.map { property ->
-                val notes = listOfNotNull(if (property.optional) "optional" else null, property.description)
-                property.name to (listOf(text(property.type, bindings)) + notes).joinToString(", ")
-            },
+            listOfNotNull(declaration.variant?.let { it.discriminator to "\"${it.tag}\"" }) +
+                declaration.properties.map { property ->
+                    val notes = listOfNotNull(if (property.optional) "optional" else null, property.description)
+                    property.name to (listOf(text(property.type, bindings)) + notes).joinToString(", ")
+                },
             indent,
         )
     }
@@ -234,13 +243,18 @@ private class SchemaText(
                                 .map { it.name }
                                 .zip(type.arguments)
                                 .toMap()
-                            declaration.properties
-                                .filter { !it.optional }
-                                .ifEmpty { declaration.properties.take(1) }
-                                .joinToString(", ", "{", "}") {
-                                    "\"${it.name}\": ${sample(resolve(it.type, bindings), depth + 1)}"
-                                }
+                            val tag = declaration.variant?.let { "\"${it.discriminator}\": \"${it.tag}\"" }
+                            val fields =
+                                declaration.properties
+                                    .filter { !it.optional }
+                                    .ifEmpty { declaration.properties.take(1) }
+                                    .map { "\"${it.name}\": ${sample(resolve(it.type, bindings), depth + 1)}" }
+                            (listOfNotNull(tag) + fields).joinToString(", ", "{", "}")
                         }
+                    }
+
+                    is UnionDeclaration -> {
+                        sample(WireType.Named(declaration.variants.values.first(), emptyList(), false), depth)
                     }
                 }
             }
