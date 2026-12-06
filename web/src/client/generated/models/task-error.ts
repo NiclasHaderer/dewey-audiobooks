@@ -1,6 +1,6 @@
-import type { JobSubject } from "./job-subject"
+import type { TaskSubject } from "./task-subject"
 
 export interface TaskError {
   message: string
-  subject: JobSubject | null
+  subject: TaskSubject | null
 }

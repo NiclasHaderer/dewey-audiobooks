@@ -16,10 +16,10 @@ import io.dewey.server.database.tables.LibraryTable
 import io.dewey.server.database.tables.SeriesTable
 import io.dewey.server.database.tables.TrackTable
 import io.dewey.server.jobqueue.JobHandle
+import io.dewey.server.jobqueue.JobKind
 import io.dewey.server.jobqueue.JobQueue
 import io.dewey.server.jobqueue.JobStatus
-import io.dewey.server.jobqueue.JobSubject
-import io.dewey.server.jobqueue.JobType
+import io.dewey.server.jobqueue.ScanReason
 import io.dewey.server.newLibrary
 import io.dewey.server.newUser
 import io.dewey.server.repositories.BookRepository
@@ -184,22 +184,19 @@ class LibraryImportPipelineTest : DeweyTest() {
     }
 
     @Test
-    fun `a scan and its file imports are jobs about the library, of the type the scan asked for`() {
+    fun `a scan is a job of its library with its reason, and its imports are a part of it`() {
         val root = dataDir.resolve("library").also { it.createDirectories() }
         book(root, "An Author", "A Book")
         val id = library(root)
-        scan(id)
         pipeline.scanToEnd(id, reanalyze = true)
 
         val jobs =
             runBlocking { getKoin().get<JobQueue>().watch(Duration.ZERO).first() }
                 .changed
-                .filter { it.type != JobType.AUTO_MATCH }
-        assertEquals(
-            listOf(JobType.SCAN, JobType.SCAN, JobType.REANALYZE, JobType.REANALYZE),
-            jobs.sortedBy { it.progress.jobId }.map { it.type },
-        )
-        assertTrue(jobs.all { it.subject == JobSubject.Library(id) })
+                .filter { it.kind !is JobKind.AutoMatch }
+                .sortedBy { it.progress.jobId }
+        val scan = jobs.single { it.kind == JobKind.Scan(id, reanalyze = true, ScanReason.REQUESTED) }
+        assertEquals(JobKind.FileImports(id) to scan.progress.jobId, jobs.last().let { it.kind to it.parentId })
     }
 
     @Test
@@ -352,7 +349,7 @@ class LibraryImportPipelineTest : DeweyTest() {
                     .first()[LibraryTable.id]
                     .value
             }
-        val scan = pipeline.scan(scannedId)
+        val scan = pipeline.scan(scannedId, ScanReason.REQUESTED)
         // A track written means the scan holds the queue, so the watch change has to wait behind it
         eventually(describe = { "the scan to import something" }) { tracks() > 0 }
         val caughtMidScan = scan.isRunning()
@@ -668,7 +665,7 @@ class LibraryImportPipelineTest : DeweyTest() {
         assertEquals(180L, tracks(), "sanity: everything imports first")
 
         // Not awaited: a job whose queue is stopped never finishes
-        val scan = pipeline.scan(libId)
+        val scan = pipeline.scan(libId, ScanReason.REQUESTED)
         eventually(describe = { "the scan to start" }) { scan.isRunning() }
         val start = System.nanoTime()
         getKoin().get<CoroutineScope>().stop()

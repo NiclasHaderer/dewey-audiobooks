@@ -6,11 +6,12 @@ import io.dewey.server.config.DeweyConfig
 import io.dewey.server.database.tables.LibraryTable
 import io.dewey.server.file.TrackManager
 import io.dewey.server.jobqueue.JobHandle
+import io.dewey.server.jobqueue.JobKind
 import io.dewey.server.jobqueue.JobQueue
 import io.dewey.server.jobqueue.JobStatus
-import io.dewey.server.jobqueue.JobSubject
-import io.dewey.server.jobqueue.JobType
 import io.dewey.server.jobqueue.Queue
+import io.dewey.server.jobqueue.ScanReason
+import io.dewey.server.jobqueue.TaskSubject
 import io.github.oshai.kotlinlogging.KotlinLogging.logger
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.currentCoroutineContext
@@ -84,8 +85,8 @@ class LibraryImportPipeline : KoinComponent {
             concurrency = config.importThreads,
             subject = { work: LibraryWork ->
                 when (work) {
-                    is LibraryWork.FileImport -> JobSubject.File(work.library.id, "${work.path}")
-                    is LibraryWork.WatchChange -> JobSubject.File(null, "${work.path}")
+                    is LibraryWork.FileImport -> TaskSubject.File(work.library.id, "${work.path}")
+                    is LibraryWork.WatchChange -> TaskSubject.File(null, "${work.path}")
                 }
             },
         ) { work -> handle(work) }
@@ -97,7 +98,7 @@ class LibraryImportPipeline : KoinComponent {
     // A scan holds the queue too, so changes that arrive during one wait and are merged into the batch after it, and
     // a burst of events costs one check per folder
     private val watchChanges by lazy {
-        jobs.batching(JobType.FILE_CHANGES, libraryWork, LibraryWork::WatchChange, MutableSet<Path>::addCovering)
+        jobs.batching(JobKind.FileImports(null), libraryWork, LibraryWork::WatchChange, MutableSet<Path>::addCovering)
     }
 
     // Files are analyzed in parallel but written one at a time: tracks imported together share authors and series,
@@ -108,7 +109,7 @@ class LibraryImportPipeline : KoinComponent {
 
     fun start() {
         // Here rather than in the loop, so only the libraries that exist at startup are scanned right away
-        scanAll()
+        scanAll(ScanReason.STARTUP)
         scope.launch { scanOnSchedule() }
     }
 
@@ -132,27 +133,25 @@ class LibraryImportPipeline : KoinComponent {
 
     fun scan(
         libraryId: Uuid,
+        reason: ScanReason,
         reanalyze: Boolean = false,
     ): JobHandle<Unit> =
         jobs.submit(
-            scanType(reanalyze),
+            JobKind.Scan(libraryId, reanalyze, reason),
             scans,
             listOf(ScanRequest(libraryId, reanalyze)),
-            JobSubject.Library(libraryId),
             dedupKey = "$libraryId:$reanalyze",
         )
-
-    private fun scanType(reanalyze: Boolean) = if (reanalyze) JobType.REANALYZE else JobType.SCAN
 
     private suspend fun scanOnSchedule() {
         while (true) {
             delay(Duration.between(LocalDateTime.now(), config.fullScanCron.nextExecution()).toKotlinDuration())
             // Or one failed lookup of the libraries would end the full scans for good
-            runCatching { scanAll() }.onFailure { log.error(it) { "Could not start the full scan" } }
+            runCatching { scanAll(ScanReason.SCHEDULE) }.onFailure { log.error(it) { "Could not start the full scan" } }
         }
     }
 
-    private fun scanAll() = roots.all().forEach { scan(it.id) }
+    private fun scanAll(reason: ScanReason) = roots.all().forEach { scan(it.id, reason) }
 
     private suspend fun scanLibrary(
         libraryId: Uuid,
@@ -185,7 +184,7 @@ class LibraryImportPipeline : KoinComponent {
         reanalyze: Boolean = false,
         onWatchEventsWritten: () -> Unit = {},
     ) {
-        val job = jobs.open(scanType(reanalyze), libraryWork, JobSubject.Library(library.id))
+        val job = jobs.open(JobKind.FileImports(library.id), libraryWork)
         try {
             // Active means every earlier job of the queue has finished, and a task only finishes once it has written,
             // so every watch change is in the database by now

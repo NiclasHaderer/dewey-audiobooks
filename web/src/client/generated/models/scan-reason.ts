@@ -1,0 +1,1 @@
+export type ScanReason = "REQUESTED" | "STARTUP" | "SCHEDULE" | "LIBRARY_CHANGED" | "MISSED_FILE_CHANGES"

@@ -21,6 +21,7 @@ import io.dewey.server.database.tables.insert
 import io.dewey.server.database.tables.replaceBookAuthors
 import io.dewey.server.database.tables.replaceBookSeries
 import io.dewey.server.file.scanner.LibraryImportPipeline
+import io.dewey.server.jobqueue.ScanReason
 import io.dewey.server.jobqueue.TaskOutcome
 import kotlinx.coroutines.flow.last
 import kotlinx.coroutines.runBlocking
@@ -164,7 +165,7 @@ fun LibraryImportPipeline.scanToEnd(
     libraryId: Uuid,
     reanalyze: Boolean = false,
 ) = runBlocking {
-    val job = scan(libraryId, reanalyze)
+    val job = scan(libraryId, ScanReason.REQUESTED, reanalyze)
     job.progress.last()
     (job.results().single() as? TaskOutcome.Failed)?.let { throw it.error }
 }

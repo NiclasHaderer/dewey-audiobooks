@@ -5,9 +5,7 @@ import kotlinx.serialization.Serializable
 import kotlin.uuid.Uuid
 
 @Serializable
-@SerialName("item")
-data class JobSubjectItem(
-    val entity: MatchableEntity,
-    val id: Uuid,
-    val libraryId: Uuid,
-) : JobSubject
+@SerialName("auto-match")
+data class JobKindAutoMatch(
+    val libraryId: Uuid? = null,
+) : JobKind

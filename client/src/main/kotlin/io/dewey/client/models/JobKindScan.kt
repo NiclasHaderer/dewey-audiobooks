@@ -5,8 +5,9 @@ import kotlinx.serialization.Serializable
 import kotlin.uuid.Uuid
 
 @Serializable
-@SerialName("file")
-data class JobSubjectFile(
-    val libraryId: Uuid? = null,
-    val path: String,
-) : JobSubject
+@SerialName("scan")
+data class JobKindScan(
+    val libraryId: Uuid,
+    val reanalyze: Boolean,
+    val reason: ScanReason,
+) : JobKind

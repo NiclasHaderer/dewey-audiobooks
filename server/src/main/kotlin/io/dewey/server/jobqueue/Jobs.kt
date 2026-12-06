@@ -31,28 +31,49 @@ data class JobProgress(
 }
 
 @Serializable
-enum class JobType {
-    SCAN,
-    REANALYZE,
-    AUTO_MATCH,
-    FILE_CHANGES,
+enum class ScanReason {
+    REQUESTED,
+    STARTUP,
+    SCHEDULE,
+    LIBRARY_CHANGED,
+    MISSED_FILE_CHANGES,
 }
 
 @Serializable
-sealed interface JobSubject {
+sealed interface JobKind {
     @Serializable
-    @SerialName("library")
-    data class Library(
+    @SerialName("scan")
+    data class Scan(
         val libraryId: Uuid,
-    ) : JobSubject
+        @Description("Every file is read again, not only new and changed ones")
+        val reanalyze: Boolean,
+        val reason: ScanReason,
+    ) : JobKind
 
+    @Serializable
+    @SerialName("file-imports")
+    data class FileImports(
+        @Description("The library of a scan's imports, or none for files that changed in any library")
+        val libraryId: Uuid?,
+    ) : JobKind
+
+    @Serializable
+    @SerialName("auto-match")
+    data class AutoMatch(
+        @Description("The library whose unmatched items were asked for, or none for items that were just added")
+        val libraryId: Uuid?,
+    ) : JobKind
+}
+
+@Serializable
+sealed interface TaskSubject {
     @Serializable
     @SerialName("file")
     data class File(
         @Description("The library the file belongs to, unknown for a file change until it is handled")
         val libraryId: Uuid?,
         val path: String,
-    ) : JobSubject
+    ) : TaskSubject
 
     @Serializable
     @SerialName("item")
@@ -60,15 +81,12 @@ sealed interface JobSubject {
         val libraryId: Uuid,
         val entity: MatchableEntity,
         val id: Uuid,
-    ) : JobSubject
+    ) : TaskSubject
 }
 
 @Serializable
 data class JobSummary(
-    val queue: String,
-    val type: JobType,
-    @Description("What this run was for, like the library it scanned")
-    val subject: JobSubject?,
+    val kind: JobKind,
     @Description("The job this one does part of the work for, like the file imports of a scan")
     val parentId: Long?,
     val progress: JobProgress,
@@ -92,7 +110,7 @@ internal const val TASK_ERRORS_KEPT = 5
 @Serializable
 data class TaskError(
     @Description("What the task worked on, like the file it imported, or nothing when its job already says")
-    val subject: JobSubject?,
+    val subject: TaskSubject?,
     val message: String,
 )
 
@@ -115,7 +133,7 @@ sealed interface TaskOutcome<out R> {
 class Queue<P, R>(
     val name: String,
     val concurrency: Int,
-    internal val subject: (P) -> JobSubject? = { null },
+    internal val subject: (P) -> TaskSubject? = { null },
     internal val handler: suspend (P) -> R,
 ) {
     init {

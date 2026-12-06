@@ -5,7 +5,8 @@ import kotlinx.serialization.Serializable
 import kotlin.uuid.Uuid
 
 @Serializable
-@SerialName("library")
-data class JobSubjectLibrary(
-    val libraryId: Uuid,
-) : JobSubject
+@SerialName("file")
+data class TaskSubjectFile(
+    val libraryId: Uuid? = null,
+    val path: String,
+) : TaskSubject

@@ -4,11 +4,11 @@ import io.dewey.client.ApiSocket
 import io.dewey.client.models.AccessTokenPermissions
 import io.dewey.client.models.CreateAccessToken
 import io.dewey.client.models.JobChanges
+import io.dewey.client.models.JobKindScan
 import io.dewey.client.models.JobStatus
-import io.dewey.client.models.JobSubjectFile
-import io.dewey.client.models.JobSubjectLibrary
 import io.dewey.client.models.JobSummary
 import io.dewey.client.models.TaskError
+import io.dewey.client.models.TaskSubjectFile
 import io.dewey.openapi.serializion.kotlin.OpenApiJson
 import io.dewey.server.DeweyTest
 import io.dewey.server.TEST_PASSWORD
@@ -16,10 +16,11 @@ import io.dewey.server.TestDeweyClient
 import io.dewey.server.api
 import io.dewey.server.bearer
 import io.dewey.server.deweyServer
+import io.dewey.server.jobqueue.JobKind
 import io.dewey.server.jobqueue.JobQueue
-import io.dewey.server.jobqueue.JobSubject
-import io.dewey.server.jobqueue.JobType
 import io.dewey.server.jobqueue.Queue
+import io.dewey.server.jobqueue.ScanReason
+import io.dewey.server.jobqueue.TaskSubject
 import io.dewey.server.login
 import io.dewey.server.register
 import io.ktor.client.plugins.websocket.WebSockets
@@ -38,6 +39,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFails
 import kotlin.time.Duration.Companion.seconds
 import kotlin.uuid.Uuid
+import io.dewey.client.models.ScanReason as ClientScanReason
 
 class JobSocketTest : DeweyTest() {
     private suspend fun ApplicationTestBuilder.jobs(
@@ -69,11 +71,10 @@ class JobSocketTest : DeweyTest() {
         deweyServer {
             val gate = CompletableDeferred<Unit>()
             val gated = Queue("gated", concurrency = 1) { _: Int -> gate.await() }
-            val running = getKoin().get<JobQueue>().submit(JobType.SCAN, gated, listOf(1, 2))
+            val running = getKoin().get<JobQueue>().submit(JobKind.AutoMatch(null), gated, listOf(1, 2))
 
             jobs(login("admin")) {
                 val snapshot = next().single { it.progress.jobId == running.id }
-                assertEquals("gated", snapshot.queue)
                 assertEquals(JobStatus.ACTIVE, snapshot.progress.status)
 
                 gate.complete(Unit)
@@ -93,19 +94,23 @@ class JobSocketTest : DeweyTest() {
                 Queue<String, Unit>(
                     "failing",
                     concurrency = 1,
-                    subject = { JobSubject.File(libraryId, it) },
+                    subject = { TaskSubject.File(libraryId, it) },
                 ) { throw IOException("Could not read $it") }
             val job =
                 getKoin()
                     .get<JobQueue>()
-                    .submit(JobType.SCAN, failing, listOf("/books/a.mp3"), JobSubject.Library(libraryId))
+                    .submit(
+                        JobKind.Scan(libraryId, reanalyze = true, ScanReason.SCHEDULE),
+                        failing,
+                        listOf("/books/a.mp3"),
+                    )
             job.progress.first { it.status.isFinished }
 
             jobs(login("admin")) {
                 val summary = next().single { it.progress.jobId == job.id }
-                assertEquals(JobSubjectLibrary(libraryId), summary.subject)
+                assertEquals(JobKindScan(libraryId, reason = ClientScanReason.SCHEDULE, reanalyze = true), summary.kind)
                 assertEquals(
-                    listOf(TaskError("Could not read", JobSubjectFile(libraryId, "/books/a.mp3"))),
+                    listOf(TaskError("Could not read", TaskSubjectFile(libraryId, "/books/a.mp3"))),
                     summary.errors,
                 )
             }
