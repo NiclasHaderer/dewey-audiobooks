@@ -16,7 +16,10 @@ import io.dewey.server.database.tables.LibraryTable
 import io.dewey.server.database.tables.SeriesTable
 import io.dewey.server.database.tables.TrackTable
 import io.dewey.server.jobqueue.JobHandle
+import io.dewey.server.jobqueue.JobQueue
 import io.dewey.server.jobqueue.JobStatus
+import io.dewey.server.jobqueue.JobSubject
+import io.dewey.server.jobqueue.JobType
 import io.dewey.server.newLibrary
 import io.dewey.server.newUser
 import io.dewey.server.repositories.BookRepository
@@ -178,6 +181,25 @@ class LibraryImportPipelineTest : DeweyTest() {
 
         pipeline.scanToEnd(id, reanalyze = true)
         assertEquals(imported, trackTitles(), "a re-analyzing scan must read it regardless of its mtime")
+    }
+
+    @Test
+    fun `a scan and its file imports are jobs about the library, of the type the scan asked for`() {
+        val root = dataDir.resolve("library").also { it.createDirectories() }
+        book(root, "An Author", "A Book")
+        val id = library(root)
+        scan(id)
+        pipeline.scanToEnd(id, reanalyze = true)
+
+        val jobs =
+            runBlocking { getKoin().get<JobQueue>().watch(Duration.ZERO).first() }
+                .changed
+                .filter { it.type != JobType.AUTO_MATCH }
+        assertEquals(
+            listOf(JobType.SCAN, JobType.SCAN, JobType.REANALYZE, JobType.REANALYZE),
+            jobs.sortedBy { it.progress.jobId }.map { it.type },
+        )
+        assertTrue(jobs.all { it.subject == JobSubject.Library(id) })
     }
 
     @Test

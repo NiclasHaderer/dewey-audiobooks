@@ -5,7 +5,10 @@ import io.dewey.client.models.AccessTokenPermissions
 import io.dewey.client.models.CreateAccessToken
 import io.dewey.client.models.JobChanges
 import io.dewey.client.models.JobStatus
+import io.dewey.client.models.JobSubjectFile
+import io.dewey.client.models.JobSubjectLibrary
 import io.dewey.client.models.JobSummary
+import io.dewey.client.models.TaskError
 import io.dewey.openapi.serializion.kotlin.OpenApiJson
 import io.dewey.server.DeweyTest
 import io.dewey.server.TEST_PASSWORD
@@ -14,6 +17,7 @@ import io.dewey.server.api
 import io.dewey.server.bearer
 import io.dewey.server.deweyServer
 import io.dewey.server.jobqueue.JobQueue
+import io.dewey.server.jobqueue.JobSubject
 import io.dewey.server.jobqueue.JobType
 import io.dewey.server.jobqueue.Queue
 import io.dewey.server.login
@@ -28,10 +32,12 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeout
 import org.koin.mp.KoinPlatform.getKoin
+import java.io.IOException
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFails
 import kotlin.time.Duration.Companion.seconds
+import kotlin.uuid.Uuid
 
 class JobSocketTest : DeweyTest() {
     private suspend fun ApplicationTestBuilder.jobs(
@@ -76,6 +82,32 @@ class JobSocketTest : DeweyTest() {
                     latest = next().singleOrNull { it.progress.jobId == running.id } ?: latest
                 }
                 assertEquals(2, latest.progress.succeeded)
+            }
+        }
+
+    @Test
+    fun `a job and its failed tasks name what they worked on`() =
+        deweyServer {
+            val libraryId = Uuid.random()
+            val failing =
+                Queue<String, Unit>(
+                    "failing",
+                    concurrency = 1,
+                    subject = { JobSubject.File(libraryId, it) },
+                ) { throw IOException("Could not read $it") }
+            val job =
+                getKoin()
+                    .get<JobQueue>()
+                    .submit(JobType.SCAN, failing, listOf("/books/a.mp3"), JobSubject.Library(libraryId))
+            job.progress.first { it.status.isFinished }
+
+            jobs(login("admin")) {
+                val summary = next().single { it.progress.jobId == job.id }
+                assertEquals(JobSubjectLibrary(libraryId), summary.subject)
+                assertEquals(
+                    listOf(TaskError("Could not read", JobSubjectFile(libraryId, "/books/a.mp3"))),
+                    summary.errors,
+                )
             }
         }
 

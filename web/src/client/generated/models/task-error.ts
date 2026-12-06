@@ -1,4 +1,6 @@
+import type { JobSubject } from "./job-subject"
+
 export interface TaskError {
   message: string
-  task: string
+  subject: JobSubject | null
 }

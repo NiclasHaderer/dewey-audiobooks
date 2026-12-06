@@ -5,5 +5,5 @@ import kotlinx.serialization.Serializable
 @Serializable
 data class TaskError(
     val message: String,
-    val task: String,
+    val subject: JobSubject? = null,
 )

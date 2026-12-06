@@ -27,22 +27,24 @@ internal const val FINISHED_RUNS_KEPT = 50
 
 private val log = logger {}
 
-// Messages tend to name what failed, like "Could not read /a/long/path.mp3", which the task already says. A name that is
-// no path only goes in quotes, so a library called "file" leaves "The database file is locked" alone, and a path only
-// as a whole, so "/a/b.mp3" leaves "/a/b.mp3.part" alone.
+// Messages tend to name the file that failed, like "Could not read /a/long/path.mp3", which the subject already says.
+// Only the path as a whole, so "/a/b.mp3" leaves "/a/b.mp3.part" alone.
 internal fun taskError(
-    task: String,
+    subject: JobSubject?,
     error: Throwable,
 ): TaskError {
-    val quotes = if ('/' in task) "['\"]?" else "['\"]"
-    val mention = Regex("""(?<![\w./])($quotes)${Regex.escape(task)}\1(?![\w./])""")
+    val path = (subject as? JobSubject.File)?.path
     val message =
-        mention
-            .replace(error.message ?: "", "")
-            .trim()
-            .removeSuffix(":")
-            .trim()
-    return TaskError(task, message.ifEmpty { null } ?: error::class.simpleName ?: "Unknown error")
+        if (path == null) {
+            error.message.orEmpty()
+        } else {
+            Regex("""(?<![\w./])(['"]?)${Regex.escape(path)}\1(?![\w./])""")
+                .replace(error.message.orEmpty(), "")
+                .trim()
+                .removeSuffix(":")
+                .trim()
+        }
+    return TaskError(subject, message.ifEmpty { null } ?: error::class.simpleName ?: "Unknown error")
 }
 
 private class RunningJob(
@@ -101,32 +103,30 @@ class JobQueue(
         type: JobType,
         queue: Queue<P, R>,
         tasks: List<P>,
-        detail: String? = null,
+        subject: JobSubject? = null,
         dedupKey: String? = null,
-    ): JobHandle<R> = JobHandle(lane(queue).create(tasks, type, detail, parentId = null, dedupKey, completed = true))
+    ): JobHandle<R> = JobHandle(lane(queue).create(tasks, type, subject, parentId = null, dedupKey, completed = true))
 
     /** Opened while a task of another job runs, the job is part of that one. */
     suspend fun <P, R> open(
         type: JobType,
         queue: Queue<P, R>,
-        detail: String? = null,
+        subject: JobSubject? = null,
     ): OpenJob<P, R> {
         val parentId = currentCoroutineContext()[RunningJob]?.id
         val lane = lane(queue)
-        return OpenJob(lane, lane.create(emptyList(), type, detail, parentId, dedupKey = null, completed = false))
+        return OpenJob(lane, lane.create(emptyList(), type, subject, parentId, dedupKey = null, completed = false))
     }
 
     fun <P : Any> batching(
         type: JobType,
         queue: Queue<P, *>,
-        detail: String? = null,
         merge: MutableSet<P>.(P) -> Unit = { add(it) },
-    ): SendChannel<P> = batching(type, queue, detail, { it }, merge)
+    ): SendChannel<P> = batching(type, queue, { it }, merge)
 
     fun <T : Any, P> batching(
         type: JobType,
         queue: Queue<P, *>,
-        detail: String?,
         toTask: (T) -> P,
         merge: MutableSet<T>.(T) -> Unit = { add(it) },
     ): SendChannel<T> {
@@ -136,7 +136,7 @@ class JobQueue(
             while (true) {
                 batch.merge(requests.receive())
                 while (true) batch.merge(requests.tryReceive().getOrNull() ?: break)
-                val job = submit(type, queue, batch.map(toTask), detail)
+                val job = submit(type, queue, batch.map(toTask))
                 batch.clear()
                 job.progress.last()
             }
@@ -161,7 +161,7 @@ class JobQueue(
         fun create(
             tasks: List<P>,
             type: JobType,
-            detail: String?,
+            subject: JobSubject?,
             parentId: Long?,
             dedupKey: String?,
             completed: Boolean,
@@ -169,7 +169,7 @@ class JobQueue(
             synchronized(lock) {
                 // Only waiting jobs: a running one may already be past whatever a new request asks for
                 dedupKey?.let { key -> waiting.firstOrNull { it.dedupKey == key } }?.let { return it }
-                val job = JobState<P, R>(ids.incrementAndGet(), queue.name, type, detail, parentId, dedupKey)
+                val job = JobState<P, R>(ids.incrementAndGet(), queue.name, type, subject, parentId, dedupKey)
                 tasks.forEach { enqueue(job, it) }
                 job.completed = completed
                 synchronized(tracking) { unfinished[job.id] = job }
@@ -258,7 +258,7 @@ class JobQueue(
                 }
             }
             if (outcome is TaskOutcome.Failed && job.errors.size < TASK_ERRORS_KEPT) {
-                job.errors += taskError(queue.describe(task), outcome.error)
+                job.errors += taskError(queue.subject(task), outcome.error)
             }
             if (job.isDone) finish(job)
             changed()
@@ -277,7 +277,7 @@ class JobQueue(
             finishedAt: Instant,
         ) {
             val took = job.startedAt?.let { finishedAt - it } ?: Duration.ZERO
-            val what = listOfNotNull(job.type.name.lowercase(), job.detail).joinToString(" of ")
+            val what = listOfNotNull(job.type.name.lowercase(), job.subject).joinToString(" of ")
             val counts = "${progress.succeeded} succeeded, ${progress.failed} failed"
             if (progress.failed == 0) {
                 log.info { "Job ${job.id} ($what) finished in $took: $counts" }
