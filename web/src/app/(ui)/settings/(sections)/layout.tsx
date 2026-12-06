@@ -29,8 +29,8 @@ export const SettingsLayout: FC<{ children: ReactNode }> = ({ children }) => {
   const section = [...navItems, licensesItem].find(item => pathname.startsWith(item.href))
 
   return (
-    <div className="flex min-h-0 grow overflow-hidden max-md:-mb-(--bottom-height) max-md:flex-col">
-      {isDesktop ? (
+    <div className="flex min-h-0 grow overflow-hidden max-md:-mb-(--bottom-height)">
+      {isDesktop && (
         <SideMenu
           items={[...navItems, licensesItem]}
           header={collapsed => (
@@ -42,16 +42,17 @@ export const SettingsLayout: FC<{ children: ReactNode }> = ({ children }) => {
             </div>
           )}
         />
-      ) : (
-        // The You page lists the settings on a phone, so that is where back leads
-        <header className="flex h-14 shrink-0 items-center gap-2 border-b px-2">
-          <Link href="/you" aria-label="Back to all settings" className="rounded-md p-2">
-            <ArrowLeftIcon className="size-5" />
-          </Link>
-          <h1 className="truncate text-lg font-medium">{section?.label ?? "Settings"}</h1>
-        </header>
       )}
-      <main className="flex min-w-0 grow flex-col overflow-y-auto p-4 pb-4 max-md:pb-[calc(var(--bottom-height)+--spacing(4))] sm:p-8 md:pb-8">
+      <main className="flex min-w-0 grow flex-col overflow-y-auto p-4 pb-4 max-md:pt-0 max-md:pb-[calc(var(--bottom-height)+--spacing(4))] sm:p-8 md:pb-8">
+        {!isDesktop && (
+          // The You page lists the settings on a phone, so that is where back leads
+          <header className="bg-background/75 sticky top-0 z-10 -mx-4 mb-4 flex h-14 shrink-0 items-center gap-2 px-2 backdrop-blur-xl sm:-mx-8 sm:mb-8 sm:px-6">
+            <Link href="/you" aria-label="Back to all settings" className="rounded-md p-2">
+              <ArrowLeftIcon className="size-5" />
+            </Link>
+            <h1 className="truncate text-lg font-medium">{section?.label ?? "Settings"}</h1>
+          </header>
+        )}
         {children}
       </main>
     </div>
