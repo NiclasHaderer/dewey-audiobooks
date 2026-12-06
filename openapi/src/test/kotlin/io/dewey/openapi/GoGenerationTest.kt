@@ -1,5 +1,6 @@
 package io.dewey.openapi
 
+import io.dewey.openapi.client.go.GENERATED_HEADER
 import io.dewey.openapi.client.go.generateGoClient
 import kotlin.test.Test
 import kotlin.test.assertContains
@@ -103,5 +104,78 @@ class GoGenerationTest {
     @Test
     fun `the event socket is left out`() {
         assertFalse("Listen" in generated.getValue("client.go"))
+    }
+
+    @Test
+    fun `a sealed class is a struct around its variant that writes and reads the tag`() {
+        val subjects =
+            generatedFiles { fileWriter ->
+                subjectRoutes()
+                generateGoClient(
+                    packageName = "client",
+                    importPath = "example.com/generated/client",
+                    savePath = "",
+                    fileWriter = fileWriter,
+                    cleanDistPackage = false,
+                )
+            }
+        assertEquals(
+            GENERATED_HEADER +
+                """
+                package models
+
+                import (
+                	"encoding/json"
+                	"fmt"
+                )
+
+                type Subject struct {
+                	Value interface{ isSubject() }
+                }
+
+                func (u Subject) MarshalJSON() ([]byte, error) {
+                	switch value := u.Value.(type) {
+                	case SubjectEverything:
+                		return marshalVariant("type", "everything", value)
+                	case SubjectFileChange:
+                		return marshalVariant("type", "file-change", value)
+                	case SubjectLibrary:
+                		return marshalVariant("type", "library", value)
+                	}
+                	return nil, fmt.Errorf("Subject holds %T, which is none of its variants", u.Value)
+                }
+
+                func (u *Subject) UnmarshalJSON(data []byte) error {
+                	tag, err := variantTag(data, "type")
+                	if err != nil {
+                		return err
+                	}
+                	switch tag {
+                	case "everything":
+                		var value SubjectEverything
+                		err = json.Unmarshal(data, &value)
+                		u.Value = value
+                	case "file-change":
+                		var value SubjectFileChange
+                		err = json.Unmarshal(data, &value)
+                		u.Value = value
+                	case "library":
+                		var value SubjectLibrary
+                		err = json.Unmarshal(data, &value)
+                		u.Value = value
+                	default:
+                		return fmt.Errorf("%q is none of the variants of Subject", tag)
+                	}
+                	return err
+                }
+
+                """.trimIndent(),
+            subjects["models/subject.go"],
+        )
+        assertContains(subjects.getValue("models/subject_file_change.go"), "func (SubjectFileChange) isSubject() {}")
+        assertContains(
+            words(subjects.getValue("models/subject_holder.go")),
+            words("Subject Subject `json:\"subject\"` Previous *Subject `json:\"previous\"` All List[Subject]"),
+        )
     }
 }

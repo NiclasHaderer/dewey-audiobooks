@@ -90,4 +90,53 @@ class KotlinGenerationTest {
         val functions = "suspend fun (\\w+)".toRegex().findAll(client).map { it.groupValues[1] }.toList()
         assertEquals(functions.sorted(), functions, "client functions are ordered by name")
     }
+
+    @Test
+    fun `a sealed class is a sealed interface whose cases carry their tag as serial name`() {
+        val generated =
+            generatedFiles { fileWriter ->
+                subjectRoutes()
+                generateKotlinClient(
+                    apiClientPackageName = "io.dewey.test",
+                    apiClientName = "TestClient",
+                    savePath = "",
+                    fileWriter = fileWriter,
+                    cleanDistPackage = false,
+                    errorHandling = KtErrorHandling.Exception,
+                )
+            }
+        assertEquals(
+            """
+            package io.dewey.test.models
+
+            import kotlinx.serialization.ExperimentalSerializationApi
+            import kotlinx.serialization.Serializable
+            import kotlinx.serialization.json.JsonClassDiscriminator
+
+            @OptIn(ExperimentalSerializationApi::class)
+            @Serializable
+            @JsonClassDiscriminator("type")
+            sealed interface Subject
+            """.trimIndent(),
+            generated["models/Subject.kt"],
+        )
+        assertEquals(
+            """
+            package io.dewey.test.models
+
+            import kotlin.time.Instant
+            import kotlinx.serialization.SerialName
+            import kotlinx.serialization.Serializable
+
+            @Serializable
+            @SerialName("file-change")
+            data class SubjectFileChange(
+                val path: String,
+                val seen: Instant? = null
+            ) : Subject
+            """.trimIndent(),
+            generated["models/SubjectFileChange.kt"],
+        )
+        assertContains(generated.getValue("models/SubjectEverything.kt"), "class SubjectEverything : Subject")
+    }
 }

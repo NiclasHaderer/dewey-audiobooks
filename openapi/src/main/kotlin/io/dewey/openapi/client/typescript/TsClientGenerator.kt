@@ -13,6 +13,7 @@ import io.dewey.openapi.wire.ObjectDeclaration
 import io.dewey.openapi.wire.ParameterLocation
 import io.dewey.openapi.wire.ScalarKind
 import io.dewey.openapi.wire.TypeParameterDeclaration
+import io.dewey.openapi.wire.UnionDeclaration
 import io.dewey.openapi.wire.WireModel
 import io.dewey.openapi.wire.WireType
 import io.github.oshai.kotlinlogging.KotlinLogging.logger
@@ -229,6 +230,7 @@ class TsClientGenerator(
                                             declaration.typeParameters.map(::typeParameter),
                                         )} {\n",
                                     )
+                                    declaration.variant?.let { append("  ${it.discriminator}: '${it.tag}';\n") }
                                     declaration.properties.sortedBy { it.name }.forEach { property ->
                                         append("  ${property.name}")
                                         if (property.optional) append("?")
@@ -237,6 +239,14 @@ class TsClientGenerator(
                                     append("}")
                                 }
                             TypeDefinition(code, uses - declaration.name)
+                        }
+
+                        is UnionDeclaration -> {
+                            val variants = declaration.variants.values.sorted()
+                            TypeDefinition(
+                                "type ${declaration.name} = ${variants.joinToString(" | ")}",
+                                variants.toSet(),
+                            )
                         }
                     }
             }

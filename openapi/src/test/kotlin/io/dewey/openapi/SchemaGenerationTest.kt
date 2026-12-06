@@ -288,6 +288,22 @@ class SchemaGenerationTest {
     }
 
     @Test
+    fun `a union is one of its variants told apart by the discriminator, which each variant requires`() {
+        val schemas = openApiSpec { subjectRoutes() }.components.schemas
+        val subject = schemas.getValue("Subject")
+
+        assertEquals(
+            listOf("SubjectEverything", "SubjectFileChange", "SubjectLibrary").map { "#/components/schemas/$it" },
+            subject.oneOf.map { it.`$ref` },
+        )
+        assertEquals("type", subject.discriminator.propertyName)
+        assertEquals("#/components/schemas/SubjectFileChange", subject.discriminator.mapping["file-change"])
+        val fileChange = schemas.getValue("SubjectFileChange")
+        assertEquals(listOf("path", "seen", "type"), fileChange.required)
+        assertEquals(listOf("file-change"), fileChange.properties.getValue("type").enum)
+    }
+
+    @Test
     fun `parameters can carry a description`() {
         assertEquals("Which page to return", listItems.parameters.first { it.name == "page" }.description)
         assertTrue(deleteItem.parameters.first { it.name == "id" }.required)

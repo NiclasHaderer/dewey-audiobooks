@@ -1,6 +1,7 @@
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"reflect"
 )
 
@@ -56,6 +57,35 @@ func (p *Patch[T]) UnmarshalJSON(data []byte) error {
 	decoder := json.NewDecoder(bytes.NewReader(data))
 	decoder.DisallowUnknownFields()
 	return decoder.Decode(&p.Value)
+}
+
+func marshalVariant(discriminator string, tag string, value any) ([]byte, error) {
+	fields, err := json.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
+	head, err := json.Marshal(map[string]string{discriminator: tag})
+	if err != nil || string(fields) == "{}" {
+		return head, err
+	}
+	return append(append(head[:len(head)-1], ','), fields[1:]...), nil
+}
+
+// The variant is then read with a plain json.Unmarshal, which skips the discriminator as a field the variant does not
+// have. A strict decoder would refuse it, and DisallowUnknownFields does not reach past an UnmarshalJSON anyway, so a
+// union is always read leniently, even from a request body someone typed.
+func variantTag(data []byte, discriminator string) (string, error) {
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return "", err
+	}
+	raw, ok := fields[discriminator]
+	if !ok {
+		return "", fmt.Errorf("the %q that tells which variant this is is missing", discriminator)
+	}
+	var tag string
+	err := json.Unmarshal(raw, &tag)
+	return tag, err
 }
 
 func mayBeNull[T any]() bool {

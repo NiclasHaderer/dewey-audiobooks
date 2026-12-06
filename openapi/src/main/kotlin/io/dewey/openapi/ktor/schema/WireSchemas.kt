@@ -4,6 +4,7 @@ import io.dewey.openapi.wire.Body
 import io.dewey.openapi.wire.EnumDeclaration
 import io.dewey.openapi.wire.ObjectDeclaration
 import io.dewey.openapi.wire.ScalarKind
+import io.dewey.openapi.wire.UnionDeclaration
 import io.dewey.openapi.wire.WireModel
 import io.dewey.openapi.wire.WireType
 import io.dewey.openapi.wire.withNullable
@@ -13,6 +14,7 @@ import io.swagger.v3.oas.models.media.ArraySchema
 import io.swagger.v3.oas.models.media.BooleanSchema
 import io.swagger.v3.oas.models.media.DateSchema
 import io.swagger.v3.oas.models.media.DateTimeSchema
+import io.swagger.v3.oas.models.media.Discriminator
 import io.swagger.v3.oas.models.media.IntegerSchema
 import io.swagger.v3.oas.models.media.NumberSchema
 import io.swagger.v3.oas.models.media.ObjectSchema
@@ -77,13 +79,26 @@ internal class SchemaComponents(
                         .zip(type.arguments)
                         .toMap()
                     val sorted = declaration.properties.sortedBy { it.name }
+                    val tag = declaration.variant?.let { it.discriminator to StringSchema().addEnumItem(it.tag) }
                     ObjectSchema().also { schema ->
-                        schema.required = sorted.filterNot { it.optional }.map { it.name }
+                        schema.required = listOfNotNull(tag?.first) + sorted.filterNot { it.optional }.map { it.name }
                         schema.properties =
+                            listOfNotNull(tag).toMap() +
                             sorted.associate { property ->
                                 val propertySchema = schema(property.type.substitute(arguments))
                                 property.name to propertySchema.also { it.description = property.description }
                             }
+                        schema.description = declaration.description
+                    }
+                }
+
+                is UnionDeclaration -> {
+                    val variants = declaration.variants.mapValues { (_, variant) ->
+                        RefUtils.constructRef(component(WireType.Named(variant, emptyList(), false)))
+                    }
+                    Schema<Any>().also { schema ->
+                        schema.oneOf = variants.values.map { Schema<Any>().`$ref`(it) }
+                        schema.discriminator = Discriminator().propertyName(declaration.discriminator).mapping(variants)
                         schema.description = declaration.description
                     }
                 }

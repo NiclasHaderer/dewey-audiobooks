@@ -447,7 +447,7 @@ func emptyInEveryRow(rows reflect.Value, field int) bool {
 // Lists of objects and multi-line text follow as sections of their own, since a table cell holds one line. A pipe
 // gets them unindented, as the indent would end up in the first column.
 func printRecord(out io.Writer, output Output, value reflect.Value) error {
-	if value.Kind() != reflect.Struct {
+	if value.Kind() != reflect.Struct || !isObject(value.Type()) {
 		_, err := fmt.Fprintln(out, format(value, output))
 		return err
 	}
@@ -525,11 +525,12 @@ func addFields(table tableprinter.TablePrinter, output Output, value reflect.Val
 	return sections
 }
 
+// A union is a struct around its variant, whose fields only its MarshalJSON shows, so it is printed as that JSON
 func isObject(t reflect.Type) bool {
 	if t.Kind() == reflect.Pointer {
 		t = t.Elem()
 	}
-	return t.Kind() == reflect.Struct && t != reflect.TypeFor[time.Time]()
+	return t.Kind() == reflect.Struct && t != reflect.TypeFor[time.Time]() && !t.Implements(reflect.TypeFor[json.Marshaler]())
 }
 
 func words(name string) string {

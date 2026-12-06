@@ -24,6 +24,7 @@ import io.ktor.server.testing.testApplication
 import io.ktor.server.websocket.WebSockets
 import io.swagger.v3.oas.models.OpenAPI
 import kotlinx.datetime.LocalDate
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import java.io.File
 import kotlin.time.Instant
@@ -133,6 +134,42 @@ class GenericRoute3<T>(
     val someParam: Map<String, T>,
     val someParam2: GenericRoute2<T, String>,
 )
+
+@Serializable
+sealed interface Subject {
+    @Serializable
+    @SerialName("library")
+    data class Library(
+        val libraryId: Uuid,
+    ) : Subject
+
+    @Serializable
+    @SerialName("file-change")
+    data class FileChange(
+        val path: String,
+        val seen: Instant?,
+    ) : Subject
+
+    @Serializable
+    @SerialName("everything")
+    data object Everything : Subject
+}
+
+@Serializable
+data class SubjectHolder(
+    val subject: Subject,
+    val previous: Subject?,
+    val all: List<Subject>,
+)
+
+@Summary("Move subject", method = "POST")
+@Resource("subjects")
+class SubjectsRoute
+
+fun Application.subjectRoutes() {
+    openApi()
+    routing { post<SubjectsRoute, SubjectHolder, SubjectHolder> { _, _ -> TODO() } }
+}
 
 fun Application.openApi(configure: OpenAPIConfiguration.() -> Unit = {}) {
     install(Resources)

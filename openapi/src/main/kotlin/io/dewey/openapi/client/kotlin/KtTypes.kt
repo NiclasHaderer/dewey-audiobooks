@@ -6,6 +6,7 @@ import io.dewey.openapi.wire.Declaration
 import io.dewey.openapi.wire.EnumDeclaration
 import io.dewey.openapi.wire.ObjectDeclaration
 import io.dewey.openapi.wire.ScalarKind
+import io.dewey.openapi.wire.UnionDeclaration
 import io.dewey.openapi.wire.WireType
 
 internal fun WireType.kotlin(): String {
@@ -99,8 +100,22 @@ internal fun Declaration.kotlinFile(packageName: String): String =
         when (this@kotlinFile) {
             is EnumDeclaration -> append("enum class $name {\n${values.joinToString(",\n") { "  $it" }}\n}")
             is ObjectDeclaration -> append(dataClass())
+            is UnionDeclaration -> append(sealedInterface())
         }
     }
+
+// The discriminator is spelled out so the client reads the union whatever class discriminator its Json uses
+private fun UnionDeclaration.sealedInterface(): String =
+    """
+    import kotlinx.serialization.ExperimentalSerializationApi
+    import kotlinx.serialization.Serializable
+    import kotlinx.serialization.json.JsonClassDiscriminator
+
+    @OptIn(ExperimentalSerializationApi::class)
+    @Serializable
+    @JsonClassDiscriminator("$discriminator")
+    sealed interface $name
+    """.trimIndent()
 
 // A missing key reads as Patch.Absent through the default, and EncodeDefault keeps Absent from being written
 private fun ObjectDeclaration.dataClass(): String {
@@ -108,6 +123,7 @@ private fun ObjectDeclaration.dataClass(): String {
     val imports =
         buildSet {
             add("import kotlinx.serialization.Serializable")
+            if (variant != null) add("import kotlinx.serialization.SerialName")
             if (hasPatch) {
                 add("import ${Patch::class.qualifiedName}")
                 add("import kotlinx.serialization.EncodeDefault")
@@ -120,8 +136,10 @@ private fun ObjectDeclaration.dataClass(): String {
         append("\n\n")
         if (hasPatch) append("@OptIn(ExperimentalSerializationApi::class)\n")
         append("@Serializable\n")
+        variant?.let { append("@SerialName(\"${it.tag}\")\n") }
+        val supertype = variant?.let { " : ${it.union}" }.orEmpty()
         if (properties.isEmpty()) {
-            append("class $name")
+            append("class $name$supertype")
             return@buildString
         }
         append(
@@ -147,6 +165,6 @@ private fun ObjectDeclaration.dataClass(): String {
                 }
             },
         )
-        append("\n)")
+        append("\n)$supertype")
     }
 }

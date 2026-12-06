@@ -9,12 +9,16 @@ import io.dewey.openapi.wire.Parameter
 import io.dewey.openapi.wire.ParameterLocation
 import io.dewey.openapi.wire.ScalarKind
 import io.dewey.openapi.wire.TypeParameterDeclaration
+import io.dewey.openapi.wire.UnionDeclaration
+import io.dewey.openapi.wire.Variant
 import io.dewey.openapi.wire.WireModel
 import io.dewey.openapi.wire.WireType
 import io.ktor.resources.Resource
 import kotlinx.datetime.LocalDate
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonClassDiscriminator
 import kotlin.reflect.typeOf
 import kotlin.test.Test
 import kotlin.test.assertContains
@@ -53,7 +57,47 @@ data class WireNode(
 )
 
 @Serializable
-sealed interface WireShape
+abstract class WireShape
+
+@OptIn(ExperimentalSerializationApi::class)
+@Serializable
+@JsonClassDiscriminator("kind")
+sealed interface WireEvent {
+    @Serializable
+    @SerialName("added")
+    data class Added(
+        val id: Uuid,
+    ) : WireEvent
+}
+
+@Serializable
+sealed interface WireUntagged {
+    @Serializable
+    data class Case(
+        val id: Uuid,
+    ) : WireUntagged
+}
+
+@Serializable
+sealed interface WireTypedCase {
+    @Serializable
+    @SerialName("case")
+    data class Case(
+        val type: String,
+    ) : WireTypedCase
+}
+
+@Serializable
+data class WireCaseAlone(
+    val alone: WireEvent.Added,
+    val event: WireEvent,
+)
+
+@Serializable
+data class WireCaseAloneAfter(
+    val event: WireEvent,
+    val alone: WireEvent.Added,
+)
 
 object Other {
     @Serializable
@@ -245,9 +289,61 @@ class WireModelTest {
     }
 
     @Test
-    fun `polymorphic types are refused`() {
+    fun `a sealed class is a union of its cases, each named after the union and its tag`() {
+        val model = WireModel()
+        assertEquals(Body.Json(named("Subject")), model.body(typeOf<Subject>()))
+
+        assertEquals(
+            UnionDeclaration(
+                "Subject",
+                "type",
+                mapOf(
+                    "library" to "SubjectLibrary",
+                    "file-change" to "SubjectFileChange",
+                    "everything" to "SubjectEverything",
+                ),
+                null,
+            ),
+            model.declaration("Subject"),
+        )
+        val fileChange = objectOf(model, "SubjectFileChange")
+        assertEquals(Variant("Subject", "type", "file-change"), fileChange.variant)
+        assertEquals(listOf("path", "seen"), fileChange.properties.map { it.name })
+        assertEquals(emptyList(), objectOf(model, "SubjectEverything").properties)
+    }
+
+    @Test
+    fun `a union takes the discriminator its sealed class names`() {
+        val model = WireModel()
+        model.body(typeOf<WireEvent>())
+        assertEquals("kind", (model.declaration("WireEvent") as UnionDeclaration).discriminator)
+        assertEquals(Variant("WireEvent", "kind", "added"), objectOf(model, "WireEventAdded").variant)
+    }
+
+    @Test
+    fun `a case without a serial name is refused, as its class name would be its tag`() {
+        val error = assertFailsWith<IllegalStateException> { WireModel().body(typeOf<WireUntagged>()) }
+        assertContains(error.message!!, "has no @SerialName")
+    }
+
+    @Test
+    fun `a case with a property named like the discriminator is refused`() {
+        val error = assertFailsWith<IllegalStateException> { WireModel().body(typeOf<WireTypedCase>()) }
+        assertContains(error.message!!, "has a property \"type\"")
+    }
+
+    @Test
+    fun `a case that is also used on its own is refused, whichever comes first`() {
+        listOf(typeOf<WireCaseAlone>(), typeOf<WireCaseAloneAfter>()).forEach { type ->
+            val error = assertFailsWith<IllegalStateException> { WireModel().body(type) }
+            assertContains(error.message!!, "used on its own and as")
+        }
+    }
+
+    @Test
+    fun `open polymorphic types are refused`() {
         val error = assertFailsWith<IllegalStateException> { WireModel().body(typeOf<WireShape>()) }
-        assertContains(error.message!!, "polymorphic")
+        assertContains(error.message!!, "Make it a sealed class")
     }
 
     @Test
