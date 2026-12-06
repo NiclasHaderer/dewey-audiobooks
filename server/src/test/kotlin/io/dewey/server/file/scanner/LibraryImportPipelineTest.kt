@@ -119,6 +119,14 @@ class LibraryImportPipelineTest : DeweyTest() {
 
     private fun tracks() = transaction { TrackTable.selectAll().count() }
 
+    // A scan without the bump of the scan index, so its writes are only the walk's own
+    private fun scanWithout(libId: Uuid) =
+        runBlocking {
+            val scan = pipeline.scan(libId, ScanReason.REQUESTED, reanalyze = false) {}
+            scan.progress.last()
+            scan.error()?.let { throw it }
+        }
+
     private fun JobHandle<*>.isRunning() = runBlocking { progress.first() }.status == JobStatus.ACTIVE
 
     private fun trackTitles() = transaction { TrackTable.selectAll().map { it[TrackTable.title] }.sorted() }
@@ -184,7 +192,7 @@ class LibraryImportPipelineTest : DeweyTest() {
     }
 
     @Test
-    fun `a scan is a job of its library with its reason, and its imports are a part of it`() {
+    fun `a scan is one job of its library with its reason, and its imports are its tasks`() {
         val root = dataDir.resolve("library").also { it.createDirectories() }
         book(root, "An Author", "A Book")
         val id = library(root)
@@ -195,8 +203,8 @@ class LibraryImportPipelineTest : DeweyTest() {
                 .changed
                 .filter { it.kind !is JobKind.AutoMatch }
                 .sortedBy { it.progress.jobId }
-        val scan = jobs.single { it.kind == JobKind.Scan(id, reanalyze = true, ScanReason.REQUESTED) }
-        assertEquals(JobKind.FileImports(id) to scan.progress.jobId, jobs.last().let { it.kind to it.parentId })
+        assertEquals(listOf(JobKind.Scan(id, reanalyze = true, ScanReason.REQUESTED)), jobs.map { it.kind })
+        assertEquals(1, jobs.single().progress.total)
     }
 
     @Test
@@ -499,7 +507,6 @@ class LibraryImportPipelineTest : DeweyTest() {
 
         // Every file now looks changed, so the scan has to re-analyze and write
         transaction { TrackTable.update { it[fileModifiedAt] = Instant.fromEpochMilliseconds(0) } }
-        val snapshot = getKoin().get<LibraryRoots>().of(libId)!!
 
         // A competing connection holding the write lock for the whole scan, which is the real shape of the
         // hazard: busy_timeout and the connection's retries both run out and the stamps are never written.
@@ -507,7 +514,7 @@ class LibraryImportPipelineTest : DeweyTest() {
             blocker.createStatement().use { it.execute("BEGIN EXCLUSIVE") }
             try {
                 // The sweep is a write too, so it fails along with the stamps
-                assertFails { runBlocking { pipeline.walkLibrary(snapshot) } }
+                assertFails { scanWithout(libId) }
             } finally {
                 blocker.createStatement().use { it.execute("ROLLBACK") }
             }
@@ -552,7 +559,6 @@ class LibraryImportPipelineTest : DeweyTest() {
         // Settled already, so the watcher reads it at once
         Files.setLastModifiedTime(late, FileTime.fromMillis(System.currentTimeMillis() - 60_000))
 
-        val snapshot = getKoin().get<LibraryRoots>().of(libId)!!
         var writtenBeforeBump = false
 
         // Holds the write of the watch import back until the scan has started. The hold stays well under the
@@ -564,12 +570,14 @@ class LibraryImportPipelineTest : DeweyTest() {
                     pipeline.enqueue(late.canonical())
                     Thread.sleep(150)
                     Thread {
-                        // The bump of scanLibrary, with a look at the watch import first
+                        // The scan's own bump, with a look at the watch import first
                         runBlocking {
-                            pipeline.walkLibrary(snapshot) {
-                                writtenBeforeBump = tracks() == 2L
-                                pipeline.bumpScanIndex(libId)
-                            }
+                            pipeline
+                                .scan(libId, ScanReason.REQUESTED, reanalyze = false) {
+                                    writtenBeforeBump = tracks() == 2L
+                                    pipeline.bumpScanIndex(libId)
+                                }.progress
+                                .last()
                         }
                     }.also {
                         it.start()
@@ -596,10 +604,9 @@ class LibraryImportPipelineTest : DeweyTest() {
         scan(libId)
         assertEquals(150L, tracks(), "sanity: everything imports first")
 
-        // Bumped here rather than through scanLibrary, so the locked window below contains nothing but the
+        // Bumped here rather than by the scan, so the locked window below contains nothing but the
         // scan's own writes: an unchanged rescan, so one stamp per file
         pipeline.bumpScanIndex(libId)
-        val snapshot = getKoin().get<LibraryRoots>().of(libId)!!
 
         // Held from the start so the first stamps fail, and released well inside the retry budget so a later
         // attempt succeeds. A stamp that is lost instead would let the sweep take its track. The hold has to stay
@@ -607,7 +614,7 @@ class LibraryImportPipelineTest : DeweyTest() {
         // rather than going through busy_timeout.
         val blocker = DriverManager.getConnection(sqliteUrl(config.sqliteFile))
         blocker.createStatement().use { it.execute("BEGIN EXCLUSIVE") }
-        val scanning = Thread { runBlocking { pipeline.walkLibrary(snapshot) } }.also { it.start() }
+        val scanning = Thread { scanWithout(libId) }.also { it.start() }
         Thread.sleep(120)
         blocker.createStatement().use { it.execute("ROLLBACK") }
         blocker.close()

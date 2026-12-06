@@ -9,7 +9,6 @@ data class JobSummary(
     val errors: List<TaskError>,
     val finishedAt: Instant? = null,
     val kind: JobKind,
-    val parentId: Long? = null,
     val progress: JobProgress,
     val startedAt: Instant? = null,
 )

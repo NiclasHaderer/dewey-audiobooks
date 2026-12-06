@@ -7,7 +7,6 @@ export interface JobSummary {
   errors: Array<TaskError>
   finishedAt: string | null
   kind: JobKind
-  parentId: number | null
   progress: JobProgress
   startedAt: string | null
 }

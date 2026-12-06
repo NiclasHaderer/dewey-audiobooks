@@ -51,11 +51,8 @@ sealed interface JobKind {
     ) : JobKind
 
     @Serializable
-    @SerialName("file-imports")
-    data class FileImports(
-        @Description("The library of a scan's imports, or none for files that changed in any library")
-        val libraryId: Uuid?,
-    ) : JobKind
+    @SerialName("file-changes")
+    data object FileChanges : JobKind
 
     @Serializable
     @SerialName("auto-match")
@@ -63,6 +60,13 @@ sealed interface JobKind {
         @Description("The library whose unmatched items were asked for, or none for items that were just added")
         val libraryId: Uuid?,
     ) : JobKind
+
+    // A scan asked for again while one waits does the same work, whatever the reason this time
+    fun sameWorkAs(other: JobKind) =
+        when (this) {
+            is Scan -> other is Scan && other.libraryId == libraryId && other.reanalyze == reanalyze
+            else -> this == other
+        }
 }
 
 @Serializable
@@ -87,8 +91,6 @@ sealed interface TaskSubject {
 @Serializable
 data class JobSummary(
     val kind: JobKind,
-    @Description("The job this one does part of the work for, like the file imports of a scan")
-    val parentId: Long?,
     val progress: JobProgress,
     @Description("The first failures of the job, at most $TASK_ERRORS_KEPT")
     val errors: List<TaskError>,

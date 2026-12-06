@@ -9,17 +9,15 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.last
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import java.util.Collections
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicLong
-import kotlin.coroutines.AbstractCoroutineContextElement
-import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.time.Clock
 import kotlin.time.Duration
@@ -49,17 +47,9 @@ internal fun taskError(
     return TaskError(subject, message.ifEmpty { null } ?: error::class.simpleName ?: "Unknown error")
 }
 
-private class RunningJob(
-    val id: Long,
-) : AbstractCoroutineContextElement(RunningJob) {
-    companion object Key : CoroutineContext.Key<RunningJob>
-}
-
 private class JobState<P, R>(
     val id: Long,
     val kind: JobKind,
-    val parentId: Long?,
-    val dedupKey: String?,
 ) {
     val createdAt = Clock.System.now()
 
@@ -72,6 +62,9 @@ private class JobState<P, R>(
 
     val errors = CopyOnWriteArrayList<TaskError>()
 
+    @Volatile
+    var workError: Throwable? = null
+
     // Tasks leave this once claimed, so a job that is fed while it runs only holds the ones not yet started
     val pending = ArrayDeque<P>()
     val outcomes: MutableList<TaskOutcome<R>> = Collections.synchronizedList(ArrayList())
@@ -81,9 +74,9 @@ private class JobState<P, R>(
 
     val isDone get() = completed && progress.value.tasksDone
 
-    val handle get() = JobHandle(id, progress, outcomes)
+    val handle get() = JobHandle(id, progress, outcomes) { workError }
 
-    fun summary() = JobSummary(kind, parentId, progress.value, errors.toList(), createdAt, startedAt, finishedAt)
+    fun summary() = JobSummary(kind, progress.value, errors.toList(), createdAt, startedAt, finishedAt)
 }
 
 class JobQueue(
@@ -123,31 +116,45 @@ class JobQueue(
 
     private fun jobs(): List<JobSummary> = synchronized(tracking) { finished + unfinished.values.map { it.summary() } }
 
-    // Counted per kind, so a stream of file changes cannot push the last scan out, and a run goes with its parts, so
-    // no part outlives the run it belongs to
+    // Counted per kind, so a stream of file changes cannot push the last scan out
     private fun forgetOldRuns(kind: JobKind) {
-        val runs = finished.filter { it.kind::class == kind::class && it.parentId == null }
-        if (runs.size <= FINISHED_RUNS_KEPT) return
-        val oldest = runs.first().progress.jobId
-        finished.removeAll { it.progress.jobId == oldest || it.parentId == oldest }
+        val runs = finished.filter { it.kind::class == kind::class }
+        if (runs.size > FINISHED_RUNS_KEPT) finished -= runs.first()
     }
 
     fun <P, R> submit(
         kind: JobKind,
         queue: Queue<P, R>,
         tasks: List<P>,
-        dedupKey: String? = null,
-    ): JobHandle<R> = lane(queue).create(tasks, kind, parentId = null, dedupKey, completed = true).handle
+    ): JobHandle<R> = lane(queue).create(tasks, kind, dedup = false, completed = true).handle
 
-    /** Opened while a task of another job runs, the job is part of that one. */
-    suspend fun <P, R> open(
+    /**
+     * Runs [work] once the job is active, and the tasks it adds are the job's. The job finishes once [work] has
+     * returned and its tasks have run. With [dedup], a waiting job that does the same work is returned instead, and
+     * this [work] never runs.
+     */
+    fun <P, R> run(
         kind: JobKind,
         queue: Queue<P, R>,
-    ): OpenJob<P, R> {
-        val parentId = currentCoroutineContext()[RunningJob]?.id
+        dedup: Boolean = false,
+        work: suspend OpenJob<P>.() -> Unit,
+    ): JobHandle<R> {
         val lane = lane(queue)
-        val job = lane.create(emptyList(), kind, parentId, dedupKey = null, completed = false)
-        return OpenJob(job.handle, { lane.add(job, it) }, { lane.complete(job) })
+        return lane
+            .create(emptyList(), kind, dedup, completed = false) { job ->
+                scope.launch {
+                    try {
+                        job.progress.first { it.status == JobStatus.ACTIVE }
+                        OpenJob<P>({ lane.add(job, it) }, job.progress).work()
+                    } catch (e: Throwable) {
+                        // Cancelled with the scope, the work is not failed, only stopped
+                        if (e is CancellationException) currentCoroutineContext().ensureActive()
+                        lane.fail(job, e)
+                    } finally {
+                        lane.complete(job)
+                    }
+                }
+            }.handle
     }
 
     fun <P : Any> batching(
@@ -193,14 +200,14 @@ class JobQueue(
         fun create(
             tasks: List<P>,
             kind: JobKind,
-            parentId: Long?,
-            dedupKey: String?,
+            dedup: Boolean,
             completed: Boolean,
+            onCreated: (JobState<P, R>) -> Unit = {},
         ): JobState<P, R> =
             synchronized(lock) {
                 // Only waiting jobs: a running one may already be past whatever a new request asks for
-                dedupKey?.let { key -> waiting.firstOrNull { it.dedupKey == key } }?.let { return it }
-                val job = JobState<P, R>(ids.incrementAndGet(), kind, parentId, dedupKey)
+                if (dedup) waiting.firstOrNull { it.kind.sameWorkAs(kind) }?.let { return it }
+                val job = JobState<P, R>(ids.incrementAndGet(), kind)
                 tasks.forEach { enqueue(job, it) }
                 job.completed = completed
                 synchronized(tracking) { unfinished[job.id] = job }
@@ -210,6 +217,7 @@ class JobQueue(
                     else -> waiting += job
                 }
                 changed()
+                onCreated(job)
                 job
             }
 
@@ -234,6 +242,17 @@ class JobQueue(
             }
         }
 
+        // First among the errors, since it says why the job stopped short rather than what one task could not do
+        fun fail(
+            job: JobState<P, R>,
+            error: Throwable,
+        ) = synchronized(lock) {
+            job.workError = error
+            job.errors.add(0, taskError(null, error))
+            if (job.errors.size > TASK_ERRORS_KEPT) job.errors.removeAt(job.errors.lastIndex)
+            changed()
+        }
+
         private fun enqueue(
             job: JobState<P, R>,
             task: P,
@@ -254,7 +273,7 @@ class JobQueue(
                     continue
                 }
                 wake.trySend(Unit)
-                complete(job, index, task, withContext(RunningJob(job.id)) { run(task) })
+                complete(job, index, task, run(task))
             }
         }
 
@@ -323,7 +342,15 @@ class JobQueue(
             job.finishedAt = finishedAt
             val progress =
                 job.progress.value.let {
-                    it.copy(status = if (it.failed == 0) JobStatus.SUCCEEDED else JobStatus.COMPLETED_WITH_FAILURES)
+                    it.copy(
+                        status = if (it.failed == 0 &&
+                            job.workError == null
+                        ) {
+                            JobStatus.SUCCEEDED
+                        } else {
+                            JobStatus.COMPLETED_WITH_FAILURES
+                        },
+                    )
                 }
             // Into the history before the job reads as finished, so whoever saw it finish also finds it there
             synchronized(tracking) {
@@ -333,11 +360,10 @@ class JobQueue(
             }
             job.progress.value = progress
             logFinished(job, progress, finishedAt)
+            // Only the active job runs tasks or work, so only it can finish later than when it was created
             if (active === job) {
                 active = null
                 waiting.removeFirstOrNull()?.let(::activate)
-            } else {
-                waiting -= job
             }
         }
     }
