@@ -1,13 +1,12 @@
 package io.dewey.server.jobqueue
 
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.transformWhile
 
 class JobHandle<R> internal constructor(
     val id: Long,
-    progress: StateFlow<JobProgress>,
+    progress: Flow<JobProgress>,
     private val outcomes: List<TaskOutcome<R>>,
     private val workError: () -> Throwable?,
 ) {
@@ -26,7 +25,7 @@ class JobHandle<R> internal constructor(
 
 class OpenJob<P> internal constructor(
     private val feed: (P) -> Unit,
-    private val progress: StateFlow<JobProgress>,
+    private val progress: Flow<JobProgress>,
 ) {
     fun add(task: P) = feed(task)
 

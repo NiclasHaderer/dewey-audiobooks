@@ -13,16 +13,15 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.last
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.util.Collections
 import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicLong
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.time.Clock
 import kotlin.time.Duration
-import kotlin.time.Instant
 
 internal const val FINISHED_RUNS_KEPT = 50
 
@@ -33,35 +32,76 @@ private fun taskError(
     error: Throwable,
 ) = TaskError(subject, error.message ?: error::class.simpleName ?: "Unknown error")
 
+// Changed only under its lane's lock. Watchers and handles read it without the lock, through [summary] and the
+// handle's outcomes.
 private class JobState<P, R>(
     val id: Long,
     val kind: JobKind,
 ) {
-    val createdAt = Clock.System.now()
+    val summary =
+        MutableStateFlow(
+            JobSummary(kind, JobProgress(id, JobStatus.WAITING, 0, 0, 0), emptyList(), Clock.System.now(), null, null),
+        )
+    val progress = summary.map { it.progress }
 
-    // Written under the lane's lock, but a summary of all jobs is taken without it, errors included
-    @Volatile
-    var startedAt: Instant? = null
-
-    @Volatile
-    var finishedAt: Instant? = null
-
-    val errors = CopyOnWriteArrayList<TaskError>()
+    private val pending = ArrayDeque<IndexedValue<P>>()
+    private val outcomes: MutableList<TaskOutcome<R>> = Collections.synchronizedList(ArrayList())
 
     @Volatile
-    var workError: Throwable? = null
+    private var workError: Throwable? = null
 
-    val pending = ArrayDeque<P>()
-    val outcomes: MutableList<TaskOutcome<R>> = Collections.synchronizedList(ArrayList())
-    val progress = MutableStateFlow(JobProgress(id, JobStatus.WAITING, total = 0, succeeded = 0, failed = 0))
-    var claimed = 0
     var completed = false
+        private set
 
-    val isDone get() = completed && progress.value.tasksDone
+    val readyToFinish get() = summary.value.progress.let { completed && it.tasksDone && !it.status.isFinished }
 
     val handle get() = JobHandle(id, progress, outcomes) { workError }
 
-    fun summary() = JobSummary(kind, progress.value, errors.toList(), createdAt, startedAt, finishedAt)
+    fun complete() {
+        completed = true
+    }
+
+    fun add(task: P) {
+        pending += IndexedValue(outcomes.size, task)
+        outcomes += TaskOutcome.Pending
+        summary.update { it.copy(progress = it.progress.copy(total = it.progress.total + 1)) }
+    }
+
+    fun claim() = pending.removeFirstOrNull()
+
+    fun record(
+        index: Int,
+        outcome: TaskOutcome<R>,
+        subject: TaskSubject?,
+    ) {
+        outcomes[index] = outcome
+        val failure = (outcome as? TaskOutcome.Failed)?.let { taskError(subject, it.error) }
+        summary.update {
+            val progress =
+                if (failure == null) {
+                    it.progress.copy(succeeded = it.progress.succeeded + 1)
+                } else {
+                    it.progress.copy(failed = it.progress.failed + 1)
+                }
+            it.copy(progress = progress, errors = it.errors + listOfNotNull(failure))
+        }
+    }
+
+    fun fail(error: Throwable) {
+        workError = error
+        summary.update { it.copy(errors = listOf(taskError(null, error)) + it.errors) }
+    }
+
+    fun start() =
+        summary.update {
+            it.copy(progress = it.progress.copy(status = JobStatus.ACTIVE), startedAt = Clock.System.now())
+        }
+
+    fun finished() =
+        summary.value.let {
+            val status = if (it.errors.isEmpty()) JobStatus.SUCCEEDED else JobStatus.COMPLETED_WITH_FAILURES
+            it.copy(progress = it.progress.copy(status = status), finishedAt = Clock.System.now())
+        }
 }
 
 class JobQueue(
@@ -99,7 +139,8 @@ class JobQueue(
             }
         }
 
-    private fun jobs(): List<JobSummary> = synchronized(tracking) { finished + unfinished.values.map { it.summary() } }
+    private fun jobs(): List<JobSummary> =
+        synchronized(tracking) { finished + unfinished.values.map { it.summary.value } }
 
     // Counted per kind, so a stream of file changes cannot push the last scan out
     private fun forgetOldRuns(kind: JobKind) {
@@ -193,11 +234,11 @@ class JobQueue(
                 // Only waiting jobs: a running one may already be past whatever a new request asks for
                 if (dedup) waiting.firstOrNull { it.kind.sameWorkAs(kind) }?.let { return it }
                 val job = JobState<P, R>(ids.incrementAndGet(), kind)
-                tasks.forEach { enqueue(job, it) }
-                job.completed = completed
+                tasks.forEach(job::add)
+                if (completed) job.complete()
                 synchronized(tracking) { unfinished[job.id] = job }
                 when {
-                    job.isDone -> finish(job)
+                    job.readyToFinish -> finish(job)
                     active == null -> activate(job)
                     else -> waiting += job
                 }
@@ -209,40 +250,28 @@ class JobQueue(
         fun add(
             job: JobState<P, R>,
             task: P,
-        ) = synchronized(lock) {
+        ) = change(job) {
             // Whoever feeds a job stops along with the queue, instead of filling one that will never run
             scope.ensureActive()
-            check(!job.completed) { "Job ${job.id} of queue ${queue.name} is already complete" }
-            enqueue(job, task)
-            changed()
+            check(!completed) { "Job $id of queue ${queue.name} is already complete" }
+            add(task)
             if (active === job) wake.trySend(Unit)
         }
 
-        fun complete(job: JobState<P, R>) {
-            synchronized(lock) {
-                if (job.completed) return
-                job.completed = true
-                if (job.isDone) finish(job)
-                changed()
-            }
-        }
+        fun complete(job: JobState<P, R>) = change(job) { complete() }
 
         fun fail(
             job: JobState<P, R>,
             error: Throwable,
-        ) = synchronized(lock) {
-            job.workError = error
-            job.errors.add(0, taskError(null, error))
-            changed()
-        }
+        ) = change(job) { fail(error) }
 
-        private fun enqueue(
+        private fun change(
             job: JobState<P, R>,
-            task: P,
-        ) {
-            job.pending += task
-            job.outcomes += TaskOutcome.Pending
-            job.progress.update { it.copy(total = it.total + 1) }
+            block: JobState<P, R>.() -> Unit,
+        ) = synchronized(lock) {
+            job.block()
+            if (job.readyToFinish) finish(job)
+            changed()
         }
 
         // A signal wakes one idle worker, which passes it on after each claim, so every idle worker wakes up as long
@@ -251,21 +280,17 @@ class JobQueue(
             while (true) {
                 // Handlers that block never suspend, so a busy worker would otherwise miss the cancellation
                 currentCoroutineContext().ensureActive()
-                val (job, index, task) = claim() ?: run {
+                val (job, claimed) = claim() ?: run {
                     wake.receive()
                     continue
                 }
                 wake.trySend(Unit)
-                complete(job, index, task, run(task))
+                val outcome = run(claimed.value)
+                change(job) { record(claimed.index, outcome, queue.subject(claimed.value)) }
             }
         }
 
-        private fun claim(): Triple<JobState<P, R>, Int, P>? =
-            synchronized(lock) {
-                val job = active ?: return null
-                val task = job.pending.removeFirstOrNull() ?: return null
-                Triple(job, job.claimed++, task)
-            }
+        private fun claim() = synchronized(lock) { active?.let { job -> job.claim()?.let { job to it } } }
 
         private suspend fun run(task: P): TaskOutcome<R> =
             try {
@@ -277,73 +302,33 @@ class JobQueue(
                 TaskOutcome.Failed(e)
             }
 
-        private fun complete(
-            job: JobState<P, R>,
-            index: Int,
-            task: P,
-            outcome: TaskOutcome<R>,
-        ) = synchronized(lock) {
-            job.outcomes[index] = outcome
-            job.progress.update {
-                when (outcome) {
-                    is TaskOutcome.Succeeded -> it.copy(succeeded = it.succeeded + 1)
-                    else -> it.copy(failed = it.failed + 1)
-                }
-            }
-            if (outcome is TaskOutcome.Failed) {
-                job.errors += taskError(queue.subject(task), outcome.error)
-            }
-            if (job.isDone) finish(job)
-            changed()
-        }
-
         private fun activate(job: JobState<P, R>) {
             active = job
-            job.startedAt = Clock.System.now()
-            job.progress.update { it.copy(status = JobStatus.ACTIVE) }
+            job.start()
             wake.trySend(Unit)
         }
 
-        private fun logFinished(
-            job: JobState<P, R>,
-            progress: JobProgress,
-            finishedAt: Instant,
-        ) {
-            val took = job.startedAt?.let { finishedAt - it } ?: Duration.ZERO
-            val counts = "${progress.succeeded} succeeded, ${progress.failed} failed"
-            if (progress.failed == 0) {
-                log.info { "Job ${job.id} (${job.kind}) finished in $took: $counts" }
+        private fun logFinished(job: JobSummary) {
+            val took = job.startedAt?.let { job.finishedAt!! - it } ?: Duration.ZERO
+            val counts = "${job.progress.succeeded} succeeded, ${job.progress.failed} failed"
+            val name = "Job ${job.progress.jobId} (${job.kind})"
+            if (job.progress.status == JobStatus.SUCCEEDED) {
+                log.info { "$name finished in $took: $counts" }
             } else {
-                log.warn {
-                    "Job ${job.id} (${job.kind}) finished in $took: $counts, first: ${job.errors.firstOrNull()}"
-                }
+                log.warn { "$name finished in $took: $counts, first: ${job.errors.firstOrNull()}" }
             }
         }
 
         private fun finish(job: JobState<P, R>) {
-            val finishedAt = Clock.System.now()
-            job.finishedAt = finishedAt
-            val progress =
-                job.progress.value.let {
-                    it.copy(
-                        status = if (it.failed == 0 &&
-                            job.workError == null
-                        ) {
-                            JobStatus.SUCCEEDED
-                        } else {
-                            JobStatus.COMPLETED_WITH_FAILURES
-                        },
-                    )
-                }
+            val done = job.finished()
             // Into the history before the job reads as finished, so whoever saw it finish also finds it there
             synchronized(tracking) {
                 unfinished -= job.id
-                finished += job.summary().copy(progress = progress)
+                finished += done
                 forgetOldRuns(job.kind)
             }
-            job.progress.value = progress
-            logFinished(job, progress, finishedAt)
-            // Only the active job runs tasks or work, so only it can finish later than when it was created
+            job.summary.value = done
+            logFinished(done)
             if (active === job) {
                 active = null
                 waiting.removeFirstOrNull()?.let(::activate)
