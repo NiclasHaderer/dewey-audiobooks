@@ -2,6 +2,7 @@ package io.dewey.server.jobqueue
 
 import io.github.oshai.kotlinlogging.KotlinLogging.logger
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.SendChannel
 import kotlinx.coroutines.currentCoroutineContext
@@ -27,25 +28,10 @@ internal const val FINISHED_RUNS_KEPT = 50
 
 private val log = logger {}
 
-// Messages tend to name the file that failed, like "Could not read /a/long/path.mp3", which the subject already says.
-// Only the path as a whole, so "/a/b.mp3" leaves "/a/b.mp3.part" alone.
-internal fun taskError(
+private fun taskError(
     subject: TaskSubject?,
     error: Throwable,
-): TaskError {
-    val path = (subject as? TaskSubject.File)?.path
-    val message =
-        if (path == null) {
-            error.message.orEmpty()
-        } else {
-            Regex("""(?<![\w./])(['"]?)${Regex.escape(path)}\1(?![\w./])""")
-                .replace(error.message.orEmpty(), "")
-                .trim()
-                .removeSuffix(":")
-                .trim()
-        }
-    return TaskError(subject, message.ifEmpty { null } ?: error::class.simpleName ?: "Unknown error")
-}
+) = TaskError(subject, error.message ?: error::class.simpleName ?: "Unknown error")
 
 private class JobState<P, R>(
     val id: Long,
@@ -65,7 +51,6 @@ private class JobState<P, R>(
     @Volatile
     var workError: Throwable? = null
 
-    // Tasks leave this once claimed, so a job that is fed while it runs only holds the ones not yet started
     val pending = ArrayDeque<P>()
     val outcomes: MutableList<TaskOutcome<R>> = Collections.synchronizedList(ArrayList())
     val progress = MutableStateFlow(JobProgress(id, JobStatus.WAITING, total = 0, succeeded = 0, failed = 0))
@@ -129,9 +114,8 @@ class JobQueue(
     ): JobHandle<R> = lane(queue).create(tasks, kind, dedup = false, completed = true).handle
 
     /**
-     * Runs [work] once the job is active, and the tasks it adds are the job's. The job finishes once [work] has
-     * returned and its tasks have run. With [dedup], a waiting job that does the same work is returned instead, and
-     * this [work] never runs.
+     * [work] starts once the job is active, and the job finishes once [work] has returned and its tasks have run. With
+     * [dedup], a waiting job that does the same work is returned instead, and this [work] never runs.
      */
     fun <P, R> run(
         kind: JobKind,
@@ -142,7 +126,8 @@ class JobQueue(
         val lane = lane(queue)
         return lane
             .create(emptyList(), kind, dedup, completed = false) { job ->
-                scope.launch {
+                // Atomic, so a scope cancelled before the work starts still reaches the finally that completes the job
+                scope.launch(start = CoroutineStart.ATOMIC) {
                     try {
                         job.progress.first { it.status == JobStatus.ACTIVE }
                         OpenJob<P>({ lane.add(job, it) }, job.progress).work()
@@ -242,14 +227,12 @@ class JobQueue(
             }
         }
 
-        // First among the errors, since it says why the job stopped short rather than what one task could not do
         fun fail(
             job: JobState<P, R>,
             error: Throwable,
         ) = synchronized(lock) {
             job.workError = error
             job.errors.add(0, taskError(null, error))
-            if (job.errors.size > TASK_ERRORS_KEPT) job.errors.removeAt(job.errors.lastIndex)
             changed()
         }
 
@@ -307,7 +290,7 @@ class JobQueue(
                     else -> it.copy(failed = it.failed + 1)
                 }
             }
-            if (outcome is TaskOutcome.Failed && job.errors.size < TASK_ERRORS_KEPT) {
+            if (outcome is TaskOutcome.Failed) {
                 job.errors += taskError(queue.subject(task), outcome.error)
             }
             if (job.isDone) finish(job)

@@ -236,6 +236,17 @@ class JobQueueTest {
         }
 
     @Test
+    fun `a job run after its queue is cancelled still finishes`() =
+        queueTest {
+            val echo = Queue("echo", concurrency = 1) { it: Int -> it }
+            scope.cancel()
+
+            val job = jobs.run(SCAN, echo) { add(1) }
+
+            assertEquals(JobStatus.SUCCEEDED, job.finished().status)
+        }
+
+    @Test
     fun `the work of a run job starts only once the job is active`() =
         queueTest {
             val gate = CompletableDeferred<Unit>()
@@ -417,7 +428,7 @@ class JobQueueTest {
         }
 
     @Test
-    fun `a job keeps its first failures with the subject each failed on`() =
+    fun `a job keeps every failure with the subject it failed on`() =
         queueTest {
             val failing =
                 Queue<Int, Unit>(
@@ -426,7 +437,7 @@ class JobQueueTest {
                     subject = { file("/books/$it.mp3") },
                 ) { error("broken $it") }
 
-            val job = jobs.submit(SCAN, failing, (1..TASK_ERRORS_KEPT + 2).toList())
+            val job = jobs.submit(SCAN, failing, (1..3).toList())
             job.finished()
 
             val errors = jobs
@@ -435,24 +446,8 @@ class JobQueueTest {
                 .changed
                 .single { it.progress.jobId == job.id }
                 .errors
-            assertEquals((1..TASK_ERRORS_KEPT).map { TaskError(file("/books/$it.mp3"), "broken $it") }, errors)
+            assertEquals((1..3).map { TaskError(file("/books/$it.mp3"), "broken $it") }, errors)
         }
-
-    @Test
-    fun `an error message leaves out a whole mention of its file and nothing else`() {
-        val cases =
-            listOf(
-                Triple("/books/a.mp3", "Could not read /books/a.mp3", "Could not read"),
-                Triple("/books/a.mp3", "Could not process '/books/a.mp3':", "Could not process"),
-                Triple("/a/b.mp3", "Could not read /a/b.mp3.part", "Could not read /a/b.mp3.part"),
-            )
-        for ((path, message, kept) in cases) {
-            assertEquals(TaskError(file(path), kept), taskError(file(path), IllegalStateException(message)), message)
-        }
-        val io = taskError(file("/books/a.mp3"), java.io.IOException())
-        assertEquals(TaskError(file("/books/a.mp3"), "IOException"), io)
-        assertEquals(TaskError(null, "Could not scan:"), taskError(null, IllegalStateException("Could not scan:")))
-    }
 
     private fun file(path: String) = TaskSubject.File(null, path)
 

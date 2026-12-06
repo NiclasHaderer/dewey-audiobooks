@@ -118,7 +118,6 @@ fun Application.routing() {
         // Change events over a websocket
         eventRouting()
 
-        // Background job progress over a websocket
         jobRouting()
 
         // Static files

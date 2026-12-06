@@ -60,7 +60,7 @@ class AutoMatcher : KoinComponent {
 
     private val jobs by inject<JobQueue>()
 
-    private val requests by lazy { jobs.batching(JobKind.AutoMatch(null), matches) }
+    private val requests by lazy { jobs.batching(JobKind.AutoMatch, matches) }
 
     // The matcher reads through its own connection, which cannot see the new row before the commit
     context(_: Transaction)

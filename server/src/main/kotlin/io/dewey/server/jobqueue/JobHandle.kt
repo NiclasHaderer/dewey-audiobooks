@@ -30,7 +30,6 @@ class OpenJob<P> internal constructor(
 ) {
     fun add(task: P) = feed(task)
 
-    /** Suspends until every task added so far has run. */
     suspend fun awaitTasks() {
         progress.first { it.tasksDone }
     }

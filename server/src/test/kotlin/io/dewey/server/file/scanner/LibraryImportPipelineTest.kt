@@ -119,8 +119,7 @@ class LibraryImportPipelineTest : DeweyTest() {
 
     private fun tracks() = transaction { TrackTable.selectAll().count() }
 
-    // A scan without the bump of the scan index, so its writes are only the walk's own
-    private fun scanWithout(libId: Uuid) =
+    private fun scanWithoutBump(libId: Uuid) =
         runBlocking {
             val scan = pipeline.scan(libId, ScanReason.REQUESTED, reanalyze = false) {}
             scan.progress.last()
@@ -514,7 +513,7 @@ class LibraryImportPipelineTest : DeweyTest() {
             blocker.createStatement().use { it.execute("BEGIN EXCLUSIVE") }
             try {
                 // The sweep is a write too, so it fails along with the stamps
-                assertFails { scanWithout(libId) }
+                assertFails { scanWithoutBump(libId) }
             } finally {
                 blocker.createStatement().use { it.execute("ROLLBACK") }
             }
@@ -614,7 +613,7 @@ class LibraryImportPipelineTest : DeweyTest() {
         // rather than going through busy_timeout.
         val blocker = DriverManager.getConnection(sqliteUrl(config.sqliteFile))
         blocker.createStatement().use { it.execute("BEGIN EXCLUSIVE") }
-        val scanning = Thread { scanWithout(libId) }.also { it.start() }
+        val scanning = Thread { scanWithoutBump(libId) }.also { it.start() }
         Thread.sleep(120)
         blocker.createStatement().use { it.execute("ROLLBACK") }
         blocker.close()

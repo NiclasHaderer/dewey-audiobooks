@@ -56,12 +56,8 @@ sealed interface JobKind {
 
     @Serializable
     @SerialName("auto-match")
-    data class AutoMatch(
-        @Description("The library whose unmatched items were asked for, or none for items that were just added")
-        val libraryId: Uuid?,
-    ) : JobKind
+    data object AutoMatch : JobKind
 
-    // A scan asked for again while one waits does the same work, whatever the reason this time
     fun sameWorkAs(other: JobKind) =
         when (this) {
             is Scan -> other is Scan && other.libraryId == libraryId && other.reanalyze == reanalyze
@@ -92,7 +88,6 @@ sealed interface TaskSubject {
 data class JobSummary(
     val kind: JobKind,
     val progress: JobProgress,
-    @Description("The first failures of the job, at most $TASK_ERRORS_KEPT")
     val errors: List<TaskError>,
     val createdAt: Instant,
     val startedAt: Instant?,
@@ -105,9 +100,6 @@ data class JobChanges(
     @Description("Jobs that dropped out of the kept history")
     val removed: List<Long>,
 )
-
-// A job can fail on every one of thousands of files, and the first few say what went wrong as well as all of them
-internal const val TASK_ERRORS_KEPT = 5
 
 @Serializable
 data class TaskError(
@@ -128,10 +120,7 @@ sealed interface TaskOutcome<out R> {
     data object Pending : TaskOutcome<Nothing>
 }
 
-/**
- * Jobs of one queue run one at a time; [handler] runs on up to [concurrency] of the active job's tasks at once.
- * [subject] says what a failed task worked on, so the errors of its job say what failed.
- */
+/** Jobs of one queue run one at a time; [handler] runs on up to [concurrency] of the active job's tasks at once. */
 class Queue<P, R>(
     val name: String,
     val concurrency: Int,
