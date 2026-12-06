@@ -2,6 +2,7 @@ package io.dewey.server.file.scanner
 
 import io.dewey.server.common.extensions.canonical
 import io.dewey.server.common.extensions.hasAudioExtension
+import io.dewey.server.jobqueue.ScanReason
 import io.github.oshai.kotlinlogging.KotlinLogging.logger
 import io.methvin.watcher.DirectoryChangeEvent
 import io.methvin.watcher.DirectoryWatcher
@@ -74,7 +75,7 @@ class LibraryWatcher : KoinComponent {
             val root = event.rootPath()?.canonical() ?: return
             val library = roots.owning(root) ?: return
             log.info { "Watch events were dropped, rescanning library '${library.name}'" }
-            pipeline.scan(library.id)
+            pipeline.scan(library.id, ScanReason.MISSED_FILE_CHANGES)
             return
         }
 

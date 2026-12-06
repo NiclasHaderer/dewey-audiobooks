@@ -19,6 +19,7 @@ import io.dewey.server.file.scanner.LibraryCleanup
 import io.dewey.server.file.scanner.LibraryImportPipeline
 import io.dewey.server.file.scanner.LibraryRoots
 import io.dewey.server.file.scanner.LibraryWatcher
+import io.dewey.server.jobqueue.ScanReason
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
@@ -84,7 +85,7 @@ class LibraryRepositoryImpl :
 
     override fun rescan(id: Uuid) {
         val library = raw(id)
-        pipeline.scan(library.id)
+        pipeline.scan(library.id, ScanReason.REQUESTED)
     }
 
     override fun get(id: Uuid): Library = raw(id)
@@ -130,7 +131,7 @@ class LibraryRepositoryImpl :
 
             if (needsScan) {
                 watcher.watch()
-                pipeline.scan(model.id, reanalyze)
+                pipeline.scan(model.id, ScanReason.LIBRARY_CHANGED, reanalyze)
             }
             model
         }
@@ -160,7 +161,7 @@ class LibraryRepositoryImpl :
                 }
 
             watcher.watch()
-            pipeline.scan(model.id)
+            pipeline.scan(model.id, ScanReason.LIBRARY_CHANGED)
             model
         }
 

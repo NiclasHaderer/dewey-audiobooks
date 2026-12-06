@@ -1631,4 +1631,24 @@ abstract class DeweyClientImpl(
                 onAfterRequest = onAfterRequest,
             )
         }
+
+    override suspend fun watchJobs(
+        headers: Headers,
+        onBeforeRequest: OnBeforeRequest<Unit>,
+    ): ApiSocket<Nothing, JobChanges> =
+        run {
+            openSocket(
+                RequestMetadata(
+                    path = "/api/jobs/watch",
+                    method = HttpMethod("GET"),
+                    headers = headers,
+                    body = Unit,
+                    shouldLogin = true,
+                    securitySchema = "admin-media",
+                ),
+                typeInfo<Unit>(),
+                typeInfo<JobChanges>(),
+                onBeforeRequest = onBeforeRequest,
+            )
+        }
 }

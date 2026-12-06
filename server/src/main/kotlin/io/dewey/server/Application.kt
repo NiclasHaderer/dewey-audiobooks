@@ -11,6 +11,7 @@ import io.dewey.server.api.eventRouting
 import io.dewey.server.api.fileSystemRouting
 import io.dewey.server.api.genreRouting
 import io.dewey.server.api.imageRouting
+import io.dewey.server.api.jobRouting
 import io.dewey.server.api.libraryRouting
 import io.dewey.server.api.licenseRouting
 import io.dewey.server.api.metadataAgentRouting
@@ -116,6 +117,8 @@ fun Application.routing() {
 
         // Change events over a websocket
         eventRouting()
+
+        jobRouting()
 
         // Static files
         audioRouting()

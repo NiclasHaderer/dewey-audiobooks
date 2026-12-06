@@ -1,0 +1,1 @@
+export type JobStatus = "WAITING" | "ACTIVE" | "SUCCEEDED" | "COMPLETED_WITH_FAILURES"

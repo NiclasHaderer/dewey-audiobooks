@@ -929,6 +929,24 @@ class Api {
         private val parent: Api,
     )
 
+    @Secured(Guards.Admin)
+    @Tagged("Jobs", description = "Background work like scans and auto matching", group = "Server")
+    @Resource("jobs")
+    data class Jobs(
+        private val parent: Api,
+    ) {
+        @Summary(
+            "Watch jobs",
+            method = "GET",
+            description = "The background jobs that are queued or running and the last finished ones, then each change",
+        )
+        @Secured(Guards.AdminMedia)
+        @Resource("watch")
+        data class Watch(
+            private val parent: Jobs,
+        )
+    }
+
     @Secured(Guards.Media)
     @Resource("stream")
     @Tagged("Files", description = "Download audio and images", group = "Library")
