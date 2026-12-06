@@ -25,6 +25,7 @@ import kotlin.test.assertNotEquals
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
+import kotlin.uuid.Uuid
 
 class JobQueueTest {
     private val scope = CoroutineScope(Dispatchers.Default)
@@ -403,16 +404,18 @@ class JobQueueTest {
     @Test
     fun `a job opened by a task belongs to that task's job, one opened elsewhere to none`() =
         queueTest {
+            val parentSubject = JobSubject.Library(Uuid.random())
+            val childSubject = JobSubject.Library(Uuid.random())
             val children = Queue("children", concurrency = 1) { it: Int -> it }
             val parents =
                 Queue("parents", concurrency = 1) { _: Int ->
                     jobs
-                        .open(JobType.SCAN, children, "child")
+                        .open(JobType.SCAN, children, childSubject)
                         .apply { complete() }
                         .handle.id
                 }
 
-            val parent = jobs.submit(JobType.SCAN, parents, listOf(1), detail = "parent")
+            val parent = jobs.submit(JobType.SCAN, parents, listOf(1), parentSubject)
             parent.finished()
             val child = (parent.results().single() as TaskOutcome.Succeeded).result
             val unrelated =
@@ -427,16 +430,20 @@ class JobQueueTest {
                     .first()
                     .changed
                     .associateBy { it.progress.jobId }
-            assertEquals("parent" to null, byId.getValue(parent.id).let { it.detail to it.parentId })
-            assertEquals("child" to parent.id, byId.getValue(child).let { it.detail to it.parentId })
+            assertEquals(parentSubject to null, byId.getValue(parent.id).let { it.subject to it.parentId })
+            assertEquals(childSubject to parent.id, byId.getValue(child).let { it.subject to it.parentId })
             assertEquals(JobType.FILE_CHANGES to null, byId.getValue(unrelated).let { it.type to it.parentId })
         }
 
     @Test
-    fun `a job keeps its first failures with the task each failed on`() =
+    fun `a job keeps its first failures with the subject each failed on`() =
         queueTest {
             val failing =
-                Queue<Int, Unit>("failing", concurrency = 1, describe = { "task $it" }) { error("broken $it") }
+                Queue<Int, Unit>(
+                    "failing",
+                    concurrency = 1,
+                    subject = { file("/books/$it.mp3") },
+                ) { error("broken $it") }
 
             val job = jobs.submit(JobType.SCAN, failing, (1..TASK_ERRORS_KEPT + 2).toList())
             job.finished()
@@ -447,25 +454,30 @@ class JobQueueTest {
                 .changed
                 .single { it.progress.jobId == job.id }
                 .errors
-            assertEquals((1..TASK_ERRORS_KEPT).map { TaskError("task $it", "broken $it") }, errors)
+            assertEquals((1..TASK_ERRORS_KEPT).map { TaskError(file("/books/$it.mp3"), "broken $it") }, errors)
         }
 
     @Test
-    fun `an error message leaves out a whole mention of its task and nothing else`() {
+    fun `an error message leaves out a whole mention of its file and nothing else`() {
         val cases =
             listOf(
                 Triple("/books/a.mp3", "Could not read /books/a.mp3", "Could not read"),
                 Triple("/books/a.mp3", "Could not process '/books/a.mp3':", "Could not process"),
                 Triple("/a/b.mp3", "Could not read /a/b.mp3.part", "Could not read /a/b.mp3.part"),
-                Triple("Big", "Could not scan 'Big'", "Could not scan"),
-                Triple("file", "The database file is locked", "The database file is locked"),
-                Triple("Audio", "Could not scan 'Audiobooks'", "Could not scan 'Audiobooks'"),
             )
-        for ((task, message, kept) in cases) {
-            assertEquals(TaskError(task, kept), taskError(task, IllegalStateException(message)), message)
+        for ((path, message, kept) in cases) {
+            assertEquals(TaskError(file(path), kept), taskError(file(path), IllegalStateException(message)), message)
         }
-        assertEquals(TaskError("/books/a.mp3", "IOException"), taskError("/books/a.mp3", java.io.IOException()))
+        val io = taskError(file("/books/a.mp3"), java.io.IOException())
+        assertEquals(TaskError(file("/books/a.mp3"), "IOException"), io)
+        val library = JobSubject.Library(Uuid.random())
+        assertEquals(
+            TaskError(library, "Could not scan:"),
+            taskError(library, IllegalStateException("Could not scan:")),
+        )
     }
+
+    private fun file(path: String) = JobSubject.File(null, path)
 
     @Test
     fun `cancelling the scope returns while a handler is still suspended`() =

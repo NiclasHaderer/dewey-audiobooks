@@ -38,7 +38,7 @@ internal class JobState<P, R>(
     val id: Long,
     val queue: String,
     val type: JobType,
-    val detail: String?,
+    val subject: JobSubject?,
     val parentId: Long?,
     val dedupKey: String?,
 ) {
@@ -63,5 +63,5 @@ internal class JobState<P, R>(
     val isDone get() = completed && progress.value.tasksDone
 
     fun summary() =
-        JobSummary(queue, type, detail, parentId, progress.value, errors.toList(), createdAt, startedAt, finishedAt)
+        JobSummary(queue, type, subject, parentId, progress.value, errors.toList(), createdAt, startedAt, finishedAt)
 }
