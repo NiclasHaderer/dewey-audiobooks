@@ -7,6 +7,7 @@ import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.channels.SendChannel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.last
@@ -343,6 +344,48 @@ class JobQueueTest {
             while (handled.size < 3) delay(10.milliseconds)
             delay(100.milliseconds)
             assertEquals(listOf(0, 1, 2), handled)
+        }
+
+    private suspend fun batchSizes(
+        limits: BatchLimits,
+        send: suspend SendChannel<Int>.() -> Unit,
+    ): List<Int> {
+        val batched = JobQueue(scope, limits)
+        val sizes = CopyOnWriteArrayList<Int>()
+        val subscribed = CompletableDeferred<Unit>()
+        val watching =
+            scope.launch {
+                batched.watch(Duration.ZERO).collect { changes ->
+                    subscribed.complete(Unit)
+                    changes.changed.filter { it.progress.status.isFinished }.forEach { sizes += it.progress.total }
+                }
+            }
+        subscribed.await()
+        batched.batching(JobKind.FileChanges, Queue("batched", concurrency = 1) { it: Int -> it }).send()
+        delay(limits.quiet * 3)
+        watching.cancel()
+        return sizes
+    }
+
+    @Test
+    fun `a steady trickle is gathered within the quiet period, but sent once its first request waited long enough`() =
+        queueTest {
+            val sizes =
+                batchSizes(BatchLimits(quiet = 200.milliseconds, maxWait = 500.milliseconds)) {
+                    repeat(10) {
+                        send(it)
+                        delay(100.milliseconds)
+                    }
+                }
+            assertEquals(10, sizes.sum())
+            assertEquals(true, sizes.size in 2..4, "expected the trickle cut by the wait into a few jobs: $sizes")
+        }
+
+    @Test
+    fun `a full batch is sent without waiting for quiet`() =
+        queueTest {
+            val sizes = batchSizes(BatchLimits(quiet = 200.milliseconds, maxSize = 3)) { repeat(7) { send(it) } }
+            assertEquals(listOf(3, 3, 1), sizes)
         }
 
     @Test

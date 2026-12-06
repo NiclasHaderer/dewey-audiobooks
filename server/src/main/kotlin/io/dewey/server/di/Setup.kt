@@ -15,6 +15,7 @@ import io.dewey.server.file.scanner.LibraryCleanup
 import io.dewey.server.file.scanner.LibraryImportPipeline
 import io.dewey.server.file.scanner.LibraryRoots
 import io.dewey.server.file.scanner.LibraryWatcher
+import io.dewey.server.jobqueue.BatchLimits
 import io.dewey.server.jobqueue.JobQueue
 import io.dewey.server.repositories.AccessTokenRepository
 import io.dewey.server.repositories.AccessTokenRepositoryImpl
@@ -36,6 +37,7 @@ import io.dewey.server.schedules.AutoMatcher
 import org.koin.core.context.startKoin
 import org.koin.dsl.module
 import org.koin.logger.slf4jLogger
+import kotlin.time.Duration.Companion.milliseconds
 
 fun deweyModule(config: DeweyConfig) =
     module {
@@ -50,7 +52,7 @@ fun deweyModule(config: DeweyConfig) =
         single { TrackManager() }
         // Everything the server runs in the background, so a shutdown stops all of it at once
         single { backgroundScope() }
-        single { JobQueue(get()) }
+        single { JobQueue(get(), BatchLimits(quiet = config.batchQuietMillis.milliseconds)) }
         single<LibraryImportPipeline> { LibraryImportPipeline() }
         single { LibraryWatcher() }
         single<BookRepository> { BookRepositoryImpl() }
