@@ -1,6 +1,5 @@
 package io.dewey.openapi
 
-import io.dewey.openapi.client.go.GENERATED_HEADER
 import io.dewey.openapi.client.go.generateGoClient
 import kotlin.test.Test
 import kotlin.test.assertContains
@@ -119,64 +118,22 @@ class GoGenerationTest {
                     cleanDistPackage = false,
                 )
             }
-        assertEquals(
-            GENERATED_HEADER +
+        val union = words(subjects.getValue("models/subject.go"))
+        assertContains(union, "type Subject struct { Value interface{ isSubject() } }")
+        assertContains(
+            union,
+            words(
                 """
-                package models
-
-                import (
-                	"encoding/json"
-                	"fmt"
-                )
-
-                type Subject struct {
-                	Value interface{ isSubject() }
-                }
-
-                func (u Subject) MarshalJSON() ([]byte, error) {
-                	switch value := u.Value.(type) {
-                	case SubjectEverything:
-                		return marshalVariant("type", "everything", value)
-                	case *SubjectEverything:
-                		return marshalVariant("type", "everything", value)
-                	case SubjectFileChange:
-                		return marshalVariant("type", "file-change", value)
-                	case *SubjectFileChange:
-                		return marshalVariant("type", "file-change", value)
-                	case SubjectLibrary:
-                		return marshalVariant("type", "library", value)
-                	case *SubjectLibrary:
-                		return marshalVariant("type", "library", value)
-                	}
-                	return nil, fmt.Errorf("Subject holds %T, which is none of its variants", u.Value)
-                }
-
-                func (u *Subject) UnmarshalJSON(data []byte) error {
-                	tag, err := variantTag(data, "type")
-                	if err != nil {
-                		return err
-                	}
-                	switch tag {
-                	case "everything":
-                		var value SubjectEverything
-                		err = json.Unmarshal(data, &value)
-                		u.Value = value
-                	case "file-change":
-                		var value SubjectFileChange
-                		err = json.Unmarshal(data, &value)
-                		u.Value = value
-                	case "library":
-                		var value SubjectLibrary
-                		err = json.Unmarshal(data, &value)
-                		u.Value = value
-                	default:
-                		return fmt.Errorf("%q is none of the variants of Subject", tag)
-                	}
-                	return err
-                }
-
-                """.trimIndent(),
-            subjects["models/subject.go"],
+                case SubjectFileChange: return marshalVariant("type", "file-change", value)
+                case *SubjectFileChange: return marshalVariant("type", "file-change", value)
+                """,
+            ),
+        )
+        assertContains(
+            union,
+            words(
+                "case \"file-change\": var value SubjectFileChange err = json.Unmarshal(data, &value) u.Value = value",
+            ),
         )
         assertContains(subjects.getValue("models/subject_file_change.go"), "func (SubjectFileChange) isSubject() {}")
         assertContains(

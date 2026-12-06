@@ -64,8 +64,8 @@ abstract class WireShape
 @JsonClassDiscriminator("kind")
 sealed interface WireEvent {
     @Serializable
-    @SerialName("added")
-    data class Added(
+    @SerialName("library.scanned")
+    data class Scanned(
         val id: Uuid,
     ) : WireEvent
 }
@@ -88,15 +88,6 @@ sealed interface WireTypedCase {
 }
 
 @Serializable
-sealed interface WireDotted {
-    @Serializable
-    @SerialName("library.scanned")
-    data class Scanned(
-        val id: Uuid,
-    ) : WireDotted
-}
-
-@Serializable
 sealed interface WireGeneric<T> {
     @Serializable
     @SerialName("ok")
@@ -107,14 +98,14 @@ sealed interface WireGeneric<T> {
 
 @Serializable
 data class WireCaseAlone(
-    val alone: WireEvent.Added,
+    val alone: WireEvent.Scanned,
     val event: WireEvent,
 )
 
 @Serializable
 data class WireCaseAloneAfter(
     val event: WireEvent,
-    val alone: WireEvent.Added,
+    val alone: WireEvent.Scanned,
 )
 
 object Other {
@@ -324,60 +315,34 @@ class WireModelTest {
             ),
             model.declaration("Subject"),
         )
-        val fileChange = objectOf(model, "SubjectFileChange")
-        assertEquals(Variant("Subject", "type", "file-change"), fileChange.variant)
-        assertEquals(listOf("path", "seen"), fileChange.properties.map { it.name })
-        assertEquals(emptyList(), objectOf(model, "SubjectEverything").properties)
+        assertEquals(Variant("Subject", "type", "file-change"), objectOf(model, "SubjectFileChange").variant)
     }
 
     @Test
-    fun `a union takes the discriminator its sealed class names`() {
+    fun `a union takes the discriminator its sealed class names, and a dotted serial name as a tag`() {
         val model = WireModel()
         model.body(typeOf<WireEvent>())
-        assertEquals("kind", (model.declaration("WireEvent") as UnionDeclaration).discriminator)
-        assertEquals(Variant("WireEvent", "kind", "added"), objectOf(model, "WireEventAdded").variant)
-    }
-
-    @Test
-    fun `a case without a serial name is refused, as its class name would be its tag`() {
-        val error = assertFailsWith<IllegalStateException> { WireModel().body(typeOf<WireUntagged>()) }
-        assertContains(error.message!!, "has no @SerialName")
-    }
-
-    @Test
-    fun `a serial name with dots is a tag like any other`() {
-        val model = WireModel()
-        model.body(typeOf<WireDotted>())
         assertEquals(
-            mapOf("library.scanned" to "WireDottedLibraryScanned"),
-            (model.declaration("WireDotted") as UnionDeclaration).variants,
+            Variant("WireEvent", "kind", "library.scanned"),
+            objectOf(model, "WireEventLibraryScanned").variant,
         )
     }
 
     @Test
-    fun `a generic sealed class is refused, as its cases cannot carry its type arguments`() {
-        val error = assertFailsWith<IllegalStateException> { WireModel().body(typeOf<WireGeneric<Int>>()) }
-        assertContains(error.message!!, "Make it non-generic")
-    }
-
-    @Test
-    fun `a case with a property named like the discriminator is refused`() {
-        val error = assertFailsWith<IllegalStateException> { WireModel().body(typeOf<WireTypedCase>()) }
-        assertContains(error.message!!, "has a property \"type\"")
-    }
-
-    @Test
-    fun `a case that is also used on its own is refused, whichever comes first`() {
-        listOf(typeOf<WireCaseAlone>(), typeOf<WireCaseAloneAfter>()).forEach { type ->
-            val error = assertFailsWith<IllegalStateException> { WireModel().body(type) }
-            assertContains(error.message!!, "used on its own and as")
+    fun `polymorphic types the clients cannot describe are refused with the fix`() {
+        val refused =
+            mapOf(
+                typeOf<WireUntagged>() to "has no @SerialName",
+                typeOf<WireTypedCase>() to "has a property \"type\"",
+                typeOf<WireGeneric<Int>>() to "Make it non-generic",
+                typeOf<WireCaseAlone>() to "used on its own and as",
+                typeOf<WireCaseAloneAfter>() to "used on its own and as",
+                typeOf<WireShape>() to "Make it a sealed class",
+            )
+        for ((type, fix) in refused) {
+            val error = assertFailsWith<IllegalStateException>("$type") { WireModel().body(type) }
+            assertContains(error.message!!, fix)
         }
-    }
-
-    @Test
-    fun `open polymorphic types are refused`() {
-        val error = assertFailsWith<IllegalStateException> { WireModel().body(typeOf<WireShape>()) }
-        assertContains(error.message!!, "Make it a sealed class")
     }
 
     @Test

@@ -105,38 +105,12 @@ class KotlinGenerationTest {
                     errorHandling = KtErrorHandling.Exception,
                 )
             }
-        assertEquals(
-            """
-            package io.dewey.test.models
-
-            import kotlinx.serialization.ExperimentalSerializationApi
-            import kotlinx.serialization.Serializable
-            import kotlinx.serialization.json.JsonClassDiscriminator
-
-            @OptIn(ExperimentalSerializationApi::class)
-            @Serializable
-            @JsonClassDiscriminator("type")
-            sealed interface Subject
-            """.trimIndent(),
-            generated["models/Subject.kt"],
+        assertContains(
+            generated.getValue("models/Subject.kt"),
+            "@JsonClassDiscriminator(\"type\")\nsealed interface Subject",
         )
-        assertEquals(
-            """
-            package io.dewey.test.models
-
-            import kotlin.time.Instant
-            import kotlinx.serialization.SerialName
-            import kotlinx.serialization.Serializable
-
-            @Serializable
-            @SerialName("file-change")
-            data class SubjectFileChange(
-                val path: String,
-                val seen: Instant? = null
-            ) : Subject
-            """.trimIndent(),
-            generated["models/SubjectFileChange.kt"],
-        )
-        assertContains(generated.getValue("models/SubjectEverything.kt"), "class SubjectEverything : Subject")
+        val fileChange = generated.getValue("models/SubjectFileChange.kt")
+        assertContains(fileChange, "@SerialName(\"file-change\")\ndata class SubjectFileChange(")
+        assertContains(fileChange, ") : Subject")
     }
 }

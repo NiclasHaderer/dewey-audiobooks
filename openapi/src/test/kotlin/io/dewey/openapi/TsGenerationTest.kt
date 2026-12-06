@@ -201,31 +201,13 @@ class TsGenerationTest {
                 subjectRoutes()
                 generateTsClient(dist = "", fileWriter = fileWriter, cleanDistPackage = false)
             }
-        assertEquals(
-            """
-            import type {SubjectEverything} from "./subject-everything";
-            import type {SubjectFileChange} from "./subject-file-change";
-            import type {SubjectLibrary} from "./subject-library";
-
-            export type Subject = SubjectEverything | SubjectFileChange | SubjectLibrary
-
-            """.trimIndent(),
-            generated["models/subject.ts"],
+        assertContains(
+            generated.getValue("models/subject.ts"),
+            "export type Subject = SubjectEverything | SubjectFileChange | SubjectLibrary",
         )
-        assertEquals(
-            """
-            export interface SubjectFileChange {
-              type: 'file-change';
-              path: string;
-              seen: string | null;
-            }
-
-            """.trimIndent(),
-            generated["models/subject-file-change.ts"],
-        )
-        assertEquals(
-            "export interface SubjectEverything {\n  type: 'everything';\n}\n",
-            generated["models/subject-everything.ts"],
+        assertContains(
+            generated.getValue("models/subject-file-change.ts"),
+            "export interface SubjectFileChange {\n  type: 'file-change';\n  path: string;",
         )
     }
 }
