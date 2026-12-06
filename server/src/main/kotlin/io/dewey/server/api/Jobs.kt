@@ -29,10 +29,9 @@ fun Routing.jobRouting() {
             request.libraryIds?.distinct()?.map { roots.of(it) ?: throw ErrorResponse.notFound("Library", it) }
                 ?: roots.all()
         for (library in libraries) {
-            when (request.type) {
-                StartableJob.SCAN -> pipeline.scan(library.id, ScanReason.REQUESTED)
-                StartableJob.REANALYZE -> pipeline.scan(library.id, ScanReason.REQUESTED, reanalyze = true)
-                StartableJob.AUTO_MATCH -> autoMatcher.matchUnmatched(library)
+            when (request) {
+                is StartJobs.Scan -> pipeline.scan(library.id, ScanReason.REQUESTED, request.reanalyze)
+                is StartJobs.AutoMatch -> autoMatcher.matchUnmatched(library)
             }
         }
     }

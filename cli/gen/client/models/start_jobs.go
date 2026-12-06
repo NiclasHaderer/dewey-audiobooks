@@ -2,7 +2,45 @@
 
 package models
 
+import (
+	"encoding/json"
+	"fmt"
+)
+
 type StartJobs struct {
-	Type       StartableJob `json:"type"`
-	LibraryIds []UUID       `json:"libraryIds"`
+	Value interface{ isStartJobs() }
+}
+
+func (u StartJobs) MarshalJSON() ([]byte, error) {
+	switch value := u.Value.(type) {
+	case StartJobsAutoMatch:
+		return marshalVariant("type", "auto-match", value)
+	case *StartJobsAutoMatch:
+		return marshalVariant("type", "auto-match", value)
+	case StartJobsScan:
+		return marshalVariant("type", "scan", value)
+	case *StartJobsScan:
+		return marshalVariant("type", "scan", value)
+	}
+	return nil, fmt.Errorf("StartJobs holds %T, which is none of its variants", u.Value)
+}
+
+func (u *StartJobs) UnmarshalJSON(data []byte) error {
+	tag, err := variantTag(data, "type")
+	if err != nil {
+		return err
+	}
+	switch tag {
+	case "auto-match":
+		var value StartJobsAutoMatch
+		err = json.Unmarshal(data, &value)
+		u.Value = value
+	case "scan":
+		var value StartJobsScan
+		err = json.Unmarshal(data, &value)
+		u.Value = value
+	default:
+		return fmt.Errorf("%q is none of the variants of StartJobs", tag)
+	}
+	return err
 }

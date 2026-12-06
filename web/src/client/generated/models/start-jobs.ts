@@ -1,7 +1,4 @@
-import type { StartableJob } from "./startable-job"
-import type { UUID } from "./uuid"
+import type { StartJobsAutoMatch } from "./start-jobs-auto-match"
+import type { StartJobsScan } from "./start-jobs-scan"
 
-export interface StartJobs {
-  libraryIds: Array<UUID> | null
-  type: StartableJob
-}
+export type StartJobs = StartJobsAutoMatch | StartJobsScan

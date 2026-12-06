@@ -1,7 +1,8 @@
 package io.dewey.server.api
 
 import io.dewey.client.models.StartJobs
-import io.dewey.client.models.StartableJob
+import io.dewey.client.models.StartJobsAutoMatch
+import io.dewey.client.models.StartJobsScan
 import io.dewey.server.DeweyTest
 import io.dewey.server.api
 import io.dewey.server.bearer
@@ -33,15 +34,9 @@ import kotlin.uuid.Uuid
 
 class JobApiTest : DeweyTest() {
     private suspend fun ApplicationTestBuilder.start(
-        type: StartableJob,
-        libraryIds: List<Uuid>? = null,
+        request: StartJobs,
         user: String = "admin",
-    ): HttpStatusCode =
-        api
-            .startJobs(
-                StartJobs(type = type, libraryIds = libraryIds),
-                bearer(login(user)),
-            ).status
+    ): HttpStatusCode = api.startJobs(request, bearer(login(user))).status
 
     private suspend fun jobs(): List<JobSummary> =
         getKoin()
@@ -78,7 +73,7 @@ class JobApiTest : DeweyTest() {
             newSeries("A Series", picked)
             newBook("Elsewhere", other)
 
-            assertEquals(HttpStatusCode.Accepted, start(StartableJob.AUTO_MATCH, libraryIds = listOf(picked)))
+            assertEquals(HttpStatusCode.Accepted, start(StartJobsAutoMatch(listOf(picked))))
             assertEquals(
                 listOf(JobKind.AutoMatch(picked) to 3),
                 finishedAutoMatches().map { it.kind to it.progress.total },
@@ -86,12 +81,12 @@ class JobApiTest : DeweyTest() {
         }
 
     @Test
-    fun `a reanalysis without libraries reanalyzes all of them`() =
+    fun `a scan without libraries scans all of them`() =
         deweyServer {
             val one = newLibrary("one")
             val two = newLibrary("two")
 
-            assertEquals(HttpStatusCode.Accepted, start(StartableJob.REANALYZE))
+            assertEquals(HttpStatusCode.Accepted, start(StartJobsScan(reanalyze = true)))
             assertEquals(
                 setOf(one, two),
                 scans().filter { it.reanalyze && it.reason == ScanReason.REQUESTED }.map { it.libraryId }.toSet(),
@@ -103,7 +98,7 @@ class JobApiTest : DeweyTest() {
         deweyServer {
             val library = newLibrary("twice")
 
-            assertEquals(HttpStatusCode.Accepted, start(StartableJob.SCAN, libraryIds = listOf(library, library)))
+            assertEquals(HttpStatusCode.Accepted, start(StartJobsScan(listOf(library, library), reanalyze = false)))
             assertEquals(1, scans().size)
         }
 
@@ -112,14 +107,14 @@ class JobApiTest : DeweyTest() {
         deweyServer {
             val known = newLibrary("known")
 
-            assertEquals(HttpStatusCode.NotFound, start(StartableJob.SCAN, libraryIds = listOf(known, Uuid.random())))
+            assertEquals(HttpStatusCode.NotFound, start(StartJobsScan(listOf(known, Uuid.random()), reanalyze = false)))
             assertEquals(emptyList(), scans())
         }
 
     @Test
-    fun `requests that cannot run are refused`() =
+    fun `a request without libraries is refused`() =
         deweyServer {
-            assertEquals(HttpStatusCode.BadRequest, start(StartableJob.SCAN, libraryIds = emptyList()))
+            assertEquals(HttpStatusCode.BadRequest, start(StartJobsScan(emptyList(), reanalyze = false)))
         }
 
     @Test
@@ -127,6 +122,6 @@ class JobApiTest : DeweyTest() {
         deweyServer {
             register("listener")
 
-            assertEquals(HttpStatusCode.Forbidden, start(StartableJob.SCAN, user = "listener"))
+            assertEquals(HttpStatusCode.Forbidden, start(StartJobsScan(reanalyze = false), user = "listener"))
         }
 }

@@ -1,10 +1,10 @@
 package io.dewey.client.models
 
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
-import kotlin.uuid.Uuid
+import kotlinx.serialization.json.JsonClassDiscriminator
 
+@OptIn(ExperimentalSerializationApi::class)
 @Serializable
-data class StartJobs(
-    val libraryIds: List<Uuid>? = null,
-    val type: StartableJob,
-)
+@JsonClassDiscriminator("type")
+sealed interface StartJobs

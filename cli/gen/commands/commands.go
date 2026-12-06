@@ -1801,9 +1801,10 @@ func startJobsCommand(api API) *cobra.Command {
 		Use:     "start",
 		Short:   "Scan or auto match libraries in the background",
 		Args:    Args(),
-		Example: "$ dewey jobs start --body '{\"type\": \"SCAN\", \"libraryIds\": []}'",
+		Example: "$ dewey jobs start --body '{\"type\": \"auto-match\", \"libraryIds\": []}'",
 		Annotations: map[string]string{
-			"BODY": "type        one of SCAN, REANALYZE, AUTO_MATCH, A reanalysis is a scan that reads every file again, not only new and changed ones\nlibraryIds  list of uuid or null, The libraries to run the job for, or none for all of them",
+			"BODY":  "A JSON one of StartJobsAutoMatch, StartJobsScan",
+			"TYPES": "StartJobsAutoMatch\n  type        \"auto-match\"\n  libraryIds  list of uuid or null\nStartJobsScan\n  type        \"scan\"\n  reanalyze   boolean, Read every file again, not only new and changed ones\n  libraryIds  list of uuid or null",
 		},
 	}
 	flags := cmd.Flags()
