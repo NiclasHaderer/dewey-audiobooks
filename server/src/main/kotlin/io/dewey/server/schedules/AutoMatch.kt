@@ -108,7 +108,13 @@ class AutoMatcher : KoinComponent {
                         .map { AutoMatchRequest(entity, it[table.id].value, library.id) }
                 }
             }
-        return jobs.submit(JobType.AUTO_MATCH, matches, unmatched, detail = library.name, dedupKey = "${library.id}")
+        return jobs.submit(
+            JobType.AUTO_MATCH,
+            matches,
+            unmatched,
+            JobSubject.Library(library.id),
+            dedupKey = "${library.id}",
+        )
     }
 
     context(_: Transaction)

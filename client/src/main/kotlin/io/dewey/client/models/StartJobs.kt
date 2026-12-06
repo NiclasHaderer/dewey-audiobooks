@@ -6,6 +6,5 @@ import kotlin.uuid.Uuid
 @Serializable
 data class StartJobs(
     val libraryIds: List<Uuid>? = null,
-    val reanalyze: Boolean,
     val type: JobType,
 )

@@ -30,7 +30,8 @@ fun Routing.jobRouting() {
                 ?: roots.all()
         for (library in libraries) {
             when (request.type) {
-                JobType.SCAN -> pipeline.scan(library.id, request.reanalyze)
+                JobType.SCAN -> pipeline.scan(library.id)
+                JobType.REANALYZE -> pipeline.scan(library.id, reanalyze = true)
                 JobType.AUTO_MATCH -> autoMatcher.matchUnmatched(library)
                 JobType.FILE_CHANGES -> error("StartJobs.validateBody refuses file changes")
             }

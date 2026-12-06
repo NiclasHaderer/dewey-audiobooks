@@ -4,6 +4,5 @@ package models
 
 type StartJobs struct {
 	Type       JobType `json:"type"`
-	Reanalyze  bool    `json:"reanalyze"`
 	LibraryIds []UUID  `json:"libraryIds"`
 }

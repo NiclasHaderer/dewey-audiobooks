@@ -104,7 +104,8 @@ class ScanWhileFilesChangeTest : DeweyTest() {
 
             // A scan asked for at every step, so one is queued or running through every change, however fast they are
             repeat(15) { step ->
-                val scan = StartJobs(type = JobType.SCAN, reanalyze = step % 3 == 0, libraryIds = listOf(library))
+                val type = if (step % 3 == 0) JobType.REANALYZE else JobType.SCAN
+                val scan = StartJobs(type = type, libraryIds = listOf(library))
                 assertEquals(HttpStatusCode.Accepted, api.startJobs(scan, admin).status)
                 val added = "Book ${100 + step}"
                 book(root, added)

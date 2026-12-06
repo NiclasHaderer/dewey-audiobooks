@@ -6,6 +6,7 @@ type JobType string
 
 const (
 	JobTypeScan        JobType = "SCAN"
+	JobTypeReanalyze   JobType = "REANALYZE"
 	JobTypeAutoMatch   JobType = "AUTO_MATCH"
 	JobTypeFileChanges JobType = "FILE_CHANGES"
 )

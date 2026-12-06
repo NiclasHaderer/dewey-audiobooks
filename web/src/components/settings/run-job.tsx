@@ -4,7 +4,6 @@ import { JobType, UUID } from "@dewey/client"
 import { OptionSelect } from "@dewey/components/input/option-select"
 import { TitledDialog } from "@dewey/components/titled-dialog"
 import { Button } from "@dewey/components/ui/button"
-import { Checkbox } from "@dewey/components/ui/checkbox"
 import { useLibraries } from "@dewey/queries/library-queries"
 import { useStartJobs } from "@dewey/queries/system-queries"
 
@@ -32,14 +31,12 @@ export const RunJobDialog = ({
 }) => {
   const { data: libraries = [] } = useLibraries()
   const start = useStartJobs()
-  const [reanalyze, setReanalyze] = useState(false)
   const [chosen, setChosen] = useState<LibraryChoice[]>([ALL])
 
   const run = () =>
     start.mutate(
       {
         type,
-        reanalyze: type === "SCAN" && reanalyze,
         libraryIds: chosen.includes(ALL) ? null : chosen.filter(choice => choice !== ALL),
       },
       { onSuccess: () => onOpenChange(false) }
@@ -64,12 +61,6 @@ export const RunJobDialog = ({
           value={chosen}
           onChange={next => setChosen(previous => pick(previous, next))}
         />
-        {type === "SCAN" && (
-          <div className="flex items-center gap-2 text-sm">
-            <Checkbox aria-label="Reanalyze all files" isSelected={reanalyze} onChange={setReanalyze} />
-            Reanalyze all files, not only new and changed ones
-          </div>
-        )}
         <Button className="self-end" onPress={run} isDisabled={chosen.length === 0 || start.isPending}>
           <PlayIcon />
           Run

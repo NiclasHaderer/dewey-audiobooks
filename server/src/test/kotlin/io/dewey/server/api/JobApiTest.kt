@@ -8,6 +8,7 @@ import io.dewey.server.bearer
 import io.dewey.server.database.tables.BookTable
 import io.dewey.server.deweyServer
 import io.dewey.server.jobqueue.JobQueue
+import io.dewey.server.jobqueue.JobSubject
 import io.dewey.server.jobqueue.JobSummary
 import io.dewey.server.login
 import io.dewey.server.newAuthor
@@ -31,13 +32,12 @@ import kotlin.uuid.Uuid
 class JobApiTest : DeweyTest() {
     private suspend fun ApplicationTestBuilder.start(
         type: JobType,
-        reanalyze: Boolean = false,
         libraryIds: List<Uuid>? = null,
         user: String = "admin",
     ): HttpStatusCode =
         api
             .startJobs(
-                StartJobs(type = type, reanalyze = reanalyze, libraryIds = libraryIds),
+                StartJobs(type = type, libraryIds = libraryIds),
                 bearer(login(user)),
             ).status
 
@@ -70,16 +70,14 @@ class JobApiTest : DeweyTest() {
         }
 
     @Test
-    fun `a scan without libraries scans all of them`() =
+    fun `a reanalysis without libraries reanalyzes all of them`() =
         deweyServer {
-            newLibrary("one")
-            newLibrary("two")
+            val libraries = listOf(newLibrary("one"), newLibrary("two"))
 
-            assertEquals(HttpStatusCode.Accepted, start(JobType.SCAN, reanalyze = true))
-            assertEquals(
-                listOf("one, full reanalysis", "two, full reanalysis"),
-                jobsOf("scans").mapNotNull { it.detail }.sorted(),
-            )
+            assertEquals(HttpStatusCode.Accepted, start(JobType.REANALYZE))
+            val scans = jobsOf("scans")
+            assertEquals(listOf("REANALYZE", "REANALYZE"), scans.map { it.type.name })
+            assertEquals(libraries.map(JobSubject::Library).toSet(), scans.map { it.subject }.toSet())
         }
 
     @Test
@@ -104,7 +102,6 @@ class JobApiTest : DeweyTest() {
     fun `requests that cannot run are refused`() =
         deweyServer {
             assertEquals(HttpStatusCode.BadRequest, start(JobType.FILE_CHANGES))
-            assertEquals(HttpStatusCode.BadRequest, start(JobType.AUTO_MATCH, reanalyze = true))
             assertEquals(HttpStatusCode.BadRequest, start(JobType.SCAN, libraryIds = emptyList()))
         }
 

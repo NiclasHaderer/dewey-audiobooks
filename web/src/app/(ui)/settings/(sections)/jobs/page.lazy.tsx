@@ -1,18 +1,26 @@
 import { cn } from "cn"
 import { ChevronRightIcon, PlayIcon, TriangleAlertIcon } from "lucide-react"
 import { FC, ReactNode, useState } from "react"
-import { JobSummary, JobType } from "@dewey/client"
+import { JobSubject, JobSummary, JobType, MatchableEntity, UUID } from "@dewey/client"
+import { Link } from "@dewey/components/link.tsx"
 import { RunJobDialog } from "@dewey/components/settings/run-job"
 import { SettingsSection } from "@dewey/components/settings/settings-section"
 import { Badge } from "@dewey/components/ui/badge"
 import { Button } from "@dewey/components/ui/button"
 import { Empty, EmptyDescription, EmptyHeader } from "@dewey/components/ui/empty"
 import { useJobs } from "@dewey/hooks/use-jobs"
+import { useLibrary } from "@dewey/queries/library-queries"
 
 const TYPES: Record<JobType, { label: string; description: string; unit: string; runnable: boolean }> = {
   SCAN: {
     label: "Scan",
     description: "Reads the library folders for new, changed and removed files",
+    unit: "files",
+    runnable: true,
+  },
+  REANALYZE: {
+    label: "Reanalysis",
+    description: "Reads every file in the library folders again, whether it changed or not",
     unit: "files",
     runnable: true,
   },
@@ -38,6 +46,41 @@ const STATUS: Record<
   ACTIVE: { label: "Running", variant: "default" },
   SUCCEEDED: { label: "Done", variant: "secondary" },
   COMPLETED_WITH_FAILURES: { label: "Failed", variant: "destructive" },
+}
+
+const ENTITIES: Record<MatchableEntity, { label: string; path: string }> = {
+  BOOK: { label: "Book", path: "books" },
+  AUTHOR: { label: "Author", path: "authors" },
+  SERIES: { label: "Series", path: "series" },
+}
+
+const LibraryName: FC<{ libraryId: UUID }> = ({ libraryId }) => useLibrary(libraryId)?.name ?? "Deleted library"
+
+// Right to left only so the line starts scrolled to its end, where a path names the file
+const FilePath: FC<{ path: string }> = ({ path }) => (
+  <span dir="rtl" className="[scrollbar-width:none] overflow-x-auto whitespace-nowrap">
+    <bdi>
+      <span className="text-muted-foreground">{path.slice(0, path.lastIndexOf("/") + 1)}</span>
+      <span className="font-medium">{path.slice(path.lastIndexOf("/") + 1)}</span>
+    </bdi>
+  </span>
+)
+
+const Subject: FC<{ subject: JobSubject }> = ({ subject }) => {
+  switch (subject.type) {
+    case "library":
+      return <LibraryName libraryId={subject.libraryId} />
+    case "file":
+      return <FilePath path={subject.path} />
+    case "item": {
+      const { label, path } = ENTITIES[subject.entity]
+      return (
+        <Link href={`/libraries/${subject.libraryId}/${path}/${subject.id}`} className="font-medium underline">
+          {label}
+        </Link>
+      )
+    }
+  }
 }
 
 const time = (iso: string) => new Date(iso).toLocaleTimeString()
@@ -140,13 +183,7 @@ const Failures: FC<{ run: Run }> = ({ run }) => {
         <li key={index} className="flex min-w-0 gap-2">
           <TriangleAlertIcon className="text-destructive mt-0.5 size-4 shrink-0" />
           <span className="flex min-w-0 flex-col">
-            {/* Right to left only so the line starts scrolled to its end, where a path names the file */}
-            <span dir="rtl" className="[scrollbar-width:none] overflow-x-auto whitespace-nowrap">
-              <bdi>
-                <span className="text-muted-foreground">{error.task.slice(0, error.task.lastIndexOf("/") + 1)}</span>
-                <span className="font-medium">{error.task.slice(error.task.lastIndexOf("/") + 1)}</span>
-              </bdi>
-            </span>
+            {error.subject && <Subject subject={error.subject} />}
             <span className="text-muted-foreground line-clamp-2 break-words">{error.message}</span>
           </span>
         </li>
@@ -185,7 +222,11 @@ const JobTypeCard: FC<{ type: JobType; runs: Run[] }> = ({ type, runs }) => {
             facts={
               latest
                 ? [
-                    latest.job.detail && <span className="text-foreground">{latest.job.detail}</span>,
+                    latest.job.subject && (
+                      <span className="text-foreground">
+                        <Subject subject={latest.job.subject} />
+                      </span>
+                    ),
                     ...when(latest.job),
                   ].filter(Boolean)
                 : [description]
@@ -213,7 +254,7 @@ const JobTypeCard: FC<{ type: JobType; runs: Run[] }> = ({ type, runs }) => {
           {runs.map(run => (
             <li key={run.job.progress.jobId} className="flex flex-col gap-1 rounded-md px-3 py-2">
               <RunLines
-                name={run.job.detail ?? label}
+                name={run.job.subject ? <Subject subject={run.job.subject} /> : label}
                 status={<Status run={run} />}
                 facts={when(run.job)}
                 progress={<Progress run={run} unit={unit} />}
