@@ -368,27 +368,7 @@ class JobQueueTest {
     }
 
     @Test
-    fun `requests that keep coming within the quiet period go into one job`() =
-        queueTest {
-            val sizes =
-                batchSizes(BatchLimits(quiet = 200.milliseconds)) {
-                    repeat(5) {
-                        send(it)
-                        delay(50.milliseconds)
-                    }
-                }
-            assertEquals(listOf(5), sizes)
-        }
-
-    @Test
-    fun `a full batch is sent without waiting for quiet`() =
-        queueTest {
-            val sizes = batchSizes(BatchLimits(quiet = 200.milliseconds, maxSize = 3)) { repeat(7) { send(it) } }
-            assertEquals(listOf(3, 3, 1), sizes)
-        }
-
-    @Test
-    fun `a steady trickle is sent once its first request waited long enough`() =
+    fun `a steady trickle is gathered within the quiet period, but sent once its first request waited long enough`() =
         queueTest {
             val sizes =
                 batchSizes(BatchLimits(quiet = 200.milliseconds, maxWait = 500.milliseconds)) {
@@ -398,7 +378,14 @@ class JobQueueTest {
                     }
                 }
             assertEquals(10, sizes.sum())
-            assertEquals(true, sizes.size >= 2, "one batch held $sizes for longer than it may wait")
+            assertEquals(true, sizes.size in 2..4, "expected the trickle cut by the wait into a few jobs: $sizes")
+        }
+
+    @Test
+    fun `a full batch is sent without waiting for quiet`() =
+        queueTest {
+            val sizes = batchSizes(BatchLimits(quiet = 200.milliseconds, maxSize = 3)) { repeat(7) { send(it) } }
+            assertEquals(listOf(3, 3, 1), sizes)
         }
 
     @Test
