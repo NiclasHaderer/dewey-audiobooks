@@ -88,6 +88,24 @@ sealed interface WireTypedCase {
 }
 
 @Serializable
+sealed interface WireDotted {
+    @Serializable
+    @SerialName("library.scanned")
+    data class Scanned(
+        val id: Uuid,
+    ) : WireDotted
+}
+
+@Serializable
+sealed interface WireGeneric<T> {
+    @Serializable
+    @SerialName("ok")
+    data class Ok<T>(
+        val value: T,
+    ) : WireGeneric<T>
+}
+
+@Serializable
 data class WireCaseAlone(
     val alone: WireEvent.Added,
     val event: WireEvent,
@@ -324,6 +342,22 @@ class WireModelTest {
     fun `a case without a serial name is refused, as its class name would be its tag`() {
         val error = assertFailsWith<IllegalStateException> { WireModel().body(typeOf<WireUntagged>()) }
         assertContains(error.message!!, "has no @SerialName")
+    }
+
+    @Test
+    fun `a serial name with dots is a tag like any other`() {
+        val model = WireModel()
+        model.body(typeOf<WireDotted>())
+        assertEquals(
+            mapOf("library.scanned" to "WireDottedLibraryScanned"),
+            (model.declaration("WireDotted") as UnionDeclaration).variants,
+        )
+    }
+
+    @Test
+    fun `a generic sealed class is refused, as its cases cannot carry its type arguments`() {
+        val error = assertFailsWith<IllegalStateException> { WireModel().body(typeOf<WireGeneric<Int>>()) }
+        assertContains(error.message!!, "Make it non-generic")
     }
 
     @Test

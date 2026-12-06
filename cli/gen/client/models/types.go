@@ -68,6 +68,9 @@ func marshalVariant(discriminator string, tag string, value any) ([]byte, error)
 	if err != nil {
 		return nil, err
 	}
+	if fields[0] != '{' {
+		return nil, fmt.Errorf("the %q variant is %s, not an object", tag, fields)
+	}
 	head, err := json.Marshal(map[string]string{discriminator: tag})
 	if err != nil || string(fields) == "{}" {
 		return head, err

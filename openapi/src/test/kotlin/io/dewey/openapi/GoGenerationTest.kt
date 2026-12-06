@@ -137,9 +137,15 @@ class GoGenerationTest {
                 	switch value := u.Value.(type) {
                 	case SubjectEverything:
                 		return marshalVariant("type", "everything", value)
+                	case *SubjectEverything:
+                		return marshalVariant("type", "everything", value)
                 	case SubjectFileChange:
                 		return marshalVariant("type", "file-change", value)
+                	case *SubjectFileChange:
+                		return marshalVariant("type", "file-change", value)
                 	case SubjectLibrary:
+                		return marshalVariant("type", "library", value)
+                	case *SubjectLibrary:
                 		return marshalVariant("type", "library", value)
                 	}
                 	return nil, fmt.Errorf("Subject holds %T, which is none of its variants", u.Value)

@@ -153,10 +153,22 @@ class WireModel(
 ) {
     private val declared = linkedMapOf<String, Pair<SerialDescriptor, Declaration>>()
 
-    // By serial name. kotlinx writes the discriminator only through the sealed class, so a case of one that is also
-    // used on its own would be two shapes under one name.
     private val variantClasses = mutableSetOf<String>()
     private val plainClasses = mutableSetOf<String>()
+
+    // kotlinx writes the discriminator only through the sealed class, so a case of one that is also used on its own
+    // would be two shapes under one name
+    private fun used(
+        serialName: String,
+        asCase: Boolean,
+    ) {
+        val (uses, otherUses) = if (asCase) variantClasses to plainClasses else plainClasses to variantClasses
+        check(serialName !in otherUses) {
+            "$serialName is used on its own and as the case of a sealed class, but only the latter writes its " +
+                "discriminator. Use the sealed class or a class of its own."
+        }
+        uses += serialName
+    }
 
     val declarations: List<Declaration> get() = declared.values.map { it.second }
 
@@ -304,6 +316,11 @@ class WireModel(
         name: String,
         descriptor: SerialDescriptor,
     ): UnionDeclaration {
+        // Each use of a generic one would share the cases declared from the first, with its type arguments
+        check(classOf(descriptor.serialName)?.kotlin?.typeParameters.isNullOrEmpty()) {
+            "${descriptor.serialName} is a generic sealed class, whose type arguments the clients cannot carry into " +
+                "its cases. Make it non-generic."
+        }
         val discriminator =
             descriptor.annotations
                 .filterIsInstance<JsonClassDiscriminator>()
@@ -316,18 +333,14 @@ class WireModel(
             (0 until subclasses.elementsCount).associate { index ->
                 val tag = subclasses.getElementName(index)
                 val subclass = subclasses.getElementDescriptor(index)
-                check('.' !in tag) {
+                check(classOf(tag) == null) {
                     "$tag of ${descriptor.serialName} has no @SerialName, give it one to send as its \"$discriminator\""
-                }
-                check(tag !in plainClasses) {
-                    "$tag is used on its own and as a case of ${descriptor.serialName}, but it is only written with " +
-                        "its \"$discriminator\" as the latter. Use ${descriptor.serialName} or a class of its own."
                 }
                 check((0 until subclass.elementsCount).none { subclass.getElementName(it) == discriminator }) {
                     "$tag of ${descriptor.serialName} has a property \"$discriminator\", which is what tells its " +
                         "cases apart. Rename the property."
                 }
-                variantClasses += tag
+                used(tag, asCase = true)
                 tag to
                     declare(subclass, name + pascalCase(tag)) {
                         objectDeclaration(it, emptyList(), subclass).copy(variant = Variant(name, discriminator, tag))
@@ -343,11 +356,7 @@ class WireModel(
         descriptor: SerialDescriptor,
         nullable: Boolean,
     ): WireType.Named {
-        check(descriptor.serialName !in variantClasses) {
-            "${descriptor.serialName} is used on its own and as the case of a sealed class, but it is only written " +
-                "with its discriminator as the latter. Use the sealed class or a class of its own."
-        }
-        plainClasses += descriptor.serialName
+        used(descriptor.serialName, asCase = false)
         val clazz = classOf(descriptor.serialName)?.kotlin
         val parameters =
             clazz?.typeParameters.orEmpty().map { parameter ->

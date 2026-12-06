@@ -175,8 +175,10 @@ private fun UnionDeclaration.unionType(): String {
         append("type $type struct {\n\tValue interface{ ${marker(name)}() }\n}\n\n")
         append("func (u $type) MarshalJSON() ([]byte, error) {\n")
         append("\tswitch value := u.Value.(type) {\n")
+        // The marker has a value receiver, so a pointer to a variant satisfies the interface too
         variants.forEach { (tag, variant) ->
             append("\tcase $variant:\n\t\treturn marshalVariant(\"$discriminator\", \"$tag\", value)\n")
+            append("\tcase *$variant:\n\t\treturn marshalVariant(\"$discriminator\", \"$tag\", value)\n")
         }
         append("\t}\n")
         append("\treturn nil, fmt.Errorf(\"$type holds %T, which is none of its variants\", u.Value)\n}\n\n")
