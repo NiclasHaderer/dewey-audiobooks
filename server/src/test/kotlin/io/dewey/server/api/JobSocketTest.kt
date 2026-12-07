@@ -71,7 +71,7 @@ class JobSocketTest : DeweyTest() {
         deweyServer {
             val gate = CompletableDeferred<Unit>()
             val gated = Queue("gated", concurrency = 1) { _: Int -> gate.await() }
-            val running = getKoin().get<JobQueue>().submit(JobKind.AutoMatch, gated, listOf(1, 2))
+            val running = getKoin().get<JobQueue>().submit(JobKind.AutoMatch(null), gated, listOf(1, 2))
 
             jobs(login("admin")) {
                 val snapshot = next().single { it.progress.jobId == running.id }

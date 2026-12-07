@@ -32,8 +32,11 @@ func Register(root *cobra.Command, api API) {
 	genresGroup := &cobra.Command{Use: "genres", Short: "Genres in a library", GroupID: "library", RunE: Group}
 	genresGroup.AddCommand(getGenreCommand(api), listGenresCommand(api))
 	root.AddCommand(genresGroup)
+	jobsGroup := &cobra.Command{Use: "jobs", Short: "Background work like scans and auto matching", GroupID: "server", RunE: Group}
+	jobsGroup.AddCommand(startJobsCommand(api))
+	root.AddCommand(jobsGroup)
 	librariesGroup := &cobra.Command{Use: "libraries", Short: "Libraries, the folders the server scans for audiobooks", GroupID: "library", RunE: Group}
-	librariesGroup.AddCommand(createLibraryCommand(api), deleteLibraryCommand(api), getLibraryCommand(api), listLibrariesCommand(api), rescanLibraryCommand(api), searchInAllLibrariesCommand(api), updateLibraryCommand(api))
+	librariesGroup.AddCommand(createLibraryCommand(api), deleteLibraryCommand(api), getLibraryCommand(api), listLibrariesCommand(api), searchInAllLibrariesCommand(api), updateLibraryCommand(api))
 	root.AddCommand(librariesGroup)
 	meGroup := &cobra.Command{Use: "me", Short: "Your account and listening", GroupID: "account", RunE: Group}
 	meGroup.AddCommand(getContinueListeningCommand(api), getCurrentUserCommand(api), getListeningHistoryCommand(api))
@@ -1485,29 +1488,6 @@ func registerUserCommand(api API) *cobra.Command {
 	return cmd
 }
 
-func rescanLibraryCommand(api API) *cobra.Command {
-	cmd := &cobra.Command{
-		Use:   "rescan <library-id>",
-		Short: "Rescan a library in the background",
-		Args:  Args("library-id"),
-		Annotations: map[string]string{
-			"ARGUMENTS": "<library-id>  uuid",
-		},
-	}
-	cmd.RunE = func(cmd *cobra.Command, args []string) error {
-		libraryID, err := arg(args[0], "library-id", uuidKind)
-		if err != nil {
-			return err
-		}
-		c, err := api()
-		if err != nil {
-			return err
-		}
-		return c.RescanLibrary(cmd.Context(), libraryID)
-	}
-	return cmd
-}
-
 func retrieveJwksCommand(api API) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "jwks",
@@ -1812,6 +1792,34 @@ func setBookProgressCommand(api API) *cobra.Command {
 			return err
 		}
 		return c.SetBookProgress(cmd.Context(), libraryID, id, requestBody)
+	}
+	return cmd
+}
+
+func startJobsCommand(api API) *cobra.Command {
+	cmd := &cobra.Command{
+		Use:     "start",
+		Short:   "Scan or auto match libraries in the background",
+		Args:    Args(),
+		Example: "$ dewey jobs start --body '{\"type\": \"auto-match\", \"libraryIds\": []}'",
+		Annotations: map[string]string{
+			"BODY":  "A JSON one of StartJobsAutoMatch, StartJobsScan",
+			"TYPES": "StartJobsAutoMatch\n  type        \"auto-match\"\n  libraryIds  list of uuid or null\nStartJobsScan\n  type        \"scan\"\n  reanalyze   boolean, Read every file again, not only new and changed ones\n  libraryIds  list of uuid or null",
+		},
+	}
+	flags := cmd.Flags()
+	bodyFlag := flags.String("body", "", bodyUsage)
+	_ = cmd.MarkFlagRequired("body")
+	cmd.RunE = func(cmd *cobra.Command, args []string) error {
+		requestBody, err := readJSON[models.StartJobs](cmd, *bodyFlag)
+		if err != nil {
+			return err
+		}
+		c, err := api()
+		if err != nil {
+			return err
+		}
+		return c.StartJobs(cmd.Context(), requestBody)
 	}
 	return cmd
 }
