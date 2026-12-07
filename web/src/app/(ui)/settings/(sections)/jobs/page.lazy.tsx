@@ -1,53 +1,59 @@
 import { cn } from "cn"
-import { ChevronRightIcon, PlayIcon, TriangleAlertIcon } from "lucide-react"
-import { FC, ReactNode, useState } from "react"
-import { JobKind, JobSummary, MatchableEntity, ScanReason, TaskSubject, UUID } from "@dewey/client"
+import {
+  ChevronDownIcon,
+  ChevronRightIcon,
+  CircleAlertIcon,
+  CircleCheckIcon,
+  CircleDashedIcon,
+  LoaderCircleIcon,
+  PlayIcon,
+  TriangleAlertIcon,
+} from "lucide-react"
+import { FC, ReactNode, useEffect, useState } from "react"
+import { JobKind, JobSummary, MatchableEntity, ScanReason, TaskError, TaskSubject, UUID } from "@dewey/client"
 import { Link } from "@dewey/components/link.tsx"
 import { JobToStart, RunJobDialog } from "@dewey/components/settings/run-job"
 import { SettingsSection } from "@dewey/components/settings/settings-section"
 import { Badge } from "@dewey/components/ui/badge"
 import { Button } from "@dewey/components/ui/button"
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@dewey/components/ui/collapsible"
 import { Empty, EmptyDescription, EmptyHeader } from "@dewey/components/ui/empty"
+import {
+  Item,
+  ItemActions,
+  ItemContent,
+  ItemDescription,
+  ItemFooter,
+  ItemGroup,
+  ItemMedia,
+  ItemTitle,
+} from "@dewey/components/ui/item"
+import { Progress } from "@dewey/components/ui/progress"
+import { Tooltip, TooltipTrigger } from "@dewey/components/ui/tooltip"
 import { useJobs } from "@dewey/hooks/use-jobs"
 import { useLibrary } from "@dewey/queries/library-queries"
+import { pluralize } from "@dewey/utils/utils"
 
-type Card = "SCAN" | "REANALYZE" | "AUTO_MATCH" | "FILE_CHANGES"
+type Task = JobKind["type"]
 
-const CARDS: Record<Card, { label: string; description: string; unit: string; start?: JobToStart }> = {
-  SCAN: {
+const TASKS: Record<Task, { label: string; description: string; unit: string; start?: JobToStart }> = {
+  scan: {
     label: "Scan",
     description: "Reads the library folders for new, changed and removed files",
     unit: "files",
     start: { type: "scan", reanalyze: false },
   },
-  REANALYZE: {
-    label: "Reanalysis",
-    description: "Reads every file in the library folders again, whether it changed or not",
-    unit: "files",
-    start: { type: "scan", reanalyze: true },
-  },
-  AUTO_MATCH: {
+  "auto-match": {
     label: "Auto match",
     description: "Looks up metadata for books, authors and series that have no match yet",
     unit: "items",
     start: { type: "auto-match" },
   },
-  FILE_CHANGES: {
+  "file-changes": {
     label: "File changes",
     description: "Runs on its own whenever files in a library change",
     unit: "changes",
   },
-}
-
-const cardOf = (kind: JobKind): Card => {
-  switch (kind.type) {
-    case "scan":
-      return kind.reanalyze ? "REANALYZE" : "SCAN"
-    case "auto-match":
-      return "AUTO_MATCH"
-    case "file-changes":
-      return "FILE_CHANGES"
-  }
 }
 
 const REASONS: Record<ScanReason, string> = {
@@ -58,38 +64,61 @@ const REASONS: Record<ScanReason, string> = {
   MISSED_FILE_CHANGES: "File changes were missed",
 }
 
-const STATUS: Record<
-  JobSummary["progress"]["status"],
-  { label: string; variant: "default" | "secondary" | "destructive" }
-> = {
-  WAITING: { label: "Waiting", variant: "secondary" },
-  ACTIVE: { label: "Running", variant: "default" },
-  SUCCEEDED: { label: "Done", variant: "secondary" },
-  COMPLETED_WITH_FAILURES: { label: "Failed", variant: "destructive" },
-}
-
 const ENTITIES: Record<MatchableEntity, { label: string; path: string }> = {
   BOOK: { label: "Book", path: "books" },
   AUTHOR: { label: "Author", path: "authors" },
   SERIES: { label: "Series", path: "series" },
 }
 
+const DOT: Record<JobSummary["progress"]["status"], string> = {
+  WAITING: "bg-muted-foreground/30",
+  ACTIVE: "bg-primary animate-pulse",
+  SUCCEEDED: "bg-emerald-500",
+  COMPLETED_WITH_FAILURES: "bg-amber-500",
+}
+
+const isRunning = (job: JobSummary) => job.progress.status === "ACTIVE" || job.progress.status === "WAITING"
+
+const relative = new Intl.RelativeTimeFormat(undefined, { numeric: "auto" })
+
+const UNITS: [Intl.RelativeTimeFormatUnit, number][] = [
+  ["day", 86400],
+  ["hour", 3600],
+  ["minute", 60],
+]
+
+const ago = (iso: string) => {
+  const seconds = (new Date(iso).getTime() - Date.now()) / 1000
+  const [unit, size] = UNITS.find(([, size]) => Math.abs(seconds) >= size) ?? ["second", 1]
+  return unit === "second" ? "just now" : relative.format(Math.round(seconds / size), unit)
+}
+
+// The relative times are worked out while rendering, so without a tick they stand still while no job changes
+const useMinuteTick = () => {
+  const [, setTick] = useState(0)
+  useEffect(() => {
+    const timer = setInterval(() => setTick(tick => tick + 1), 60_000)
+    return () => clearInterval(timer)
+  }, [])
+}
+
+const duration = (from: string, to: string) => {
+  const ms = new Date(to).getTime() - new Date(from).getTime()
+  if (ms < 1000) return `${ms} ms`
+  if (ms < 60_000) return `${(ms / 1000).toFixed(1)} s`
+  return `${Math.floor(ms / 60_000)} min ${Math.round((ms % 60_000) / 1000)} s`
+}
+
+const took = (job: JobSummary) => job.finishedAt && `took ${duration(job.startedAt ?? job.createdAt, job.finishedAt)}`
+
 const LibraryName: FC<{ libraryId: UUID }> = ({ libraryId }) => useLibrary(libraryId)?.name ?? "Deleted library"
 
-// Right to left only so the line starts scrolled to its end, where a path names the file
-const FilePath: FC<{ path: string }> = ({ path }) => (
-  <span dir="rtl" className="[scrollbar-width:none] overflow-x-auto whitespace-nowrap">
-    <bdi>
-      <span className="text-muted-foreground">{path.slice(0, path.lastIndexOf("/") + 1)}</span>
-      <span className="font-medium">{path.slice(path.lastIndexOf("/") + 1)}</span>
-    </bdi>
-  </span>
-)
+const libraryOf = (kind: JobKind): UUID | null => (kind.type === "file-changes" ? null : kind.libraryId)
 
 const Subject: FC<{ subject: TaskSubject }> = ({ subject }) => {
   switch (subject.type) {
     case "file":
-      return <FilePath path={subject.path} />
+      return <span className="font-medium break-all">{subject.path}</span>
     case "item": {
       const { label, path } = ENTITIES[subject.entity]
       return (
@@ -101,172 +130,249 @@ const Subject: FC<{ subject: TaskSubject }> = ({ subject }) => {
   }
 }
 
-const libraryOf = (kind: JobKind): UUID | null => (kind.type === "file-changes" ? null : kind.libraryId)
-
-const time = (iso: string) => new Date(iso).toLocaleTimeString()
-
-const seconds = (from: string, to: string) => {
-  const ms = new Date(to).getTime() - new Date(from).getTime()
-  return ms < 1000 ? `${ms} ms` : `${(ms / 1000).toFixed(1)} s`
-}
-
-const when = (job: JobSummary): string[] => {
-  if (job.finishedAt) {
-    return [`Finished ${time(job.finishedAt)}`, `took ${seconds(job.startedAt ?? job.createdAt, job.finishedAt)}`]
-  }
-  if (job.startedAt) return [`Started ${time(job.startedAt)}`]
-  return [`Queued ${time(job.createdAt)}`]
-}
-
-const Status: FC<{ job: JobSummary }> = ({ job }) => {
-  const { label, variant } = STATUS[job.progress.status]
-  return <Badge variant={variant}>{label}</Badge>
-}
-
 const Separated: FC<{ parts: ReactNode[] }> = ({ parts }) => (
-  <span className="flex min-w-0 flex-wrap items-center gap-x-2 max-sm:flex-col max-sm:items-start">
-    {parts.map((part, index) => (
+  <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
+    {parts.filter(Boolean).map((part, index) => (
       <span key={index} className="flex items-center gap-x-2">
-        {index > 0 && <span aria-hidden className="bg-muted-foreground/60 size-1 rounded-full max-sm:hidden" />}
+        {index > 0 && <span aria-hidden className="bg-muted-foreground/60 size-1 rounded-full" />}
         {part}
       </span>
     ))}
   </span>
 )
 
-// Name and status on top, then what and when on the left and how far on the right, which moves below on a narrow
-// screen
-const RunLines: FC<{ name: ReactNode; status: ReactNode; facts: ReactNode[]; progress?: ReactNode }> = ({
-  name,
-  status,
-  facts,
-  progress,
-}) => (
-  <span className="flex min-w-0 grow flex-col gap-1">
-    <span className="flex items-center justify-between gap-3">
-      {name}
-      {status}
-    </span>
-    <span className="text-muted-foreground flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-sm">
-      <Separated parts={facts} />
-      {progress}
-    </span>
-  </span>
-)
+const StatusIcon: FC<{ job: JobSummary }> = ({ job }) => {
+  const className = "size-4 shrink-0"
+  switch (job.progress.status) {
+    case "WAITING":
+      return <CircleDashedIcon aria-label="Waiting" className={cn(className, "text-muted-foreground")} />
+    case "ACTIVE":
+      return <LoaderCircleIcon aria-label="Running" className={cn(className, "text-primary animate-spin")} />
+    case "SUCCEEDED":
+      return <CircleCheckIcon aria-label="Done" className={cn(className, "text-muted-foreground")} />
+    case "COMPLETED_WITH_FAILURES":
+      return <CircleAlertIcon aria-label="Done with failures" className={cn(className, "text-amber-500")} />
+  }
+}
 
-const Progress: FC<{ job: JobSummary; unit: string }> = ({ job, unit }) => {
-  const { status, total, succeeded, failed } = job.progress
-  if (status === "WAITING") return null
+const Counts: FC<{ job: JobSummary }> = ({ job }) => {
+  const { total, succeeded, failed } = job.progress
   return (
-    <span className="flex shrink-0 items-center gap-3 whitespace-nowrap tabular-nums">
+    <span className="flex shrink-0 items-center gap-2 tabular-nums">
       <span>
         <span className="text-foreground">
           {succeeded + failed}/{total}
         </span>{" "}
-        {unit}
+        {TASKS[job.kind.type].unit}
       </span>
       {failed > 0 && <span className="text-destructive">{failed} failed</span>}
     </span>
   )
 }
 
-const Failures: FC<{ job: JobSummary }> = ({ job }) => {
-  if (job.errors.length === 0) return null
+const RunStrip: FC<{ runs: JobSummary[] }> = ({ runs }) => {
+  const recent = runs.slice(0, 10)
+  if (recent.length === 0) return null
+  const withFailures = recent.filter(job => job.progress.failed > 0).length
   return (
-    <ul className="border-destructive/30 bg-destructive/5 mt-1 flex flex-col gap-2 rounded-lg border p-3 text-sm">
-      {job.errors.map((error, index) => (
-        <li key={index} className="flex min-w-0 gap-2">
-          <TriangleAlertIcon className="text-destructive mt-0.5 size-4 shrink-0" />
-          <span className="flex min-w-0 flex-col">
-            {error.subject && <Subject subject={error.subject} />}
-            <span className="text-muted-foreground line-clamp-2 break-words">{error.message}</span>
-          </span>
-        </li>
-      ))}
-    </ul>
+    <TooltipTrigger>
+      <span className="flex shrink-0 flex-row-reverse items-center gap-1 rounded-sm">
+        {recent.map((job, index) => (
+          <span
+            key={job.progress.jobId}
+            className={cn("h-4 w-1.5 rounded-full", DOT[job.progress.status], index >= 5 && "max-sm:hidden")}
+          />
+        ))}
+      </span>
+      <Tooltip>
+        Last {pluralize(recent.length, "run")}, {withFailures} with failures
+      </Tooltip>
+    </TooltipTrigger>
   )
 }
 
-const facts = (job: JobSummary): ReactNode[] => {
+const LiveRun: FC<{ job: JobSummary }> = ({ job }) => {
+  const { status, total, succeeded, failed } = job.progress
   const libraryId = libraryOf(job.kind)
-  return [
-    libraryId && (
-      <span className="text-foreground">
-        <LibraryName libraryId={libraryId} />
-      </span>
-    ),
-    job.kind.type === "scan" && REASONS[job.kind.reason],
-    ...when(job),
-  ].filter(Boolean)
+  return (
+    <div className="flex flex-col gap-1.5">
+      <div className="text-muted-foreground flex items-center justify-between gap-3 text-sm">
+        <Separated
+          parts={[
+            libraryId && (
+              <span className="text-foreground">
+                <LibraryName libraryId={libraryId} />
+              </span>
+            ),
+            status === "WAITING" ? "Waiting" : "Running",
+          ]}
+        />
+        {status === "ACTIVE" && <Counts job={job} />}
+      </div>
+      <Progress
+        aria-label={`${TASKS[job.kind.type].label} progress`}
+        isIndeterminate={status === "WAITING" || total === 0}
+        value={succeeded + failed}
+        maxValue={total || 1}
+      />
+    </div>
+  )
 }
 
-const JobCard: FC<{ card: Card; runs: JobSummary[] }> = ({ card, runs }) => {
-  const { label, description, unit, start } = CARDS[card]
-  const [expanded, setExpanded] = useState(false)
+const lastRun = (job: JobSummary | undefined): ReactNode[] => {
+  if (!job?.finishedAt) return ["Never ran"]
+  return [
+    `Last ran ${ago(job.finishedAt)}`,
+    took(job),
+    job.progress.failed > 0 && <span className="text-amber-600 dark:text-amber-500">{job.progress.failed} failed</span>,
+  ]
+}
+
+const TaskRow: FC<{ task: Task; runs: JobSummary[] }> = ({ task, runs }) => {
+  const { label, description, start } = TASKS[task]
   const [running, setRunning] = useState(false)
-  const latest = runs[0]
+  const [expanded, setExpanded] = useState(false)
+  const live = runs.filter(isRunning)
 
   return (
-    <div className="bg-muted/50 rounded-xl">
-      <div className="flex items-center gap-3 p-3">
-        <button
-          type="button"
-          aria-expanded={expanded}
-          disabled={runs.length === 0}
-          onClick={() => setExpanded(!expanded)}
-          className="flex min-w-0 grow items-start gap-3 text-left"
-        >
+    <Collapsible isExpanded={expanded} onExpandedChange={setExpanded} isDisabled={runs.length === 0}>
+      <Item role="listitem" className="items-start gap-3 rounded-none p-4">
+        <CollapsibleTrigger className="flex min-w-0 grow items-start gap-3 text-left outline-none">
           <ChevronRightIcon
             className={cn(
-              "text-muted-foreground mt-1 size-4 shrink-0 transition-transform",
+              "text-muted-foreground mt-0.5 size-4 shrink-0 transition-transform",
               expanded && "rotate-90",
               runs.length === 0 && "invisible"
             )}
           />
-          <RunLines
-            name={<span className="font-medium">{label}</span>}
-            status={latest ? <Status job={latest} /> : <span className="text-muted-foreground text-sm">Never ran</span>}
-            facts={latest ? facts(latest) : [description]}
-            progress={latest && <Progress job={latest} unit={unit} />}
-          />
-        </button>
-        {start && (
-          <>
-            <Button
-              variant="outline"
-              size="sm"
-              aria-label={`Run ${label.toLowerCase()}`}
-              onPress={() => setRunning(true)}
-            >
-              <PlayIcon />
-              <span className="max-sm:hidden">Run</span>
-            </Button>
-            <RunJobDialog job={start} label={label} isOpen={running} onOpenChange={setRunning} />
-          </>
+          <ItemContent className="gap-0.5">
+            <ItemTitle className="text-base">{label}</ItemTitle>
+            <ItemDescription>{description}</ItemDescription>
+            {live.length === 0 && (
+              <ItemDescription>
+                <Separated parts={lastRun(runs.find(job => job.finishedAt))} />
+              </ItemDescription>
+            )}
+          </ItemContent>
+        </CollapsibleTrigger>
+        <ItemActions className="gap-3">
+          <RunStrip runs={runs} />
+          {start && (
+            <>
+              <Button
+                variant="outline"
+                size="sm"
+                aria-label={`Run ${label.toLowerCase()}`}
+                onPress={() => setRunning(true)}
+              >
+                <PlayIcon />
+                <span className="max-sm:hidden">Run</span>
+              </Button>
+              <RunJobDialog job={start} label={label} isOpen={running} onOpenChange={setRunning} />
+            </>
+          )}
+        </ItemActions>
+        {live.length > 0 && (
+          <ItemFooter className="flex-col items-stretch gap-3 pl-7">
+            {live.map(job => (
+              <LiveRun key={job.progress.jobId} job={job} />
+            ))}
+          </ItemFooter>
         )}
-      </div>
-      {expanded && (
-        <ul className="flex flex-col gap-1 px-3 pb-3 pl-10">
+      </Item>
+      <CollapsibleContent>
+        <ItemGroup className="bg-muted/30 gap-0 divide-y border-t">
           {runs.map(job => (
-            <li key={job.progress.jobId} className="flex flex-col gap-1 rounded-md px-3 py-2">
-              <RunLines
-                name={label}
-                status={<Status job={job} />}
-                facts={facts(job)}
-                progress={<Progress job={job} unit={unit} />}
-              />
-              <Failures job={job} />
-            </li>
+            <RunRow key={job.progress.jobId} job={job} />
           ))}
-        </ul>
+        </ItemGroup>
+      </CollapsibleContent>
+    </Collapsible>
+  )
+}
+
+const FAILURES_SHOWN = 20
+
+const Failures: FC<{ errors: TaskError[] }> = ({ errors }) => {
+  const [all, setAll] = useState(false)
+  const shown = all ? errors : errors.slice(0, FAILURES_SHOWN)
+  return (
+    <div className="border-destructive/30 bg-destructive/5 flex flex-col gap-3 rounded-lg border p-3 text-sm">
+      <ul className="flex flex-col gap-3">
+        {shown.map((error, index) => (
+          <li key={index} className="flex min-w-0 gap-2">
+            <TriangleAlertIcon className="text-destructive mt-0.5 size-4 shrink-0" />
+            <span className="flex min-w-0 flex-col">
+              {error.subject && <Subject subject={error.subject} />}
+              <span className="text-muted-foreground break-words">{error.message}</span>
+            </span>
+          </li>
+        ))}
+      </ul>
+      {shown.length < errors.length && (
+        <Button variant="ghost" size="sm" className="self-start" onPress={() => setAll(true)}>
+          Show all {errors.length}
+        </Button>
       )}
     </div>
+  )
+}
+
+const RunRow: FC<{ job: JobSummary }> = ({ job }) => {
+  const libraryId = libraryOf(job.kind)
+  const { kind, progress } = job
+  const [open, setOpen] = useState(false)
+  return (
+    <Item role="listitem" size="sm" className="items-start rounded-none py-2.5 pr-4 pl-11">
+      <ItemMedia className="mt-0.5">
+        <StatusIcon job={job} />
+      </ItemMedia>
+      <ItemContent className="gap-0.5">
+        <ItemTitle className="line-clamp-none">
+          <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            {libraryId ? <LibraryName libraryId={libraryId} /> : ago(job.startedAt ?? job.createdAt)}
+            {kind.type === "scan" && <Badge variant="secondary">{REASONS[kind.reason]}</Badge>}
+            {kind.type === "scan" && kind.reanalyze && <Badge variant="outline">Reanalysis</Badge>}
+          </span>
+        </ItemTitle>
+        <ItemDescription>
+          <Separated
+            parts={[
+              libraryId && ago(job.startedAt ?? job.createdAt),
+              took(job),
+              progress.status !== "WAITING" &&
+                `${progress.succeeded + progress.failed}/${progress.total} ${TASKS[kind.type].unit}`,
+            ]}
+          />
+        </ItemDescription>
+      </ItemContent>
+      {progress.failed > 0 && (
+        <ItemActions>
+          <Button
+            variant="ghost"
+            size="sm"
+            className="text-destructive"
+            aria-expanded={open}
+            onPress={() => setOpen(!open)}
+          >
+            {progress.failed} failed
+            <ChevronDownIcon className={cn("transition-transform", open && "rotate-180")} />
+          </Button>
+        </ItemActions>
+      )}
+      {open && (
+        <ItemFooter className="block pl-7">
+          <Failures errors={job.errors} />
+        </ItemFooter>
+      )}
+    </Item>
   )
 }
 
 export const SettingsJobsOutlet = () => {
   const { connected, jobs } = useJobs()
   const runs = [...jobs].sort((a, b) => b.progress.jobId - a.progress.jobId)
+  useMinuteTick()
 
   return (
     <SettingsSection title="Jobs">
@@ -277,11 +383,19 @@ export const SettingsJobsOutlet = () => {
           </EmptyHeader>
         </Empty>
       ) : (
-        <div className="flex flex-col gap-2">
-          {Object.keys(CARDS).map(card => (
-            <JobCard key={card} card={card} runs={runs.filter(job => cardOf(job.kind) === card)} />
-          ))}
-        </div>
+        <>
+          {!connected && (
+            <p role="status" className="text-muted-foreground mb-3 flex items-center gap-2 text-sm">
+              <LoaderCircleIcon className="size-4 animate-spin" />
+              Reconnecting, the jobs below may be out of date
+            </p>
+          )}
+          <ItemGroup className="shrink-0 gap-0 divide-y overflow-hidden rounded-xl border">
+            {Object.keys(TASKS).map(task => (
+              <TaskRow key={task} task={task} runs={runs.filter(job => job.kind.type === task)} />
+            ))}
+          </ItemGroup>
+        </>
       )}
     </SettingsSection>
   )

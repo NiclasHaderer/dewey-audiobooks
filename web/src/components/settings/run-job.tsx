@@ -1,6 +1,7 @@
 import { PlayIcon } from "lucide-react"
 import { useState } from "react"
 import { StartJobs, UUID } from "@dewey/client"
+import { ControlledCheckboxLine } from "@dewey/components/input/checkbox-line"
 import { OptionSelect } from "@dewey/components/input/option-select"
 import { TitledDialog } from "@dewey/components/titled-dialog"
 import { Button } from "@dewey/components/ui/button"
@@ -33,44 +34,57 @@ export const RunJobDialog = ({
   label: string
   isOpen: boolean
   onOpenChange: (open: boolean) => void
-}) => {
+}) => (
+  <TitledDialog
+    isOpen={isOpen}
+    onOpenChange={onOpenChange}
+    title={`Run ${label.toLowerCase()}`}
+    className="sm:max-w-md"
+  >
+    <RunJobForm job={job} onStarted={() => onOpenChange(false)} />
+  </TitledDialog>
+)
+
+// Unmounted with the closed dialog, so every opening starts from the defaults and drops libraries deleted since
+const RunJobForm = ({ job, onStarted }: { job: JobToStart; onStarted: () => void }) => {
   const { data: libraries = [] } = useLibraries()
   const start = useStartJobs()
   const [chosen, setChosen] = useState<LibraryChoice[]>([ALL])
+  const [options, setOptions] = useState(job)
 
   const run = () =>
     start.mutate(
       {
-        ...job,
+        ...options,
         libraryIds: chosen.includes(ALL) ? null : chosen.filter(choice => choice !== ALL),
       },
-      { onSuccess: () => onOpenChange(false) }
+      { onSuccess: onStarted }
     )
 
   return (
-    <TitledDialog
-      isOpen={isOpen}
-      onOpenChange={onOpenChange}
-      title={`Run ${label.toLowerCase()}`}
-      className="sm:max-w-md"
-    >
-      <div className="flex flex-col gap-4">
-        <OptionSelect<LibraryChoice, true>
-          multiple
-          title="Libraries"
-          outerClassName="w-full"
-          options={[
-            { value: ALL, label: "All libraries" },
-            ...libraries.map(library => ({ value: library.id, label: library.name })),
-          ]}
-          value={chosen}
-          onChange={next => setChosen(previous => pick(previous, next))}
+    <div className="flex flex-col gap-4">
+      <OptionSelect<LibraryChoice, true>
+        multiple
+        title="Libraries"
+        outerClassName="w-full"
+        options={[
+          { value: ALL, label: "All libraries" },
+          ...libraries.map(library => ({ value: library.id, label: library.name })),
+        ]}
+        value={chosen}
+        onChange={next => setChosen(previous => pick(previous, next))}
+      />
+      {options.type === "scan" && (
+        <ControlledCheckboxLine
+          label="Reanalyze every file"
+          value={options.reanalyze}
+          onChange={reanalyze => setOptions({ ...options, reanalyze })}
         />
-        <Button className="self-end" onPress={run} isDisabled={chosen.length === 0 || start.isPending}>
-          <PlayIcon />
-          Run
-        </Button>
-      </div>
-    </TitledDialog>
+      )}
+      <Button className="self-end" onPress={run} isDisabled={chosen.length === 0 || start.isPending}>
+        <PlayIcon />
+        Run
+      </Button>
+    </div>
   )
 }
