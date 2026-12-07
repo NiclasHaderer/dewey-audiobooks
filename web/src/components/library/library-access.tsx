@@ -20,7 +20,7 @@ export const LibraryAccess: FC<{
   }
 
   return (
-    <div className="flex flex-col rounded-lg border px-3 py-1">
+    <div className="bg-card flex flex-col rounded-lg px-3 py-1 max-md:rounded-xl max-md:px-4">
       {libraries.length === 0 && <p className="text-muted-foreground py-3 text-sm">No libraries to choose from.</p>}
       {libraries.map(library => {
         const allowed: Level[] = library.max === "READONLY" ? ["NONE", "READONLY"] : ["NONE", "READONLY", "READ_WRITE"]

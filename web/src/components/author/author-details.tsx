@@ -10,18 +10,19 @@ import { FC, Fragment } from "react"
 import { DetailLayout, detailLabel, entityLink } from "@dewey/components/detail/detail-layout"
 import { DetailSkeleton } from "@dewey/components/detail/detail-skeleton"
 import { PartialSection } from "@dewey/components/detail/partial-section"
-import { openDialog } from "@dewey/components/dialogs"
 import { EditButton } from "@dewey/components/generic/edit-button"
 import { PreviewGridSkeleton } from "@dewey/components/generic/preview-skeleton"
 import { ResourceActions } from "@dewey/components/generic/resource-actions"
+import { useEditOpener } from "@dewey/components/settings/settings-edit"
 import { QueryError } from "@dewey/components/status-page.tsx"
 import { useCoverSrc } from "@dewey/downloads"
 
-const loadAuthorEdit = () => import("./author-edit").then(module => module.AuthorEdit)
+const loadAuthorEdit = () => import("./author-edit").then(module => module.AuthorEditDialog)
 
 export const AuthorDetails: FC<{ authorId: UUID; libraryId: UUID }> = ({ authorId, libraryId }) => {
   const { data: author, error, refetch, isFetching, isLoadingError, isPending } = useAuthor(libraryId, authorId)
   const autoMatchAuthor = useAutoMatchAuthor()
+  const openEdit = useEditOpener()
   const cover = useCoverSrc()
   if (isLoadingError) return <QueryError error={error} onRetry={refetch} />
   if (isPending)
@@ -72,7 +73,7 @@ export const AuthorDetails: FC<{ authorId: UUID; libraryId: UUID }> = ({ authorI
       body={author.biography ? <HtmlViewer className="prose-sm" content={author.biography} collapsedLines={3} /> : null}
       actions={
         <>
-          <EditButton onPress={() => openDialog(loadAuthorEdit, { author })} />
+          <EditButton onPress={() => openEdit(`/edit/${libraryId}/authors/${author.id}`, loadAuthorEdit, { author })} />
           <ResourceActions libraryId={libraryId} id={author.id} label="author" autoMatch={autoMatchAuthor} />
         </>
       }

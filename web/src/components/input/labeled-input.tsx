@@ -1,6 +1,6 @@
 import { cn } from "cn"
 import { ComponentProps, FC, KeyboardEvent, memo, ReactNode, RefObject, useEffect, useRef, useState } from "react"
-import { InputError } from "@dewey/components/input/input-error"
+import { FieldRow, usePhoneField } from "@dewey/components/input/field-line"
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@dewey/components/ui/input-group"
 
 export type LabeledInputProps = Omit<Omit<ComponentProps<"input">, "defaultValue">, "value"> & {
@@ -28,7 +28,7 @@ export const LabeledInput: FC<LabeledInputProps> = memo(
     label,
     wrapperClassName,
     groupClassName,
-    placeholder = label,
+    placeholder,
     labelClassName,
     defaultValue,
     className,
@@ -46,6 +46,7 @@ export const LabeledInput: FC<LabeledInputProps> = memo(
   }) => {
     const ref = useRef<HTMLInputElement | null>(null)
     const [cursor, setCursor] = useState<number | null>(null)
+    const phone = usePhoneField()
 
     useEffect(() => {
       const input = ref.current
@@ -53,41 +54,42 @@ export const LabeledInput: FC<LabeledInputProps> = memo(
     }, [ref, cursor, value])
 
     return (
-      <div className={hideError ? undefined : "pb-4"}>
-        <label className={`flex items-center ${wrapperClassName ?? ""}`}>
-          {label ? <div className={cn("shrink-0 px-2 whitespace-nowrap", labelClassName)}>{label}</div> : null}
-          <div className="grow">
-            <InputGroup className={groupClassName}>
-              {leftIcon ? <InputGroupAddon>{leftIcon}</InputGroupAddon> : null}
-              <InputGroupInput
-                onKeyDown={event => {
-                  if (event.key === "Enter") {
-                    if (preventSubmit) event.preventDefault()
-                    if (onEnter) onEnter(event)
-                  }
-                  if (onKeyDown) onKeyDown(event)
-                }}
-                onChange={event => {
-                  if (onValue) onValue(event.target.value)
-                  if (onChange) onChange(event)
-                  setCursor(event.target.selectionStart)
-                }}
-                placeholder={placeholder}
-                defaultValue={defaultValue ?? undefined}
-                value={value ?? undefined}
-                {...props}
-                ref={instance => {
-                  if (inputRef) inputRef.current = instance
-                  ref.current = instance
-                }}
-                className={cn("placeholder:text-[0.9em]", className)}
-              />
-              {rightIcon ? <InputGroupAddon align="inline-end">{rightIcon}</InputGroupAddon> : null}
-            </InputGroup>
-          </div>
-        </label>
-        {hideError ? null : <InputError errors={errors} show={touched} />}
-      </div>
+      <FieldRow
+        label={label}
+        labelClassName={labelClassName}
+        wrapperClassName={wrapperClassName}
+        errors={errors}
+        showErrors={touched}
+        hideError={hideError}
+      >
+        <InputGroup className={groupClassName}>
+          {leftIcon && !phone ? <InputGroupAddon>{leftIcon}</InputGroupAddon> : null}
+          <InputGroupInput
+            onKeyDown={event => {
+              if (event.key === "Enter") {
+                if (preventSubmit) event.preventDefault()
+                if (onEnter) onEnter(event)
+              }
+              if (onKeyDown) onKeyDown(event)
+            }}
+            onChange={event => {
+              if (onValue) onValue(event.target.value)
+              if (onChange) onChange(event)
+              setCursor(event.target.selectionStart)
+            }}
+            placeholder={placeholder ?? (phone ? undefined : label)}
+            defaultValue={defaultValue ?? undefined}
+            value={value ?? undefined}
+            {...props}
+            ref={instance => {
+              if (inputRef) inputRef.current = instance
+              ref.current = instance
+            }}
+            className={cn("max-sm:placeholder:text-foreground/30 sm:placeholder:text-[0.9em]", className)}
+          />
+          {rightIcon ? <InputGroupAddon align="inline-end">{rightIcon}</InputGroupAddon> : null}
+        </InputGroup>
+      </FieldRow>
     )
   }
 )

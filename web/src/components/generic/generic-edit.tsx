@@ -1,46 +1,36 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { ReactNode, useState } from "react"
+import { FC, ReactNode, useState } from "react"
 import { Key } from "react-aria-components"
-import { TitledDialog } from "@dewey/components/titled-dialog"
-import { Button } from "@dewey/components/ui/button"
-import { DialogFooter } from "@dewey/components/ui/dialog"
+import { DialogProps } from "@dewey/components/dialogs"
+import { EditBody, EditDialog, useEditDone } from "@dewey/components/settings/settings-edit"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@dewey/components/ui/tabs"
 import { Form, FormContext, FormOptions, useForm } from "@dewey/hooks/use-form.tsx"
 
-interface EditSessionProps<T extends Record<string, any>> {
-  initial: T
-  options?: FormOptions<T>
-  onSubmit: (changes: Partial<T>, closeModal: () => void) => void | Promise<void>
-  information: (form: FormContext<T>) => ReactNode
-  search: (form: FormContext<T>, onSelect: () => void) => ReactNode
-}
+export const genericEditDialog =
+  <P extends object>(Edit: FC<P>): FC<P & DialogProps> =>
+  ({ isOpen, onOpenChange, ...props }) => (
+    <EditDialog isOpen={isOpen} onClose={() => onOpenChange(false)} className="sm:max-w-[85%] lg:max-w-4xl">
+      <Edit {...(props as P)} />
+    </EditDialog>
+  )
 
 export function GenericEdit<T extends Record<string, any>>({
   title,
-  isOpen,
-  onOpenChange,
-  ...session
-}: EditSessionProps<T> & {
-  title: string
-  isOpen: boolean
-  onOpenChange: (open: boolean) => void
-}) {
-  return (
-    <TitledDialog isOpen={isOpen} onOpenChange={onOpenChange} title={title} className="sm:max-w-[85%] lg:max-w-4xl">
-      <EditSession {...session} closeModal={() => onOpenChange(false)} />
-    </TitledDialog>
-  )
-}
-
-function EditSession<T extends Record<string, any>>({
   initial,
   options,
   onSubmit,
   information,
   search,
-  closeModal,
-}: EditSessionProps<T> & { closeModal: () => void }) {
+}: {
+  title: string
+  initial: T
+  options?: FormOptions<T>
+  onSubmit: (changes: Partial<T>) => Promise<unknown>
+  information: (form: FormContext<T>) => ReactNode
+  search: (form: FormContext<T>, onSelect: () => void) => ReactNode
+}) {
   const form = useForm(initial, options)
+  const done = useEditDone()
   const [selectedTab, setSelectedTab] = useState<Key>("information")
   const [submitting, setSubmitting] = useState(false)
 
@@ -50,38 +40,33 @@ function EditSession<T extends Record<string, any>>({
       onSubmit={async () => {
         setSubmitting(true)
         try {
-          await onSubmit(form.changedFields(), closeModal)
+          await onSubmit(form.changedFields())
+          done()
         } finally {
           setSubmitting(false)
         }
       }}
     >
-      <Tabs selectedKey={selectedTab} onSelectionChange={setSelectedTab}>
-        <TabsList className="w-full">
-          <TabsTrigger id="information" className="w-1/2">
-            Information
-          </TabsTrigger>
-          <TabsTrigger id="lookup" className="w-1/2">
-            Find match
-          </TabsTrigger>
-        </TabsList>
-        <div className="mt-2 grid [&>*]:col-start-1 [&>*]:row-start-1 [&>[inert]]:invisible">
-          <TabsContent id="information" shouldForceMount>
-            {information(form)}
-          </TabsContent>
-          <TabsContent id="lookup" shouldForceMount className="flex flex-col">
-            {search(form, () => setSelectedTab("information"))}
-          </TabsContent>
-        </div>
-      </Tabs>
-      <DialogFooter>
-        <Button type="button" variant="secondary" onPress={closeModal}>
-          Cancel
-        </Button>
-        <Button type="submit" isDisabled={submitting}>
-          Submit
-        </Button>
-      </DialogFooter>
+      <EditBody title={title} submit={{ isPending: submitting }}>
+        <Tabs selectedKey={selectedTab} onSelectionChange={setSelectedTab}>
+          <TabsList className="w-full">
+            <TabsTrigger id="information" className="w-1/2">
+              Information
+            </TabsTrigger>
+            <TabsTrigger id="lookup" className="w-1/2">
+              Find match
+            </TabsTrigger>
+          </TabsList>
+          <div className="mt-2 grid [&>*]:col-start-1 [&>*]:row-start-1 [&>[inert]]:invisible [&>[inert]_*]:transition-none">
+            <TabsContent id="information" shouldForceMount>
+              {information(form)}
+            </TabsContent>
+            <TabsContent id="lookup" shouldForceMount className="flex flex-col">
+              {search(form, () => setSelectedTab("information"))}
+            </TabsContent>
+          </div>
+        </Tabs>
+      </EditBody>
     </Form>
   )
 }

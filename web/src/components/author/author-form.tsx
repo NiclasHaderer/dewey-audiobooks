@@ -2,6 +2,7 @@ import { toBase64 } from "@/utils/utils.ts"
 import { LinkIcon, MapPinIcon, PartyPopperIcon, SkullIcon, UserIcon, UploadIcon } from "lucide-react"
 import { FC, useRef } from "react"
 import { AuthorUpdate } from "@dewey/client"
+import { FieldGroup } from "@dewey/components/input/field-line"
 import { ManagedInput } from "@dewey/components/input/managed-input"
 import { ResponsiveImage } from "@dewey/components/responsive-image"
 import { useCoverSrc } from "@dewey/downloads"
@@ -46,43 +47,45 @@ export const AuthorForm: FC<{ form: FormContext<AuthorUpdate> }> = ({ form }) =>
           </div>
         </div>
         <div>
-          <ManagedInput
-            wrapperClassName="pt-2"
-            name="name"
-            labelClassName="w-28"
-            label="Name"
-            leftIcon={<UserIcon />}
-          />
-          <ManagedInput
-            wrapperClassName="pt-2"
-            name="birthDate"
-            type="date"
-            labelClassName="w-28"
-            label="Born"
-            leftIcon={<PartyPopperIcon />}
-          />
-          <ManagedInput
-            wrapperClassName="pt-2"
-            name="deathDate"
-            type="date"
-            labelClassName="w-28"
-            label="Died"
-            leftIcon={<SkullIcon />}
-          />
-          <ManagedInput
-            wrapperClassName="pt-2"
-            name="bornIn"
-            labelClassName="w-28"
-            label="Born in"
-            leftIcon={<MapPinIcon />}
-          />
-          <ManagedInput
-            wrapperClassName="pt-2"
-            name="website"
-            labelClassName="w-28"
-            label="Website"
-            leftIcon={<LinkIcon />}
-          />
+          <FieldGroup className="max-md:mt-4">
+            <ManagedInput
+              wrapperClassName="pt-2"
+              name="name"
+              labelClassName="w-28"
+              label="Name"
+              leftIcon={<UserIcon />}
+            />
+            <ManagedInput
+              wrapperClassName="pt-2"
+              name="birthDate"
+              type="date"
+              labelClassName="w-28"
+              label="Born"
+              leftIcon={<PartyPopperIcon />}
+            />
+            <ManagedInput
+              wrapperClassName="pt-2"
+              name="deathDate"
+              type="date"
+              labelClassName="w-28"
+              label="Died"
+              leftIcon={<SkullIcon />}
+            />
+            <ManagedInput
+              wrapperClassName="pt-2"
+              name="bornIn"
+              labelClassName="w-28"
+              label="Born in"
+              leftIcon={<MapPinIcon />}
+            />
+            <ManagedInput
+              wrapperClassName="pt-2"
+              name="website"
+              labelClassName="w-28"
+              label="Website"
+              leftIcon={<LinkIcon />}
+            />
+          </FieldGroup>
         </div>
       </div>
       <HtmlEditor

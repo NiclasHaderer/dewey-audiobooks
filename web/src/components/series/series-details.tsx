@@ -10,17 +10,18 @@ import { isDetailedSeries } from "@/models/model-typeguards"
 import { useAutoMatchSeries, useSeries } from "@/queries/resource-queries"
 import { pluralize } from "@/utils/utils.ts"
 import { FC } from "react"
-import { openDialog } from "@dewey/components/dialogs"
 import { EditButton } from "@dewey/components/generic/edit-button"
 import { PreviewGridSkeleton } from "@dewey/components/generic/preview-skeleton"
 import { ResourceActions } from "@dewey/components/generic/resource-actions"
+import { useEditOpener } from "@dewey/components/settings/settings-edit"
 import { QueryError } from "@dewey/components/status-page.tsx"
 
-const loadSeriesEdit = () => import("./series-edit").then(module => module.SeriesEdit)
+const loadSeriesEdit = () => import("./series-edit").then(module => module.SeriesEditDialog)
 
 export const SeriesDetails: FC<{ seriesId: UUID; libraryId: UUID }> = ({ seriesId, libraryId }) => {
   const { data: series, error, refetch, isFetching, isLoadingError, isPending } = useSeries(libraryId, seriesId)
   const autoMatchSeries = useAutoMatchSeries()
+  const openEdit = useEditOpener()
 
   if (isLoadingError) return <QueryError error={error} onRetry={refetch} />
   if (isPending)
@@ -81,7 +82,7 @@ export const SeriesDetails: FC<{ seriesId: UUID; libraryId: UUID }> = ({ seriesI
       }
       actions={
         <>
-          <EditButton onPress={() => openDialog(loadSeriesEdit, { series })} />
+          <EditButton onPress={() => openEdit(`/edit/${libraryId}/series/${series.id}`, loadSeriesEdit, { series })} />
           <ResourceActions libraryId={libraryId} id={series.id} label="series" autoMatch={autoMatchSeries} />
         </>
       }

@@ -1,5 +1,5 @@
 import { Table } from "@tanstack/react-table"
-import { XIcon } from "lucide-react"
+import { SearchIcon, XIcon } from "lucide-react"
 import { ComponentType, ReactNode } from "react"
 import { DataTableFacetedFilter } from "@dewey/components/data-table/data-table-faceted-filter"
 import { DataTableViewOptions } from "@dewey/components/data-table/data-table-view-options"
@@ -34,8 +34,12 @@ export function DataTableToolbar<TData>({
     <div className="flex items-center justify-between gap-2">
       <div className="flex flex-1 flex-wrap items-center gap-2">
         {searchColumn && (
-          <InputGroup className="min-w-40 flex-1">
+          <InputGroup className="max-md:bg-card! min-w-40 flex-1 max-md:rounded-md max-md:border-0 max-md:ring-0!">
+            <InputGroupAddon className="md:hidden">
+              <SearchIcon />
+            </InputGroupAddon>
             <InputGroupInput
+              className="max-md:placeholder:text-foreground/30"
               aria-label={searchPlaceholder}
               placeholder={searchPlaceholder}
               value={searchValue}

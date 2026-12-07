@@ -4,6 +4,7 @@ import { toast } from "sonner"
 import { useLocation, useSearch } from "wouter"
 import { session } from "@dewey/client"
 import { Logo } from "@dewey/components/icons/logo"
+import { FieldGroup, WIDE_LABEL } from "@dewey/components/input/field-line"
 import { ManagedInput } from "@dewey/components/input/managed-input"
 import { usePasswordToggle } from "@dewey/components/input/password-toggle"
 import { Link } from "@dewey/components/link.tsx"
@@ -66,37 +67,45 @@ export const LoginRegister: FC<{ type: "register" | "login"; redirectPath?: stri
         </div>
       </div>
       <Form form={form} onSubmit={loginOrRegister}>
-        <div className="sm:bg-card flex w-full max-w-sm flex-col gap-3 sm:rounded-xl sm:p-6">
-          <ManagedInput
-            name="username"
-            groupClassName="bg-popover"
-            placeholder={isRegister ? "Choose a username" : "Your username"}
-            leftIcon={<UserIcon />}
-            autoComplete="username"
-            autoCapitalize="none"
-            autoCorrect="off"
-            spellCheck={false}
-            autoFocus={true}
-          />
-          <ManagedInput
-            name="password"
-            type={password.type}
-            groupClassName="bg-popover"
-            placeholder={isRegister ? "At least 6 characters" : "Your password"}
-            leftIcon={<LockIcon />}
-            autoComplete={isRegister ? "new-password" : "current-password"}
-            rightIcon={password.toggle}
-          />
-          {isRegister ? (
+        <div className="md:bg-card flex w-full max-w-sm flex-col gap-3 md:rounded-xl md:p-6">
+          <FieldGroup>
             <ManagedInput
-              name="confirmPassword"
+              name="username"
+              label="Username"
+              labelClassName={WIDE_LABEL}
+              groupClassName="bg-popover"
+              placeholder={isRegister ? "Choose a username" : undefined}
+              leftIcon={<UserIcon />}
+              autoComplete="username"
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
+              autoFocus={true}
+            />
+            <ManagedInput
+              name="password"
+              label="Password"
+              labelClassName={WIDE_LABEL}
               type={password.type}
               groupClassName="bg-popover"
-              placeholder="Re-enter your password"
+              placeholder={isRegister ? "At least 6 characters" : undefined}
               leftIcon={<LockIcon />}
-              autoComplete="new-password"
+              autoComplete={isRegister ? "new-password" : "current-password"}
+              rightIcon={password.toggle}
             />
-          ) : null}
+            {isRegister ? (
+              <ManagedInput
+                name="confirmPassword"
+                label="Confirm password"
+                labelClassName={WIDE_LABEL}
+                type={password.type}
+                groupClassName="bg-popover"
+                placeholder="Re-enter your password"
+                leftIcon={<LockIcon />}
+                autoComplete="new-password"
+              />
+            ) : null}
+          </FieldGroup>
           <Button type="submit" size="lg" isDisabled={submitting} className="w-full disabled:opacity-60">
             {submitting ? <RefreshCwIcon className="animate-spin" /> : isRegister ? "Register" : "Login"}
           </Button>

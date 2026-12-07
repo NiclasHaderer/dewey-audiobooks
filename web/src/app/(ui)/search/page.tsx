@@ -10,7 +10,7 @@ export const SearchOutlet = () => {
 
   return (
     <div className="mx-auto flex min-h-0 w-full max-w-3xl flex-col px-5 pb-4">
-      <MobileTopBar className="bg-background/75">
+      <MobileTopBar className="bg-background/75" logo={false}>
         <div className="min-w-0 grow">
           <LabeledInput
             hideError

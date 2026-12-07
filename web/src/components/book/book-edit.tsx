@@ -10,11 +10,12 @@ import {
   UsersIcon,
   SearchIcon,
 } from "lucide-react"
-import { FC, useMemo } from "react"
+import { FC, useMemo, useState } from "react"
 import { Book, BookUpdate, MetadataBook, UUID } from "@dewey/client"
-import { GenericEdit } from "@dewey/components/generic/generic-edit.tsx"
+import { GenericEdit, genericEditDialog } from "@dewey/components/generic/generic-edit.tsx"
 import { AudibleIcon } from "@dewey/components/icons/audible"
 import { CoverPicker } from "@dewey/components/input/cover-picker"
+import { FieldGroup } from "@dewey/components/input/field-line"
 import { ManagedInput } from "@dewey/components/input/managed-input"
 import { MultiCombobox } from "@dewey/components/input/multi-combobox"
 import {
@@ -65,11 +66,7 @@ const bookToUpdate = (book: Book): BookUpdate => {
   }
 }
 
-export const BookEdit: FC<{ book: Book; isOpen: boolean; onOpenChange: (open: boolean) => void }> = ({
-  book,
-  isOpen,
-  onOpenChange,
-}) => {
+export const BookEdit: FC<{ book: Book }> = ({ book }) => {
   const updateBook = useUpdateBook()
 
   return (
@@ -90,12 +87,7 @@ export const BookEdit: FC<{ book: Book; isOpen: boolean; onOpenChange: (open: bo
         },
         validate: { title: title => !!title || "Title is required" },
       }}
-      isOpen={isOpen}
-      onOpenChange={onOpenChange}
-      onSubmit={async (changes, closeModal) => {
-        await updateBook.mutateAsync({ libraryId: book.libraryId, id: book.id, data: changes })
-        closeModal()
-      }}
+      onSubmit={changes => updateBook.mutateAsync({ libraryId: book.libraryId, id: book.id, data: changes })}
       information={form => <BookForm form={form} libraryId={book.libraryId} />}
       search={(form, onSelect) => (
         <BookSearch
@@ -112,6 +104,8 @@ export const BookEdit: FC<{ book: Book; isOpen: boolean; onOpenChange: (open: bo
   )
 }
 
+export const BookEditDialog = genericEditDialog(BookEdit)
+
 const BookForm: FC<{ form: FormContext<BookUpdate>; libraryId: UUID }> = ({ form, libraryId }) => {
   const { data: authors } = useAllAuthors(libraryId)
   const { data: series } = useAllSeries(libraryId)
@@ -121,13 +115,13 @@ const BookForm: FC<{ form: FormContext<BookUpdate>; libraryId: UUID }> = ({ form
 
   const authorOptions = useMemo(() => (authors ?? []).map(author => ({ id: author.id, label: author.name })), [authors])
   const seriesOptions = useMemo(() => (series ?? []).map(entry => ({ id: entry.id, label: entry.title })), [series])
+  const [createdGenres, setCreatedGenres] = useState<string[]>([])
   const genreOptions = useMemo(
     () =>
-      unique([...(genres ?? []).map(genre => genre.name), ...(form.fields.genres ?? [])]).map(genre => ({
-        id: genre,
-        label: genre,
-      })),
-    [genres, form.fields.genres]
+      unique([...(genres ?? []).map(genre => genre.name), ...createdGenres, ...(form.fields.genres ?? [])]).map(
+        genre => ({ id: genre, label: genre })
+      ),
+    [genres, createdGenres, form.fields.genres]
   )
 
   return (
@@ -135,46 +129,51 @@ const BookForm: FC<{ form: FormContext<BookUpdate>; libraryId: UUID }> = ({ form
       <div className="flex flex-col md:flex-row">
         <CoverPicker alt="book" value={form.fields.cover} onChange={cover => form.setFields({ cover })} />
         <div className="min-w-0 grow">
-          <ManagedInput name="title" labelClassName="w-28" label="Title" leftIcon={<SearchIcon />} />
-          <MultiCombobox
-            label="Authors"
-            labelClassName="w-28"
-            leftIcon={<UsersIcon />}
-            options={authorOptions}
-            value={form.fields.authors ?? []}
-            onChange={authors => form.setFields({ authors })}
-            onCreate={async name => (await createAuthor.mutateAsync({ libraryId, data: { name } })).id}
-          />
-          <MultiCombobox
-            label="Series"
-            labelClassName="w-28"
-            leftIcon={<LayersIcon />}
-            options={seriesOptions}
-            value={form.fields.series ?? []}
-            onChange={series => form.setFields({ series })}
-            onCreate={async title => (await createSeries.mutateAsync({ libraryId, data: { title } })).id}
-          />
-          <ManagedInput name="narrators" labelClassName="w-28" label="Narrators" leftIcon={<UserIcon />} />
-          <MultiCombobox
-            label="Genres"
-            labelClassName="w-28"
-            leftIcon={<TagsIcon />}
-            options={genreOptions}
-            value={form.fields.genres ?? []}
-            onChange={genres => form.setFields({ genres })}
-            onCreate={genre => Promise.resolve(genre)}
-          />
-          <ManagedInput name="language" labelClassName="w-28" label="Language" leftIcon={<LanguagesIcon />} />
-          <ManagedInput
-            name="releaseDate"
-            labelClassName="w-28"
-            type="date"
-            label="Release Date"
-            leftIcon={<CalendarIcon />}
-          />
-          <ManagedInput name="isbn" labelClassName="w-28" label="ISBN" leftIcon={<ListOrderedIcon />} />
-          <ManagedInput name="asin" labelClassName="w-28" label="ASIN" leftIcon={<AudibleIcon />} />
-          <ManagedInput name="publisher" labelClassName="w-28" label="Publisher" leftIcon={<BookMarkedIcon />} />
+          <FieldGroup className="max-md:mt-4">
+            <ManagedInput name="title" labelClassName="w-28" label="Title" leftIcon={<SearchIcon />} />
+            <MultiCombobox
+              label="Authors"
+              labelClassName="w-28"
+              leftIcon={<UsersIcon />}
+              options={authorOptions}
+              value={form.fields.authors ?? []}
+              onChange={authors => form.setFields({ authors })}
+              onCreate={async name => (await createAuthor.mutateAsync({ libraryId, data: { name } })).id}
+            />
+            <MultiCombobox
+              label="Series"
+              labelClassName="w-28"
+              leftIcon={<LayersIcon />}
+              options={seriesOptions}
+              value={form.fields.series ?? []}
+              onChange={series => form.setFields({ series })}
+              onCreate={async title => (await createSeries.mutateAsync({ libraryId, data: { title } })).id}
+            />
+            <ManagedInput name="narrators" labelClassName="w-28" label="Narrators" leftIcon={<UserIcon />} />
+            <MultiCombobox
+              label="Genres"
+              labelClassName="w-28"
+              leftIcon={<TagsIcon />}
+              options={genreOptions}
+              value={form.fields.genres ?? []}
+              onChange={genres => form.setFields({ genres })}
+              onCreate={genre => {
+                setCreatedGenres(created => [...created, genre])
+                return Promise.resolve(genre)
+              }}
+            />
+            <ManagedInput name="language" labelClassName="w-28" label="Language" leftIcon={<LanguagesIcon />} />
+            <ManagedInput
+              name="releaseDate"
+              labelClassName="w-28"
+              type="date"
+              label="Release Date"
+              leftIcon={<CalendarIcon />}
+            />
+            <ManagedInput name="isbn" labelClassName="w-28" label="ISBN" leftIcon={<ListOrderedIcon />} />
+            <ManagedInput name="asin" labelClassName="w-28" label="ASIN" leftIcon={<AudibleIcon />} />
+            <ManagedInput name="publisher" labelClassName="w-28" label="Publisher" leftIcon={<BookMarkedIcon />} />
+          </FieldGroup>
         </div>
       </div>
       <HtmlEditor

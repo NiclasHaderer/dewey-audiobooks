@@ -1,8 +1,9 @@
 import { BookIcon, HashIcon, SearchIcon } from "lucide-react"
 import { FC } from "react"
 import { MetadataSeries, Series, SeriesUpdate } from "@dewey/client"
-import { GenericEdit } from "@dewey/components/generic/generic-edit.tsx"
+import { GenericEdit, genericEditDialog } from "@dewey/components/generic/generic-edit.tsx"
 import { CoverPicker } from "@dewey/components/input/cover-picker"
+import { FieldGroup } from "@dewey/components/input/field-line"
 import { ManagedInput } from "@dewey/components/input/managed-input"
 import { useUpdateSeries } from "@dewey/queries/resource-queries"
 import { FormContext } from "../../hooks/use-form"
@@ -33,11 +34,7 @@ const seriesToUpdate = (series: Series): SeriesUpdate => {
   }
 }
 
-export const SeriesEdit: FC<{ series: Series; isOpen: boolean; onOpenChange: (open: boolean) => void }> = ({
-  series,
-  isOpen,
-  onOpenChange,
-}) => {
+export const SeriesEdit: FC<{ series: Series }> = ({ series }) => {
   const updateSeries = useUpdateSeries()
 
   return (
@@ -50,12 +47,7 @@ export const SeriesEdit: FC<{ series: Series; isOpen: boolean; onOpenChange: (op
         },
         validate: { title: title => !!title || "Title is required" },
       }}
-      isOpen={isOpen}
-      onOpenChange={onOpenChange}
-      onSubmit={async (changes, closeModal) => {
-        await updateSeries.mutateAsync({ libraryId: series.libraryId, id: series.id, data: changes })
-        closeModal()
-      }}
+      onSubmit={changes => updateSeries.mutateAsync({ libraryId: series.libraryId, id: series.id, data: changes })}
       title="Edit Series"
       information={form => <SeriesForm form={form} />}
       search={(form, onSelect) => (
@@ -73,29 +65,33 @@ export const SeriesEdit: FC<{ series: Series; isOpen: boolean; onOpenChange: (op
   )
 }
 
+export const SeriesEditDialog = genericEditDialog(SeriesEdit)
+
 const SeriesForm: FC<{ form: FormContext<SeriesUpdate> }> = ({ form }) => {
   return (
     <>
       <div className="flex flex-col md:flex-row">
         <CoverPicker alt="series" value={form.fields.cover} onChange={cover => form.setFields({ cover })} />
         <div className="min-w-0 grow">
-          <ManagedInput name="title" labelClassName="w-28" label="Title" leftIcon={<SearchIcon />} />
-          <ManagedInput
-            name="primaryWorks"
-            type="number"
-            min="0"
-            labelClassName="w-28"
-            label="Primary Works"
-            leftIcon={<HashIcon />}
-          />
-          <ManagedInput
-            name="totalBooks"
-            type="number"
-            min="0"
-            labelClassName="w-28"
-            label="Total Books"
-            leftIcon={<BookIcon />}
-          />
+          <FieldGroup className="max-md:mt-4">
+            <ManagedInput name="title" labelClassName="w-28" label="Title" leftIcon={<SearchIcon />} />
+            <ManagedInput
+              name="primaryWorks"
+              type="number"
+              min="0"
+              labelClassName="w-28"
+              label="Primary Works"
+              leftIcon={<HashIcon />}
+            />
+            <ManagedInput
+              name="totalBooks"
+              type="number"
+              min="0"
+              labelClassName="w-28"
+              label="Total Books"
+              leftIcon={<BookIcon />}
+            />
+          </FieldGroup>
         </div>
       </div>
 

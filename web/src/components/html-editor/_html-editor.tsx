@@ -58,7 +58,7 @@ export const HtmlEditorImpl: FC<{
   }, [editor])
 
   return (
-    <div className="border-input focus-within:border-ring focus-within:ring-ring/50 dark:bg-input/30 mb-4 flex grow flex-col overflow-hidden rounded-lg border transition-colors focus-within:ring-3">
+    <div className="bg-card focus-within:bg-muted mb-4 flex grow flex-col overflow-hidden rounded-lg transition-colors max-md:mt-4 max-md:rounded-xl max-md:px-2">
       <button type="button" className="hidden" />
       <EditorContent
         editor={editor}

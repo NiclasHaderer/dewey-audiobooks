@@ -6,11 +6,12 @@ import { tokenColumns } from "@dewey/components/account/token-columns"
 import { DataTable } from "@dewey/components/data-table/data-table"
 import { DataTableToolbar } from "@dewey/components/data-table/data-table-toolbar"
 import { CheckboxLine } from "@dewey/components/input/checkbox-line"
-import { FieldLine, WIDE_LABEL } from "@dewey/components/input/field-line"
+import { FieldGroup, FieldRow, WIDE_LABEL } from "@dewey/components/input/field-line"
 import { ManagedInput } from "@dewey/components/input/managed-input"
 import { usePasswordToggle } from "@dewey/components/input/password-toggle"
 import { SelectLine } from "@dewey/components/input/select-line"
 import { LibraryAccess, LibraryGrant } from "@dewey/components/library/library-access"
+import { EditBody, EditDialog, useEdit, useEditDone } from "@dewey/components/settings/settings-edit"
 import { TitledDialog } from "@dewey/components/titled-dialog"
 import { Button } from "@dewey/components/ui/button"
 import { DialogClose, DialogDescription, DialogFooter } from "@dewey/components/ui/dialog"
@@ -32,9 +33,12 @@ const EXPIRIES = [
   { value: 365, label: "In a year" },
 ]
 
+const tokenHref = (token: AccessToken | "new") =>
+  token === "new" ? "/settings/tokens/new" : `/settings/tokens/${token.id}`
+
 export const AccessTokens: FC<{ user: User }> = ({ user }) => {
   const { data: tokens } = useAccessTokens()
-  const [editing, setEditing] = useState<AccessToken | "new">()
+  const edit = useEdit(tokenHref)
   const [showing, setShowing] = useState<AccessToken>()
   const [revoking, setRevoking] = useState<AccessToken>()
 
@@ -42,11 +46,11 @@ export const AccessTokens: FC<{ user: User }> = ({ user }) => {
     () =>
       tokenColumns({
         libraries: user.permissions.libraries,
-        onEdit: setEditing,
+        onEdit: edit.open,
         onShow: setShowing,
         onRevoke: setRevoking,
       }),
-    [user.permissions.libraries]
+    [user.permissions.libraries, edit.open]
   )
 
   return (
@@ -55,11 +59,11 @@ export const AccessTokens: FC<{ user: User }> = ({ user }) => {
         <DataTable
           columns={columns}
           data={tokens ?? []}
-          onRowClick={setEditing}
+          onRowClick={edit.open}
           emptyState="No access tokens yet"
           toolbar={table => (
             <DataTableToolbar table={table} searchColumnId="name" searchPlaceholder="Filter tokens...">
-              <Button size="sm" className="h-8" aria-label="Create token" onPress={() => setEditing("new")}>
+              <Button size="sm" className="h-8" aria-label="Create token" onPress={() => edit.open("new")}>
                 <PlusIcon />
                 <span className="hidden sm:inline">Create token</span>
               </Button>
@@ -67,14 +71,16 @@ export const AccessTokens: FC<{ user: User }> = ({ user }) => {
           )}
         />
       </div>
-      {editing && (
-        <TokenDialog
-          user={user}
-          token={editing === "new" ? undefined : editing}
-          onClose={() => setEditing(undefined)}
-        />
+      {edit.item && (
+        <EditDialog onClose={edit.close}>
+          <TokenForm user={user} token={edit.item === "new" ? undefined : edit.item} />
+        </EditDialog>
       )}
-      {showing && <ShowTokenDialog token={showing} onClose={() => setShowing(undefined)} />}
+      {showing && (
+        <EditDialog onClose={() => setShowing(undefined)}>
+          <ShowTokenForm token={showing} />
+        </EditDialog>
+      )}
       {revoking && <RevokeTokenDialog token={revoking} onClose={() => setRevoking(undefined)} />}
     </>
   )
@@ -98,7 +104,7 @@ const PasswordField: FC = () => {
   )
 }
 
-const TokenSecret: FC<{ secret: string }> = ({ secret }) => {
+const TokenSecret: FC<{ title: string; secret: string }> = ({ title, secret }) => {
   const copy = () =>
     navigator.clipboard.writeText(secret).then(
       () => toast.success("Copied the token"),
@@ -106,50 +112,40 @@ const TokenSecret: FC<{ secret: string }> = ({ secret }) => {
     )
 
   return (
-    <>
-      <div className="bg-muted flex min-w-0 items-center gap-2 rounded-lg p-1 pl-3">
+    <EditBody title={title}>
+      <div className="bg-muted mb-4 flex min-w-0 items-center gap-2 rounded-lg p-1 pl-3">
         <code className="min-w-0 grow truncate font-mono text-xs select-all">{secret}</code>
         <Button variant="ghost" size="icon" aria-label="Copy token" onPress={copy}>
           <CopyIcon />
         </Button>
       </div>
-      <DialogFooter className="mt-4">
-        <DialogClose>Done</DialogClose>
-      </DialogFooter>
-    </>
+    </EditBody>
   )
 }
 
-const ShowTokenDialog: FC<{ token: AccessToken; onClose: () => void }> = ({ token, onClose }) => {
+const ShowTokenForm: FC<{ token: AccessToken }> = ({ token }) => {
   const reveal = useRevealAccessToken()
   const form = useForm({ password: "" }, { validate: { password: requirePassword } })
   const [secret, setSecret] = useState<string>()
+  const title = `Show token "${token.name}"`
 
   const submit = ({ password }: { password: string }) =>
     reveal.mutate({ tokenId: token.id, password }, { onSuccess: revealed => setSecret(revealed.token) })
 
-  return (
-    <TitledDialog
-      isOpen
-      onOpenChange={open => !open && onClose()}
-      title={`Show token "${token.name}"`}
-      className="sm:max-w-lg"
-    >
-      {secret ? (
-        <TokenSecret secret={secret} />
-      ) : (
-        <Form form={form} onSubmit={submit}>
-          <DialogDescription className="mb-4">Enter your password to see this token again.</DialogDescription>
+  return secret ? (
+    <TokenSecret title={title} secret={secret} />
+  ) : (
+    <Form form={form} onSubmit={submit}>
+      <EditBody
+        title={title}
+        description="Enter your password to see this token again."
+        submit={{ label: "Show token", isPending: reveal.isPending }}
+      >
+        <FieldGroup>
           <PasswordField />
-          <DialogFooter>
-            <DialogClose>Cancel</DialogClose>
-            <Button type="submit" isDisabled={reveal.isPending}>
-              Show token
-            </Button>
-          </DialogFooter>
-        </Form>
-      )}
-    </TitledDialog>
+        </FieldGroup>
+      </EditBody>
+    </Form>
   )
 }
 
@@ -177,7 +173,9 @@ const RevokeTokenDialog: FC<{ token: AccessToken; onClose: () => void }> = ({ to
     >
       <Form form={form} onSubmit={submit}>
         <DialogDescription className="mb-4">Scripts and clients using this token will stop working.</DialogDescription>
-        <PasswordField />
+        <FieldGroup>
+          <PasswordField />
+        </FieldGroup>
         <DialogFooter>
           <DialogClose>Cancel</DialogClose>
           <Button type="submit" variant="destructive" isDisabled={revoke.isPending}>
@@ -190,9 +188,10 @@ const RevokeTokenDialog: FC<{ token: AccessToken; onClose: () => void }> = ({ to
 }
 
 // Creates a token, or edits one. The expiry is signed into the token, so editing leaves it out.
-const TokenDialog: FC<{ user: User; token?: AccessToken; onClose: () => void }> = ({ user, token, onClose }) => {
+export const TokenForm: FC<{ user: User; token?: AccessToken }> = ({ user, token }) => {
   const create = useCreateAccessToken()
   const update = useUpdateAccessToken()
+  const done = useEditDone()
   const form = useForm(
     {
       name: token?.name ?? "",
@@ -222,7 +221,7 @@ const TokenDialog: FC<{ user: User; token?: AccessToken; onClose: () => void }> 
         {
           onSuccess: () => {
             toast.success(`Updated ${name.trim()}`)
-            onClose()
+            done()
           },
         }
       )
@@ -235,17 +234,15 @@ const TokenDialog: FC<{ user: User; token?: AccessToken; onClose: () => void }> 
     )
   }
 
-  return (
-    <TitledDialog
-      isOpen
-      onOpenChange={open => !open && onClose()}
-      title={secret ? "Token created" : token ? `Edit token "${token.name}"` : "Create access token"}
-      className="sm:max-w-lg"
-    >
-      {secret ? (
-        <TokenSecret secret={secret} />
-      ) : (
-        <Form form={form} onSubmit={submit}>
+  return secret ? (
+    <TokenSecret title="Token created" secret={secret} />
+  ) : (
+    <Form form={form} onSubmit={submit}>
+      <EditBody
+        title={token ? `Edit token "${token.name}"` : "Create access token"}
+        submit={{ label: token ? "Save" : "Create token", isPending: create.isPending || update.isPending }}
+      >
+        <FieldGroup>
           <ManagedInput
             name="name"
             label="Name"
@@ -277,23 +274,17 @@ const TokenDialog: FC<{ user: User; token?: AccessToken; onClose: () => void }> 
             ]}
           />
           {!everyLibrary && (
-            <FieldLine label="" labelClassName={WIDE_LABEL}>
+            <FieldRow label="" compound labelClassName={WIDE_LABEL}>
               <LibraryAccess
                 // A level above the user's own would be cut back by the server anyway
                 libraries={user.permissions.libraries.map(it => ({ ...it, max: it.permissions }))}
                 value={grants}
                 onChange={granted => form.setFields({ grants: granted })}
               />
-            </FieldLine>
+            </FieldRow>
           )}
-          <DialogFooter>
-            <DialogClose>Cancel</DialogClose>
-            <Button type="submit" isDisabled={create.isPending || update.isPending}>
-              {token ? "Save" : "Create token"}
-            </Button>
-          </DialogFooter>
-        </Form>
-      )}
-    </TitledDialog>
+        </FieldGroup>
+      </EditBody>
+    </Form>
   )
 }
