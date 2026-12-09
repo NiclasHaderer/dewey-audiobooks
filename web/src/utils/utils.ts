@@ -65,6 +65,27 @@ const gigabytes = new Intl.NumberFormat(undefined, {
 
 export const formatGigabytes = (bytes: number): string => gigabytes.format(bytes / 1e9)
 
+const relative = new Intl.RelativeTimeFormat(undefined, { numeric: "auto" })
+
+const RELATIVE_UNITS: [Intl.RelativeTimeFormatUnit, number][] = [
+  ["day", 86400],
+  ["hour", 3600],
+  ["minute", 60],
+]
+
+export const timeAgo = (iso: string): string => {
+  const seconds = (new Date(iso).getTime() - Date.now()) / 1000
+  const [unit, size] = RELATIVE_UNITS.find(([, size]) => Math.abs(seconds) >= size) ?? ["second", 1]
+  return unit === "second" ? "just now" : relative.format(Math.round(seconds / size), unit)
+}
+
+export const formatDuration = (from: string, to: string): string => {
+  const ms = new Date(to).getTime() - new Date(from).getTime()
+  if (ms < 1000) return `${ms} ms`
+  if (ms < 60_000) return `${(ms / 1000).toFixed(1)} s`
+  return `${Math.floor(ms / 60_000)} min ${Math.round((ms % 60_000) / 1000)} s`
+}
+
 export const slug = (label: string): string =>
   label
     .toLowerCase()

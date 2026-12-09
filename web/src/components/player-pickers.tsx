@@ -1,8 +1,9 @@
 import { cn } from "cn"
 import { CheckIcon, GaugeIcon, MoonIcon } from "lucide-react"
-import { FC, ReactNode, useEffect, useState } from "react"
+import { FC, ReactNode, useState } from "react"
 import { BottomSheet } from "@dewey/components/bottom-sheet"
 import { SheetTrigger } from "@dewey/components/ui/sheet"
+import { useNow } from "@dewey/hooks/use-now"
 import { rowInteraction } from "@dewey/lib/interaction-styles"
 import { playback, usePlayback } from "@dewey/playback"
 import { toReadableTime } from "./track/track-time-format"
@@ -70,13 +71,7 @@ const SLEEP_OPTIONS = [5, 10, 15, 30, 45, 60]
 
 export const SleepTimerPicker: FC = () => {
   const { minutes, endsAt, afterTrack } = usePlayback(s => s.sleep)
-  const [now, setNow] = useState(() => Date.now())
-
-  useEffect(() => {
-    if (!endsAt) return
-    const tick = setInterval(() => setNow(Date.now()), 1000)
-    return () => clearInterval(tick)
-  }, [endsAt])
+  const now = useNow(endsAt ? 1000 : null)
 
   const active = Boolean(endsAt) || afterTrack
   const remaining = endsAt ? Math.max(0, Math.round((endsAt - now) / 1000)) : 0

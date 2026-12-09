@@ -6,7 +6,7 @@ export type Throwing<A> = {
   [K in keyof A]: A[K] extends (...args: infer P) => Promise<ApiResponse<infer R>> ? (...args: P) => Promise<R> : A[K]
 }
 
-type RawCall = (...args: unknown[]) => Promise<ApiResponse<unknown>>
+type RawCall = (...args: unknown[]) => Promise<unknown>
 
 export const unwrap = async <T>(response: Promise<ApiResponse<T>>): Promise<T> => {
   const result = await response
@@ -14,11 +14,20 @@ export const unwrap = async <T>(response: Promise<ApiResponse<T>>): Promise<T> =
   return result.body
 }
 
+const isApiResponse = (value: unknown): value is ApiResponse<unknown> =>
+  typeof value === "object" && value !== null && "success" in value
+
+// Sockets come out of the same client but are no response, so they are handed over as they are
 export const throwing = <A extends object>(api: A): Throwing<A> =>
   Object.fromEntries(
     Object.entries(api).map(([name, entry]) => [
       name,
-      typeof entry === "function" ? (...args: unknown[]) => unwrap((entry as RawCall)(...args)) : entry,
+      typeof entry === "function"
+        ? async (...args: unknown[]) => {
+            const result = await (entry as RawCall)(...args)
+            return isApiResponse(result) ? unwrap(Promise.resolve(result)) : result
+          }
+        : entry,
     ])
   ) as Throwing<A>
 
