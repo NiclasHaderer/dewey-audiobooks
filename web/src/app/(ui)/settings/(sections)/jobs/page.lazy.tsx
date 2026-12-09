@@ -9,7 +9,7 @@ import {
   PlayIcon,
   TriangleAlertIcon,
 } from "lucide-react"
-import { FC, ReactNode, useEffect, useState } from "react"
+import { FC, ReactNode, useState } from "react"
 import { JobKind, JobSummary, MatchableEntity, ScanReason, TaskError, TaskSubject, UUID } from "@dewey/client"
 import { Link } from "@dewey/components/link.tsx"
 import { JobToStart, RunJobDialog } from "@dewey/components/settings/run-job"
@@ -31,8 +31,9 @@ import {
 import { Progress } from "@dewey/components/ui/progress"
 import { Tooltip, TooltipTrigger } from "@dewey/components/ui/tooltip"
 import { useJobs } from "@dewey/hooks/use-jobs"
+import { useNow } from "@dewey/hooks/use-now"
 import { useLibrary } from "@dewey/queries/library-queries"
-import { pluralize } from "@dewey/utils/utils"
+import { formatDuration, pluralize, timeAgo } from "@dewey/utils/utils"
 
 type Task = JobKind["type"]
 
@@ -79,37 +80,8 @@ const DOT: Record<JobSummary["progress"]["status"], string> = {
 
 const isRunning = (job: JobSummary) => job.progress.status === "ACTIVE" || job.progress.status === "WAITING"
 
-const relative = new Intl.RelativeTimeFormat(undefined, { numeric: "auto" })
-
-const UNITS: [Intl.RelativeTimeFormatUnit, number][] = [
-  ["day", 86400],
-  ["hour", 3600],
-  ["minute", 60],
-]
-
-const ago = (iso: string) => {
-  const seconds = (new Date(iso).getTime() - Date.now()) / 1000
-  const [unit, size] = UNITS.find(([, size]) => Math.abs(seconds) >= size) ?? ["second", 1]
-  return unit === "second" ? "just now" : relative.format(Math.round(seconds / size), unit)
-}
-
-// The relative times are worked out while rendering, so without a tick they stand still while no job changes
-const useMinuteTick = () => {
-  const [, setTick] = useState(0)
-  useEffect(() => {
-    const timer = setInterval(() => setTick(tick => tick + 1), 60_000)
-    return () => clearInterval(timer)
-  }, [])
-}
-
-const duration = (from: string, to: string) => {
-  const ms = new Date(to).getTime() - new Date(from).getTime()
-  if (ms < 1000) return `${ms} ms`
-  if (ms < 60_000) return `${(ms / 1000).toFixed(1)} s`
-  return `${Math.floor(ms / 60_000)} min ${Math.round((ms % 60_000) / 1000)} s`
-}
-
-const took = (job: JobSummary) => job.finishedAt && `took ${duration(job.startedAt ?? job.createdAt, job.finishedAt)}`
+const took = (job: JobSummary) =>
+  job.finishedAt && `took ${formatDuration(job.startedAt ?? job.createdAt, job.finishedAt)}`
 
 const LibraryName: FC<{ libraryId: UUID }> = ({ libraryId }) => useLibrary(libraryId)?.name ?? "Deleted library"
 
@@ -222,7 +194,7 @@ const LiveRun: FC<{ job: JobSummary }> = ({ job }) => {
 const lastRun = (job: JobSummary | undefined): ReactNode[] => {
   if (!job?.finishedAt) return ["Never ran"]
   return [
-    `Last ran ${ago(job.finishedAt)}`,
+    `Last ran ${timeAgo(job.finishedAt)}`,
     took(job),
     job.progress.failed > 0 && <span className="text-amber-600 dark:text-amber-500">{job.progress.failed} failed</span>,
   ]
@@ -330,7 +302,7 @@ const RunRow: FC<{ job: JobSummary }> = ({ job }) => {
       <ItemContent className="gap-0.5">
         <ItemTitle className="line-clamp-none">
           <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            {libraryId ? <LibraryName libraryId={libraryId} /> : ago(job.startedAt ?? job.createdAt)}
+            {libraryId ? <LibraryName libraryId={libraryId} /> : timeAgo(job.startedAt ?? job.createdAt)}
             {kind.type === "scan" && <Badge variant="secondary">{REASONS[kind.reason]}</Badge>}
             {kind.type === "scan" && kind.reanalyze && <Badge variant="outline">Reanalysis</Badge>}
           </span>
@@ -338,7 +310,7 @@ const RunRow: FC<{ job: JobSummary }> = ({ job }) => {
         <ItemDescription>
           <Separated
             parts={[
-              libraryId && ago(job.startedAt ?? job.createdAt),
+              libraryId && timeAgo(job.startedAt ?? job.createdAt),
               took(job),
               progress.status !== "WAITING" &&
                 `${progress.succeeded + progress.failed}/${progress.total} ${TASKS[kind.type].unit}`,
@@ -372,7 +344,8 @@ const RunRow: FC<{ job: JobSummary }> = ({ job }) => {
 export const SettingsJobsOutlet = () => {
   const { connected, jobs } = useJobs()
   const runs = [...jobs].sort((a, b) => b.progress.jobId - a.progress.jobId)
-  useMinuteTick()
+  // The relative times are worked out while rendering, so without a tick they stand still while no job changes
+  useNow(60_000)
 
   return (
     <SettingsSection title="Jobs">
