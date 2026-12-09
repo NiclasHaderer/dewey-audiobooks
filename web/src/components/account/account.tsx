@@ -1,6 +1,6 @@
 import { cn } from "cn"
 import { EyeIcon, IdCardIcon, LibraryIcon, LockIcon, PencilIcon, ShieldCheckIcon, Trash2Icon } from "lucide-react"
-import { FC, useEffect, useRef, useState } from "react"
+import { FC, useEffect, useRef } from "react"
 import { toast } from "sonner"
 import { DeweyUserWithPermissions, UserPermissions } from "@dewey/client"
 import { FieldGroup, WIDE_LABEL } from "@dewey/components/input/field-line"
@@ -19,6 +19,7 @@ import { Avatar, AvatarFallback } from "@dewey/components/ui/avatar"
 import { Badge } from "@dewey/components/ui/badge"
 import { Button } from "@dewey/components/ui/button"
 import { DialogClose, DialogDescription, DialogFooter } from "@dewey/components/ui/dialog"
+import { useDialog } from "@dewey/hooks/use-dialog"
 import { Form, useForm } from "@dewey/hooks/use-form.tsx"
 import { useSetUsername } from "@dewey/queries/current-user-queries"
 import { useDeleteUser, useUpdatePassword, useUpdateUsername } from "@dewey/queries/user-queries"
@@ -27,7 +28,7 @@ import { logout } from "@dewey/state/user-data"
 type User = DeweyUserWithPermissions<UserPermissions>
 
 export const User: FC<{ user: User }> = ({ user }) => {
-  const [deleting, setDeleting] = useState(false)
+  const deleting = useDialog<User>()
   const isAdmin = user.permissions.isAdmin
 
   return (
@@ -95,14 +96,16 @@ export const User: FC<{ user: User }> = ({ user }) => {
         <Button
           variant="destructive"
           className="max-md:h-12 max-md:w-full max-md:rounded-xl"
-          onPress={() => setDeleting(true)}
+          onPress={() => deleting.open(user)}
         >
           <Trash2Icon />
           Delete account
         </Button>
       </div>
 
-      {deleting && <DeleteDialog user={user} onClose={() => setDeleting(false)} />}
+      {deleting.item && (
+        <DeleteDialog key={deleting.key} user={deleting.item} isOpen={deleting.isOpen} onClose={deleting.close} />
+      )}
     </div>
   )
 }
@@ -211,7 +214,7 @@ export const PasswordForm: FC<{ user: User }> = ({ user }) => {
   )
 }
 
-const DeleteDialog: FC<{ user: User; onClose: () => void }> = ({ user, onClose }) => {
+const DeleteDialog: FC<{ user: User; isOpen: boolean; onClose: () => void }> = ({ user, isOpen, onClose }) => {
   const deleteUser = useDeleteUser()
 
   const deleteAccount = () =>
@@ -223,7 +226,12 @@ const DeleteDialog: FC<{ user: User; onClose: () => void }> = ({ user, onClose }
     })
 
   return (
-    <TitledDialog isOpen onOpenChange={open => !open && onClose()} title="Delete your account?" className="sm:max-w-lg">
+    <TitledDialog
+      isOpen={isOpen}
+      onOpenChange={open => !open && onClose()}
+      title="Delete your account?"
+      className="sm:max-w-lg"
+    >
       <DialogDescription>
         This permanently deletes your account and all associated data. It cannot be undone.
       </DialogDescription>

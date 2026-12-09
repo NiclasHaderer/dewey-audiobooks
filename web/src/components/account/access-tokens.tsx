@@ -15,6 +15,7 @@ import { EditBody, EditDialog, useEdit, useEditDone } from "@dewey/components/se
 import { TitledDialog } from "@dewey/components/titled-dialog"
 import { Button } from "@dewey/components/ui/button"
 import { DialogClose, DialogDescription, DialogFooter } from "@dewey/components/ui/dialog"
+import { useDialog } from "@dewey/hooks/use-dialog"
 import { Form, useForm } from "@dewey/hooks/use-form"
 import {
   useAccessTokens,
@@ -39,18 +40,18 @@ const tokenHref = (token: AccessToken | "new") =>
 export const AccessTokens: FC<{ user: User }> = ({ user }) => {
   const { data: tokens } = useAccessTokens()
   const edit = useEdit(tokenHref)
-  const [showing, setShowing] = useState<AccessToken>()
-  const [revoking, setRevoking] = useState<AccessToken>()
+  const showing = useDialog<AccessToken>()
+  const revoking = useDialog<AccessToken>()
 
   const columns = useMemo(
     () =>
       tokenColumns({
         libraries: user.permissions.libraries,
         onEdit: edit.open,
-        onShow: setShowing,
-        onRevoke: setRevoking,
+        onShow: showing.open,
+        onRevoke: revoking.open,
       }),
-    [user.permissions.libraries, edit.open]
+    [user.permissions.libraries, edit.open, showing.open, revoking.open]
   )
 
   return (
@@ -72,16 +73,18 @@ export const AccessTokens: FC<{ user: User }> = ({ user }) => {
         />
       </div>
       {edit.item && (
-        <EditDialog onClose={edit.close}>
+        <EditDialog key={edit.key} isOpen={edit.isOpen} onClose={edit.close}>
           <TokenForm user={user} token={edit.item === "new" ? undefined : edit.item} />
         </EditDialog>
       )}
-      {showing && (
-        <EditDialog onClose={() => setShowing(undefined)}>
-          <ShowTokenForm token={showing} />
+      {showing.item && (
+        <EditDialog key={showing.key} isOpen={showing.isOpen} onClose={showing.close}>
+          <ShowTokenForm token={showing.item} />
         </EditDialog>
       )}
-      {revoking && <RevokeTokenDialog token={revoking} onClose={() => setRevoking(undefined)} />}
+      {revoking.item && (
+        <RevokeTokenDialog key={revoking.key} token={revoking.item} isOpen={revoking.isOpen} onClose={revoking.close} />
+      )}
     </>
   )
 }
@@ -149,7 +152,11 @@ const ShowTokenForm: FC<{ token: AccessToken }> = ({ token }) => {
   )
 }
 
-const RevokeTokenDialog: FC<{ token: AccessToken; onClose: () => void }> = ({ token, onClose }) => {
+const RevokeTokenDialog: FC<{ token: AccessToken; isOpen: boolean; onClose: () => void }> = ({
+  token,
+  isOpen,
+  onClose,
+}) => {
   const revoke = useRevokeAccessToken()
   const form = useForm({ password: "" }, { validate: { password: requirePassword } })
 
@@ -166,7 +173,7 @@ const RevokeTokenDialog: FC<{ token: AccessToken; onClose: () => void }> = ({ to
 
   return (
     <TitledDialog
-      isOpen
+      isOpen={isOpen}
       onOpenChange={open => !open && onClose()}
       title={`Revoke ${token.name}?`}
       className="sm:max-w-lg"

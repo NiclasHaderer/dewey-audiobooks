@@ -34,7 +34,7 @@ export const UserManager = () => {
         />
       </div>
       {edit.item && (
-        <EditDialog onClose={edit.close}>
+        <EditDialog key={edit.key} isOpen={edit.isOpen} onClose={edit.close}>
           <UserForm user={edit.item} />
         </EditDialog>
       )}

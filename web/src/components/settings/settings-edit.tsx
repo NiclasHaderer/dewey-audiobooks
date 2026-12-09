@@ -1,6 +1,6 @@
 import { cn } from "cn"
 import { ChevronRightIcon, LucideIcon } from "lucide-react"
-import { createContext, FC, ReactNode, useCallback, useContext, useState } from "react"
+import { createContext, FC, ReactNode, useCallback, useContext } from "react"
 import { Button as RowButton } from "react-aria-components"
 import { useLocation } from "wouter"
 import { DialogLoader, openDialog } from "@dewey/components/dialogs"
@@ -14,6 +14,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@dewey/components/ui/dialog"
+import { useDialog } from "@dewey/hooks/use-dialog"
 import { useBreakpoint } from "@dewey/hooks/use-media-query"
 import { rowInteraction } from "@dewey/lib/interaction-styles"
 
@@ -95,12 +96,12 @@ export const EditPage: FC<{ back: string; children: ReactNode }> = ({ back, chil
 export const useEdit = <T,>(href: (item: T) => string) => {
   const isDesktop = useBreakpoint("md")
   const [, navigate] = useLocation()
-  const [item, setItem] = useState<T>()
+  const { open: show, ...dialog } = useDialog<T>()
   const open = useCallback(
-    (next: T) => (isDesktop ? setItem(next) : navigate(href(next), { state: OPENED_IN_APP })),
-    [isDesktop, navigate, href]
+    (next: T) => (isDesktop ? show(next) : navigate(href(next), { state: OPENED_IN_APP })),
+    [isDesktop, navigate, href, show]
   )
-  return { item, open, close: () => setItem(undefined) }
+  return { ...dialog, open }
 }
 
 export const useEditOpener = () => {
@@ -143,7 +144,11 @@ export const EditRow: FC<{ label: string; href: string; Icon: LucideIcon; value:
         <span className="text-muted-foreground min-w-0 truncate text-sm">{value}</span>
         <ChevronRightIcon aria-hidden className="text-muted-foreground size-4 shrink-0" />
       </RowButton>
-      {edit.item && <EditDialog onClose={edit.close}>{children}</EditDialog>}
+      {edit.item && (
+        <EditDialog key={edit.key} isOpen={edit.isOpen} onClose={edit.close}>
+          {children}
+        </EditDialog>
+      )}
     </li>
   )
 }
