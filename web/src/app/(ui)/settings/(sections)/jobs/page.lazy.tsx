@@ -83,7 +83,7 @@ const isRunning = (job: JobSummary) => job.progress.status === "ACTIVE" || job.p
 const took = (job: JobSummary) =>
   job.finishedAt && `took ${formatDuration(job.startedAt ?? job.createdAt, job.finishedAt)}`
 
-const LibraryName: FC<{ libraryId: UUID }> = ({ libraryId }) => useLibrary(libraryId)?.name ?? "Deleted library"
+const LibraryName: FC<{ libraryId: UUID }> = ({ libraryId }) => useLibrary(libraryId).data?.name ?? "Deleted library"
 
 const libraryOf = (kind: JobKind): UUID | null => (kind.type === "file-changes" ? null : kind.libraryId)
 

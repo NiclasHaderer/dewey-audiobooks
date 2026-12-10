@@ -1,37 +1,42 @@
 import { cn } from "cn"
 import { ArrowLeftIcon } from "lucide-react"
-import { FC, ReactNode, useCallback } from "react"
+import { createContext, FC, ReactNode, useCallback, useContext } from "react"
 import { useLocation } from "wouter"
+import { DeweyUserWithPermissions, UserPermissions } from "@dewey/client"
 import { Link } from "@dewey/components/link"
 
-export const SectionFrame: FC<{ children: ReactNode }> = ({ children }) => (
-  <div className="flex min-h-0 grow overflow-hidden max-md:-mb-(--bottom-height)">{children}</div>
-)
+export const SettingsUserContext = createContext<DeweyUserWithPermissions<UserPermissions> | null>(null)
 
-export const SectionMain: FC<{ children: ReactNode }> = ({ children }) => (
-  <main className="flex min-w-0 grow flex-col overflow-y-auto p-4 pb-4 max-md:pt-0 max-md:pb-[calc(var(--bottom-height)+--spacing(4))] sm:p-8 md:pb-8">
-    {children}
-  </main>
-)
+export const useSettingsUser = () => {
+  const user = useContext(SettingsUserContext)
+  if (!user) throw new Error("useSettingsUser must be used inside the SettingsLayout")
+  return user
+}
 
-/** History state for navigating to a page that leaves with `useLeave`. */
-export const OPENED_IN_APP = { openedInApp: true }
+export const SectionLayout: FC<{ aside?: ReactNode; children: ReactNode }> = ({ aside, children }) => (
+  <div className="flex min-h-0 grow overflow-hidden max-md:-mb-(--bottom-height)">
+    {aside}
+    <main className="flex min-w-0 grow flex-col overflow-y-auto p-4 pb-4 max-md:pt-0 max-md:pb-[calc(var(--bottom-height)+(--spacing(4)))] sm:p-8 md:pb-8">
+      {children}
+    </main>
+  </div>
+)
 
 /**
- * Leaves a page the way the user came. Going back in history, instead of pushing `fallback`, keeps the system back
- * gesture from returning to the page just left and returns to wherever the page was opened from. A page loaded
- * directly has no app entry before it, so it replaces itself with `fallback`.
+ * Going back in history, instead of pushing `fallback`, keeps the system back gesture from returning to the page just
+ * left. A page with no app entry before it, such as one opened from a link, would leave the app, so it replaces itself
+ * with `fallback`.
  */
-export const useLeave = (fallback: string) => {
+export const useBack = (fallback: string) => {
   const [, navigate] = useLocation()
   return useCallback(() => {
-    if ((history.state as Partial<typeof OPENED_IN_APP> | null)?.openedInApp) history.back()
+    if ("navigation" in window && navigation.canGoBack) history.back()
     else navigate(fallback, { replace: true })
   }, [fallback, navigate])
 }
 
 const BackLink: FC<{ back: string; className: string }> = ({ back, className }) => {
-  const leave = useLeave(back)
+  const goBack = useBack(back)
   return (
     <Link
       href={back}
@@ -39,7 +44,7 @@ const BackLink: FC<{ back: string; className: string }> = ({ back, className }) 
       className={className}
       onClick={event => {
         event.preventDefault()
-        leave()
+        goBack()
       }}
     >
       <ArrowLeftIcon className="size-5" />

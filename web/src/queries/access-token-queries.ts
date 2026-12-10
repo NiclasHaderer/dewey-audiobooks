@@ -4,6 +4,9 @@ import { queries } from "./query-definitions"
 
 export const useAccessTokens = () => useQuery(queries.accessTokens)
 
+export const useAccessToken = (tokenId: UUID) =>
+  useQuery({ ...queries.accessTokens, select: tokens => tokens.find(token => token.id === tokenId) })
+
 export const useCreateAccessToken = () => {
   const queryClient = useQueryClient()
   return useMutation({

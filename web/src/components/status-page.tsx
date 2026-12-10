@@ -1,3 +1,4 @@
+import { UseQueryResult } from "@tanstack/react-query"
 import { CloudOffIcon, LucideIcon, TriangleAlertIcon } from "lucide-react"
 import { FC, ReactNode } from "react"
 import { isNetworkError, isNotFoundError } from "@dewey/client/api-error"
@@ -41,6 +42,19 @@ export const NotFound = () => (
     action={<HomeLink />}
   />
 )
+
+export const QueryView = <T,>({
+  query,
+  children,
+}: {
+  query: UseQueryResult<T>
+  children: (data: NonNullable<T>) => ReactNode
+}) => {
+  if (query.isLoadingError) return <QueryError error={query.error} onRetry={query.refetch} />
+  if (query.isPending) return null
+  if (query.data == null) return <NotFound />
+  return children(query.data)
+}
 
 export const QueryError: FC<{ error: unknown; onRetry?: () => void }> = ({ error, onRetry }) => {
   const retry = onRetry ? (

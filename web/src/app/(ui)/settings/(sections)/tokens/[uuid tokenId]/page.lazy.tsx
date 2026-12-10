@@ -1,18 +1,19 @@
 import { UUID } from "@dewey/client"
 import { TokenForm } from "@dewey/components/account/access-tokens"
 import { EditPage } from "@dewey/components/settings/settings-edit"
-import { useAccessTokens } from "@dewey/queries/access-token-queries"
-import { useCurrentUser } from "@dewey/queries/current-user-queries"
+import { useSettingsUser } from "@dewey/components/settings/settings-section"
+import { QueryView } from "@dewey/components/status-page"
+import { useAccessToken } from "@dewey/queries/access-token-queries"
 
 export const SettingsTokenOutlet = ({ tokenId }: { tokenId: UUID }) => {
-  const { data: user } = useCurrentUser()
-  const token = useAccessTokens().data?.find(token => token.id === tokenId)
+  const user = useSettingsUser()
   return (
-    user &&
-    token && (
-      <EditPage back="/settings/tokens">
-        <TokenForm user={user} token={token} />
-      </EditPage>
-    )
+    <QueryView query={useAccessToken(tokenId)}>
+      {token => (
+        <EditPage back="/settings/tokens">
+          <TokenForm user={user} token={token} />
+        </EditPage>
+      )}
+    </QueryView>
   )
 }

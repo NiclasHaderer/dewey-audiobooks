@@ -5,6 +5,9 @@ import { queries } from "./query-definitions"
 
 export const useUsers = () => useQuery(queries.users)
 
+export const useUser = (userId: UUID) =>
+  useQuery({ ...queries.users, select: users => users.find(user => user.id === userId) })
+
 export const useUpdateUser = () => {
   const queryClient = useQueryClient()
   return useMutation({

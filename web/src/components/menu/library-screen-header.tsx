@@ -13,7 +13,7 @@ import { useLibrary } from "@dewey/queries/library-queries"
 const FADE_DISTANCE = 160
 
 export const LibraryScreenHeader: FC<{ libraryId: UUID; className?: string }> = ({ libraryId, className }) => {
-  const library = useLibrary(libraryId)
+  const { data: library } = useLibrary(libraryId)
   const [pathname] = useLocation()
   const surface = useScrollSurface()
   const veil = useMotionValue(0)

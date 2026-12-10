@@ -5,44 +5,52 @@ import { useLocation } from "wouter"
 import { CollapsibleLabel } from "@dewey/components/menu/collapsible-label"
 import { adminItems, adminPaths, licensesItem, userItems } from "@dewey/components/menu/settings-nav"
 import { SideMenu } from "@dewey/components/menu/side-menu"
-import { SectionFrame, SectionMain } from "@dewey/components/settings/settings-section"
+import { SectionLayout, SettingsUserContext } from "@dewey/components/settings/settings-section"
+import { QueryView } from "@dewey/components/status-page"
 import { useBreakpoint } from "@dewey/hooks/use-media-query"
 import { useCurrentUser } from "@dewey/queries/current-user-queries"
 
-export const SettingsLayout: FC<{ children: ReactNode }> = ({ children }) => {
-  const { data: user } = useCurrentUser()
+export const SettingsLayout: FC<{ children: ReactNode }> = ({ children }) => (
+  <QueryView query={useCurrentUser()}>
+    {user => (
+      <SettingsUserContext.Provider value={user}>
+        <UserSettingsLayout isAdmin={user.permissions.isAdmin}>{children}</UserSettingsLayout>
+      </SettingsUserContext.Provider>
+    )}
+  </QueryView>
+)
+
+const UserSettingsLayout: FC<{ isAdmin: boolean; children: ReactNode }> = ({ isAdmin, children }) => {
   const isDesktop = useBreakpoint("md")
   const [pathname, navigate] = useLocation()
-
-  const isAdmin = user?.permissions.isAdmin ?? false
 
   // Account is available to everyone; the admin sections are not. Bounce a
   // non-admin who lands on an admin-only path back to their account page.
   useEffect(() => {
-    if (user && !isAdmin && adminPaths.some(p => pathname.startsWith(p))) navigate("/settings/account")
-  }, [user, isAdmin, pathname, navigate])
-
-  // Wait until we know who the user is before rendering the (partly admin-only) nav.
-  if (!user) return null
+    if (!isAdmin && adminPaths.some(p => pathname.startsWith(p))) navigate("/settings/account")
+  }, [isAdmin, pathname, navigate])
 
   const navItems = isAdmin ? [...userItems, ...adminItems] : userItems
 
   return (
-    <SectionFrame>
-      {isDesktop && (
-        <SideMenu
-          items={[...navItems, licensesItem]}
-          header={collapsed => (
-            <div className={cn("flex h-12 items-center gap-3 pl-4", collapsed ? "pr-0" : "pr-3")}>
-              <SettingsIcon className="text-muted-foreground size-4 shrink-0" />
-              <CollapsibleLabel collapsed={collapsed}>
-                <span className="truncate text-sm font-medium">Settings</span>
-              </CollapsibleLabel>
-            </div>
-          )}
-        />
-      )}
-      <SectionMain>{children}</SectionMain>
-    </SectionFrame>
+    <SectionLayout
+      aside={
+        isDesktop && (
+          <SideMenu
+            items={[...navItems, licensesItem]}
+            header={collapsed => (
+              <div className={cn("flex h-12 items-center gap-3 pl-4", collapsed ? "pr-0" : "pr-3")}>
+                <SettingsIcon className="text-muted-foreground size-4 shrink-0" />
+                <CollapsibleLabel collapsed={collapsed}>
+                  <span className="truncate text-sm font-medium">Settings</span>
+                </CollapsibleLabel>
+              </div>
+            )}
+          />
+        )
+      }
+    >
+      {children}
+    </SectionLayout>
   )
 }

@@ -1,15 +1,15 @@
 import { UUID } from "@dewey/client"
 import { EditPage } from "@dewey/components/settings/settings-edit"
+import { QueryView } from "@dewey/components/status-page"
 import { UserForm } from "@dewey/components/user-form"
-import { useUsers } from "@dewey/queries/user-queries"
+import { useUser } from "@dewey/queries/user-queries"
 
-export const SettingsUserOutlet = ({ userId }: { userId: UUID }) => {
-  const user = useUsers().data?.find(user => user.id === userId)
-  return (
-    user && (
+export const SettingsUserOutlet = ({ userId }: { userId: UUID }) => (
+  <QueryView query={useUser(userId)}>
+    {user => (
       <EditPage back="/settings/users">
         <UserForm user={user} />
       </EditPage>
-    )
-  )
-}
+    )}
+  </QueryView>
+)

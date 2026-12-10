@@ -1,8 +1,4 @@
 import { FC, ReactNode } from "react"
-import { SectionFrame, SectionMain } from "@dewey/components/settings/settings-section"
+import { SectionLayout } from "@dewey/components/settings/settings-section"
 
-export const EditLayout: FC<{ children: ReactNode }> = ({ children }) => (
-  <SectionFrame>
-    <SectionMain>{children}</SectionMain>
-  </SectionFrame>
-)
+export const EditLayout: FC<{ children: ReactNode }> = ({ children }) => <SectionLayout>{children}</SectionLayout>

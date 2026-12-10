@@ -4,7 +4,7 @@ import { createContext, FC, ReactNode, useCallback, useContext } from "react"
 import { Button as RowButton } from "react-aria-components"
 import { useLocation } from "wouter"
 import { DialogLoader, openDialog } from "@dewey/components/dialogs"
-import { OPENED_IN_APP, SettingsSection, useLeave } from "@dewey/components/settings/settings-section"
+import { SettingsSection, useBack } from "@dewey/components/settings/settings-section"
 import { Button } from "@dewey/components/ui/button"
 import {
   Dialog,
@@ -88,8 +88,8 @@ export const EditDialog: FC<{
 )
 
 export const EditPage: FC<{ back: string; children: ReactNode }> = ({ back, children }) => {
-  const leave = useLeave(back)
-  return <FrameContext.Provider value={{ back, done: leave }}>{children}</FrameContext.Provider>
+  const goBack = useBack(back)
+  return <FrameContext.Provider value={{ back, done: goBack }}>{children}</FrameContext.Provider>
 }
 
 /** Edits an item in a dialog on desktop and on its own page on phones. `href` must be stable. */
@@ -98,7 +98,7 @@ export const useEdit = <T,>(href: (item: T) => string) => {
   const [, navigate] = useLocation()
   const { open: show, ...dialog } = useDialog<T>()
   const open = useCallback(
-    (next: T) => (isDesktop ? show(next) : navigate(href(next), { state: OPENED_IN_APP })),
+    (next: T) => (isDesktop ? show(next) : navigate(href(next))),
     [isDesktop, navigate, href, show]
   )
   return { ...dialog, open }
@@ -108,7 +108,7 @@ export const useEditOpener = () => {
   const isDesktop = useBreakpoint("md")
   const [, navigate] = useLocation()
   return <P extends object>(href: string, load: DialogLoader<P>, props: P) =>
-    isDesktop ? openDialog(load, props) : navigate(href, { state: OPENED_IN_APP })
+    isDesktop ? openDialog(load, props) : navigate(href)
 }
 
 export const SettingsGroup: FC<{ title: string; children: ReactNode }> = ({ title, children }) => (
@@ -122,7 +122,7 @@ export const settingsRowPadding = "max-md:px-4"
 
 const rowClass = cn(
   rowInteraction,
-  "-mx-2 flex h-14 w-[calc(100%+--spacing(4))] items-center gap-3 px-2 max-md:mx-0 max-md:w-full max-md:rounded-none",
+  "-mx-2 flex h-14 w-[calc(100%+(--spacing(4)))] items-center gap-3 px-2 max-md:mx-0 max-md:w-full max-md:rounded-none",
   settingsRowPadding
 )
 
