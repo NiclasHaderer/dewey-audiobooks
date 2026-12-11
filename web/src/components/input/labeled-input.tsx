@@ -1,6 +1,6 @@
 import { cn } from "cn"
 import { ComponentProps, FC, KeyboardEvent, memo, ReactNode, RefObject, useEffect, useRef, useState } from "react"
-import { FieldRow, usePhoneField } from "@dewey/components/input/field-line"
+import { FieldRow } from "@dewey/components/input/field-line"
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@dewey/components/ui/input-group"
 
 export type LabeledInputProps = Omit<Omit<ComponentProps<"input">, "defaultValue">, "value"> & {
@@ -11,7 +11,6 @@ export type LabeledInputProps = Omit<Omit<ComponentProps<"input">, "defaultValue
   defaultValue?: string | number | ReadonlyArray<string> | undefined | null
   value?: string | ReadonlyArray<string> | number | undefined | null
   wrapperClassName?: string | undefined
-  groupClassName?: string | undefined
   touched?: boolean | undefined
   errors?: string[] | undefined
   hideError?: boolean | undefined
@@ -27,7 +26,6 @@ export const LabeledInput: FC<LabeledInputProps> = memo(
     rightIcon,
     label,
     wrapperClassName,
-    groupClassName,
     placeholder,
     labelClassName,
     defaultValue,
@@ -46,7 +44,6 @@ export const LabeledInput: FC<LabeledInputProps> = memo(
   }) => {
     const ref = useRef<HTMLInputElement | null>(null)
     const [cursor, setCursor] = useState<number | null>(null)
-    const phone = usePhoneField()
 
     useEffect(() => {
       const input = ref.current
@@ -62,8 +59,8 @@ export const LabeledInput: FC<LabeledInputProps> = memo(
         showErrors={touched}
         hideError={hideError}
       >
-        <InputGroup className={groupClassName}>
-          {leftIcon && !phone ? <InputGroupAddon>{leftIcon}</InputGroupAddon> : null}
+        <InputGroup>
+          {leftIcon ? <InputGroupAddon>{leftIcon}</InputGroupAddon> : null}
           <InputGroupInput
             onKeyDown={event => {
               if (event.key === "Enter") {
@@ -77,7 +74,7 @@ export const LabeledInput: FC<LabeledInputProps> = memo(
               if (onChange) onChange(event)
               setCursor(event.target.selectionStart)
             }}
-            placeholder={placeholder ?? (phone ? undefined : label)}
+            placeholder={placeholder ?? label}
             defaultValue={defaultValue ?? undefined}
             value={value ?? undefined}
             {...props}
@@ -85,7 +82,11 @@ export const LabeledInput: FC<LabeledInputProps> = memo(
               if (inputRef) inputRef.current = instance
               ref.current = instance
             }}
-            className={cn("max-sm:placeholder:text-foreground/30 sm:placeholder:text-[0.9em]", className)}
+            className={cn(
+              "max-sm:placeholder:text-foreground/30 sm:placeholder:text-[0.9em]",
+              placeholder === undefined && "max-md:placeholder:opacity-0",
+              className
+            )}
           />
           {rightIcon ? <InputGroupAddon align="inline-end">{rightIcon}</InputGroupAddon> : null}
         </InputGroup>

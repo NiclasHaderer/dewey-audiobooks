@@ -28,7 +28,6 @@ export const BookSearch: FC<{
       <MetadataSearchBar onSearch={search}>
         <div className="grow">
           <LabeledInput
-            labelClassName="w-28"
             label="Author"
             defaultValue={authors}
             onValue={setAuthors}

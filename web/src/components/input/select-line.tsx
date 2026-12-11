@@ -1,5 +1,5 @@
 import { ReactNode } from "react"
-import { FieldRow, usePhoneField } from "@dewey/components/input/field-line"
+import { FieldRow } from "@dewey/components/input/field-line"
 import { OptionSelect, OptionSelectProps } from "@dewey/components/input/option-select"
 import { useField } from "@dewey/hooks/use-form"
 
@@ -20,7 +20,6 @@ export function SelectLine<T, MULTIPLE extends boolean = false>({
   ...props
 }: OptionSelectProps<T, MULTIPLE> & SelectLineProps) {
   const { value, touched, setValue, setTouched, errors } = useField<Record<string, unknown>, string>(name)
-  const phone = usePhoneField()
 
   return (
     <FieldRow
@@ -33,7 +32,7 @@ export function SelectLine<T, MULTIPLE extends boolean = false>({
       <OptionSelect
         onBlur={() => setTouched(true)}
         {...props}
-        leftIcon={phone ? undefined : icon}
+        leftIcon={icon}
         value={value as OptionSelectProps<T, MULTIPLE>["value"]}
         placeholderButtonClassName="w-full"
         placeholderClassName="w-full"

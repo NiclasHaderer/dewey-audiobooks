@@ -41,9 +41,9 @@ export const UserForm: FC<{ user: UserRow }> = ({ user }) => {
     <Form form={form} onSubmit={submit}>
       <EditBody title="Edit user" submit={{ isPending: updateUser.isPending }}>
         <FieldGroup>
-          <ManagedInput name="username" label="Name" labelClassName="w-28" placeholder="Name" leftIcon={<UserIcon />} />
-          <CheckboxLine name="admin" label="Admin rights" labelClassName="w-28" />
-          <FieldRow label="Libraries" compound labelClassName="w-28">
+          <ManagedInput name="username" label="Name" placeholder="Name" leftIcon={<UserIcon />} />
+          <CheckboxLine name="admin" label="Admin rights" />
+          <FieldRow label="Libraries" compound>
             {form.fields.admin ? (
               <p className="text-muted-foreground text-sm leading-8">Admins can read and write every library.</p>
             ) : (

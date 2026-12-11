@@ -117,31 +117,15 @@ export const LibraryForm: FC<{ library?: Library }> = ({ library }) => {
     <>
       <FieldGroup>
         <ManagedInput
-          labelClassName="w-28"
           label="Library name"
           name="name"
           leftIcon={<LibraryIcon />}
           placeholder="Enter a name for the library"
           autoFocus
         />
+        <SelectLine label="Language" icon={<LanguagesIcon />} name="language" title={"Language"} options={LANGUAGES} />
+        <SelectLine label="Region" icon={<GlobeIcon />} name="region" title={"Region"} options={REGIONS} />
         <SelectLine
-          labelClassName="w-28"
-          label="Language"
-          icon={<LanguagesIcon />}
-          name="language"
-          title={"Language"}
-          options={LANGUAGES}
-        />
-        <SelectLine
-          labelClassName="w-28"
-          label="Region"
-          icon={<GlobeIcon />}
-          name="region"
-          title={"Region"}
-          options={REGIONS}
-        />
-        <SelectLine
-          labelClassName="w-28"
           title="Metadata preference"
           label="Metadata"
           name="preferEmbeddedMetadata"
@@ -153,7 +137,6 @@ export const LibraryForm: FC<{ library?: Library }> = ({ library }) => {
         />
         <SelectLine
           title={"Metadata scanners"}
-          labelClassName="w-28"
           label="Metadata"
           name="metadataAgents"
           icon={<RadarIcon />}
@@ -161,7 +144,6 @@ export const LibraryForm: FC<{ library?: Library }> = ({ library }) => {
           options={availableAgents?.map(agent => ({ value: { name: agent.name }, label: agent.name })) ?? []}
         />
         <SelectLine
-          labelClassName="w-28"
           label="File"
           icon={<ScanLineIcon />}
           name="fileScanners"

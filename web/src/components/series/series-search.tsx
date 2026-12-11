@@ -28,7 +28,6 @@ export const SeriesSearch: FC<{
       <MetadataSearchBar onSearch={search}>
         <div className="grow">
           <LabeledInput
-            labelClassName="w-28"
             label="Series"
             onValue={setSeries}
             defaultValue={series}

@@ -48,43 +48,23 @@ export const AuthorForm: FC<{ form: FormContext<AuthorUpdate> }> = ({ form }) =>
         </div>
         <div>
           <FieldGroup className="max-md:mt-4">
+            <ManagedInput wrapperClassName="md:pt-2" name="name" label="Name" leftIcon={<UserIcon />} />
             <ManagedInput
-              wrapperClassName="pt-2"
-              name="name"
-              labelClassName="w-28"
-              label="Name"
-              leftIcon={<UserIcon />}
-            />
-            <ManagedInput
-              wrapperClassName="pt-2"
+              wrapperClassName="md:pt-2"
               name="birthDate"
               type="date"
-              labelClassName="w-28"
               label="Born"
               leftIcon={<PartyPopperIcon />}
             />
             <ManagedInput
-              wrapperClassName="pt-2"
+              wrapperClassName="md:pt-2"
               name="deathDate"
               type="date"
-              labelClassName="w-28"
               label="Died"
               leftIcon={<SkullIcon />}
             />
-            <ManagedInput
-              wrapperClassName="pt-2"
-              name="bornIn"
-              labelClassName="w-28"
-              label="Born in"
-              leftIcon={<MapPinIcon />}
-            />
-            <ManagedInput
-              wrapperClassName="pt-2"
-              name="website"
-              labelClassName="w-28"
-              label="Website"
-              leftIcon={<LinkIcon />}
-            />
+            <ManagedInput wrapperClassName="md:pt-2" name="bornIn" label="Born in" leftIcon={<MapPinIcon />} />
+            <ManagedInput wrapperClassName="md:pt-2" name="website" label="Website" leftIcon={<LinkIcon />} />
           </FieldGroup>
         </div>
       </div>

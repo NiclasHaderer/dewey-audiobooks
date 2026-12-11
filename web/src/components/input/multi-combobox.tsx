@@ -1,5 +1,5 @@
 import { ReactNode, useState } from "react"
-import { FieldRow, usePhoneField } from "@dewey/components/input/field-line"
+import { FieldRow } from "@dewey/components/input/field-line"
 import {
   Combobox,
   ComboboxChip,
@@ -37,7 +37,6 @@ export const MultiCombobox = <K extends string>({
   leftIcon?: ReactNode | undefined
 }) => {
   const [query, setQuery] = useState("")
-  const phone = usePhoneField()
   const trimmed = query.trim()
   const trimmedLower = trimmed.toLowerCase()
   const showCreate =
@@ -64,9 +63,7 @@ export const MultiCombobox = <K extends string>({
         allowsEmptyCollection
       >
         <ComboboxChips>
-          {leftIcon && !phone ? (
-            <span className="text-muted-foreground flex items-center [&_svg]:size-4">{leftIcon}</span>
-          ) : null}
+          {leftIcon ? <span className="text-muted-foreground flex items-center [&_svg]:size-4">{leftIcon}</span> : null}
           <ComboboxChipList<Option<K>>>
             {option => (
               <ComboboxChip id={option.id} className="max-w-full">
@@ -74,7 +71,7 @@ export const MultiCombobox = <K extends string>({
               </ComboboxChip>
             )}
           </ComboboxChipList>
-          <ComboboxChipsInput placeholder={phone ? undefined : label} />
+          <ComboboxChipsInput placeholder={label} className="max-md:placeholder:opacity-0" />
         </ComboboxChips>
         <ComboboxContent>
           <ComboboxList renderEmptyState={() => <ComboboxEmpty>Nothing found</ComboboxEmpty>}>

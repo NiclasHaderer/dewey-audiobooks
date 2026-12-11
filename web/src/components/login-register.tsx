@@ -73,7 +73,6 @@ export const LoginRegister: FC<{ type: "register" | "login"; redirectPath?: stri
               name="username"
               label="Username"
               labelClassName={WIDE_LABEL}
-              groupClassName="bg-popover"
               placeholder={isRegister ? "Choose a username" : undefined}
               leftIcon={<UserIcon />}
               autoComplete="username"
@@ -87,7 +86,6 @@ export const LoginRegister: FC<{ type: "register" | "login"; redirectPath?: stri
               label="Password"
               labelClassName={WIDE_LABEL}
               type={password.type}
-              groupClassName="bg-popover"
               placeholder={isRegister ? "At least 6 characters" : undefined}
               leftIcon={<LockIcon />}
               autoComplete={isRegister ? "new-password" : "current-password"}
@@ -99,7 +97,6 @@ export const LoginRegister: FC<{ type: "register" | "login"; redirectPath?: stri
                 label="Confirm password"
                 labelClassName={WIDE_LABEL}
                 type={password.type}
-                groupClassName="bg-popover"
                 placeholder="Re-enter your password"
                 leftIcon={<LockIcon />}
                 autoComplete="new-password"

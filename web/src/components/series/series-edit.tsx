@@ -74,23 +74,9 @@ const SeriesForm: FC<{ form: FormContext<SeriesUpdate> }> = ({ form }) => {
         <CoverPicker alt="series" value={form.fields.cover} onChange={cover => form.setFields({ cover })} />
         <div className="min-w-0 grow">
           <FieldGroup className="max-md:mt-4">
-            <ManagedInput name="title" labelClassName="w-28" label="Title" leftIcon={<SearchIcon />} />
-            <ManagedInput
-              name="primaryWorks"
-              type="number"
-              min="0"
-              labelClassName="w-28"
-              label="Primary Works"
-              leftIcon={<HashIcon />}
-            />
-            <ManagedInput
-              name="totalBooks"
-              type="number"
-              min="0"
-              labelClassName="w-28"
-              label="Total Books"
-              leftIcon={<BookIcon />}
-            />
+            <ManagedInput name="title" label="Title" leftIcon={<SearchIcon />} />
+            <ManagedInput name="primaryWorks" type="number" min="0" label="Primary Works" leftIcon={<HashIcon />} />
+            <ManagedInput name="totalBooks" type="number" min="0" label="Total Books" leftIcon={<BookIcon />} />
           </FieldGroup>
         </div>
       </div>

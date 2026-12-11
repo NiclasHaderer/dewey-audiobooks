@@ -130,10 +130,9 @@ const BookForm: FC<{ form: FormContext<BookUpdate>; libraryId: UUID }> = ({ form
         <CoverPicker alt="book" value={form.fields.cover} onChange={cover => form.setFields({ cover })} />
         <div className="min-w-0 grow">
           <FieldGroup className="max-md:mt-4">
-            <ManagedInput name="title" labelClassName="w-28" label="Title" leftIcon={<SearchIcon />} />
+            <ManagedInput name="title" label="Title" leftIcon={<SearchIcon />} />
             <MultiCombobox
               label="Authors"
-              labelClassName="w-28"
               leftIcon={<UsersIcon />}
               options={authorOptions}
               value={form.fields.authors ?? []}
@@ -142,17 +141,15 @@ const BookForm: FC<{ form: FormContext<BookUpdate>; libraryId: UUID }> = ({ form
             />
             <MultiCombobox
               label="Series"
-              labelClassName="w-28"
               leftIcon={<LayersIcon />}
               options={seriesOptions}
               value={form.fields.series ?? []}
               onChange={series => form.setFields({ series })}
               onCreate={async title => (await createSeries.mutateAsync({ libraryId, data: { title } })).id}
             />
-            <ManagedInput name="narrators" labelClassName="w-28" label="Narrators" leftIcon={<UserIcon />} />
+            <ManagedInput name="narrators" label="Narrators" leftIcon={<UserIcon />} />
             <MultiCombobox
               label="Genres"
-              labelClassName="w-28"
               leftIcon={<TagsIcon />}
               options={genreOptions}
               value={form.fields.genres ?? []}
@@ -162,17 +159,11 @@ const BookForm: FC<{ form: FormContext<BookUpdate>; libraryId: UUID }> = ({ form
                 return Promise.resolve(genre)
               }}
             />
-            <ManagedInput name="language" labelClassName="w-28" label="Language" leftIcon={<LanguagesIcon />} />
-            <ManagedInput
-              name="releaseDate"
-              labelClassName="w-28"
-              type="date"
-              label="Release Date"
-              leftIcon={<CalendarIcon />}
-            />
-            <ManagedInput name="isbn" labelClassName="w-28" label="ISBN" leftIcon={<ListOrderedIcon />} />
-            <ManagedInput name="asin" labelClassName="w-28" label="ASIN" leftIcon={<AudibleIcon />} />
-            <ManagedInput name="publisher" labelClassName="w-28" label="Publisher" leftIcon={<BookMarkedIcon />} />
+            <ManagedInput name="language" label="Language" leftIcon={<LanguagesIcon />} />
+            <ManagedInput name="releaseDate" type="date" label="Release Date" leftIcon={<CalendarIcon />} />
+            <ManagedInput name="isbn" label="ISBN" leftIcon={<ListOrderedIcon />} />
+            <ManagedInput name="asin" label="ASIN" leftIcon={<AudibleIcon />} />
+            <ManagedInput name="publisher" label="Publisher" leftIcon={<BookMarkedIcon />} />
           </FieldGroup>
         </div>
       </div>
