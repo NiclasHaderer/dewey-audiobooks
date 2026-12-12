@@ -22,6 +22,7 @@ jobs:
         with:
           sparse-checkout: Dockerfile
           sparse-checkout-cone-mode: false
+          persist-credentials: false
 
       - name: Download the web build
         uses: actions/download-artifact@v8
