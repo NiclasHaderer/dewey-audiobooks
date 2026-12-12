@@ -2,10 +2,12 @@ import { create } from "zustand"
 import { BookDetailed, UUID } from "@dewey/client"
 import type { LocalUrls, StoredBook } from "./offline-book-files"
 
+export type ReadyDownload = StoredBook & { state: "ready"; bytes?: number }
+
 export type BookDownload =
   | { state: "downloading"; book: BookDetailed; progress: number }
   | { state: "error"; book: BookDetailed }
-  | (StoredBook & { state: "ready"; bytes?: number })
+  | ReadyDownload
 
 export interface BookDownloadsState {
   entries: Record<UUID, BookDownload>

@@ -16,8 +16,8 @@ export interface StoredBook {
   book: BookDetailed
   files: StoredFiles
   deletedOnServer?: boolean
-  // book.positionMs was played offline and the server has not taken it yet.
-  unsyncedPosition?: boolean
+  // Played offline and not taken by the server yet. It wins over book.positionMs until the server has it.
+  unsyncedPositionMs?: number
 }
 
 export interface OfflineBookFiles {

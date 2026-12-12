@@ -1,5 +1,4 @@
 import { QueryKey } from "@tanstack/react-query"
-import { Api } from "@dewey/client"
 import { invalidate } from "@dewey/client/query-client"
 import { bookDownloads } from "@dewey/downloads"
 import { invalidates, queries } from "@dewey/queries/query-definitions"
@@ -15,16 +14,9 @@ export const bookPositionMs = (state: Playing = usePlayback.getState()): number 
 
 // Refetch only after the write lands: the server derives the play state from the stored position.
 const syncProgress = async (book: PlayingBook, positionMs: number, stale: readonly QueryKey[]) => {
-  try {
-    await Api.setBookProgress({ libraryId: book.libraryId, id: book.id }, { positionMs })
-  } catch {
-    if (bookDownloads.keepPosition(book.id, positionMs)) {
-      await invalidate([queries.books.detail(book.libraryId, book.id).queryKey])
-    }
-    return
-  }
-  bookDownloads.positionSynced(book.id)
-  await invalidate(stale)
+  const outcome = await bookDownloads.sendPosition(book, positionMs).catch(() => undefined)
+  if (outcome === "sent") await invalidate(stale)
+  if (outcome === "kept") await invalidate([queries.books.detail(book.libraryId, book.id).queryKey])
 }
 
 // While a book plays, only continue listening follows its position. The rest of the library catches up when the book

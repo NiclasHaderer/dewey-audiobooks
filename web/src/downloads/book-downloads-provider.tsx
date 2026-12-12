@@ -2,14 +2,20 @@ import { FC, ReactNode, useEffect } from "react"
 import { useEvent } from "@dewey/hooks/use-event"
 import { bookDownloads } from "./book-downloads-actions"
 
-const REFRESH_INTERVAL = 15 * 60_000
+const refresh = () => void bookDownloads.refresh()
+
+// The server can be out of reach while the network is up, so "online" never fires. Coming back to the app is the
+// next moment a position played meanwhile can reach it.
+const refreshWhenVisible = () => {
+  if (document.visibilityState === "visible") refresh()
+}
 
 export const BookDownloadsProvider: FC<{ children: ReactNode }> = ({ children }) => {
   useEffect(() => {
-    void bookDownloads.refresh()
-    const timer = setInterval(() => void bookDownloads.refresh(), REFRESH_INTERVAL)
-    return () => clearInterval(timer)
+    refresh()
+    document.addEventListener("visibilitychange", refreshWhenVisible)
+    return () => document.removeEventListener("visibilitychange", refreshWhenVisible)
   }, [])
-  useEvent(window, "online", () => void bookDownloads.refresh())
+  useEvent(window, "online", refresh)
   return children
 }
