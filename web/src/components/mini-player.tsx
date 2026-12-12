@@ -26,10 +26,10 @@ import {
   playback,
   useCanGoPrevious,
   usePlayback,
-  useTrackProgress,
+  useSeekBar,
   useVolume,
 } from "@dewey/playback"
-import { ElapsedTime, TrackDuration } from "./playback-time"
+import { PlaybackTime } from "./playback-time"
 
 const dockSpring = { type: "spring", stiffness: 520, damping: 32, mass: 0.7 } as const
 const dockCollapse = { type: "spring", stiffness: 520, damping: 46, mass: 0.7 } as const
@@ -117,7 +117,7 @@ export const MiniPlayer: FC<{ player: FullscreenPlayerController }> = ({ player 
   const book = usePlayback(s => s.book)
   const track = usePlayback(s => s.track)
   const hasNext = usePlayback(hasNextTrack)
-  const { progress, scrub, scrubEnd } = useTrackProgress()
+  const { progress, elapsed, duration, scrub, scrubEnd } = useSeekBar()
   const playing = usePlayback(s => !s.paused)
   const canGoPrevious = useCanGoPrevious()
   const volume = useVolume()
@@ -171,7 +171,7 @@ export const MiniPlayer: FC<{ player: FullscreenPlayerController }> = ({ player 
                 )}
 
                 <div className="text-muted-foreground hidden shrink-0 items-center text-sm tabular-nums md:flex">
-                  <ElapsedTime /> / <TrackDuration />
+                  <PlaybackTime seconds={elapsed} /> / <PlaybackTime seconds={duration} />
                 </div>
 
                 <div className="group/volume hidden shrink-0 items-center md:flex">
@@ -186,7 +186,7 @@ export const MiniPlayer: FC<{ player: FullscreenPlayerController }> = ({ player 
                     <div className="w-24 px-3">
                       <Slider
                         aria-label="Volume"
-                        className="h-10"
+                        className="h-10 [&_[data-slot=slider-range]]:rounded-r-full"
                         minValue={0}
                         maxValue={1}
                         step={0.01}

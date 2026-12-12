@@ -13,6 +13,7 @@ import {
 import type {
   AccessToken,
   ApiVersion,
+  AppSettings,
   Author,
   AuthorCreate,
   AuthorDetailed,
@@ -247,6 +248,21 @@ export const createApi = (
         [...defaultInterceptors, ...interceptors],
         executor,
         false
+      )
+    },
+    getAppSettings: (
+      headers: HeadersInit = {},
+      interceptors: ApiInterceptor[] = []
+    ): Promise<ApiResponse<AppSettings>> => {
+      return _request(
+        `/api/me/settings`,
+        "GET",
+        "json",
+        _mergeHeaders(defaultHeadersImpl, headers),
+        undefined,
+        [...defaultInterceptors, ...interceptors],
+        executor,
+        true
       )
     },
     getAudioFile: (
@@ -1044,6 +1060,22 @@ export const createApi = (
       return _request(
         `/api/auth/user/tokens/${id}`,
         "PATCH",
+        "json",
+        _mergeHeaders(defaultHeadersImpl, headers),
+        body,
+        [...defaultInterceptors, ...interceptors],
+        executor,
+        true
+      )
+    },
+    updateAppSettings: (
+      body: AppSettings,
+      headers: HeadersInit = {},
+      interceptors: ApiInterceptor[] = []
+    ): Promise<ApiResponse<AppSettings>> => {
+      return _request(
+        `/api/me/settings`,
+        "PUT",
         "json",
         _mergeHeaders(defaultHeadersImpl, headers),
         body,

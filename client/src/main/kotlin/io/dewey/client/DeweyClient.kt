@@ -89,6 +89,12 @@ interface DeweyClient {
         onAfterRequest: OnAfterRequest<Unit, ApiVersion> = { _, _ -> },
     ): OpenApiHttpResponse<ApiVersion>
 
+    suspend fun getAppSettings(
+        headers: Headers = Headers.Empty,
+        onBeforeRequest: OnBeforeRequest<Unit> = { _, _ -> },
+        onAfterRequest: OnAfterRequest<Unit, AppSettings> = { _, _ -> },
+    ): OpenApiHttpResponse<AppSettings>
+
     suspend fun getAudioFile(
         id: Uuid,
         headers: Headers = Headers.Empty,
@@ -475,6 +481,13 @@ interface DeweyClient {
         onBeforeRequest: OnBeforeRequest<UpdateAccessToken> = { _, _ -> },
         onAfterRequest: OnAfterRequest<UpdateAccessToken, AccessToken> = { _, _ -> },
     ): OpenApiHttpResponse<AccessToken>
+
+    suspend fun updateAppSettings(
+        body: AppSettings,
+        headers: Headers = Headers.Empty,
+        onBeforeRequest: OnBeforeRequest<AppSettings> = { _, _ -> },
+        onAfterRequest: OnAfterRequest<AppSettings, AppSettings> = { _, _ -> },
+    ): OpenApiHttpResponse<AppSettings>
 
     suspend fun updateAuthor(
         id: Uuid,

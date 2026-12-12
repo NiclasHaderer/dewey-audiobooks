@@ -1,39 +1,46 @@
 import { useAnimationFrame, useMotionValue } from "motion/react"
 import { useEffect, useRef } from "react"
 import { Book } from "@dewey/client"
-import { audio } from "./active-audio-output"
+import { useAppSettings } from "@dewey/queries/app-settings-queries"
+import { wholeBookProgress } from "@dewey/state/app-settings"
 import { playback, RESTART_THRESHOLD } from "./playback-actions"
 import { PlaybackState, usePlayback } from "./playback-store"
+import { seekTimeline, timeline } from "./timeline"
 import { trackStartMs } from "./track-position"
 
 export const useCanGoPrevious = () => usePlayback(s => s.trackIndex > 0 || s.currentTime > RESTART_THRESHOLD)
 
-const currentFraction = () => {
-  const { currentTime, duration } = audio.snapshot()
-  return Number.isFinite(duration) && duration > 0 ? currentTime / duration : 0
-}
+const useWholeBook = () => wholeBookProgress(useAppSettings().data)
 
-// Scrubbable track progress as a motion value, sampled per frame instead of per timeupdate.
-export const useTrackProgress = () => {
+// Scrubbable progress and its times as motion values, sampled per frame instead of per timeupdate. While scrubbing,
+// the elapsed time follows the thumb, so it shows where letting go will seek to.
+export const useSeekBar = () => {
+  const wholeBook = useWholeBook()
   const progress = useMotionValue(0)
+  const elapsed = useMotionValue(0)
+  const duration = useMotionValue(0)
   const scrubbing = useRef(false)
 
   useAnimationFrame(() => {
+    const now = timeline(wholeBook)
+    duration.set(Number.isFinite(now.duration) && now.duration > 0 ? now.duration : 0)
     if (scrubbing.current) return
-    const next = currentFraction()
-    if (progress.get() !== next) progress.set(next)
+    progress.set(duration.get() ? now.position / duration.get() : 0)
+    elapsed.set(now.position)
   })
 
   return {
     progress,
+    elapsed,
+    duration,
     scrub: (fraction: number) => {
       scrubbing.current = true
       progress.set(fraction)
+      elapsed.set(fraction * duration.get())
     },
     scrubEnd: (fraction: number) => {
       progress.set(fraction)
-      const duration = audio.duration()
-      if (Number.isFinite(duration)) playback.seek(duration * fraction)
+      if (duration.get()) seekTimeline(wholeBook, fraction * duration.get())
       scrubbing.current = false
     },
   }

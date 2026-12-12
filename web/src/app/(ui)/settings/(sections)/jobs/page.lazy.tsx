@@ -11,6 +11,7 @@ import {
 } from "lucide-react"
 import { FC, ReactNode, useState } from "react"
 import { JobKind, JobSummary, MatchableEntity, ScanReason, TaskError, TaskSubject, UUID } from "@dewey/client"
+import { Progress } from "@dewey/components/generic/progress"
 import { Link } from "@dewey/components/link.tsx"
 import { JobToStart, RunJobDialog } from "@dewey/components/settings/run-job"
 import { SettingsSection } from "@dewey/components/settings/settings-section"
@@ -28,7 +29,6 @@ import {
   ItemMedia,
   ItemTitle,
 } from "@dewey/components/ui/item"
-import { Progress } from "@dewey/components/ui/progress"
 import { Tooltip, TooltipTrigger } from "@dewey/components/ui/tooltip"
 import { useJobs } from "@dewey/hooks/use-jobs"
 import { useNow } from "@dewey/hooks/use-now"

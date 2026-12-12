@@ -24,6 +24,7 @@ import { BookActionsMenu, useBookActions } from "@dewey/components/book/book-act
 import { DownloadBadge } from "@dewey/components/book/book-download"
 import { MobileDetailHeader } from "@dewey/components/detail/detail-layout"
 import { DetailSkeleton } from "@dewey/components/detail/detail-skeleton"
+import { CoverProgress } from "@dewey/components/generic/cover-progress"
 import { HtmlViewer } from "@dewey/components/html-editor"
 import { AudibleIcon } from "@dewey/components/icons/audible"
 import { Link } from "@dewey/components/link.tsx"
@@ -107,14 +108,7 @@ const CoverIndicators: FC<{ book: Book }> = ({ book }) => {
           <CheckIcon className="size-5" strokeWidth={2.5} />
         </div>
       ) : null}
-      {inProgress ? (
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-1 bg-black/60 backdrop-blur-sm">
-          <div
-            className="bg-primary h-full transition-[width] duration-300 ease-linear"
-            style={{ width: `${fraction * 100}%` }}
-          />
-        </div>
-      ) : null}
+      {inProgress ? <CoverProgress fraction={fraction} /> : null}
     </>
   )
 }

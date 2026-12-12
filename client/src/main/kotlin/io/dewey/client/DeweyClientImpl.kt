@@ -250,6 +250,28 @@ abstract class DeweyClientImpl(
             )
         }
 
+    override suspend fun getAppSettings(
+        headers: Headers,
+        onBeforeRequest: OnBeforeRequest<Unit>,
+        onAfterRequest: OnAfterRequest<Unit, AppSettings>,
+    ): OpenApiHttpResponse<AppSettings> =
+        run {
+            makeRequest(
+                RequestMetadata(
+                    path = "/api/me/settings",
+                    method = HttpMethod("GET"),
+                    headers = headers,
+                    body = Unit,
+                    shouldLogin = true,
+                    securitySchema = "normal",
+                ),
+                typeInfo<Unit>(),
+                typeInfo<AppSettings>(),
+                onBeforeRequest = onBeforeRequest,
+                onAfterRequest = onAfterRequest,
+            )
+        }
+
     override suspend fun getAudioFile(
         id: Uuid,
         headers: Headers,
@@ -1456,6 +1478,29 @@ abstract class DeweyClientImpl(
                 ),
                 typeInfo<UpdateAccessToken>(),
                 typeInfo<AccessToken>(),
+                onBeforeRequest = onBeforeRequest,
+                onAfterRequest = onAfterRequest,
+            )
+        }
+
+    override suspend fun updateAppSettings(
+        body: AppSettings,
+        headers: Headers,
+        onBeforeRequest: OnBeforeRequest<AppSettings>,
+        onAfterRequest: OnAfterRequest<AppSettings, AppSettings>,
+    ): OpenApiHttpResponse<AppSettings> =
+        run {
+            makeRequest(
+                RequestMetadata(
+                    path = "/api/me/settings",
+                    method = HttpMethod("PUT"),
+                    headers = headers,
+                    body = body,
+                    shouldLogin = true,
+                    securitySchema = "normal",
+                ),
+                typeInfo<AppSettings>(),
+                typeInfo<AppSettings>(),
                 onBeforeRequest = onBeforeRequest,
                 onAfterRequest = onAfterRequest,
             )
