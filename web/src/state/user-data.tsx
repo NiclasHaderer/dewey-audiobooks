@@ -1,6 +1,7 @@
 import { FC, ReactNode, useEffect, useState } from "react"
 import { session, useSession } from "@dewey/client"
-import { cache, persistKey } from "@dewey/client/persistence"
+import { persistKey } from "@dewey/client/persistence"
+import { queryClient } from "@dewey/client/query-client"
 import { bookDownloads } from "@dewey/downloads"
 import { playback } from "@dewey/playback"
 
@@ -15,7 +16,9 @@ const resetUserData = () =>
   (resetting ??= (async () => {
     localStorage.setItem(RESET_PENDING, "1")
     playback.reset()
-    await Promise.all([cache.reset(), bookDownloads.reset()])
+    queryClient.clear()
+    await bookDownloads
+      .reset()
       .then(() => localStorage.removeItem(RESET_PENDING))
       .catch(() => undefined)
   })().finally(() => (resetting = undefined)))

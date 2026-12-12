@@ -1,9 +1,8 @@
-import { PersistQueryClientProvider } from "@tanstack/react-query-persist-client"
+import { QueryClientProvider } from "@tanstack/react-query"
 import { StrictMode } from "react"
 import { RouterProvider } from "react-aria-components"
 import { createRoot } from "react-dom/client"
 import { navigate } from "wouter/use-browser-location"
-import { CACHE_BUSTER, persister } from "@dewey/client/persistence"
 import { queryClient } from "@dewey/client/query-client"
 import { Toaster } from "@dewey/components/ui/sonner.tsx"
 import { Routes } from "@dewey/routes.tsx"
@@ -12,22 +11,12 @@ import { UserDataProvider } from "@dewey/state/user-data"
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <UserDataProvider>
-      <PersistQueryClientProvider
-        client={queryClient}
-        persistOptions={{
-          persister,
-          maxAge: Infinity,
-          buster: CACHE_BUSTER,
-          dehydrateOptions: {
-            shouldDehydrateQuery: query => query.state.data !== undefined && query.meta?.persist !== false,
-          },
-        }}
-      >
+      <QueryClientProvider client={queryClient}>
         <RouterProvider navigate={to => navigate(to)}>
           <Routes />
           <Toaster position="top-center" />
         </RouterProvider>
-      </PersistQueryClientProvider>
+      </QueryClientProvider>
     </UserDataProvider>
   </StrictMode>
 )

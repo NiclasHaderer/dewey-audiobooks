@@ -1,15 +1,13 @@
 import { queryOptions } from "@tanstack/react-query"
 import webLicensesUrl from "@dewey/assets/third-party-licenses.json?url"
 import { Api, isNetworkError, Order, PaginatedResponse, ThirdPartyLicense, UUID } from "@dewey/client"
-import { cachedLibrarySearch } from "./query-cache"
+import { bookDownloads } from "@dewey/downloads"
 
-export type Resource = "books" | "series" | "authors"
+type Resource = "books" | "series" | "authors"
 export type NameResource = "narrators" | "genres"
-export type LibraryResource = Resource | NameResource
+type LibraryResource = Resource | NameResource
 
-export type Identifiable = { id: UUID }
-
-export type ListFn<T> = (params: {
+type ListFn<T> = (params: {
   libraryId: UUID
   limit?: number
   offset?: number
@@ -20,7 +18,8 @@ export type ListFn<T> = (params: {
 const PAGE_SIZE = 30
 const NAME_PAGE_SIZE = 50
 
-const libraryScope = (libraryId: UUID) => ["library", libraryId] as const
+const libraryContent = ["library"] as const
+const librarySearches = ["library-search"] as const
 
 const listAllPages = async <T>(listFn: ListFn<T>, libraryId: UUID, showInvisible?: boolean): Promise<T[]> => {
   const pageSize = 500
@@ -35,17 +34,21 @@ const listAllPages = async <T>(listFn: ListFn<T>, libraryId: UUID, showInvisible
   return [first, ...rest].flatMap(page => page.items)
 }
 
-const pagedList = <T>(resource: LibraryResource, listFn: ListFn<T>, pageSize: number) => {
-  const scope = (libraryId: UUID) => [...libraryScope(libraryId), resource] as const
-  const lists = (libraryId: UUID) => [...scope(libraryId), "list"] as const
+const libraryResource = <T, D, K extends string>(
+  resource: LibraryResource,
+  singular: string,
+  pageSize: number,
+  listFn: ListFn<T>,
+  getFn: (libraryId: UUID, key: K) => Promise<D>
+) => {
+  const scope = (libraryId: UUID) => [...libraryContent, libraryId, resource] as const
   return {
     resource,
+    singular,
     pageSize,
-    scope,
-    lists,
     page: (libraryId: UUID, order: Order, offset: number) =>
       queryOptions({
-        queryKey: [...lists(libraryId), { order }, offset] as const,
+        queryKey: [...scope(libraryId), "list", { order }, offset] as const,
         queryFn: () => listFn({ libraryId, limit: pageSize, offset, order }),
         meta: { action: `load ${resource}` },
       }),
@@ -55,48 +58,19 @@ const pagedList = <T>(resource: LibraryResource, listFn: ListFn<T>, pageSize: nu
         queryFn: () => listAllPages(listFn, libraryId, true),
         meta: { action: `load ${resource}` },
       }),
-  }
-}
-
-const entity = <T extends Identifiable, D extends T>(
-  resource: Resource,
-  singular: string,
-  listFn: ListFn<T>,
-  getFn: (params: { libraryId: UUID; id: UUID }) => Promise<D>
-) => {
-  const list = pagedList(resource, listFn, PAGE_SIZE)
-  const details = (libraryId: UUID) => [...list.scope(libraryId), "detail"] as const
-  return {
-    ...list,
-    singular,
-    details,
-    detail: (libraryId: UUID, id: UUID) =>
+    detail: (libraryId: UUID, key: K) =>
       queryOptions({
-        queryKey: [...details(libraryId), id] as const,
-        queryFn: () => getFn({ libraryId, id }),
+        queryKey: [...scope(libraryId), "detail", key] as const,
+        queryFn: () => getFn(libraryId, key),
         meta: { action: `load the ${singular}` },
       }),
   }
 }
 
-const named = <T, D>(
-  resource: NameResource,
-  singular: string,
-  listFn: ListFn<T>,
-  getFn: (params: { libraryId: UUID; name: string }) => Promise<D>
-) => ({
-  ...pagedList(resource, listFn, NAME_PAGE_SIZE),
-  singular,
-  detail: (libraryId: UUID, name: string) =>
-    queryOptions({
-      queryKey: [...libraryScope(libraryId), resource, "detail", name] as const,
-      queryFn: () => getFn({ libraryId, name: encodeURIComponent(name) }),
-      meta: { action: `load the ${singular}` },
-    }),
-})
-
-export type PagedQueries<T> = ReturnType<typeof pagedList<T>>
-export type EntityQueries<T extends Identifiable, D extends T> = ReturnType<typeof entity<T, D>>
+export type PagedQueries<T> = Pick<
+  ReturnType<typeof libraryResource<T, unknown, string>>,
+  "resource" | "singular" | "pageSize" | "page" | "all"
+>
 
 const metadataSearchKey = (resource: Resource, libraryId: UUID, params: object) =>
   ["metadata-search", resource, libraryId, params] as const
@@ -116,7 +90,7 @@ export const queries = {
   accessTokens: queryOptions({
     queryKey: ["access-tokens"] as const,
     queryFn: () => Api.listAccessTokens(),
-    meta: { action: "load your access tokens", persist: false },
+    meta: { action: "load your access tokens" },
   }),
   libraries: queryOptions({
     queryKey: ["libraries"] as const,
@@ -144,7 +118,7 @@ export const queries = {
     queryOptions({
       queryKey: ["folders", path] as const,
       queryFn: () => Api.listFoldersAtACertainPath({ path }),
-      meta: { action: "load folders", persist: false },
+      meta: { action: "load folders" },
     }),
 
   serverLicenses: queryOptions({
@@ -159,19 +133,18 @@ export const queries = {
     staleTime: Infinity,
   }),
 
-  librarySearches: ["library-search"] as const,
   librarySearch: (q: string) =>
     queryOptions({
-      queryKey: ["library-search", q] as const,
-      queryFn: async ({ client }) => {
+      queryKey: [...librarySearches, q] as const,
+      queryFn: async () => {
         try {
           return await Api.searchInAllLibraries({ query: q })
         } catch (error) {
-          if (isNetworkError(error)) return cachedLibrarySearch(client, q)
+          if (isNetworkError(error)) return { books: bookDownloads.search(q), authors: [], series: [] }
           throw error
         }
       },
-      meta: { action: "run the search", persist: false },
+      meta: { action: "run the search" },
     }),
 
   metadataSearch: {
@@ -179,26 +152,47 @@ export const queries = {
       queryOptions({
         queryKey: metadataSearchKey("authors", libraryId, params),
         queryFn: () => Api.searchAuthorMetadata({ ...params, libraryId }),
-        meta: { action: "search for author metadata", persist: false },
+        meta: { action: "search for author metadata" },
       }),
     books: (libraryId: UUID, params: { query: string; authorName?: string }) =>
       queryOptions({
         queryKey: metadataSearchKey("books", libraryId, params),
         queryFn: () => Api.searchBookMetadata({ ...params, libraryId }),
-        meta: { action: "search for book metadata", persist: false },
+        meta: { action: "search for book metadata" },
       }),
     series: (libraryId: UUID, params: { query: string; authorName?: string }) =>
       queryOptions({
         queryKey: metadataSearchKey("series", libraryId, params),
         queryFn: () => Api.searchSeriesMetadata({ ...params, libraryId }),
-        meta: { action: "search for series metadata", persist: false },
+        meta: { action: "search for series metadata" },
       }),
   },
 
-  library: libraryScope,
-  books: entity("books", "book", Api.listBooks, Api.getBook),
-  series: entity("series", "series", Api.listSeries, Api.getSeries),
-  authors: entity("authors", "author", Api.listAuthors, Api.getAuthor),
-  narrators: named("narrators", "narrator", Api.listNarrators, Api.getNarrator),
-  genres: named("genres", "genre", Api.listGenres, Api.getGenre),
+  books: libraryResource("books", "book", PAGE_SIZE, Api.listBooks, (libraryId, id: UUID) =>
+    bookDownloads.fetchBook({ libraryId, id })
+  ),
+  series: libraryResource("series", "series", PAGE_SIZE, Api.listSeries, (libraryId, id: UUID) =>
+    Api.getSeries({ libraryId, id })
+  ),
+  authors: libraryResource("authors", "author", PAGE_SIZE, Api.listAuthors, (libraryId, id: UUID) =>
+    Api.getAuthor({ libraryId, id })
+  ),
+  narrators: libraryResource("narrators", "narrator", NAME_PAGE_SIZE, Api.listNarrators, (libraryId, name: string) =>
+    Api.getNarrator({ libraryId, name: encodeURIComponent(name) })
+  ),
+  genres: libraryResource("genres", "genre", NAME_PAGE_SIZE, Api.listGenres, (libraryId, name: string) =>
+    Api.getGenre({ libraryId, name: encodeURIComponent(name) })
+  ),
+}
+
+// A mutation's meta is fixed when its hook is created, so it cannot name the library the mutation touched. Invalidating
+// every library's content instead costs little: only the queries on screen refetch, the rest are just marked stale.
+const contentKeys = [libraryContent, librarySearches] as const
+
+export const invalidates = {
+  libraryContent: contentKeys,
+  playState: [...contentKeys, queries.continueListening.queryKey],
+  continueListening: [queries.continueListening.queryKey],
+  membership: [queries.libraries.queryKey, queries.currentUser.queryKey, queries.users.queryKey],
+  accessTokens: [queries.accessTokens.queryKey],
 }

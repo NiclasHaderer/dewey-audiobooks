@@ -2,14 +2,12 @@ import { UUID } from "@/client"
 import { BookPreview } from "@/components/book/book-preview.tsx"
 import { HtmlViewer } from "@/components/html-editor"
 import { ResponsiveGrid } from "@/components/responsive-grid"
-import { isDetailedAuthor } from "@/models/model-typeguards"
 import { useAuthor, useAutoMatchAuthor } from "@/queries/resource-queries"
 import { formatDate, pluralize } from "@/utils/utils.ts"
 import { UserIcon } from "lucide-react"
 import { FC, Fragment } from "react"
 import { DetailLayout, detailLabel, entityLink } from "@dewey/components/detail/detail-layout"
 import { DetailSkeleton } from "@dewey/components/detail/detail-skeleton"
-import { PartialSection } from "@dewey/components/detail/partial-section"
 import { EditButton } from "@dewey/components/generic/edit-button"
 import { PreviewGridSkeleton } from "@dewey/components/generic/preview-skeleton"
 import { ResourceActions } from "@dewey/components/generic/resource-actions"
@@ -20,7 +18,7 @@ import { useCoverSrc } from "@dewey/downloads"
 const loadAuthorEdit = () => import("./author-edit").then(module => module.AuthorEditDialog)
 
 export const AuthorDetails: FC<{ authorId: UUID; libraryId: UUID }> = ({ authorId, libraryId }) => {
-  const { data: author, error, refetch, isFetching, isLoadingError, isPending } = useAuthor(libraryId, authorId)
+  const { data: author, error, refetch, isLoadingError, isPending } = useAuthor(libraryId, authorId)
   const autoMatchAuthor = useAutoMatchAuthor()
   const openEdit = useEditOpener()
   const cover = useCoverSrc()
@@ -78,18 +76,14 @@ export const AuthorDetails: FC<{ authorId: UUID; libraryId: UUID }> = ({ authorI
         </>
       }
     >
-      {isDetailedAuthor(author) ? (
-        <section>
-          <h2 className={`${detailLabel} pb-3`}>{pluralize(author.books.length, "Book")}</h2>
-          <ResponsiveGrid>
-            {author.books.map((book, k) => (
-              <BookPreview {...book} key={k} />
-            ))}
-          </ResponsiveGrid>
-        </section>
-      ) : (
-        <PartialSection title="Books" error={error} loading={isFetching} skeleton={<PreviewGridSkeleton subtitle />} />
-      )}
+      <section>
+        <h2 className={`${detailLabel} pb-3`}>{pluralize(author.books.length, "Book")}</h2>
+        <ResponsiveGrid>
+          {author.books.map((book, k) => (
+            <BookPreview {...book} key={k} />
+          ))}
+        </ResponsiveGrid>
+      </section>
     </DetailLayout>
   )
 }

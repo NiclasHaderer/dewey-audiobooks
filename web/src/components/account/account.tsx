@@ -21,7 +21,6 @@ import { Button } from "@dewey/components/ui/button"
 import { DialogClose, DialogDescription, DialogFooter } from "@dewey/components/ui/dialog"
 import { useDialog } from "@dewey/hooks/use-dialog"
 import { Form, useForm } from "@dewey/hooks/use-form.tsx"
-import { useSetUsername } from "@dewey/queries/current-user-queries"
 import { useDeleteUser, useUpdatePassword, useUpdateUsername } from "@dewey/queries/user-queries"
 import { logout } from "@dewey/state/user-data"
 
@@ -111,7 +110,6 @@ export const User: FC<{ user: User }> = ({ user }) => {
 }
 
 export const UsernameForm: FC<{ user: User }> = ({ user }) => {
-  const setUsername = useSetUsername()
   const updateUsername = useUpdateUsername()
   const done = useEditDone()
   const form = useForm(
@@ -124,7 +122,6 @@ export const UsernameForm: FC<{ user: User }> = ({ user }) => {
       { id: user.id, username },
       {
         onSuccess: () => {
-          setUsername(username)
           toast.success("Username updated")
           done()
         },

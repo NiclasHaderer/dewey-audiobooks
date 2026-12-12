@@ -9,10 +9,12 @@ import {
 } from "@dewey/client"
 import { coverStreamUrl, trackStreamUrl } from "@dewey/client/media-urls"
 import { slug } from "@dewey/utils/utils"
-import type { OfflineBookFiles, OpenedFiles, StoredFiles } from "./offline-book-files"
-import type { WorkerReply, WorkerRequest } from "./opfs-file-writer-protocol"
+import type { OfflineBookFiles, OpenedFiles, StoredBook, StoredFiles } from "./offline-book-files"
+import type { WorkerJob, WorkerReply } from "./opfs-file-writer-protocol"
 
 const ROOT = "books"
+const RECORD = "book.json"
+const RECORD_COPY = "book.json.copy"
 
 const nameFor = (label: string, id: UUID) => `${slug(label)}--${id}`
 
@@ -56,7 +58,7 @@ const fileWriter = () => {
   return worker
 }
 
-const ask = (request: Omit<WorkerRequest, "id">, onProgress: (fraction: number) => void): Promise<Outcome> => {
+const ask = (request: WorkerJob, onProgress: (fraction: number) => void): Promise<Outcome> => {
   const id = nextRequestId++
   return new Promise((resolve, reject) => {
     pending.set(id, { resolve, reject, onProgress })
@@ -83,23 +85,25 @@ const downloadFile = async (
 
 const download = async (book: BookDetailed, onProgress: (fraction: number) => void): Promise<StoredFiles> => {
   if (!supported) throw new Error("Downloads are not supported in this browser")
+  // Otherwise the browser may evict downloads when storage runs low. Asking again once decided is a no-op.
   await navigator.storage.persist().catch(() => false)
   const stored: StoredFiles = { dir: nameFor(book.title, book.id), names: {} }
   inProgressWrites.add(stored.dir)
 
-  const save = async (id: UUID, name: string, url: string, onFileProgress: (fraction: number) => void) => {
+  const saveFile = async (id: UUID, name: string, url: string, onFileProgress: (fraction: number) => void) => {
     await downloadFile(stored.dir, name, url, onFileProgress)
     stored.names[id] = name
   }
 
   try {
-    if (book.coverID) await save(book.coverID, nameFor("cover", book.coverID), coverStreamUrl(book.coverID), () => {})
+    if (book.coverID)
+      await saveFile(book.coverID, nameFor("cover", book.coverID), coverStreamUrl(book.coverID), () => {})
 
     const totalDuration = book.tracks.reduce((sum, track) => sum + track.durationMs, 0) || 1
     let doneFraction = 0
     for (const track of book.tracks) {
       const weight = track.durationMs / totalDuration
-      await save(track.id, trackFileName(track), trackStreamUrl(track.id), inFile =>
+      await saveFile(track.id, trackFileName(track), trackStreamUrl(track.id), inFile =>
         onProgress(doneFraction + weight * inFile)
       )
       doneFraction += weight
@@ -126,8 +130,10 @@ const open = async (stored: StoredFiles): Promise<OpenedFiles> => {
   return files
 }
 
+// A record write in flight holds its file open, which would make removing the folder fail.
 const remove = async (stored: StoredFiles): Promise<void> => {
   close(stored.dir)
+  await recordWrites.get(stored.dir)
   await booksDir(false)
     .then(books => books.removeEntry(stored.dir, { recursive: true }))
     .catch(() => undefined)
@@ -136,19 +142,61 @@ const remove = async (stored: StoredFiles): Promise<void> => {
 const clearAll = async (): Promise<void> => {
   for (const location of [...opened.keys()]) close(location)
   if (!supported) return
+  await Promise.all(recordWrites.values())
   await navigator.storage
     .getDirectory()
     .then(root => root.removeEntry(ROOT, { recursive: true }))
     .catch(() => undefined)
 }
 
-const prune = async (keep: StoredFiles[]): Promise<void> => {
-  if (!supported) return
-  const kept = new Set([...keep.map(stored => stored.dir), ...inProgressWrites])
-  const books = await booksDir(true)
-  const orphans: string[] = []
-  for await (const [name] of books.entries()) if (!kept.has(name)) orphans.push(name)
-  await Promise.all(orphans.map(name => books.removeEntry(name, { recursive: true }).catch(() => undefined)))
+// A sync access handle is exclusive, so two writes of the same record at once would fail. They queue per folder.
+const recordWrites = new Map<string, Promise<unknown>>()
+
+// The record is written twice, copy first, so a write cut off halfway always leaves one whole version to load.
+const save = (stored: StoredBook): Promise<void> => {
+  const { dir } = stored.files
+  const text = JSON.stringify(stored)
+  const write = (recordWrites.get(dir) ?? Promise.resolve()).then(async () => {
+    for (const name of [RECORD_COPY, RECORD]) {
+      const outcome = await ask({ dir: [ROOT, dir], name, text }, () => {})
+      if (outcome !== "done") throw new Error(`Could not save ${name}`)
+    }
+  })
+  recordWrites.set(
+    dir,
+    write.catch(() => undefined)
+  )
+  return write
 }
 
-export const opfsOfflineBookFiles: OfflineBookFiles = { supported, download, open, remove, clearAll, prune }
+const isNotFound = (error: unknown) => error instanceof DOMException && error.name === "NotFoundError"
+
+const readRecord = async (dir: FileSystemDirectoryHandle): Promise<StoredBook | "missing" | undefined> => {
+  let missing = true
+  for (const name of [RECORD, RECORD_COPY]) {
+    try {
+      const file = await dir.getFileHandle(name).then(handle => handle.getFile())
+      missing = false
+      return JSON.parse(await file.text()) as StoredBook
+    } catch (error) {
+      if (!isNotFound(error)) missing = false
+    }
+  }
+  return missing ? "missing" : undefined
+}
+
+// The record is written once every file is in, so a folder without one is a download that never finished.
+const load = async (): Promise<StoredBook[]> => {
+  if (!supported) return []
+  const books = await booksDir(true)
+  const loaded: StoredBook[] = []
+  for await (const [name, handle] of books.entries()) {
+    if (handle.kind !== "directory" || inProgressWrites.has(name)) continue
+    const record = await readRecord(handle)
+    if (record === "missing") await books.removeEntry(name, { recursive: true }).catch(() => undefined)
+    else if (record) loaded.push(record)
+  }
+  return loaded
+}
+
+export const opfsOfflineBookFiles: OfflineBookFiles = { supported, download, save, load, open, remove, clearAll }

@@ -1,7 +1,7 @@
-import { Api, PlayStatus } from "@dewey/client"
-import { queryClient } from "@dewey/client/query-client"
-import { cachedBook, invalidateLibraryContent, patchBook } from "@dewey/queries/query-cache"
-import { queries } from "@dewey/queries/query-definitions"
+import { QueryKey } from "@tanstack/react-query"
+import { invalidate } from "@dewey/client/query-client"
+import { bookDownloads } from "@dewey/downloads"
+import { invalidates, queries } from "@dewey/queries/query-definitions"
 import { audio } from "./active-audio-output"
 import { usePlaybackResume } from "./playback-resume"
 import { PlaybackState, PlayingBook, usePlayback } from "./playback-store"
@@ -12,32 +12,18 @@ type Playing = Pick<PlaybackState, "book" | "trackIndex">
 export const bookPositionMs = (state: Playing = usePlayback.getState()): number =>
   state.book ? Math.round(trackStartMs(state.book.tracks, state.trackIndex) + audio.currentTime() * 1000) : 0
 
-// Mirrors the server's status derivation in ProgressRepository.setProgress and UserBookProgressTable.
-const FINISHED_THRESHOLD_MS = 30_000
-
-const statusAt = (book: PlayingBook, positionMs: number): PlayStatus => {
-  if (book.durationMs > 0 && positionMs >= book.durationMs - FINISHED_THRESHOLD_MS) return "FINISHED"
-  return positionMs > 0 ? "IN_PROGRESS" : "UNPLAYED"
+// Refetch only after the write lands: the server derives the play state from the stored position.
+const syncProgress = async (book: PlayingBook, positionMs: number, stale: readonly QueryKey[]) => {
+  const outcome = await bookDownloads.sendPosition(book, positionMs).catch(() => undefined)
+  if (outcome === "sent") await invalidate(stale)
+  if (outcome === "kept") await invalidate([queries.books.detail(book.libraryId, book.id).queryKey])
 }
 
-// Refetch only after the write lands: the server derives all of this from the stored position.
-const syncProgress = async (book: PlayingBook, positionMs: number) => {
-  try {
-    await Api.setBookProgress({ libraryId: book.libraryId, id: book.id }, { positionMs })
-  } catch {
-    return
-  }
-  await queryClient.invalidateQueries({ queryKey: queries.continueListening.queryKey })
-
-  const cached = cachedBook(queryClient, book.libraryId, book.id)
-  if (cached && cached.status !== statusAt(book, positionMs)) {
-    await invalidateLibraryContent(queryClient, book.libraryId)
-  }
-}
-
+// While a book plays, only continue listening follows its position. The rest of the library catches up when the book
+// starts or stops, which is also when its status changes.
 export const syncCurrentProgress = (): Promise<void> => {
   const { book } = usePlayback.getState()
-  return book ? syncProgress(book, bookPositionMs()) : Promise.resolve()
+  return book ? syncProgress(book, bookPositionMs(), invalidates.continueListening) : Promise.resolve()
 }
 
 export const writeResume = () => {
@@ -49,16 +35,12 @@ export const writeResume = () => {
 export const clearResume = () => usePlaybackResume.setState({ resume: null })
 
 // Called before the audio moves on, while the position still belongs to the stopped book.
-export const bookStopped = (stopped: Playing): Promise<void> => {
-  if (!stopped.book) return Promise.resolve()
-  const positionMs = bookPositionMs(stopped)
-  patchBook(queryClient, stopped.book.libraryId, stopped.book.id, () => ({ positionMs }))
-  return syncProgress(stopped.book, positionMs)
-}
+export const bookStopped = (stopped: Playing): Promise<void> =>
+  stopped.book ? syncProgress(stopped.book, bookPositionMs(stopped), invalidates.playState) : Promise.resolve()
 
 // A freshly started book has no stored progress yet, so it is missing from continue listening
 // until the server has seen it once. Sync right away instead of waiting out the interval.
 export const bookStarted = (): Promise<void> => {
   writeResume()
-  return syncCurrentProgress()
+  return bookStopped(usePlayback.getState())
 }

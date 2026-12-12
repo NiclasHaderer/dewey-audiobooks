@@ -1,11 +1,11 @@
-import { MutationCache, QueryCache, QueryClient } from "@tanstack/react-query"
+import { MutationCache, QueryCache, QueryClient, QueryKey } from "@tanstack/react-query"
 import { toast } from "sonner"
 import { isAuthError, isNetworkError, isNotFoundError } from "./api-error"
 
 declare module "@tanstack/react-query" {
   interface Register {
-    queryMeta: { action: string; persist?: false }
-    mutationMeta: { action: string }
+    queryMeta: { action: string }
+    mutationMeta: { action: string; invalidates?: readonly QueryKey[] }
   }
 }
 
@@ -33,11 +33,11 @@ export const queryClient = new QueryClient({
   }),
   mutationCache: new MutationCache({
     onError: (error, _variables, _context, mutation) => report(error, mutation.meta?.action),
+    onSuccess: (_data, _variables, _context, mutation) => invalidate(mutation.meta?.invalidates ?? []),
   }),
   defaultOptions: {
     queries: {
       staleTime: 30_000,
-      gcTime: Infinity,
       retry: false,
       refetchOnWindowFocus: false,
       networkMode: "offlineFirst",
@@ -47,3 +47,7 @@ export const queryClient = new QueryClient({
     },
   },
 })
+
+export const invalidate = async (keys: readonly QueryKey[]): Promise<void> => {
+  await Promise.all(keys.map(queryKey => queryClient.invalidateQueries({ queryKey })))
+}
