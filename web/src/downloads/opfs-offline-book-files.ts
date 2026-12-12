@@ -1,12 +1,10 @@
 import { authorizationHeader, renewedAuthorizationHeader, DeweyApiError, Track, unwrap, UUID } from "@dewey/client"
 import { coverStreamUrl, trackStreamUrl } from "@dewey/client/media-urls"
 import { slug } from "@dewey/utils/utils"
-import type { OfflineBookFiles, OpenedFiles, StoredBook, StoredFiles } from "./offline-book-files"
+import { backgroundDownloads } from "./background-downloads"
+import { BOOKS_DIR as ROOT, RECORD, RECORD_COPY } from "./book-folder"
+import type { OfflineBookFiles, OpenedFiles, StoredBook } from "./offline-book-files"
 import type { WorkerJob, WorkerReply } from "./opfs-file-writer-protocol"
-
-const ROOT = "books"
-const RECORD = "book.json"
-const RECORD_COPY = "book.json.copy"
 
 const nameFor = (label: string, id: UUID) => `${slug(label)}--${id}`
 
@@ -97,39 +95,61 @@ const readRecord = async (dir: FileSystemDirectoryHandle): Promise<StoredBook | 
 export const opfsOfflineBookFiles: OfflineBookFiles = {
   supported,
 
-  download: async (book, authors, onProgress) => {
+  download: async (record, onProgress) => {
     if (!supported) throw new Error("Downloads are not supported in this browser")
     // Otherwise the browser may evict downloads when storage runs low. Asking again once decided is a no-op.
     await navigator.storage.persist().catch(() => false)
-    const stored: StoredFiles = { dir: nameFor(book.title, book.id), names: {} }
-    inProgressWrites.add(stored.dir)
-
-    const saveFile = async (id: UUID, name: string, url: string, onFileProgress: (fraction: number) => void) => {
-      await downloadFile(stored.dir, name, url, onFileProgress)
-      stored.names[id] = name
+    const { book, authors } = record
+    const totalDuration = book.tracks.reduce((sum, track) => sum + track.durationMs, 0) || 1
+    const image = (label: string, id: UUID) => ({ id, name: nameFor(label, id), url: coverStreamUrl(id), weight: 0 })
+    const files = [
+      ...(book.coverID ? [image("cover", book.coverID)] : []),
+      ...authors.flatMap(({ name, imageID }) => (imageID ? [image(name, imageID)] : [])),
+      ...book.tracks.map(track => ({
+        id: track.id,
+        name: trackFileName(track),
+        url: trackStreamUrl(track.id),
+        weight: track.durationMs / totalDuration,
+      })),
+    ]
+    // A cancelled background download clears its folder only once the worker gets to it, which can be after the book
+    // was downloaded again, so each attempt writes a folder of its own, which also names its background fetch.
+    const stored: StoredBook = {
+      ...record,
+      files: {
+        dir: `${nameFor(book.title, book.id)}--${crypto.randomUUID()}`,
+        names: Object.fromEntries(files.map(({ id, name }) => [id, name])),
+      },
     }
+    const { dir } = stored.files
+    inProgressWrites.add(dir)
 
     try {
-      if (book.coverID)
-        await saveFile(book.coverID, nameFor("cover", book.coverID), coverStreamUrl(book.coverID), () => {})
-      for (const { name, imageID } of authors)
-        if (imageID) await saveFile(imageID, nameFor(name, imageID), coverStreamUrl(imageID), () => {})
+      if (await backgroundDownloads.available())
+        return await backgroundDownloads.start(stored, files, await unwrap(renewedAuthorizationHeader()), onProgress)
 
-      const totalDuration = book.tracks.reduce((sum, track) => sum + track.durationMs, 0) || 1
       let doneFraction = 0
-      for (const track of book.tracks) {
-        const weight = track.durationMs / totalDuration
-        await saveFile(track.id, trackFileName(track), trackStreamUrl(track.id), inFile =>
-          onProgress(doneFraction + weight * inFile)
-        )
+      for (const { name, url, weight } of files) {
+        await downloadFile(dir, name, url, inFile => onProgress(doneFraction + weight * inFile))
         doneFraction += weight
         onProgress(doneFraction)
       }
+      await opfsOfflineBookFiles.save(stored)
       return stored
     } finally {
-      inProgressWrites.delete(stored.dir)
+      inProgressWrites.delete(dir)
     }
   },
+
+  running: async onProgress =>
+    (await backgroundDownloads.running(onProgress)).map(({ done, ...running }) => {
+      const { dir } = running.record.files
+      inProgressWrites.add(dir)
+      return { ...running, done: done.finally(() => inProgressWrites.delete(dir)) }
+    }),
+
+  // A download in the page runs to its end and is removed then.
+  cancel: backgroundDownloads.cancel,
 
   open: async stored => {
     const cached = opened.get(stored.dir)
@@ -158,6 +178,7 @@ export const opfsOfflineBookFiles: OfflineBookFiles = {
   clearAll: async () => {
     for (const location of [...opened.keys()]) close(location)
     if (!supported) return
+    await backgroundDownloads.cancelAll()
     await Promise.all(recordWrites.values())
     await navigator.storage
       .getDirectory()

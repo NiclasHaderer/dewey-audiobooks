@@ -2,6 +2,7 @@ import { Api, AuthorDetailed, BookDetailed, isNetworkError, isNotFoundError, UUI
 import { BookDownload, ReadyDownload, useBookDownloads } from "./book-downloads-store"
 import type {
   BookPeople,
+  BookRecord,
   LocalUrls,
   OfflineBookFiles,
   PlayState,
@@ -41,7 +42,7 @@ const localBook = ({ book, unsynced }: ReadyDownload): BookDetailed => {
   return { ...book, positionMs, status }
 }
 
-const updateRecord = (entry: ReadyDownload, patch: Partial<Omit<StoredBook, "files">>): ReadyDownload => {
+const updateRecord = (entry: ReadyDownload, patch: Partial<BookRecord>): ReadyDownload => {
   const updated = { ...entry, ...patch }
   replaceEntry(updated)
   const { book, files, authors, series, deletedOnServer, unsynced } = updated
@@ -100,12 +101,39 @@ const sharedCopies = async ({ book, files }: ReadyDownload) => {
   )
 }
 
+// Removing the entry is how a download is cancelled, so one that settles without its entry is not reported.
+const finish = async (book: BookDetailed, done: Promise<StoredBook>): Promise<void> => {
+  try {
+    const stored = await done
+    const { urls, bytes } = await offlineBookFiles.open(stored.files)
+    if (!useBookDownloads.getState().entries[book.id]) return offlineBookFiles.remove(stored.files)
+    replaceEntry({ ...stored, state: "ready", bytes }, urls)
+  } catch (error) {
+    if (!useBookDownloads.getState().entries[book.id]) return
+    replaceEntry({ state: "error", book })
+    throw error
+  }
+}
+
+const showProgress = (bookId: UUID, progress: number) => {
+  const entry = useBookDownloads.getState().entries[bookId]
+  if (entry?.state === "downloading") replaceEntry({ ...entry, progress })
+}
+
 let restoring: Promise<void> | undefined
 
 // A download whose files cannot be read stays listed without local URLs, so it streams from the server until a later
 // start can read them again. Without storage at all, nothing is listed, and books still load from the server.
+// Downloads still running go first: until they are known, their folders look like downloads that never finished.
 const restore = (): Promise<void> =>
   (restoring ??= (async () => {
+    for (const { record, progress, done } of await offlineBookFiles.running(showProgress).catch(() => [])) {
+      const { book } = record
+      useBookDownloads.setState(state => ({
+        entries: { [book.id]: { state: "downloading", book, progress }, ...state.entries },
+      }))
+      finish(book, done).catch(() => undefined)
+    }
     for (const stored of await offlineBookFiles.load().catch(() => [])) {
       const opened = await offlineBookFiles.open(stored.files).catch(() => undefined)
       const entry: ReadyDownload = { ...stored, state: "ready", bytes: opened?.bytes }
@@ -144,19 +172,10 @@ export const bookDownloads = {
     useBookDownloads.setState(state => ({
       entries: { ...state.entries, [book.id]: { book, state: "downloading", progress: 0 } },
     }))
-    try {
-      const people = await fetchPeople(book)
-      const files = await offlineBookFiles.download(book, people.authors, progress =>
-        replaceEntry({ state: "downloading", book, progress })
-      )
-      await offlineBookFiles.save({ book, files, ...people })
-      const { urls, bytes } = await offlineBookFiles.open(files)
-      if (!useBookDownloads.getState().entries[book.id]) return offlineBookFiles.remove(files)
-      replaceEntry({ state: "ready", book, files, ...people, bytes }, urls)
-    } catch (error) {
-      replaceEntry({ state: "error", book })
-      throw error
-    }
+    const stored = fetchPeople(book).then(people =>
+      offlineBookFiles.download({ book, ...people }, progress => showProgress(book.id, progress))
+    )
+    await finish(book, stored)
   },
 
   remove: async (bookId: UUID): Promise<void> => {
@@ -171,6 +190,7 @@ export const bookDownloads = {
       for (const copy of shared) if (entries[copy.bookId]) Object.assign(urls, copy.urls)
       return { entries, urls }
     })
+    if (entry.state === "downloading") await offlineBookFiles.cancel(bookId)
     if (entry.state === "ready") await offlineBookFiles.remove(entry.files)
   },
 

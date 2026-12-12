@@ -1,4 +1,4 @@
-import type { Author, AuthorDetailed, BookDetailed, SeriesDetailed, UUID } from "@dewey/client"
+import type { AuthorDetailed, BookDetailed, SeriesDetailed, UUID } from "@dewey/client"
 
 export type LocalUrls = Record<UUID, string>
 
@@ -35,9 +35,17 @@ export interface PlayState {
 
 export type PlayStateChange = { positionMs: number } | { finished: boolean }
 
+export type BookRecord = Omit<StoredBook, "files">
+
+export type RunningDownload = { record: StoredBook; progress: number; done: Promise<StoredBook> }
+
 export interface OfflineBookFiles {
   supported: boolean
-  download: (book: BookDetailed, authors: Author[], onProgress: (fraction: number) => void) => Promise<StoredFiles>
+  // Resolves once the files and the record are stored.
+  download: (record: BookRecord, onProgress: (fraction: number) => void) => Promise<StoredBook>
+  // Downloads that outlive the page, started before this page loaded.
+  running: (onProgress: (bookId: UUID, fraction: number) => void) => Promise<RunningDownload[]>
+  cancel: (bookId: UUID) => Promise<void>
   save: (stored: StoredBook) => Promise<void>
   load: () => Promise<StoredBook[]>
   open: (stored: StoredFiles) => Promise<OpenedFiles>

@@ -5,6 +5,11 @@
     "types": ["./src/global.d.ts"]
   },
   "include": ["src", "build-routes.ts", "gen-licenses.ts"],
-  "exclude": ["src/downloads/opfs-file-writer.worker.ts", "src/components/ui"],
+  "exclude": [
+    "src/downloads/opfs-file-writer.worker.ts",
+    "src/sw.ts",
+    "src/downloads/background-downloads.sw.ts",
+    "src/components/ui"
+  ],
   "references": [{ "path": "./tsconfig.ui.json" }]
 }

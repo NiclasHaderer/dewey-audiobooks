@@ -26,6 +26,10 @@ export default defineConfig({
       // precached chunks an open window still lazy-loads, so a page opened offline could not navigate anymore.
       registerType: "prompt",
       injectRegister: false,
+      strategies: "injectManifest",
+      srcDir: "src",
+      filename: "sw.ts",
+      injectManifest: { globPatterns: ["**/*.{js,css,html,svg,woff2,json}"] },
       manifest: {
         id: "/",
         name: "Dewey Audiobooks",
@@ -42,12 +46,6 @@ export default defineConfig({
           maskable: { ...minimal2023Preset.maskable, ...onAppBackground },
           apple: { ...minimal2023Preset.apple, ...onAppBackground },
         },
-      },
-      workbox: {
-        globPatterns: ["**/*.{js,css,html,svg,woff2,json}"],
-        navigateFallback: "/index.html",
-        // The API answers for itself: offline data comes from the downloads, never from a copy the worker kept.
-        navigateFallbackDenylist: [/^\/api\//],
       },
     }),
   ],
