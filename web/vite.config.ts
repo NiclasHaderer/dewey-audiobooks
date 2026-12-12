@@ -18,10 +18,10 @@ export default defineConfig({
     tailwindcss(),
     react(),
     VitePWA({
-      // The plain register script never reloads the page, so an update cannot cut off a book that is playing. The new
-      // build takes over on the next start.
-      registerType: "autoUpdate",
-      injectRegister: "script",
+      // A new build waits until the user taps reload or closes every window. Taking over on its own would drop the
+      // precached chunks an open window still lazy-loads, so a page opened offline could not navigate anymore.
+      registerType: "prompt",
+      injectRegister: false,
       manifest: {
         name: "Dewey Audiobooks",
         short_name: "Dewey",
