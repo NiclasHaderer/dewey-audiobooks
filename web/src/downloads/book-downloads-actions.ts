@@ -38,10 +38,11 @@ const readyBooks = () =>
     .filter(entry => entry.state === "ready")
     .map(entry => entry.book)
 
-const localBook = (entry: ReadyDownload): BookDetailed => ({
-  ...entry.book,
-  positionMs: entry.unsyncedPositionMs ?? entry.book.positionMs,
-})
+// The server derives the play state from the position it stores, so until it has the kept one, its status is stale too.
+const localBook = (entry: ReadyDownload): BookDetailed =>
+  entry.unsyncedPositionMs === undefined
+    ? entry.book
+    : { ...entry.book, positionMs: entry.unsyncedPositionMs, status: "IN_PROGRESS" }
 
 const updateRecord = (entry: ReadyDownload, patch: Partial<Omit<StoredBook, "files">>): ReadyDownload => {
   const updated = { ...entry, ...patch }
