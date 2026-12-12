@@ -3,10 +3,11 @@ import { ChevronDownIcon, LogOutIcon, UserIcon, SettingsIcon } from "lucide-reac
 import { FC, ReactNode } from "react"
 import { Button, MenuTrigger } from "react-aria-components"
 import { UUID } from "@dewey/client"
+import { useOnlineOnlyNav } from "@dewey/components/generic/online-only"
 import { Logo } from "@dewey/components/icons/logo"
 import { Link } from "@dewey/components/link.tsx"
 import { LibrarySearch } from "@dewey/components/menu/library-search"
-import { accountItem } from "@dewey/components/menu/settings-nav"
+import { accountItem, librariesItem } from "@dewey/components/menu/settings-nav"
 import { Avatar, AvatarFallback } from "@dewey/components/ui/avatar"
 import { DropdownMenu, DropdownMenuItem } from "@dewey/components/ui/dropdown-menu"
 import { useCurrentLibraryId } from "@dewey/hooks/use-current-library"
@@ -41,11 +42,14 @@ interface AccountMenuItem {
   key: string
   label: string
   icon: ReactNode
-  href: string
+  href?: string
+  onAction?: () => void
+  offlineClass?: string
 }
 
 const AccountMenu: FC = () => {
   const { data: user } = useCurrentUser()
+  const settings = useOnlineOnlyNav(librariesItem)
   const initial = user?.username ? user.username.charAt(0).toUpperCase() : <UserIcon className="h-5 w-5" />
 
   const menuItems: AccountMenuItem[] = [
@@ -67,7 +71,7 @@ const AccountMenu: FC = () => {
             key: "settings",
             label: "Settings",
             icon: <SettingsIcon className="size-5" />,
-            href: "/settings/libraries",
+            ...settings,
           },
         ]
       : []),
@@ -87,7 +91,12 @@ const AccountMenu: FC = () => {
       </Button>
       <DropdownMenu placement="bottom end" className="w-60">
         {menuItems.map(item => (
-          <DropdownMenuItem key={item.key} className="gap-2.5 px-2.5 py-2 text-sm" href={item.href}>
+          <DropdownMenuItem
+            key={item.key}
+            className={cn("gap-2.5 px-2.5 py-2 text-sm", item.offlineClass)}
+            href={item.href}
+            onAction={item.onAction}
+          >
             {item.icon}
             {item.label}
           </DropdownMenuItem>

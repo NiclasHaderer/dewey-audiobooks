@@ -4,8 +4,10 @@ import { FC, useState } from "react"
 import { Button } from "react-aria-components"
 import { UUID } from "@dewey/client"
 import { BottomSheet } from "@dewey/components/bottom-sheet"
+import { useOnlineOnlyNav } from "@dewey/components/generic/online-only"
 import { LibraryAvatar } from "@dewey/components/library/library-avatar"
 import { Link } from "@dewey/components/link.tsx"
+import { librariesItem } from "@dewey/components/menu/settings-nav"
 import { SheetTrigger } from "@dewey/components/ui/sheet"
 import { rowInteraction } from "@dewey/lib/interaction-styles"
 import { useCurrentUser } from "@dewey/queries/current-user-queries"
@@ -20,6 +22,7 @@ export const LibraryPicker: FC<{ libraryId: UUID; name: string; className?: stri
   const libraries = useLibraries().data ?? []
   const isAdmin = useCurrentUser().data?.permissions.isAdmin ?? false
   const [isOpen, setIsOpen] = useState(false)
+  const manage = useOnlineOnlyNav(librariesItem)
 
   if (libraries.length <= 1) {
     return (
@@ -69,11 +72,12 @@ export const LibraryPicker: FC<{ libraryId: UUID; name: string; className?: stri
             <>
               <div className="bg-border mx-4 my-2 h-px" />
               <Link
-                href="/settings/libraries"
-                onClick={() => setIsOpen(false)}
+                href={librariesItem.href}
+                onClick={event => (manage.onClick ? manage.onClick(event) : setIsOpen(false))}
                 className={cn(
                   rowInteraction,
-                  "text-muted-foreground mx-2 flex h-14 items-center gap-4 rounded-lg px-2"
+                  "text-muted-foreground mx-2 flex h-14 items-center gap-4 rounded-lg px-2",
+                  manage.offlineClass
                 )}
               >
                 <span className="flex size-10 shrink-0 items-center justify-center">

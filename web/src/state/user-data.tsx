@@ -1,5 +1,6 @@
 import { FC, ReactNode, useEffect, useState } from "react"
 import { session, useSession } from "@dewey/client"
+import { forgetLastKnown } from "@dewey/client/offline"
 import { persistKey } from "@dewey/client/persistence"
 import { queryClient } from "@dewey/client/query-client"
 import { bookDownloads } from "@dewey/downloads"
@@ -17,6 +18,7 @@ const resetUserData = () =>
     localStorage.setItem(RESET_PENDING, "1")
     playback.reset()
     queryClient.clear()
+    forgetLastKnown()
     await bookDownloads
       .reset()
       .then(() => localStorage.removeItem(RESET_PENDING))

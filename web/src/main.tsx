@@ -17,7 +17,11 @@ createRoot(document.getElementById("root")!).render(
       <QueryClientProvider client={queryClient}>
         <RouterProvider navigate={to => navigate(to)}>
           <Routes />
-          <Toaster position="top-center" mobileOffset={{ top: "calc(env(safe-area-inset-top) + 16px)" }} />
+          <Toaster
+            position="top-center"
+            mobileOffset={{ top: "calc(env(safe-area-inset-top) + 16px)" }}
+            toastOptions={{ classNames: { toast: "cn-toast", description: "text-muted-foreground!" } }}
+          />
         </RouterProvider>
       </QueryClientProvider>
     </UserDataProvider>

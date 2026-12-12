@@ -1,7 +1,9 @@
+import { cn } from "cn"
 import { CircleCheckIcon, CirclePlayIcon, RotateCcwIcon } from "lucide-react"
 import { FC } from "react"
 import { Book } from "@dewey/client"
 import { BookDownloadItem } from "@dewey/components/book/book-download"
+import { useOnlineOnly } from "@dewey/components/generic/online-only"
 import {
   ContextMenuTarget,
   menuItem,
@@ -24,6 +26,14 @@ export const useBookActions = (book: Book) => {
   const target = { libraryId: book.libraryId, bookId: book.id }
   const isFinished = book.status === "FINISHED"
   const inProgress = book.status === "IN_PROGRESS" && book.durationMs > 0
+  const toggleFinished = useOnlineOnly(() =>
+    setFinished.mutate({ libraryId: book.libraryId, id: book.id, finished: !isFinished })
+  )
+  const reset = useOnlineOnly(() => {
+    resetProgress.mutate({ libraryId: book.libraryId, id: book.id })
+    // Otherwise the running playback keeps its position and syncs it straight back.
+    if (isCurrentBook) void playback.play(target, { at: 0, autoplay: isPlaying })
+  })
 
   return {
     play: {
@@ -35,16 +45,12 @@ export const useBookActions = (book: Book) => {
       isFinished,
       label: isFinished ? "Mark as unplayed" : "Mark as played",
       isDisabled: setFinished.isPending,
-      run: () => setFinished.mutate({ libraryId: book.libraryId, id: book.id, finished: !isFinished }),
+      ...toggleFinished,
     },
     resetProgress: {
       label: "Reset progress",
       isDisabled: resetProgress.isPending || (book.positionMs === 0 && book.status === "UNPLAYED"),
-      run: () => {
-        resetProgress.mutate({ libraryId: book.libraryId, id: book.id })
-        // Otherwise the running playback keeps its position and syncs it straight back.
-        if (isCurrentBook) void playback.play(target, { at: 0, autoplay: isPlaying })
-      },
+      ...reset,
     },
   }
 }
@@ -71,7 +77,11 @@ const useBookMenu = (book: Book, withPlayback: boolean): ResourceMenuProps => {
           <CirclePlayIcon className="text-muted-foreground size-5" />
           {actions.play.label}
         </DropdownMenuItem>
-        <DropdownMenuItem className={menuItem} isDisabled={actions.finished.isDisabled} onAction={actions.finished.run}>
+        <DropdownMenuItem
+          className={cn(menuItem, actions.finished.offlineClass)}
+          isDisabled={actions.finished.isDisabled}
+          onAction={actions.finished.run}
+        >
           <CircleCheckIcon className="text-muted-foreground size-5" />
           {actions.finished.label}
         </DropdownMenuItem>
@@ -80,7 +90,7 @@ const useBookMenu = (book: Book, withPlayback: boolean): ResourceMenuProps => {
     children: (
       <>
         <DropdownMenuItem
-          className={menuItem}
+          className={cn(menuItem, actions.resetProgress.offlineClass)}
           isDisabled={actions.resetProgress.isDisabled}
           onAction={actions.resetProgress.run}
         >

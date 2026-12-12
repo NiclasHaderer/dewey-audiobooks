@@ -1,6 +1,7 @@
 import { DeweyApiError } from "./api-error"
 import { createApi } from "./generated/api-client"
 import { ApiResponse } from "./generated/client"
+import { noteServerReached } from "./server-reachability"
 
 export type Throwing<A> = {
   [K in keyof A]: A[K] extends (...args: infer P) => Promise<ApiResponse<infer R>> ? (...args: P) => Promise<R> : A[K]
@@ -10,6 +11,7 @@ type RawCall = (...args: unknown[]) => Promise<unknown>
 
 export const unwrap = async <T>(response: Promise<ApiResponse<T>>): Promise<T> => {
   const result = await response
+  noteServerReached(result.success || result.status !== undefined)
   if (!result.success) throw new DeweyApiError(result)
   return result.body
 }

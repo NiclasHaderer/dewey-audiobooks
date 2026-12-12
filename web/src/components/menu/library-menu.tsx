@@ -3,9 +3,11 @@ import { CheckIcon, ChevronDownIcon, LibraryIcon, SettingsIcon } from "lucide-re
 import { FC } from "react"
 import { Button, MenuTrigger } from "react-aria-components"
 import { UUID } from "@dewey/client"
+import { useOnlineOnlyNav } from "@dewey/components/generic/online-only"
 import { LibraryAvatar } from "@dewey/components/library/library-avatar"
 import { CollapsibleLabel } from "@dewey/components/menu/collapsible-label"
 import { downloadsDestination, libraryDestinations } from "@dewey/components/menu/library-nav"
+import { librariesItem } from "@dewey/components/menu/settings-nav"
 import { SideMenu } from "@dewey/components/menu/side-menu"
 import {
   DropdownMenu,
@@ -21,6 +23,7 @@ export const LibraryMenu: FC<{ libraryId: UUID | undefined; className?: string }
   const libraries = useLibraries().data ?? []
   const library = libraries.find(entry => entry.id === libraryId)
   const isAdmin = useCurrentUser().data?.permissions.isAdmin ?? false
+  const manage = useOnlineOnlyNav(librariesItem)
   const destinations = [...libraryDestinations(libraryId), downloadsDestination]
 
   const libraryName = library?.name ?? ""
@@ -73,9 +76,10 @@ export const LibraryMenu: FC<{ libraryId: UUID | undefined; className?: string }
                 <>
                   <DropdownMenuSeparator />
                   <DropdownMenuItem
-                    href="/settings/libraries"
+                    href={manage.href}
+                    onAction={manage.onAction}
                     textValue="Manage libraries"
-                    className="text-muted-foreground gap-2.5 rounded-lg px-2 py-1.5"
+                    className={cn("text-muted-foreground gap-2.5 rounded-lg px-2 py-1.5", manage.offlineClass)}
                   >
                     <span className="flex size-7 shrink-0 items-center justify-center">
                       <SettingsIcon className="size-4" />

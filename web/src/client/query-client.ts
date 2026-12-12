@@ -1,5 +1,6 @@
-import { MutationCache, QueryCache, QueryClient, QueryKey } from "@tanstack/react-query"
+import { MutationCache, onlineManager, QueryCache, QueryClient, QueryKey } from "@tanstack/react-query"
 import { toast } from "sonner"
+import { isOnline, subscribeOnline } from "@dewey/hooks/online-status"
 import { isAuthError, isNetworkError, isNotFoundError } from "./api-error"
 
 declare module "@tanstack/react-query" {
@@ -24,6 +25,11 @@ const report = (error: Error, action: string | undefined) => {
   toast.error(`${headline}${detail}`, { id: error.message || headline })
 }
 
+onlineManager.setEventListener(setOnline => {
+  setOnline(isOnline())
+  return subscribeOnline(() => setOnline(isOnline()))
+})
+
 export const queryClient = new QueryClient({
   queryCache: new QueryCache({
     onError: (error, query) => {
@@ -40,6 +46,8 @@ export const queryClient = new QueryClient({
       staleTime: 30_000,
       retry: false,
       refetchOnWindowFocus: false,
+      // An answer given offline is fresh but incomplete, so it must not wait for staleness once the server is back.
+      refetchOnReconnect: "always",
       networkMode: "offlineFirst",
     },
     mutations: {

@@ -12,6 +12,7 @@ export type SideMenuEntry = {
   label: string
   count?: number
   exact?: boolean
+  needsServer?: boolean
 }
 
 export const SideMenu: FC<{

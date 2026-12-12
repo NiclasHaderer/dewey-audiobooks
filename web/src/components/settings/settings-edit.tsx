@@ -4,6 +4,7 @@ import { createContext, FC, ReactNode, useCallback, useContext } from "react"
 import { Button as RowButton } from "react-aria-components"
 import { useLocation } from "wouter"
 import { DialogLoader, openDialog } from "@dewey/components/dialogs"
+import { useOnlineOnly } from "@dewey/components/generic/online-only"
 import { SettingsSection, useBack } from "@dewey/components/settings/settings-section"
 import { Button } from "@dewey/components/ui/button"
 import {
@@ -136,9 +137,10 @@ export const EditRow: FC<{ label: string; href: string; Icon: LucideIcon; value:
   children,
 }) => {
   const edit = useEdit(identity)
+  const open = useOnlineOnly(() => edit.open(href))
   return (
     <li>
-      <RowButton onPress={() => edit.open(href)} className={rowClass}>
+      <RowButton onPress={open.run} className={cn(rowClass, open.offlineClass)}>
         <Icon aria-hidden className="text-muted-foreground size-5 shrink-0" />
         <span className="grow text-left text-sm font-medium">{label}</span>
         <span className="text-muted-foreground min-w-0 truncate text-sm">{value}</span>

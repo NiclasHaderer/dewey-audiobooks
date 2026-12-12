@@ -1,7 +1,8 @@
 import { queryOptions } from "@tanstack/react-query"
 import webLicensesUrl from "@dewey/assets/third-party-licenses.json?url"
-import { Api, isNetworkError, Order, PaginatedResponse, ThirdPartyLicense, UUID } from "@dewey/client"
-import { bookDownloads } from "@dewey/downloads"
+import { Api, Order, PaginatedResponse, ThirdPartyLicense, UUID } from "@dewey/client"
+import { lastKnown, orOffline } from "@dewey/client/offline"
+import { bookDownloads, offlineLibrary } from "@dewey/downloads"
 
 type Resource = "books" | "series" | "authors"
 export type NameResource = "narrators" | "genres"
@@ -34,12 +35,20 @@ const listAllPages = async <T>(listFn: ListFn<T>, libraryId: UUID, showInvisible
   return [first, ...rest].flatMap(page => page.items)
 }
 
+const offlinePage = <T>(items: T[], order: Order, offset: number, limit: number): PaginatedResponse<T> => ({
+  items: (order === "ASC" ? items : [...items].reverse()).slice(offset, offset + limit),
+  total: items.length,
+  offset,
+  limit,
+})
+
 const libraryResource = <T, D, K extends string>(
   resource: LibraryResource,
   singular: string,
   pageSize: number,
   listFn: ListFn<T>,
-  getFn: (libraryId: UUID, key: K) => Promise<D>
+  getFn: (libraryId: UUID, key: K) => Promise<D>,
+  offline: { list: (libraryId: UUID) => Promise<T[]>; get?: (libraryId: UUID, key: K) => Promise<D | undefined> }
 ) => {
   const scope = (libraryId: UUID) => [...libraryContent, libraryId, resource] as const
   return {
@@ -49,7 +58,11 @@ const libraryResource = <T, D, K extends string>(
     page: (libraryId: UUID, order: Order, offset: number) =>
       queryOptions({
         queryKey: [...scope(libraryId), "list", { order }, offset] as const,
-        queryFn: () => listFn({ libraryId, limit: pageSize, offset, order }),
+        queryFn: () =>
+          orOffline(
+            () => listFn({ libraryId, limit: pageSize, offset, order }),
+            async () => offlinePage(await offline.list(libraryId), order, offset, pageSize)
+          ),
         meta: { action: `load ${resource}` },
       }),
     all: (libraryId: UUID) =>
@@ -61,7 +74,11 @@ const libraryResource = <T, D, K extends string>(
     detail: (libraryId: UUID, key: K) =>
       queryOptions({
         queryKey: [...scope(libraryId), "detail", key] as const,
-        queryFn: () => getFn(libraryId, key),
+        queryFn: () =>
+          orOffline(
+            () => getFn(libraryId, key),
+            () => offline.get?.(libraryId, key)
+          ),
         meta: { action: `load the ${singular}` },
       }),
   }
@@ -78,7 +95,7 @@ const metadataSearchKey = (resource: Resource, libraryId: UUID, params: object) 
 export const queries = {
   currentUser: queryOptions({
     queryKey: ["current-user"] as const,
-    queryFn: () => Api.getCurrentUser(),
+    queryFn: lastKnown("current-user", () => Api.getCurrentUser()),
     meta: { action: "load your profile" },
     staleTime: Infinity,
   }),
@@ -94,7 +111,7 @@ export const queries = {
   }),
   libraries: queryOptions({
     queryKey: ["libraries"] as const,
-    queryFn: () => Api.listLibraries(),
+    queryFn: lastKnown("libraries", () => Api.listLibraries()),
     meta: { action: "load your libraries" },
     staleTime: 5 * 60_000,
   }),
@@ -136,14 +153,11 @@ export const queries = {
   librarySearch: (q: string) =>
     queryOptions({
       queryKey: [...librarySearches, q] as const,
-      queryFn: async () => {
-        try {
-          return await Api.searchInAllLibraries({ query: q })
-        } catch (error) {
-          if (isNetworkError(error)) return { books: bookDownloads.search(q), authors: [], series: [] }
-          throw error
-        }
-      },
+      queryFn: () =>
+        orOffline(
+          () => Api.searchInAllLibraries({ query: q }),
+          () => offlineLibrary.search(q)
+        ),
       meta: { action: "run the search" },
     }),
 
@@ -168,20 +182,46 @@ export const queries = {
       }),
   },
 
-  books: libraryResource("books", "book", PAGE_SIZE, Api.listBooks, (libraryId, id: UUID) =>
-    bookDownloads.fetchBook({ libraryId, id })
+  // A book's own detail already answers from its download in fetchBook.
+  books: libraryResource(
+    "books",
+    "book",
+    PAGE_SIZE,
+    Api.listBooks,
+    (libraryId, id: UUID) => bookDownloads.fetchBook({ libraryId, id }),
+    offlineLibrary.books
   ),
-  series: libraryResource("series", "series", PAGE_SIZE, Api.listSeries, (libraryId, id: UUID) =>
-    Api.getSeries({ libraryId, id })
+  series: libraryResource(
+    "series",
+    "series",
+    PAGE_SIZE,
+    Api.listSeries,
+    (libraryId, id: UUID) => Api.getSeries({ libraryId, id }),
+    offlineLibrary.series
   ),
-  authors: libraryResource("authors", "author", PAGE_SIZE, Api.listAuthors, (libraryId, id: UUID) =>
-    Api.getAuthor({ libraryId, id })
+  authors: libraryResource(
+    "authors",
+    "author",
+    PAGE_SIZE,
+    Api.listAuthors,
+    (libraryId, id: UUID) => Api.getAuthor({ libraryId, id }),
+    offlineLibrary.authors
   ),
-  narrators: libraryResource("narrators", "narrator", NAME_PAGE_SIZE, Api.listNarrators, (libraryId, name: string) =>
-    Api.getNarrator({ libraryId, name: encodeURIComponent(name) })
+  narrators: libraryResource(
+    "narrators",
+    "narrator",
+    NAME_PAGE_SIZE,
+    Api.listNarrators,
+    (libraryId, name: string) => Api.getNarrator({ libraryId, name: encodeURIComponent(name) }),
+    offlineLibrary.narrators
   ),
-  genres: libraryResource("genres", "genre", NAME_PAGE_SIZE, Api.listGenres, (libraryId, name: string) =>
-    Api.getGenre({ libraryId, name: encodeURIComponent(name) })
+  genres: libraryResource(
+    "genres",
+    "genre",
+    NAME_PAGE_SIZE,
+    Api.listGenres,
+    (libraryId, name: string) => Api.getGenre({ libraryId, name: encodeURIComponent(name) }),
+    offlineLibrary.genres
   ),
 }
 

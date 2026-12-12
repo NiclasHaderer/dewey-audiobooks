@@ -4,6 +4,7 @@ import { ComponentProps, FC, ReactNode } from "react"
 import { MenuTrigger, Pressable } from "react-aria-components"
 import { toast } from "sonner"
 import { UUID } from "@dewey/client"
+import { useOnlineOnly } from "@dewey/components/generic/online-only"
 import { Button } from "@dewey/components/ui/button"
 import { ContextMenu, ContextMenuTrigger } from "@dewey/components/ui/context-menu"
 import { DropdownMenu, DropdownMenuItem } from "@dewey/components/ui/dropdown-menu"
@@ -25,31 +26,35 @@ export interface ResourceMenuProps {
   children?: ReactNode
 }
 
-const ResourceMenuItems: FC<ResourceMenuProps> = ({ libraryId, id, label, autoMatch, onEdit, leading, children }) => (
-  <>
-    {leading}
-    {onEdit ? (
-      <DropdownMenuItem className={menuItem} onAction={onEdit}>
-        <PencilIcon className="text-muted-foreground size-5" />
-        Edit
+const ResourceMenuItems: FC<ResourceMenuProps> = ({ libraryId, id, label, autoMatch, onEdit, leading, children }) => {
+  const edit = useOnlineOnly(() => onEdit?.())
+  const match = useOnlineOnly(() => {
+    autoMatch
+      .mutateAsync({ libraryId, id })
+      .then(() => toast.success(`Matched ${label} metadata`))
+      .catch(() => {})
+  })
+  return (
+    <>
+      {leading}
+      {onEdit ? (
+        <DropdownMenuItem className={cn(menuItem, edit.offlineClass)} onAction={edit.run}>
+          <PencilIcon className="text-muted-foreground size-5" />
+          Edit
+        </DropdownMenuItem>
+      ) : null}
+      <DropdownMenuItem
+        className={cn(menuItem, match.offlineClass)}
+        isDisabled={autoMatch.isPending}
+        onAction={match.run}
+      >
+        <WandSparklesIcon className="text-muted-foreground size-5" />
+        Auto match
       </DropdownMenuItem>
-    ) : null}
-    <DropdownMenuItem
-      className={menuItem}
-      isDisabled={autoMatch.isPending}
-      onAction={() => {
-        autoMatch
-          .mutateAsync({ libraryId, id })
-          .then(() => toast.success(`Matched ${label} metadata`))
-          .catch(() => {})
-      }}
-    >
-      <WandSparklesIcon className="text-muted-foreground size-5" />
-      Auto match
-    </DropdownMenuItem>
-    {children}
-  </>
-)
+      {children}
+    </>
+  )
+}
 
 export const ResourceActions: FC<
   ResourceMenuProps & {
