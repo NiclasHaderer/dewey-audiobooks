@@ -1,7 +1,7 @@
 import { ArrowDownToLineIcon, CircleArrowDownIcon, TrashIcon } from "lucide-react"
 import { FC } from "react"
 import { toast } from "sonner"
-import { Book, UUID } from "@dewey/client"
+import { Book, BookDetailed, UUID } from "@dewey/client"
 import { queryClient } from "@dewey/client/query-client"
 import { DialogProps, openDialog } from "@dewey/components/dialogs"
 import { menuItem } from "@dewey/components/generic/resource-actions"
@@ -16,7 +16,6 @@ import {
 } from "@dewey/components/ui/alert-dialog"
 import { DropdownMenuItem } from "@dewey/components/ui/dropdown-menu"
 import { bookDownloads, useBookDownload } from "@dewey/downloads"
-import { isDetailedBook } from "@dewey/models/model-typeguards"
 import { queries } from "@dewey/queries/query-definitions"
 
 const fraction = (progress: number) => Math.min(1, Math.max(0, progress))
@@ -26,8 +25,8 @@ export const percent = (progress: number) => Math.round(fraction(progress) * 100
 // second download of the same book.
 const fetchingTracks = new Set<UUID>()
 
-const withTracks = async (book: Book) =>
-  isDetailedBook(book) ? book : queryClient.query(queries.books.detail(book.libraryId, book.id))
+const withTracks = async (book: Book | BookDetailed) =>
+  "tracks" in book ? book : queryClient.query(queries.books.detail(book.libraryId, book.id))
 
 export const startDownload = async (book: Book) => {
   if (fetchingTracks.has(book.id)) return
