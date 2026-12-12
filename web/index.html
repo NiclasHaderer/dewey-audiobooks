@@ -2,13 +2,13 @@
 <html lang="en" class="h-full">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <title>Dewey Audiobooks</title>
     <link href="./src/styles/globals.css" rel="stylesheet" />
   </head>
   <body class="dark bg-background text-foreground h-full">
-    <div class="flex h-full flex-col overflow-hidden" id="root"></div>
+    <div class="flex h-full flex-col overflow-hidden pt-[env(safe-area-inset-top)]" id="root"></div>
     <script type="module" src="./src/main.tsx"></script>
   </body>
 </html>

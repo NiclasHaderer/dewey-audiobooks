@@ -1,9 +1,13 @@
 import tailwindcss from "@tailwindcss/vite"
+import { minimal2023Preset } from "@vite-pwa/assets-generator/config"
 import react from "@vitejs/plugin-react"
 import path from "node:path"
 import { defineConfig } from "vite"
 import { VitePWA } from "vite-plugin-pwa"
 import { buildRoutesPlugin } from "./build-routes.ts"
+
+const APP_BACKGROUND = "#29323e"
+const onAppBackground = { resizeOptions: { background: APP_BACKGROUND, fit: "contain" as const } }
 
 // https://vite.dev/config/
 export default defineConfig({
@@ -23,12 +27,21 @@ export default defineConfig({
       registerType: "prompt",
       injectRegister: false,
       manifest: {
+        id: "/",
         name: "Dewey Audiobooks",
         short_name: "Dewey",
+        description: "Listen to your audiobook library, online or offline.",
         display: "standalone",
-        background_color: "#29323e",
-        theme_color: "#29323e",
-        icons: [{ src: "/logo.svg", sizes: "any", type: "image/svg+xml" }],
+        background_color: APP_BACKGROUND,
+        theme_color: APP_BACKGROUND,
+      },
+      pwaAssets: {
+        image: "public/favicon.svg",
+        preset: {
+          ...minimal2023Preset,
+          maskable: { ...minimal2023Preset.maskable, ...onAppBackground },
+          apple: { ...minimal2023Preset.apple, ...onAppBackground },
+        },
       },
       workbox: {
         globPatterns: ["**/*.{js,css,html,svg,woff2,json}"],
