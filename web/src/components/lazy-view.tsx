@@ -8,8 +8,12 @@ export type Loader<P> = () => Promise<{ default: FC<P> }>
 // on every mount and make React hold back the reveal for its 300ms Suspense throttle on each navigation.
 const resident = new WeakMap<object, FC<never>>()
 
+// A page the service worker controls gets every module from its precache, so only an uncontrolled page has to wait
+// for the network.
+const reachable = () => isOnline() || navigator.serviceWorker?.controller != null
+
 export const preloadView = (load: Loader<never>) => {
-  if (resident.has(load) || !isOnline()) return
+  if (resident.has(load) || !reachable()) return
   void load().then(
     view => resident.set(load, view.default),
     () => undefined
@@ -49,7 +53,7 @@ export const lazyView = <P extends object>(
   renderSkeleton?: (props: NoInfer<P>) => ReactNode
 ): FC<P> => {
   const whenReachable: Loader<P> = async () => {
-    if (!resident.has(load) && !isOnline()) throw new Error("Offline, refusing to request the module")
+    if (!resident.has(load) && !reachable()) throw new Error("Offline, refusing to request the module")
     const view = await load()
     resident.set(load, view.default)
     return view
