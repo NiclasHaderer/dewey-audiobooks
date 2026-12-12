@@ -5,7 +5,8 @@ import { queries } from "./query-definitions"
 
 export const useLibraries = () => useQuery(queries.libraries)
 
-export const useLibrary = (libraryId: UUID) => useLibraries().data?.find(library => library.id === libraryId)
+export const useLibrary = (libraryId: UUID) =>
+  useQuery({ ...queries.libraries, select: libraries => libraries.find(library => library.id === libraryId) })
 
 export const useCreateLibrary = () => {
   const queryClient = useQueryClient()

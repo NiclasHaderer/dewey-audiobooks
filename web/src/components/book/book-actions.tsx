@@ -2,7 +2,6 @@ import { CircleCheckIcon, CirclePlayIcon, RotateCcwIcon } from "lucide-react"
 import { FC } from "react"
 import { Book } from "@dewey/client"
 import { BookDownloadItem } from "@dewey/components/book/book-download"
-import { openDialog } from "@dewey/components/dialogs"
 import {
   ContextMenuTarget,
   menuItem,
@@ -10,6 +9,7 @@ import {
   ResourceContextMenu,
   ResourceMenuProps,
 } from "@dewey/components/generic/resource-actions"
+import { useEditOpener } from "@dewey/components/settings/settings-edit"
 import { DropdownMenuItem } from "@dewey/components/ui/dropdown-menu"
 import { useCanPlay } from "@dewey/downloads"
 import { playback, usePlayback } from "@dewey/playback"
@@ -51,19 +51,20 @@ export const useBookActions = (book: Book) => {
 
 // Every book tile renders this menu, so the editor is only fetched on first use instead of joining the first-load
 // bundle.
-const loadBookEdit = () => import("./book-edit").then(module => module.BookEdit)
+const loadBookEdit = () => import("./book-edit").then(module => module.BookEditDialog)
 
 // The book page shows play and played as buttons next to the menu; everywhere else they live in it.
 const useBookMenu = (book: Book, withPlayback: boolean): ResourceMenuProps => {
   const actions = useBookActions(book)
   const autoMatch = useAutoMatchBook()
+  const openEdit = useEditOpener()
 
   return {
     libraryId: book.libraryId,
     id: book.id,
     label: "book",
     autoMatch,
-    onEdit: () => openDialog(loadBookEdit, { book }),
+    onEdit: () => openEdit(`/edit/${book.libraryId}/books/${book.id}`, loadBookEdit, { book }),
     leading: withPlayback ? (
       <>
         <DropdownMenuItem className={menuItem} isDisabled={actions.play.isDisabled} onAction={actions.play.run}>

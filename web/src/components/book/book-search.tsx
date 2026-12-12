@@ -1,10 +1,9 @@
-import { SearchIcon } from "lucide-react"
 import { FC, useState } from "react"
 import { MetadataBook, UUID } from "@dewey/client"
 import { MetadataResults } from "@dewey/components/generic/metadata-results"
+import { MetadataSearchBar } from "@dewey/components/generic/metadata-search-bar"
 import { LabeledInput } from "@dewey/components/input/labeled-input"
 import { LoadingCards } from "@dewey/components/loading-card"
-import { Button } from "@dewey/components/ui/button"
 import { useBookMetadataSearch } from "@dewey/queries/metadata-queries"
 
 export const BookSearch: FC<{
@@ -26,10 +25,9 @@ export const BookSearch: FC<{
 
   return (
     <>
-      <div className="mb-4 flex items-center gap-2">
+      <MetadataSearchBar onSearch={search}>
         <div className="grow">
           <LabeledInput
-            labelClassName="w-28"
             label="Author"
             defaultValue={authors}
             onValue={setAuthors}
@@ -41,10 +39,7 @@ export const BookSearch: FC<{
         <div className="grow">
           <LabeledInput label="Book" onValue={setBook} defaultValue={book} onEnter={search} preventSubmit hideError />
         </div>
-        <Button variant="secondary" size="icon" aria-label="Search" onPress={search}>
-          <SearchIcon />
-        </Button>
-      </div>
+      </MetadataSearchBar>
       <div className="h-0 min-h-48 grow overflow-y-auto">
         {result ? (
           <MetadataResults

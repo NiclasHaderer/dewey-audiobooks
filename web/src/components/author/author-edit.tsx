@@ -1,6 +1,6 @@
 import { FC } from "react"
 import { Author, AuthorUpdate, MetadataAuthor } from "@dewey/client"
-import { GenericEdit } from "@dewey/components/generic/generic-edit.tsx"
+import { GenericEdit, genericEditDialog } from "@dewey/components/generic/generic-edit.tsx"
 import { useUpdateAuthor } from "@dewey/queries/resource-queries"
 import { fromFormDate } from "../../utils/utils"
 import { AuthorForm } from "./author-form"
@@ -33,11 +33,7 @@ const authorToUpdateModel = (author: Author): AuthorUpdate => {
   }
 }
 
-export const AuthorEdit: FC<{ author: Author; isOpen: boolean; onOpenChange: (open: boolean) => void }> = ({
-  author,
-  isOpen,
-  onOpenChange,
-}) => {
+export const AuthorEdit: FC<{ author: Author }> = ({ author }) => {
   const updateAuthor = useUpdateAuthor()
 
   return (
@@ -51,12 +47,7 @@ export const AuthorEdit: FC<{ author: Author; isOpen: boolean; onOpenChange: (op
         },
         validate: { name: name => !!name || "Name is required" },
       }}
-      isOpen={isOpen}
-      onOpenChange={onOpenChange}
-      onSubmit={async (changes, closeModal) => {
-        await updateAuthor.mutateAsync({ libraryId: author.libraryId, id: author.id, data: changes })
-        closeModal()
-      }}
+      onSubmit={changes => updateAuthor.mutateAsync({ libraryId: author.libraryId, id: author.id, data: changes })}
       information={form => <AuthorForm form={form} />}
       search={(form, onSelect) => (
         <AuthorSearch
@@ -71,3 +62,5 @@ export const AuthorEdit: FC<{ author: Author; isOpen: boolean; onOpenChange: (op
     />
   )
 }
+
+export const AuthorEditDialog = genericEditDialog(AuthorEdit)

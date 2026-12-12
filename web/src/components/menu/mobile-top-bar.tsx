@@ -8,14 +8,17 @@ export const MobileTopBar: FC<{
   backdrop?: ReactNode
   below?: ReactNode
   className?: string
-}> = ({ children, backdrop, below, className }) => (
+  logo?: boolean
+}> = ({ children, backdrop, below, className, logo = true }) => (
   <div className={cn("sticky top-0 z-10 -mx-5 px-5 pt-4 pb-3 backdrop-blur-xl", className)}>
     {backdrop}
     {/* Fixed height, fitting the search input, so the logo stays put when switching tabs. */}
     <div className="relative flex h-12 items-center gap-3.5">
-      <Link href="/libraries" aria-label="Dewey home" className="shrink-0 outline-none md:hidden">
-        <Logo className="h-8 w-auto" />
-      </Link>
+      {logo && (
+        <Link href="/libraries" aria-label="Dewey home" className="shrink-0 outline-none md:hidden">
+          <Logo className="h-8 w-auto" />
+        </Link>
+      )}
       {children}
     </div>
     {below}

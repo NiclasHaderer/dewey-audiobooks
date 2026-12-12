@@ -1,4 +1,4 @@
-import { FieldLine } from "@dewey/components/input/field-line"
+import { FieldRow } from "@dewey/components/input/field-line"
 import { Checkbox } from "@dewey/components/ui/checkbox"
 import { useField } from "@dewey/hooks/use-form"
 
@@ -28,10 +28,8 @@ export function ControlledCheckboxLine({
   onChange: (value: boolean) => void
 }) {
   return (
-    <FieldLine label={label} labelClassName={labelClassName}>
-      <div className="flex justify-end pt-2 pr-1">
-        <Checkbox aria-label={label} isSelected={value} onChange={onChange} />
-      </div>
-    </FieldLine>
+    <FieldRow label={label} labelClassName={labelClassName} compound inline>
+      <Checkbox aria-label={label} isSelected={value} onChange={onChange} />
+    </FieldRow>
   )
 }

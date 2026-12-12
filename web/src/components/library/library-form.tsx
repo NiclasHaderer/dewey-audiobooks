@@ -13,17 +13,19 @@ import {
 } from "lucide-react"
 import { AnimatePresence, motion } from "motion/react"
 import { FC, useState } from "react"
-import { FileScanner, MetadataLanguage, MetadataRegion, NamedMetadataAgent } from "@dewey/client"
+import { FileScanner, Library, MetadataLanguage, MetadataRegion, NamedMetadataAgent } from "@dewey/client"
 import { FolderManager } from "@dewey/components/file-manager"
+import { FieldGroup } from "@dewey/components/input/field-line"
 import { InputError } from "@dewey/components/input/input-error"
 import { ManagedInput } from "@dewey/components/input/managed-input"
 import { SelectLine } from "@dewey/components/input/select-line"
-import { TitledDialog } from "@dewey/components/titled-dialog"
+import { EditBody, useEditDone } from "@dewey/components/settings/settings-edit"
 import { Button } from "@dewey/components/ui/button"
-import { DialogFooter } from "@dewey/components/ui/dialog"
-import { Form, FormContext } from "@dewey/hooks/use-form"
+import { Form, useForm } from "@dewey/hooks/use-form"
 import { useBreakpoint } from "@dewey/hooks/use-media-query"
+import { useCreateLibrary, useUpdateLibrary } from "@dewey/queries/library-queries"
 import { useFileScanners, useMetadataAgents } from "@dewey/queries/system-queries"
+import { changedFields } from "@dewey/utils/changed-fields"
 import { unique } from "@dewey/utils/utils"
 
 // The `satisfies Record<MetadataLanguage, ...>` forces every union member to be
@@ -54,7 +56,7 @@ const REGIONS = Object.keys({
   UK: 0,
 } satisfies Record<MetadataRegion, unknown>) as MetadataRegion[]
 
-export type LibraryFormValues = {
+type LibraryFormValues = {
   name: string
   language: MetadataLanguage | ""
   region: MetadataRegion | ""
@@ -67,75 +69,89 @@ export type LibraryFormValues = {
   icon: string | null
 }
 
-interface LibraryDialogProps {
-  mode: "create" | "edit"
-  isOpen: boolean
-  setIsOpen: (open: boolean) => void
-  onSubmit: (library: LibraryFormValues) => void
-  form: FormContext<LibraryFormValues>
+const EMPTY: LibraryFormValues = {
+  name: "",
+  language: "",
+  region: "",
+  preferEmbeddedMetadata: false,
+  folders: [],
+  metadataAgents: [],
+  fileScanners: [],
+  // TODO add these to the library creation dialog
+  combineMetadataAgentFields: false,
+  combineFileScannerFields: false,
+  icon: null,
 }
 
-export const LibraryDialog: FC<LibraryDialogProps> = ({ mode, isOpen, setIsOpen, form, onSubmit }) => {
+export const LibraryForm: FC<{ library?: Library }> = ({ library }) => {
   const { data: availableAgents } = useMetadataAgents()
   const { data: fileScanners } = useFileScanners()
   const [browserOpen, setBrowserOpen] = useState(false)
   const isDesktop = useBreakpoint("sm")
+  const createLibrary = useCreateLibrary()
+  const updateLibrary = useUpdateLibrary()
+  const done = useEditDone()
+  // The library as it was when the form opened. Changes are diffed against this copy and not the live list,
+  // where a refetch during the edit would make fields the user never touched look modified.
+  const [original] = useState(library)
+
+  const form = useForm<LibraryFormValues>(original ?? EMPTY, {
+    validate: {
+      name: (name: string) => name.length > 0 || "Name is required",
+      language: (language: string) => language.length > 0 || "Language is required",
+      region: (region: string) => region.length > 0 || "Region is required",
+      folders: (folders: string[]) => folders.length > 0 || "At least one folder is required",
+      fileScanners: (fileScanners: FileScanner[]) => fileScanners.length > 0 || "At least one file scanner is required",
+    },
+  })
+
+  const onSubmit = ({ language, region, ...values }: LibraryFormValues) => {
+    if (!language || !region) return
+    const handlers = { onSuccess: done }
+    const submitted = { ...values, language, region }
+    if (original) updateLibrary.mutate({ id: original.id, library: changedFields(original, submitted) }, handlers)
+    else createLibrary.mutate(submitted, handlers)
+  }
 
   const formFields = (
     <>
-      <ManagedInput
-        labelClassName="w-28"
-        label="Library name"
-        name="name"
-        leftIcon={<LibraryIcon />}
-        placeholder="Enter a name for the library"
-        autoFocus
-      />
-      <SelectLine
-        labelClassName="w-28"
-        label="Language"
-        icon={<LanguagesIcon />}
-        name="language"
-        title={"Language"}
-        options={LANGUAGES}
-      />
-      <SelectLine
-        labelClassName="w-28"
-        label="Region"
-        icon={<GlobeIcon />}
-        name="region"
-        title={"Region"}
-        options={REGIONS}
-      />
-      <SelectLine
-        labelClassName="w-28"
-        title="Metadata preference"
-        label="Metadata"
-        name="preferEmbeddedMetadata"
-        icon={<SparklesIcon />}
-        options={[
-          { label: "Embedded", value: true },
-          { label: "External", value: false },
-        ]}
-      />
-      <SelectLine
-        title={"Metadata scanners"}
-        labelClassName="w-28"
-        label="Metadata"
-        name="metadataAgents"
-        icon={<RadarIcon />}
-        multiple={true}
-        options={availableAgents?.map(agent => ({ value: { name: agent.name }, label: agent.name })) ?? []}
-      />
-      <SelectLine
-        labelClassName="w-28"
-        label="File"
-        icon={<ScanLineIcon />}
-        name="fileScanners"
-        title={"File scanners"}
-        multiple={true}
-        options={fileScanners?.map(a => ({ value: a, label: a.name })) ?? []}
-      />
+      <FieldGroup>
+        <ManagedInput
+          label="Library name"
+          name="name"
+          leftIcon={<LibraryIcon />}
+          placeholder="Enter a name for the library"
+          autoFocus
+        />
+        <SelectLine label="Language" icon={<LanguagesIcon />} name="language" title={"Language"} options={LANGUAGES} />
+        <SelectLine label="Region" icon={<GlobeIcon />} name="region" title={"Region"} options={REGIONS} />
+        <SelectLine
+          title="Metadata preference"
+          label="Metadata"
+          name="preferEmbeddedMetadata"
+          icon={<SparklesIcon />}
+          options={[
+            { label: "Embedded", value: true },
+            { label: "External", value: false },
+          ]}
+        />
+        <SelectLine
+          title={"Metadata scanners"}
+          label="Metadata"
+          name="metadataAgents"
+          icon={<RadarIcon />}
+          multiple={true}
+          options={availableAgents?.map(agent => ({ value: { name: agent.name }, label: agent.name })) ?? []}
+        />
+        <SelectLine
+          label="File"
+          icon={<ScanLineIcon />}
+          name="fileScanners"
+          title={"File scanners"}
+          multiple={true}
+          options={fileScanners?.map(a => ({ value: a, label: a.name })) ?? []}
+        />
+      </FieldGroup>
 
       <div className="mt-4 flex flex-col gap-2">
         <div className="flex items-center justify-between">
@@ -225,21 +241,22 @@ export const LibraryDialog: FC<LibraryDialogProps> = ({ mode, isOpen, setIsOpen,
   )
 
   return (
-    <TitledDialog
-      isOpen={isOpen}
-      onOpenChange={setIsOpen}
-      title={mode === "create" ? "Create new Library" : "Edit Library"}
-      className={browserOpen ? "sm:max-w-[min(95vw,72rem)]" : undefined}
+    <Form
+      form={form}
+      onSubmit={onSubmit}
+      onSubmitError={errors => {
+        if ("folders" in errors) setBrowserOpen(true)
+      }}
     >
-      <Form
-        form={form}
-        onSubmit={onSubmit}
-        onSubmitError={errors => {
-          if ("folders" in errors) setBrowserOpen(true)
+      <EditBody
+        title={original ? "Edit Library" : "Create new Library"}
+        submit={{
+          label: original ? "Save" : "Create library",
+          isPending: createLibrary.isPending || updateLibrary.isPending,
         }}
       >
         {isDesktop ? (
-          <div className="flex max-h-[70vh] min-w-0 gap-4 overflow-y-auto p-1">
+          <div data-wide={browserOpen || undefined} className="flex max-h-[70vh] min-w-0 gap-4 overflow-y-auto p-1">
             <div className={`flex min-w-0 flex-col ${browserOpen ? "w-2/5 shrink-0" : "grow"}`}>{formFields}</div>
             {browserOpen && (
               <div className="border-border animate-in fade-in slide-in-from-right-4 relative flex min-w-0 flex-1 flex-col border-l pl-4 duration-200">
@@ -276,13 +293,7 @@ export const LibraryDialog: FC<LibraryDialogProps> = ({ mode, isOpen, setIsOpen,
             </AnimatePresence>
           </div>
         )}
-        <DialogFooter>
-          <Button type="button" variant="secondary" onPress={() => setIsOpen(false)}>
-            Cancel
-          </Button>
-          <Button type="submit">Submit</Button>
-        </DialogFooter>
-      </Form>
-    </TitledDialog>
+      </EditBody>
+    </Form>
   )
 }

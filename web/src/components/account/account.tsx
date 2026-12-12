@@ -1,58 +1,164 @@
 import { cn } from "cn"
 import { EyeIcon, IdCardIcon, LibraryIcon, LockIcon, PencilIcon, ShieldCheckIcon, Trash2Icon } from "lucide-react"
-import { FC, ReactNode, useEffect, useMemo, useRef } from "react"
+import { FC, useEffect, useRef } from "react"
 import { toast } from "sonner"
 import { DeweyUserWithPermissions, UserPermissions } from "@dewey/client"
-import { WIDE_LABEL } from "@dewey/components/input/field-line"
-import { ManagedInput } from "@dewey/components/input/managed-input.tsx"
+import { FieldGroup, WIDE_LABEL } from "@dewey/components/input/field-line"
+import { ManagedInput } from "@dewey/components/input/managed-input"
 import { usePasswordToggle } from "@dewey/components/input/password-toggle"
 import { Link } from "@dewey/components/link.tsx"
+import {
+  EditBody,
+  EditRow,
+  SettingsGroup,
+  settingsRowPadding,
+  useEditDone,
+} from "@dewey/components/settings/settings-edit"
+import { TitledDialog } from "@dewey/components/titled-dialog"
 import { Avatar, AvatarFallback } from "@dewey/components/ui/avatar"
 import { Badge } from "@dewey/components/ui/badge"
 import { Button } from "@dewey/components/ui/button"
-import {
-  Dialog,
-  DialogClose,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@dewey/components/ui/dialog"
+import { DialogClose, DialogDescription, DialogFooter } from "@dewey/components/ui/dialog"
+import { useDialog } from "@dewey/hooks/use-dialog"
 import { Form, useForm } from "@dewey/hooks/use-form.tsx"
 import { useSetUsername } from "@dewey/queries/current-user-queries"
 import { useDeleteUser, useUpdatePassword, useUpdateUsername } from "@dewey/queries/user-queries"
 import { logout } from "@dewey/state/user-data"
 
-export const User: FC<{ user: DeweyUserWithPermissions<UserPermissions> }> = ({ user }) => {
+type User = DeweyUserWithPermissions<UserPermissions>
+
+export const User: FC<{ user: User }> = ({ user }) => {
+  const deleting = useDialog<User>()
+  const isAdmin = user.permissions.isAdmin
+
+  return (
+    <div className="mx-auto flex w-full max-w-3xl flex-col gap-8">
+      <div className="flex items-center gap-4 max-md:flex-col max-md:gap-3 max-md:pt-2">
+        <Avatar size="lg" className="size-14 max-md:size-20">
+          <AvatarFallback className="text-lg font-medium max-md:text-2xl">
+            {user.username.charAt(0).toUpperCase()}
+          </AvatarFallback>
+        </Avatar>
+        <div className="flex max-w-full min-w-0 items-center gap-2 max-md:flex-col">
+          <span className="max-w-full truncate text-lg font-semibold max-md:text-xl">{user.username}</span>
+          {isAdmin && (
+            <Badge variant="secondary">
+              <ShieldCheckIcon />
+              Admin
+            </Badge>
+          )}
+        </div>
+      </div>
+
+      <SettingsGroup title="Sign-in">
+        <EditRow label="Username" href="/settings/account/username" Icon={IdCardIcon} value={user.username}>
+          <UsernameForm user={user} />
+        </EditRow>
+        <EditRow label="Password" href="/settings/account/password" Icon={LockIcon} value="Change">
+          <PasswordForm user={user} />
+        </EditRow>
+      </SettingsGroup>
+
+      <SettingsGroup title="Library access">
+        {user.permissions.libraries.length === 0 ? (
+          <li className={cn("text-muted-foreground py-4 text-sm", settingsRowPadding)}>
+            {isAdmin ? (
+              <>
+                There are no libraries yet.{" "}
+                <Link href="/settings/libraries" className="text-foreground underline">
+                  Create one under Libraries
+                </Link>
+                .
+              </>
+            ) : (
+              "You don't have access to any library yet. Ask an admin."
+            )}
+          </li>
+        ) : (
+          user.permissions.libraries.map(library => (
+            <li key={library.id} className={cn("flex h-12 items-center gap-3", settingsRowPadding)}>
+              <LibraryIcon aria-hidden className="text-muted-foreground size-5 shrink-0" />
+              <span className="min-w-0 grow truncate text-sm">{library.name}</span>
+              <span className="text-muted-foreground flex shrink-0 items-center gap-1.5 text-sm">
+                {library.permissions === "READ_WRITE" ? (
+                  <PencilIcon aria-hidden className="size-3.5" />
+                ) : (
+                  <EyeIcon aria-hidden className="size-3.5" />
+                )}
+                {library.permissions === "READ_WRITE" ? "Read & write" : "Read only"}
+              </span>
+            </li>
+          ))
+        )}
+      </SettingsGroup>
+
+      <div className="flex justify-end">
+        <Button
+          variant="destructive"
+          className="max-md:h-12 max-md:w-full max-md:rounded-xl"
+          onPress={() => deleting.open(user)}
+        >
+          <Trash2Icon />
+          Delete account
+        </Button>
+      </div>
+
+      {deleting.item && (
+        <DeleteDialog key={deleting.key} user={deleting.item} isOpen={deleting.isOpen} onClose={deleting.close} />
+      )}
+    </div>
+  )
+}
+
+export const UsernameForm: FC<{ user: User }> = ({ user }) => {
   const setUsername = useSetUsername()
   const updateUsername = useUpdateUsername()
+  const done = useEditDone()
+  const form = useForm(
+    { username: user.username },
+    { validate: { username: value => value.length >= 3 || "Username must be at least 3 characters" } }
+  )
+
+  const submit = ({ username }: { username: string }) =>
+    updateUsername.mutate(
+      { id: user.id, username },
+      {
+        onSuccess: () => {
+          setUsername(username)
+          toast.success("Username updated")
+          done()
+        },
+      }
+    )
+
+  return (
+    <Form form={form} onSubmit={submit}>
+      <EditBody
+        title="Change username"
+        description="The name you log in with."
+        submit={{ isPending: updateUsername.isPending }}
+      >
+        <FieldGroup>
+          <ManagedInput
+            name="username"
+            aria-label="Username"
+            placeholder="Username"
+            autoComplete="username"
+            leftIcon={<IdCardIcon />}
+          />
+        </FieldGroup>
+      </EditBody>
+    </Form>
+  )
+}
+
+export const PasswordForm: FC<{ user: User }> = ({ user }) => {
   const updatePassword = useUpdatePassword()
-  const deleteUser = useDeleteUser()
-
-  const deleteAccount = () =>
-    deleteUser.mutate(user.id, {
-      onSuccess: async () => {
-        await logout()
-        window.location.replace("/login")
-      },
-    })
-
-  const usernameInitial = useMemo(() => ({ username: user.username }), [user.username])
-  const usernameForm = useForm(usernameInitial, {
-    validate: {
-      username: value => value.length >= 3 || "Username must be at least 3 characters",
-    },
-    reloadOnInitialChange: true,
-  })
-
+  const done = useEditDone()
+  const password = usePasswordToggle()
   const newPasswordRef = useRef("")
-  const passwordForm = useForm(
-    {
-      currentPassword: "",
-      newPassword: "",
-      confirmPassword: "",
-    },
+  const form = useForm(
+    { currentPassword: "", newPassword: "", confirmPassword: "" },
     {
       validate: {
         currentPassword: value => value.length > 0 || "Current password is required",
@@ -65,204 +171,76 @@ export const User: FC<{ user: DeweyUserWithPermissions<UserPermissions> }> = ({ 
     }
   )
   useEffect(() => {
-    newPasswordRef.current = passwordForm.fields.newPassword
-  }, [passwordForm.fields.newPassword])
+    newPasswordRef.current = form.fields.newPassword
+  }, [form.fields.newPassword])
 
-  const password = usePasswordToggle()
+  const submit = ({ currentPassword, newPassword }: typeof form.fields) =>
+    updatePassword.mutate(
+      { id: user.id, currentPassword, newPassword },
+      {
+        onSuccess: () => {
+          toast.success("Password updated")
+          done()
+        },
+      }
+    )
+
+  const passwordInput = (name: keyof typeof form.fields, label: string, autoComplete: string) => (
+    <ManagedInput
+      name={name}
+      label={label}
+      labelClassName={WIDE_LABEL}
+      type={password.type}
+      leftIcon={<LockIcon />}
+      autoComplete={autoComplete}
+      rightIcon={password.toggle}
+    />
+  )
 
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-4">
-      <div className="bg-card flex flex-col gap-4 rounded-xl p-4">
-        <div className="flex items-center gap-4">
-          <Avatar size="lg" className="size-14">
-            <AvatarFallback className="text-lg font-medium">{user.username.charAt(0).toUpperCase()}</AvatarFallback>
-          </Avatar>
-          <div className="flex min-w-0 items-center gap-2">
-            <span className="truncate text-lg font-semibold">{user.username}</span>
-            {user.permissions.isAdmin && (
-              <Badge variant="secondary">
-                <ShieldCheckIcon />
-                Admin
-              </Badge>
-            )}
-          </div>
-        </div>
-        <div className="flex flex-col gap-0.5">
-          <h3 className="text-sm font-medium">Library access</h3>
-          {user.permissions.isAdmin && (
-            <p className="text-muted-foreground text-sm">As an admin you can read and write every library.</p>
-          )}
-        </div>
-        {user.permissions.libraries.length === 0 ? (
-          <p className="text-muted-foreground text-sm">
-            {user.permissions.isAdmin ? (
-              <>
-                There are no libraries yet.{" "}
-                <Link href="/settings/libraries" className="text-foreground underline">
-                  Create one under Libraries
-                </Link>
-                .
-              </>
-            ) : (
-              "You don't have access to any library yet. Ask an admin."
-            )}
-          </p>
-        ) : (
-          <div className="flex flex-col">
-            {user.permissions.libraries.map(library => (
-              <div key={library.id} className="flex items-center justify-between gap-3 py-2 first:pt-0 last:pb-0">
-                <span className="flex min-w-0 items-center gap-2 text-sm">
-                  <LibraryIcon className="text-muted-foreground size-4 shrink-0" />
-                  <span className="truncate">{library.name}</span>
-                </span>
-                <span className="text-muted-foreground flex shrink-0 items-center gap-1.5 text-sm">
-                  {library.permissions === "READ_WRITE" ? (
-                    <PencilIcon className="size-3.5" />
-                  ) : (
-                    <EyeIcon className="size-3.5" />
-                  )}
-                  {library.permissions === "READ_WRITE" ? "Read & write" : "Read only"}
-                </span>
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
-
-      <Form
-        form={usernameForm}
-        onSubmit={values =>
-          updateUsername.mutate(
-            { id: user.id, username: values.username },
-            {
-              onSuccess: () => {
-                setUsername(values.username)
-                toast.success("Username updated")
-              },
-            }
-          )
-        }
+    <Form form={form} onSubmit={submit}>
+      <EditBody
+        title="Change password"
+        description="Changing it signs you out everywhere and revokes all of your access tokens."
+        submit={{ label: "Update password", isPending: updatePassword.isPending }}
       >
-        <Section
-          title="Username"
-          description="The name you log in with."
-          actions={
-            <>
-              <Button onPress={() => usernameForm.restoreInitial()} variant="secondary" className="w-full sm:w-auto">
-                Cancel
-              </Button>
-              <Button type="submit" className="w-full sm:w-auto">
-                Save
-              </Button>
-            </>
-          }
-        >
-          <ManagedInput name="username" label="Username" labelClassName={WIDE_LABEL} leftIcon={<IdCardIcon />} />
-        </Section>
-      </Form>
-
-      <Form
-        form={passwordForm}
-        onSubmit={values =>
-          updatePassword.mutate(
-            { id: user.id, currentPassword: values.currentPassword, newPassword: values.newPassword },
-            {
-              onSuccess: () => {
-                passwordForm.restoreInitial()
-                toast.success("Password updated")
-              },
-            }
-          )
-        }
-      >
-        <Section
-          title="Password"
-          description="Changing it signs you out everywhere and revokes all of your access tokens."
-          actions={
-            <>
-              <Button onPress={() => passwordForm.restoreInitial()} variant="secondary" className="w-full sm:w-auto">
-                Cancel
-              </Button>
-              <Button type="submit" className="w-full sm:w-auto">
-                Update password
-              </Button>
-            </>
-          }
-        >
-          <ManagedInput
-            name="currentPassword"
-            label="Current password"
-            labelClassName={WIDE_LABEL}
-            type={password.type}
-            leftIcon={<LockIcon />}
-            autoComplete="current-password"
-            rightIcon={password.toggle}
-          />
-          <ManagedInput
-            name="newPassword"
-            label="New password"
-            labelClassName={WIDE_LABEL}
-            type={password.type}
-            leftIcon={<LockIcon />}
-            autoComplete="new-password"
-            rightIcon={password.toggle}
-          />
-          <ManagedInput
-            name="confirmPassword"
-            label="Confirm password"
-            labelClassName={WIDE_LABEL}
-            type={password.type}
-            leftIcon={<LockIcon />}
-            autoComplete="new-password"
-            rightIcon={password.toggle}
-          />
-        </Section>
-      </Form>
-
-      <Section
-        title="Delete account"
-        description="Permanently delete your account and all associated data. This cannot be undone."
-        destructive
-        actions={
-          <DialogTrigger>
-            <Button variant="destructive" className="w-full sm:w-auto">
-              <Trash2Icon />
-              Delete account
-            </Button>
-            <Dialog showCloseButton={false}>
-              <DialogHeader>
-                <DialogTitle>Delete your account?</DialogTitle>
-                <DialogDescription>This permanently deletes your account and cannot be undone.</DialogDescription>
-              </DialogHeader>
-              <DialogFooter>
-                <DialogClose>Cancel</DialogClose>
-                <Button variant="destructive" onPress={deleteAccount}>
-                  Delete account
-                </Button>
-              </DialogFooter>
-            </Dialog>
-          </DialogTrigger>
-        }
-      />
-    </div>
+        <FieldGroup>
+          {passwordInput("currentPassword", "Current password", "current-password")}
+          {passwordInput("newPassword", "New password", "new-password")}
+          {passwordInput("confirmPassword", "Confirm password", "new-password")}
+        </FieldGroup>
+      </EditBody>
+    </Form>
   )
 }
 
-const Section: FC<{
-  title: string
-  description?: string
-  destructive?: boolean
-  actions?: ReactNode
-  children?: ReactNode
-}> = ({ title, description, destructive = false, actions, children }) => (
-  <section
-    className={cn("flex flex-col gap-4 rounded-xl p-4", destructive ? "border-destructive/30 border" : "bg-card")}
-  >
-    <div className="flex flex-col gap-0.5">
-      <h3 className={cn("text-sm font-medium", destructive && "text-destructive")}>{title}</h3>
-      {description && <p className="text-muted-foreground text-sm">{description}</p>}
-    </div>
-    {children && <div>{children}</div>}
-    {actions && <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">{actions}</div>}
-  </section>
-)
+const DeleteDialog: FC<{ user: User; isOpen: boolean; onClose: () => void }> = ({ user, isOpen, onClose }) => {
+  const deleteUser = useDeleteUser()
+
+  const deleteAccount = () =>
+    deleteUser.mutate(user.id, {
+      onSuccess: async () => {
+        await logout()
+        window.location.replace("/login")
+      },
+    })
+
+  return (
+    <TitledDialog
+      isOpen={isOpen}
+      onOpenChange={open => !open && onClose()}
+      title="Delete your account?"
+      className="sm:max-w-lg"
+    >
+      <DialogDescription>
+        This permanently deletes your account and all associated data. It cannot be undone.
+      </DialogDescription>
+      <DialogFooter className="mt-4">
+        <DialogClose>Cancel</DialogClose>
+        <Button variant="destructive" isDisabled={deleteUser.isPending} onPress={deleteAccount}>
+          Delete account
+        </Button>
+      </DialogFooter>
+    </TitledDialog>
+  )
+}

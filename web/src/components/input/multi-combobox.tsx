@@ -1,4 +1,5 @@
 import { ReactNode, useState } from "react"
+import { FieldRow } from "@dewey/components/input/field-line"
 import {
   Combobox,
   ComboboxChip,
@@ -51,47 +52,42 @@ export const MultiCombobox = <K extends string>({
   }
 
   return (
-    <div className="pb-4">
-      <label className="flex items-center">
-        <div className={`shrink-0 px-2 whitespace-nowrap ${labelClassName ?? ""}`}>{label}</div>
-        <Combobox
-          className="min-w-0 grow"
-          selectionMode="multiple"
-          value={value}
-          onChange={keys => void handleChange(keys)}
-          inputValue={query}
-          onInputChange={setQuery}
-          allowsEmptyCollection
-        >
-          <ComboboxChips>
-            {leftIcon ? (
-              <span className="text-muted-foreground flex items-center [&_svg]:size-4">{leftIcon}</span>
+    <FieldRow label={label} labelClassName={labelClassName}>
+      <Combobox
+        className="w-full"
+        selectionMode="multiple"
+        value={value}
+        onChange={keys => void handleChange(keys)}
+        inputValue={query}
+        onInputChange={setQuery}
+        allowsEmptyCollection
+      >
+        <ComboboxChips>
+          {leftIcon ? <span className="text-muted-foreground flex items-center [&_svg]:size-4">{leftIcon}</span> : null}
+          <ComboboxChipList<Option<K>>>
+            {option => (
+              <ComboboxChip id={option.id} className="max-w-full">
+                <span className="min-w-0 truncate">{option.label}</span>
+              </ComboboxChip>
+            )}
+          </ComboboxChipList>
+          <ComboboxChipsInput placeholder={label} className="max-md:placeholder:opacity-0" />
+        </ComboboxChips>
+        <ComboboxContent>
+          <ComboboxList renderEmptyState={() => <ComboboxEmpty>Nothing found</ComboboxEmpty>}>
+            {options.map(option => (
+              <ComboboxItem key={option.id} id={option.id} value={option}>
+                {option.label}
+              </ComboboxItem>
+            ))}
+            {showCreate ? (
+              <ComboboxItem id={CREATE_KEY} textValue={trimmed}>
+                Create "{trimmed}"
+              </ComboboxItem>
             ) : null}
-            <ComboboxChipList<Option<K>>>
-              {option => (
-                <ComboboxChip id={option.id} className="max-w-full">
-                  <span className="min-w-0 truncate">{option.label}</span>
-                </ComboboxChip>
-              )}
-            </ComboboxChipList>
-            <ComboboxChipsInput placeholder={label} />
-          </ComboboxChips>
-          <ComboboxContent>
-            <ComboboxList renderEmptyState={() => <ComboboxEmpty>Nothing found</ComboboxEmpty>}>
-              {options.map(option => (
-                <ComboboxItem key={option.id} id={option.id} value={option}>
-                  {option.label}
-                </ComboboxItem>
-              ))}
-              {showCreate ? (
-                <ComboboxItem id={CREATE_KEY} textValue={trimmed}>
-                  Create "{trimmed}"
-                </ComboboxItem>
-              ) : null}
-            </ComboboxList>
-          </ComboboxContent>
-        </Combobox>
-      </label>
-    </div>
+          </ComboboxList>
+        </ComboboxContent>
+      </Combobox>
+    </FieldRow>
   )
 }
