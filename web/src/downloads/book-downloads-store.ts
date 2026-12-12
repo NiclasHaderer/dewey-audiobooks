@@ -1,18 +1,11 @@
 import { create } from "zustand"
-import { createJSONStorage, persist } from "zustand/middleware"
 import { BookDetailed, UUID } from "@dewey/client"
-import { idbStorage, persistKey } from "@dewey/client/persistence"
-import type { LocalUrls, StoredFiles } from "./offline-book-files"
+import type { LocalUrls, StoredBook } from "./offline-book-files"
 
-export type BookDownloadState = "downloading" | "ready" | "error"
-
-export interface BookDownload {
-  book: BookDetailed
-  state: BookDownloadState
-  progress: number
-  files?: StoredFiles
-  bytes?: number
-}
+export type BookDownload =
+  | { state: "downloading"; book: BookDetailed; progress: number }
+  | { state: "error"; book: BookDetailed }
+  | (StoredBook & { state: "ready"; bytes?: number })
 
 export interface BookDownloadsState {
   entries: Record<UUID, BookDownload>
@@ -21,20 +14,7 @@ export interface BookDownloadsState {
   urls: LocalUrls
 }
 
-// Only finished downloads are persisted; their local URLs are recreated on every start.
-export const useBookDownloads = create<BookDownloadsState>()(
-  persist((): BookDownloadsState => ({ entries: {}, urls: {} }), {
-    name: persistKey("downloads"),
-    version: 1,
-    storage: createJSONStorage(() => idbStorage),
-    partialize: state => ({
-      entries: Object.fromEntries(Object.entries(state.entries).filter(([, entry]) => entry.state === "ready")),
-    }),
-    merge: (persisted, current) => ({
-      ...current,
-      entries: { ...(persisted as Partial<BookDownloadsState> | undefined)?.entries, ...current.entries },
-    }),
-  })
-)
+// Each finished download keeps its record next to its files, and every start loads the downloads from there.
+export const useBookDownloads = create<BookDownloadsState>()(() => ({ entries: {}, urls: {} }))
 
 export const localUrl = (id: UUID): string | undefined => useBookDownloads.getState().urls[id]

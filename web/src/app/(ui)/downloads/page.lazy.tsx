@@ -64,6 +64,7 @@ const DownloadStatus: FC<{ entry: BookDownload }> = ({ entry }) => {
   }
 
   if (entry.state === "error") return <span className="text-destructive text-xs">Download failed</span>
+  if (entry.deletedOnServer) return <span className="text-destructive text-xs">Deleted on the server</span>
 
   const runtime = entry.book.tracks.reduce((sum, track) => sum + track.durationMs, 0) / 1000
   return (
@@ -77,7 +78,8 @@ const DownloadStatus: FC<{ entry: BookDownload }> = ({ entry }) => {
 
 const DownloadRow: FC<{ entry: BookDownload }> = ({ entry }) => {
   const cover = useCoverSrc()
-  // The entry holds the book as it was when downloaded; the menu needs its current play state.
+  // Fetching the book also refreshes the entry, which otherwise waits for the periodic refresh; the menu needs the play
+  // state as it is right now.
   const book = useBook(entry.book.libraryId, entry.book.id).data ?? entry.book
   const href = `/libraries/${book.libraryId}/books/${book.id}`
 
@@ -150,7 +152,7 @@ const DownloadList: FC = () => {
   const downloads = Object.values(useBookDownloads(state => state.entries)).sort((a, b) =>
     a.book.title.localeCompare(b.book.title)
   )
-  const downloadBytes = downloads.reduce((sum, entry) => sum + (entry.bytes ?? 0), 0)
+  const downloadBytes = downloads.reduce((sum, entry) => sum + (entry.state === "ready" ? (entry.bytes ?? 0) : 0), 0)
   const storage = useStorageUsage(downloadBytes)
 
   return (

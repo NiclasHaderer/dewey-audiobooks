@@ -1,29 +1,14 @@
-import { useMutation, useQuery, useQueryClient, UseQueryResult } from "@tanstack/react-query"
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useMemo } from "react"
-import {
-  Api,
-  Author,
-  AuthorCreate,
-  AuthorDetailed,
-  AuthorUpdate,
-  Book,
-  BookDetailed,
-  BookUpdate,
-  Order,
-  Series,
-  SeriesCreate,
-  SeriesDetailed,
-  SeriesUpdate,
-  UUID,
-} from "@dewey/client"
-import { useDownloadedBook } from "@dewey/downloads"
+import { Api, Book, Order, UUID } from "@dewey/client"
+import { bookDownloads } from "@dewey/downloads"
 import { playback, usePlayback } from "@dewey/playback"
 import { usePagedList } from "./paged-list-query"
-import { cachedListItem, invalidateLibraryContent, invalidatePlayState, patchBook, patchEntity } from "./query-cache"
-import { EntityQueries, Identifiable, NameResource, PagedQueries, queries } from "./query-definitions"
+import { invalidates, NameResource, PagedQueries, queries } from "./query-definitions"
 
-type UpdateFn<U, R> = (params: { libraryId: UUID; id: UUID }, body: U) => Promise<R>
-type AutoMatchFn<R> = (params: { libraryId: UUID; id: UUID }) => Promise<R>
+type Named = { singular: string }
+type UpdateFn<U> = (params: { libraryId: UUID; id: UUID }, body: U) => Promise<unknown>
+type AutoMatchFn = (params: { libraryId: UUID; id: UUID }) => Promise<unknown>
 type CreateFn<C, R> = (params: { libraryId: UUID }, body: C) => Promise<R>
 
 // Shares page zero with the full list, so opening a library warms the list the reader lands on next.
@@ -32,33 +17,23 @@ const useResourcePreview = <T>(group: PagedQueries<T>, libraryId: UUID) => {
   return { ...query, items: query.data?.items ?? [] }
 }
 
-const substituting = <T>(query: UseQueryResult<T, Error>, data: T | undefined): UseQueryResult<T, Error> => {
-  if (data === undefined || query.data !== undefined) return query
+const useResourceUpdate = <U>({ singular }: Named, updateFn: UpdateFn<U>) =>
+  useMutation({
+    meta: { action: `save the ${singular}`, invalidates: invalidates.libraryContent },
+    mutationFn: ({ libraryId, id, data }: { libraryId: UUID; id: UUID; data: U }) => updateFn({ libraryId, id }, data),
+  })
 
-  return query.isError
-    ? { ...query, data, isLoadingError: false, isRefetchError: true }
-    : {
-        ...query,
-        data,
-        status: "success",
-        isSuccess: true,
-        isPending: false,
-        isLoading: false,
-        isPlaceholderData: true,
-      }
-}
+const useResourceAutoMatch = ({ singular }: Named, autoMatchFn: AutoMatchFn) =>
+  useMutation({
+    meta: { action: `auto match the ${singular}`, invalidates: invalidates.libraryContent },
+    mutationFn: ({ libraryId, id }: { libraryId: UUID; id: UUID }) => autoMatchFn({ libraryId, id }),
+  })
 
-const useEntityDetail = <T extends Identifiable, D extends T>(
-  group: EntityQueries<T, D>,
-  libraryId: UUID,
-  id: UUID,
-  local?: D
-) => {
-  const queryClient = useQueryClient()
-  const query = useQuery(group.detail(libraryId, id))
-
-  return substituting(query, query.data ?? local ?? cachedListItem(queryClient, group, libraryId, id))
-}
+const useResourceCreate = <C, R>({ singular }: Named, createFn: CreateFn<C, R>) =>
+  useMutation({
+    meta: { action: `create the ${singular}`, invalidates: invalidates.libraryContent },
+    mutationFn: ({ libraryId, data }: { libraryId: UUID; data: C }) => createFn({ libraryId }, data),
+  })
 
 export const useAllAuthors = (libraryId: UUID) => useQuery(queries.authors.all(libraryId))
 export const useAllSeries = (libraryId: UUID) => useQuery(queries.series.all(libraryId))
@@ -68,89 +43,26 @@ export const useBooksPreview = (libraryId: UUID) => useResourcePreview(queries.b
 export const useSeriesPreview = (libraryId: UUID) => useResourcePreview(queries.series, libraryId)
 export const useAuthorsPreview = (libraryId: UUID) => useResourcePreview(queries.authors, libraryId)
 
-const useResourceUpdate = <T extends Identifiable, D extends T, U>(
-  group: EntityQueries<T, D>,
-  updateFn: UpdateFn<U, T>
-) => {
-  const queryClient = useQueryClient()
-  return useMutation({
-    meta: { action: `save the ${group.singular}` },
-    mutationFn: ({ libraryId, id, data }: { libraryId: UUID; id: UUID; data: U }) => updateFn({ libraryId, id }, data),
-    onSuccess: (result, { libraryId, id }) => {
-      patchEntity(queryClient, group, libraryId, id, () => result)
-      return invalidateLibraryContent(queryClient, libraryId)
-    },
-  })
-}
-
-const useResourceAutoMatch = <T extends Identifiable, D extends T>(
-  group: EntityQueries<T, D>,
-  autoMatchFn: AutoMatchFn<T>
-) => {
-  const queryClient = useQueryClient()
-  return useMutation({
-    meta: { action: `auto match the ${group.singular}` },
-    mutationFn: ({ libraryId, id }: { libraryId: UUID; id: UUID }) => autoMatchFn({ libraryId, id }),
-    onSuccess: (result, { libraryId, id }) => {
-      patchEntity(queryClient, group, libraryId, id, () => result)
-      return invalidateLibraryContent(queryClient, libraryId)
-    },
-  })
-}
-
-const useResourceCreate = <T extends Identifiable, D extends T, C>(
-  group: EntityQueries<T, D>,
-  createFn: CreateFn<C, D>
-) => {
-  const queryClient = useQueryClient()
-  return useMutation({
-    meta: { action: `create the ${group.singular}` },
-    mutationFn: ({ libraryId, data }: { libraryId: UUID; data: C }) => createFn({ libraryId }, data),
-    onSuccess: (result, { libraryId }) => {
-      queryClient.setQueryData(group.detail(libraryId, result.id).queryKey, result)
-      queryClient.setQueryData(group.all(libraryId).queryKey, previous => previous && [...previous, result])
-      return invalidateLibraryContent(queryClient, libraryId)
-    },
-  })
-}
-
-const useBookPlayState = <V extends { libraryId: UUID; id: UUID }>(
-  action: string,
-  mutationFn: (variables: V) => Promise<unknown>,
-  merge: (previous: Book, variables: V) => Partial<Book>
-) => {
-  const queryClient = useQueryClient()
-  return useMutation({
-    meta: { action },
-    mutationFn,
-    onSuccess: (_result, variables) => {
-      patchBook(queryClient, variables.libraryId, variables.id, previous => merge(previous, variables))
-      return invalidatePlayState(queryClient, variables.libraryId)
-    },
-  })
-}
-
 export const useSetBookFinished = () =>
-  useBookPlayState(
-    "update the play state",
-    ({ libraryId, id, finished }: { libraryId: UUID; id: UUID; finished: boolean }) => {
+  useMutation({
+    meta: { action: "update the play state", invalidates: invalidates.playState },
+    mutationFn: async ({ libraryId, id, finished }: { libraryId: UUID; id: UUID; finished: boolean }) => {
       // Playback would keep writing the current position and the server would clear the finish
       // again, so the book has to leave the player before it is marked.
       if (finished && usePlayback.getState().book?.id === id) playback.stop({ sync: false })
-      return Api.setBookFinished({ libraryId, id }, { finished })
+      await Api.setBookFinished({ libraryId, id }, { finished })
+      bookDownloads.positionSynced(id)
     },
-    (previous, { finished }) => ({
-      status: finished ? "FINISHED" : "UNPLAYED",
-      positionMs: finished ? previous.durationMs : 0,
-    })
-  )
+  })
 
 export const useResetBookProgress = () =>
-  useBookPlayState(
-    "reset the progress",
-    ({ libraryId, id }: { libraryId: UUID; id: UUID }) => Api.setBookProgress({ libraryId, id }, { positionMs: 0 }),
-    () => ({ status: "UNPLAYED", positionMs: 0 })
-  )
+  useMutation({
+    meta: { action: "reset the progress", invalidates: invalidates.playState },
+    mutationFn: async ({ libraryId, id }: { libraryId: UUID; id: UUID }) => {
+      await Api.setBookProgress({ libraryId, id }, { positionMs: 0 })
+      bookDownloads.positionSynced(id)
+    },
+  })
 
 // The book playing right now is pinned to the front rather than waited for: the server only
 // lists a book once it has stored progress for it, so any refetch during the first moments of
@@ -174,26 +86,21 @@ export const useContinueListening = (): Book[] => {
 }
 
 export const useBooks = (libraryId: UUID, order: Order = "ASC") => usePagedList(queries.books, libraryId, order)
-export const useBook = (libraryId: UUID, id: UUID) =>
-  useEntityDetail(queries.books, libraryId, id, useDownloadedBook(id))
-export const useUpdateBook = () => useResourceUpdate<Book, BookDetailed, BookUpdate>(queries.books, Api.updateBook)
+export const useBook = (libraryId: UUID, id: UUID) => useQuery(queries.books.detail(libraryId, id))
+export const useUpdateBook = () => useResourceUpdate(queries.books, Api.updateBook)
 export const useAutoMatchBook = () => useResourceAutoMatch(queries.books, Api.autoMatchBook)
 
 export const useSeriesList = (libraryId: UUID, order: Order = "ASC") => usePagedList(queries.series, libraryId, order)
-export const useSeries = (libraryId: UUID, id: UUID) => useEntityDetail(queries.series, libraryId, id)
-export const useUpdateSeries = () =>
-  useResourceUpdate<Series, SeriesDetailed, SeriesUpdate>(queries.series, Api.updateSeries)
+export const useSeries = (libraryId: UUID, id: UUID) => useQuery(queries.series.detail(libraryId, id))
+export const useUpdateSeries = () => useResourceUpdate(queries.series, Api.updateSeries)
 export const useAutoMatchSeries = () => useResourceAutoMatch(queries.series, Api.autoMatchSeries)
-export const useCreateSeries = () =>
-  useResourceCreate<Series, SeriesDetailed, SeriesCreate>(queries.series, Api.createSeries)
+export const useCreateSeries = () => useResourceCreate(queries.series, Api.createSeries)
 
 export const useAuthors = (libraryId: UUID, order: Order = "ASC") => usePagedList(queries.authors, libraryId, order)
-export const useAuthor = (libraryId: UUID, id: UUID) => useEntityDetail(queries.authors, libraryId, id)
-export const useUpdateAuthor = () =>
-  useResourceUpdate<Author, AuthorDetailed, AuthorUpdate>(queries.authors, Api.updateAuthor)
+export const useAuthor = (libraryId: UUID, id: UUID) => useQuery(queries.authors.detail(libraryId, id))
+export const useUpdateAuthor = () => useResourceUpdate(queries.authors, Api.updateAuthor)
 export const useAutoMatchAuthor = () => useResourceAutoMatch(queries.authors, Api.autoMatchAuthor)
-export const useCreateAuthor = () =>
-  useResourceCreate<Author, AuthorDetailed, AuthorCreate>(queries.authors, Api.createAuthor)
+export const useCreateAuthor = () => useResourceCreate(queries.authors, Api.createAuthor)
 
 export const useNameList = (resource: NameResource, libraryId: UUID, order: Order) =>
   usePagedList(queries[resource], libraryId, order)

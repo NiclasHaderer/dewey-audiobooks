@@ -24,7 +24,6 @@ import { BookActionsMenu, useBookActions } from "@dewey/components/book/book-act
 import { DownloadBadge } from "@dewey/components/book/book-download"
 import { MobileDetailHeader } from "@dewey/components/detail/detail-layout"
 import { DetailSkeleton } from "@dewey/components/detail/detail-skeleton"
-import { PartialSection } from "@dewey/components/detail/partial-section"
 import { HtmlViewer } from "@dewey/components/html-editor"
 import { AudibleIcon } from "@dewey/components/icons/audible"
 import { Link } from "@dewey/components/link.tsx"
@@ -32,7 +31,6 @@ import { QueryError } from "@dewey/components/status-page.tsx"
 import { Button } from "@dewey/components/ui/button"
 import { useCanPlay, useCoverSrc } from "@dewey/downloads"
 import { useBreakpoint } from "@dewey/hooks/use-media-query"
-import { isDetailedBook } from "@dewey/models/model-typeguards"
 import { playback, useBookProgress, usePlayback } from "@dewey/playback"
 import { locateTrack } from "@dewey/playback/track-position"
 import { useBook } from "@dewey/queries/resource-queries"
@@ -336,7 +334,7 @@ export const BookDetails: FC<{ bookId: UUID; libraryId: UUID }> = ({ bookId, lib
   const currentTrackIndex = usePlayback(s => s.trackIndex)
   const isPlaying = usePlayback(s => !s.paused)
   const isDesktop = useBreakpoint("md")
-  const { data: book, error, refetch, isFetching, isLoadingError, isPending } = useBook(libraryId, bookId)
+  const { data: book, error, refetch, isLoadingError, isPending } = useBook(libraryId, bookId)
   const canPlay = useCanPlay(bookId)
 
   if (isLoadingError) return <QueryError error={error} onRetry={refetch} />
@@ -349,19 +347,16 @@ export const BookDetails: FC<{ bookId: UUID; libraryId: UUID }> = ({ bookId, lib
 
   const currentTrackId = isCurrentBook ? currentTrack?.id : undefined
 
-  const tracks = isDetailedBook(book) ? book.tracks : []
-  const totalDuration = tracks.reduce((sum, track) => sum + track.durationMs / 1000, 0)
+  const totalDuration = book.tracks.reduce((sum, track) => sum + track.durationMs / 1000, 0)
 
-  const startPlayback = (index: number) => {
-    if (isDetailedBook(book)) void playback.play(book, { track: index })
-  }
+  const startPlayback = (index: number) => void playback.play(book, { track: index })
 
   const isFinished = book.status === "FINISHED"
   const playedCount = isCurrentBook
     ? currentTrackIndex
     : isFinished
-      ? tracks.length
-      : locateTrack(tracks, book.positionMs).index
+      ? book.tracks.length
+      : locateTrack(book.tracks, book.positionMs).index
 
   const actions = <BookPageActions book={book} />
 
@@ -369,14 +364,14 @@ export const BookDetails: FC<{ bookId: UUID; libraryId: UUID }> = ({ bookId, lib
 
   return (
     <div className="mx-auto w-full max-w-5xl min-w-0">
-      <Header book={book} libraryId={libraryId} runtime={totalDuration} tracks={tracks.length} actions={actions} />
+      <Header book={book} libraryId={libraryId} runtime={totalDuration} tracks={book.tracks.length} actions={actions} />
 
-      {tracks.length > 0 ? (
+      {book.tracks.length > 0 ? (
         <TrackList
           className="pt-8 md:pt-10"
-          label={pluralize(tracks.length, "Track")}
+          label={pluralize(book.tracks.length, "Track")}
           trailing={totalDuration ? toRuntime(totalDuration) : undefined}
-          tracks={tracks}
+          tracks={book.tracks}
           activeId={currentTrackId}
           playedCount={playedCount}
           playing={isPlaying}
@@ -384,15 +379,7 @@ export const BookDetails: FC<{ bookId: UUID; libraryId: UUID }> = ({ bookId, lib
           onStart={startPlayback}
           onToggle={playback.setPlaying}
         />
-      ) : (
-        <PartialSection
-          className="pt-8 md:pt-10"
-          title="Tracks"
-          error={error}
-          loading={isFetching}
-          skeleton={<TrackListSkeleton />}
-        />
-      )}
+      ) : null}
     </div>
   )
 }
