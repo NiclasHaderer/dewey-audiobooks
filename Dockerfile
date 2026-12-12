@@ -43,6 +43,9 @@ COPY --from=web / /opt/dewey/web
 # server to write to it. Distroless has no shell to mkdir with.
 COPY --chown=nonroot:nonroot <<EOF /data/.keep
 EOF
+# Ktor resolves the working directory at startup, and distroless's default of /home/nonroot is unreadable to any other
+# uid the container is run as
+WORKDIR /data
 ENV DEWEY_DATA_DIR=/data \
     DEWEY_WEB_DIR=/opt/dewey/web
 VOLUME /data
