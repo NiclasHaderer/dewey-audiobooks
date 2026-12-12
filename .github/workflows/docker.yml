@@ -1,0 +1,118 @@
+name: Docker
+
+# Every push to main publishes the image as :main and :<commit>. Pushing a v* tag adds that tag to the image its
+# commit already has, so a release never builds anything.
+on:
+  workflow_call:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  publish:
+    name: Publish
+    if: github.ref_type != 'tag'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the Dockerfile
+        uses: actions/checkout@v7
+        with:
+          sparse-checkout: Dockerfile
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+
+      - name: Download the web build
+        uses: actions/download-artifact@v8
+        with:
+          name: web
+          path: context/web
+
+      - name: Download the server jar
+        uses: actions/download-artifact@v8
+        with:
+          name: server-jar
+          path: context/jar
+
+      - name: Download TagLib for every platform
+        uses: actions/download-artifact@v8
+        with:
+          pattern: taglib-linux-*
+          path: context/taglib
+          merge-multiple: true
+
+      - name: Log in to the registry
+        run: echo "$GITHUB_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+
+      # The prebuilt directories stand in for the Dockerfile's build stages, which leaves nothing to run for either
+      # platform, so both build here without emulation
+      - name: Build and push
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          image="ghcr.io/${GITHUB_REPOSITORY,,}"
+          tags=(-t "$image:$GITHUB_SHA")
+          # Runs can finish out of order, so only the run for main's latest commit may move :main
+          if [[ "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" == "$GITHUB_SHA" ]]; then
+            tags+=(-t "$image:main")
+          fi
+          docker buildx create --use
+          docker buildx build . \
+            --platform linux/amd64,linux/arm64 \
+            --provenance=false \
+            --build-context web=context/web \
+            --build-context jar=context/jar \
+            --build-context taglib=context/taglib \
+            "${tags[@]}" \
+            --push
+
+      # Once :main moves on, a commit's image is tagged only with its sha, and goes after a week together with its
+      # per-platform images. An image with any other tag (main, a release) is never touched. Bash's pipefail aborts
+      # the step before any delete if listing or inspecting fails.
+      - name: Delete commit images older than a week
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          image="ghcr.io/${GITHUB_REPOSITORY,,}"
+          versions_url="/users/$GITHUB_REPOSITORY_OWNER/packages/container/${image##*/}/versions"
+          versions=$(gh api --paginate "$versions_url" | jq -s add)
+          expired=$(jq -r '.[]
+            | select((.created_at | fromdateiso8601) < now - 7 * 86400)
+            | select(.metadata.container.tags | length > 0 and all(test("^[0-9a-f]{40}$")))
+            | .name' <<< "$versions")
+
+          for digest in $expired; do
+            platforms=$(docker buildx imagetools inspect --raw "$image@$digest" | jq -r '.manifests[].digest')
+            for doomed in $platforms "$digest"; do
+              id=$(jq -r --arg digest "$doomed" '.[] | select(.name == $digest) | .id' <<< "$versions")
+              # A concurrent run may have deleted it first
+              if [[ -n "$id" ]] && ! gh api -X DELETE "$versions_url/$id"; then
+                echo "::warning::Could not delete $doomed"
+              fi
+            done
+          done
+
+  release:
+    name: Tag the release
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Log in to the registry
+        run: echo "$GITHUB_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+
+      - name: Tag the commit's image
+        run: |
+          image="ghcr.io/${GITHUB_REPOSITORY,,}"
+          if ! docker buildx imagetools inspect "$image:$GITHUB_SHA" > /dev/null; then
+            echo "::error::There is no image for $GITHUB_SHA. Main's images are deleted after a week, so tag a commit main built in the last week, or rerun the CI run of this commit first."
+            exit 1
+          fi
+          docker buildx imagetools create -t "$image:$GITHUB_REF_NAME" "$image:$GITHUB_SHA"

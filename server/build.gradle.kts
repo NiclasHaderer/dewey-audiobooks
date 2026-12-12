@@ -21,6 +21,7 @@ tasks.jar {
 }
 
 tasks.shadowJar {
+    archiveFileName = "dewey.jar"
     // Hoplite's config parsers and Exposed's factories come from ServiceLoader, so their
     // META-INF/services entries must be concatenated, which needs the duplicates kept.
     duplicatesStrategy = DuplicatesStrategy.INCLUDE
