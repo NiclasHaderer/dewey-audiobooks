@@ -14,7 +14,7 @@ export const bookPositionMs = (state: Playing = usePlayback.getState()): number 
 
 // Refetch only after the write lands: the server derives the play state from the stored position.
 const syncProgress = async (book: PlayingBook, positionMs: number, stale: readonly QueryKey[]) => {
-  const outcome = await bookDownloads.sendPosition(book, positionMs).catch(() => undefined)
+  const outcome = await bookDownloads.changePlayState(book, { positionMs }).catch(() => undefined)
   if (outcome === "sent") await invalidate(stale)
   if (outcome === "kept") await invalidate([queries.books.detail(book.libraryId, book.id).queryKey])
 }

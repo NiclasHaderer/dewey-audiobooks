@@ -6,9 +6,9 @@ const explainOffline = () => toast("Not available offline", { description: "This
 
 // Offline the action stays pressable but looks disabled, and pressing it says why. A disabled control could not say
 // so: it takes no presses, and a tooltip never shows on a touch screen.
-export const useOnlineOnly = (run: () => void) => {
+export const useOnlineOnly = (run: () => void, worksOffline = false) => {
   const online = useOnline()
-  return online ? { run, offlineClass: undefined } : { run: explainOffline, offlineClass: "opacity-50" }
+  return online || worksOffline ? { run, offlineClass: undefined } : { run: explainOffline, offlineClass: "opacity-50" }
 }
 
 // The same for a way into a page that needs the server. A link keeps its href and its click is stopped instead; a menu

@@ -23,9 +23,17 @@ export interface StoredBook extends BookPeople {
   book: BookDetailed
   files: StoredFiles
   deletedOnServer?: boolean
-  // Played offline and not taken by the server yet. It wins over book.positionMs until the server has it.
-  unsyncedPositionMs?: number
+  // Changed offline and not taken by the server yet. It wins over the book's own position and status until the server
+  // has it.
+  unsynced?: PlayState
 }
+
+export interface PlayState {
+  positionMs?: number
+  finished?: boolean
+}
+
+export type PlayStateChange = { positionMs: number } | { finished: boolean }
 
 export interface OfflineBookFiles {
   supported: boolean
