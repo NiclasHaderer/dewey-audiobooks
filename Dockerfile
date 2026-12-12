@@ -35,10 +35,14 @@ RUN --mount=type=cache,target=/root/.gradle,sharing=locked \
 FROM scratch AS jar
 COPY --from=jar-build /dewey.jar /
 
-FROM gcr.io/distroless/java25-debian13
+FROM gcr.io/distroless/java25-debian13:nonroot
 COPY --from=jar /dewey.jar /opt/dewey/dewey.jar
 COPY --from=taglib / /opt/dewey/lib
 COPY --from=web / /opt/dewey/web
+# A new volume takes the owner of the directory it is mounted over, so /data has to exist and belong to nonroot for the
+# server to write to it. Distroless has no shell to mkdir with.
+COPY --chown=nonroot:nonroot <<EOF /data/.keep
+EOF
 ENV DEWEY_DATA_DIR=/data \
     DEWEY_WEB_DIR=/opt/dewey/web
 VOLUME /data
