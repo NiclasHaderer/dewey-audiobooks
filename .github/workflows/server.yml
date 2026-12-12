@@ -137,7 +137,7 @@ jobs:
 
       - name: Build the server
         if: matrix.target == 'linux-arm64'
-        run: just build-server -x :taglib:buildNativeHost
+        run: just build-server :server:shadowJar -x :taglib:buildNativeHost
 
       # Jobs that need a running server, like the CLI's end-to-end tests, download this instead of building their own
       - name: Upload the server
@@ -147,3 +147,22 @@ jobs:
           name: server
           path: server/build/install/server
           if-no-files-found: error
+
+      # The Docker image is assembled from these instead of building the jar and TagLib again
+      - name: Upload the server jar for the Docker image
+        if: matrix.target == 'linux-arm64' && github.event_name == 'push'
+        uses: actions/upload-artifact@v7
+        with:
+          name: server-jar
+          path: server/build/libs/dewey.jar
+          if-no-files-found: error
+          retention-days: 1
+
+      - name: Upload TagLib for the Docker image
+        if: startsWith(matrix.target, 'linux-') && github.event_name == 'push'
+        uses: actions/upload-artifact@v7
+        with:
+          name: taglib-${{ matrix.target }}
+          path: taglib/build/nativeResources
+          if-no-files-found: error
+          retention-days: 1

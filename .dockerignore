@@ -1,0 +1,12 @@
+**/.git
+**/.gradle
+**/.kotlin
+**/build
+**/node_modules
+.direnv
+.idea
+cli
+data
+gen
+test-resources
+web/dist

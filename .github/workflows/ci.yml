@@ -33,13 +33,14 @@ jobs:
   server:
     name: Server
     needs: changes
-    if: needs.changes.outputs.server == 'true'
+    # Every push to main publishes an image, which is assembled from both the server's and the web's build
+    if: github.event_name == 'push' || needs.changes.outputs.server == 'true'
     uses: ./.github/workflows/server.yml
 
   web:
     name: Web
     needs: changes
-    if: needs.changes.outputs.web == 'true'
+    if: github.event_name == 'push' || needs.changes.outputs.web == 'true'
     uses: ./.github/workflows/web.yml
 
   # Runs on the server workflow's build, which every change to cli/ triggers as well
@@ -49,9 +50,18 @@ jobs:
     if: needs.changes.outputs.cli == 'true'
     uses: ./.github/workflows/cli.yml
 
+  docker:
+    name: Docker
+    needs: [server, web]
+    if: github.event_name == 'push'
+    permissions:
+      contents: read
+      packages: write
+    uses: ./.github/workflows/docker.yml
+
   ci:
     name: CI
-    needs: [changes, server, web, cli]
+    needs: [changes, server, web, cli, docker]
     if: always()
     runs-on: ubuntu-latest
     steps:

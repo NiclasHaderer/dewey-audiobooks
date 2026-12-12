@@ -1,0 +1,46 @@
+# syntax=docker/dockerfile:1
+
+# The web, jar and taglib stages can each be replaced with a prebuilt directory through
+# `docker buildx build --build-context <stage>=<dir>`, which is how CI reuses what its other jobs built.
+
+FROM --platform=$BUILDPLATFORM node:24-slim AS web-build
+WORKDIR /src/web
+COPY web/package.json web/package-lock.json ./
+RUN --mount=type=cache,target=/root/.npm npm ci
+COPY web/ ./
+RUN npm run build-routes && npm run build
+
+FROM scratch AS web
+COPY --from=web-build /src/web/dist /
+
+FROM eclipse-temurin:25-jdk AS taglib-build
+RUN apt-get update && apt-get install -y --no-install-recommends cmake g++ make && rm -rf /var/lib/apt/lists/*
+WORKDIR /src
+COPY . .
+# Any source change reruns this step, so the build directory and Gradle's record of it (.gradle) are kept across
+# builds to make that a no-op. Without the record, Gradle deletes the build directory as stale.
+RUN --mount=type=cache,target=/root/.gradle,sharing=locked --mount=type=cache,target=/src/.gradle --mount=type=cache,target=/src/taglib/build \
+    ./gradlew --no-daemon :taglib:buildNativeHost && cp -r taglib/build/nativeResources /out
+
+FROM scratch AS taglib
+COPY --from=taglib-build /out /
+
+# Built once for every platform: each platform's TagLib library comes from the taglib stage and goes on the classpath
+FROM --platform=$BUILDPLATFORM eclipse-temurin:25-jdk AS jar-build
+WORKDIR /src
+COPY . .
+RUN --mount=type=cache,target=/root/.gradle,sharing=locked \
+    ./gradlew --no-daemon :server:shadowJar -x :taglib:buildNativeHost && cp server/build/libs/dewey.jar /
+
+FROM scratch AS jar
+COPY --from=jar-build /dewey.jar /
+
+FROM gcr.io/distroless/java25-debian13
+COPY --from=jar /dewey.jar /opt/dewey/dewey.jar
+COPY --from=taglib / /opt/dewey/lib
+COPY --from=web / /opt/dewey/web
+ENV DEWEY_DATA_DIR=/data \
+    DEWEY_WEB_DIR=/opt/dewey/web
+VOLUME /data
+EXPOSE 8080
+ENTRYPOINT ["/usr/bin/java", "--enable-native-access=ALL-UNNAMED", "-cp", "/opt/dewey/dewey.jar:/opt/dewey/lib", "io.dewey.server.ApplicationKt"]

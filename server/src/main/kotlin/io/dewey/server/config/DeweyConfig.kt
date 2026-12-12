@@ -12,6 +12,8 @@ data class DeweyConfig(
     val dataDir: Path = Path.of("data"),
     val port: Int = 8080,
     val baseUrl: String = "/",
+    // The built web app, served next to the API. Unset in development, where Vite serves it and proxies the API.
+    val webDir: Path? = null,
     // Only marks the auth cookies as secure, the server itself never terminates TLS
     val tls: Boolean = false,
     val allowNewSignups: Boolean = true,

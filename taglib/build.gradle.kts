@@ -65,7 +65,16 @@ val buildNativeHost =
         inputs.dir(nativeSourceDir.dir("taglib").dir("bindings"))
         outputs.dir(nativeResourceDir)
         executable = cmakeExecutable.get()
-        args("--build", nativeBuildDir.get().asFile.absolutePath, "--config", "Release", "--parallel")
+        // A bare --parallel is an unbounded make -j, which runs every compiler at once and runs out of memory on
+        // small machines
+        args(
+            "--build",
+            nativeBuildDir.get().asFile.absolutePath,
+            "--config",
+            "Release",
+            "--parallel",
+            Runtime.getRuntime().availableProcessors().toString(),
+        )
         doLast {
             val built =
                 nativeBuildDir.get().asFile.walkTopDown().firstOrNull {
