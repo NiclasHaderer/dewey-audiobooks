@@ -23,8 +23,8 @@ type IO struct {
 }
 
 func Run(ctx context.Context, configPath string, getenv func(string) string, args []string, streams IO) int {
-	var used *client.Client
-	root := newRoot(configPath, getenv, &used)
+	var serverVersion <-chan string
+	root := newRoot(configPath, getenv, &serverVersion)
 	root.SetArgs(args)
 	root.SetIn(streams.In)
 	root.SetOut(streams.Out)
@@ -34,26 +34,40 @@ func Run(ctx context.Context, configPath string, getenv func(string) string, arg
 	if code != 0 {
 		report(streams.Err, cmd, err, code)
 	}
-	// An unreachable server would hold the error up for the whole timeout a second time
-	if code == 1 && used != nil && !errors.As(err, new(*url.Error)) {
-		warnAboutAPIVersion(ctx, streams.Err, used)
+	// An unreachable server would hold the version up until its timeout, only to fail it as well
+	if serverVersion != nil && code != 2 && !errors.As(err, new(*url.Error)) {
+		warnAboutAPIVersion(streams.Err, <-serverVersion)
 	}
 	return code
 }
 
-// A server on another API version can reject or answer requests in ways that read like bugs in dewey
-func warnAboutAPIVersion(ctx context.Context, out io.Writer, c *client.Client) {
-	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
-	defer cancel()
-	server, err := c.GetApiVersion(ctx)
-	if err != nil || server.Version == client.APIVersion {
+// Runs next to the command's own request, so the check makes no command wait longer than its slower one
+func askAPIVersion(c *client.Client) <-chan string {
+	version := make(chan string, 1)
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		server, err := c.GetApiVersion(ctx)
+		if err != nil {
+			version <- ""
+			return
+		}
+		version <- server.Version
+	}()
+	return version
+}
+
+// A server on another API version can reject requests, or answer them without fields dewey expects and with fields it
+// ignores, which reads like bugs in dewey even when the command succeeds
+func warnAboutAPIVersion(out io.Writer, version string) {
+	if version == "" || version == client.APIVersion {
 		return
 	}
 	output := commands.OutputTo(out)
 	fmt.Fprintln(out, output.Wrap(fmt.Sprintf(
 		"\nThe server speaks API version %s, but this dewey was built for %s. Run dewey update for the latest dewey, "+
 			"or dewey update --version <release> for the release your server runs.",
-		server.Version, client.APIVersion,
+		version, client.APIVersion,
 	), 0))
 }
 
@@ -116,7 +130,7 @@ func rootCause(err error) error {
 	}
 }
 
-func newRoot(configPath string, getenv func(string) string, used **client.Client) *cobra.Command {
+func newRoot(configPath string, getenv func(string) string, serverVersion *<-chan string) *cobra.Command {
 	root := &cobra.Command{
 		Use:     "dewey",
 		Short:   "Work with a Dewey audiobook server",
@@ -140,7 +154,9 @@ $ dewey books list <library-id> --jq '.items[].title'`,
 			return nil, err
 		}
 		c, err := newClient(settings)
-		*used = c
+		if err == nil && *serverVersion == nil {
+			*serverVersion = askAPIVersion(c)
+		}
 		return c, err
 	}
 	commands.Register(root, api)

@@ -43,28 +43,39 @@ func TestAServerWithoutASchemeIsRejected(t *testing.T) {
 	fails(t, dewey(t, "", "--url", "localhost:8080", "--token", "t", "me", "view"), "like http://localhost:8080")
 }
 
-func failingServer(t *testing.T, apiVersion string) string {
+// Answers every request but the version one with the status and body
+func fakeServer(t *testing.T, apiVersion string, status int, body string) string {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/version", func(w http.ResponseWriter, _ *http.Request) {
 		fmt.Fprintf(w, `{"version": %q}`, apiVersion)
 	})
 	mux.HandleFunc("/", func(w http.ResponseWriter, _ *http.Request) {
-		w.WriteHeader(http.StatusBadRequest)
-		fmt.Fprint(w, `{"status": 400, "error": "Unexpected field"}`)
+		w.WriteHeader(status)
+		fmt.Fprint(w, body)
 	})
 	server := httptest.NewServer(mux)
 	t.Cleanup(server.Close)
 	return server.URL
 }
 
-func TestAFailureOnAServerWithAnotherAPIVersionSaysToUpdate(t *testing.T) {
-	r := dewey(t, "", "--url", failingServer(t, "0.0.0"), "--token", "t", "me", "view")
+func TestACommandOnAServerWithAnotherAPIVersionSucceedsAndSaysToUpdate(t *testing.T) {
+	server := fakeServer(t, "0.0.0", http.StatusOK, `{"id": "1", "username": "me"}`)
 
-	fails(t, r, "The server speaks API version 0.0.0, but this dewey was built for "+client.APIVersion)
+	r := dewey(t, "", "--url", server, "--token", "t", "me", "view", "--json", "username")
+
+	if r.Code != 0 || !strings.Contains(r.Stdout, `"me"`) {
+		t.Fatalf("expected the command to succeed, got %d %q %q", r.Code, r.Stdout, r.Stderr)
+	}
+	warning := "The server speaks API version 0.0.0, but this dewey was built for " + client.APIVersion
+	if !strings.Contains(r.Stderr, warning) {
+		t.Fatalf("expected a warning saying %q, got %q", warning, r.Stderr)
+	}
 }
 
 func TestAFailureOnAServerWithTheSameAPIVersionSaysNothingAboutIt(t *testing.T) {
-	r := dewey(t, "", "--url", failingServer(t, client.APIVersion), "--token", "t", "me", "view")
+	server := fakeServer(t, client.APIVersion, http.StatusBadRequest, `{"status": 400, "error": "Unexpected field"}`)
+
+	r := dewey(t, "", "--url", server, "--token", "t", "me", "view")
 
 	fails(t, r, "Unexpected field")
 	if strings.Contains(r.Stderr, "API version") {
