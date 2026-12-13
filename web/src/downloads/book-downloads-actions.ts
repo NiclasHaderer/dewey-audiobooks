@@ -1,6 +1,13 @@
 import { Api, AuthorDetailed, BookDetailed, isNetworkError, isNotFoundError, UUID } from "@dewey/client"
 import { BookDownload, ReadyDownload, useBookDownloads } from "./book-downloads-store"
-import type { BookPeople, LocalUrls, OfflineBookFiles, StoredBook } from "./offline-book-files"
+import type {
+  BookPeople,
+  LocalUrls,
+  OfflineBookFiles,
+  PlayState,
+  PlayStateChange,
+  StoredBook,
+} from "./offline-book-files"
 import { opfsOfflineBookFiles } from "./opfs-offline-book-files"
 
 const offlineBookFiles: OfflineBookFiles = opfsOfflineBookFiles
@@ -26,17 +33,19 @@ const readyEntries = (libraryId?: UUID) =>
       entry.state === "ready" && (libraryId === undefined || entry.book.libraryId === libraryId)
   )
 
-// The server derives the play state from the position it stores, so until it has the kept one, its status is stale too.
-const localBook = (entry: ReadyDownload): BookDetailed =>
-  entry.unsyncedPositionMs === undefined
-    ? entry.book
-    : { ...entry.book, positionMs: entry.unsyncedPositionMs, status: "IN_PROGRESS" }
+// The server derives the status from what it stores, so until it has the kept play state, its status is stale too.
+const localBook = ({ book, unsynced }: ReadyDownload): BookDetailed => {
+  if (!unsynced) return book
+  const positionMs = unsynced.positionMs ?? book.positionMs
+  const status = unsynced.finished ? "FINISHED" : positionMs > 0 ? "IN_PROGRESS" : "UNPLAYED"
+  return { ...book, positionMs, status }
+}
 
 const updateRecord = (entry: ReadyDownload, patch: Partial<Omit<StoredBook, "files">>): ReadyDownload => {
   const updated = { ...entry, ...patch }
   replaceEntry(updated)
-  const { book, files, authors, series, deletedOnServer, unsyncedPositionMs } = updated
-  offlineBookFiles.save({ book, files, authors, series, deletedOnServer, unsyncedPositionMs }).catch(() => undefined)
+  const { book, files, authors, series, deletedOnServer, unsynced } = updated
+  offlineBookFiles.save({ book, files, authors, series, deletedOnServer, unsynced }).catch(() => undefined)
   return updated
 }
 
@@ -107,23 +116,29 @@ const restore = (): Promise<void> =>
     }
   })())
 
-// For when the server took a position some other way, such as a reset or marking the book finished.
-const clearPosition = (id: UUID) => {
-  const entry = readyEntry(id)
-  if (entry?.unsyncedPositionMs !== undefined) updateRecord(entry, { unsyncedPositionMs: undefined })
+// The server keeps the position and the finished mark apart: marking a book keeps its position, and writing a position
+// clears the mark. So a position replaces what is pending, and a mark is added to it.
+const merge = (pending: PlayState | undefined, change: PlayStateChange): PlayState =>
+  "positionMs" in change ? change : { ...pending, ...change }
+
+// The position goes first, since writing it clears the finished mark.
+const send = async (ref: BookRef, { positionMs, finished }: PlayState) => {
+  if (positionMs !== undefined) await Api.setBookProgress(ref, { positionMs })
+  if (finished !== undefined) await Api.setBookFinished(ref, { finished })
 }
 
-const send = async ({ libraryId, id }: BookRef, positionMs: number) => {
-  const pending = readyEntry(id)?.unsyncedPositionMs
-  await Api.setBookProgress({ libraryId, id }, { positionMs })
-  // Playback may have kept a newer position while this one was on its way.
-  if (readyEntry(id)?.unsyncedPositionMs === pending) clearPosition(id)
+const flush = async (ref: BookRef) => {
+  const pending = readyEntry(ref.id)?.unsynced
+  if (!pending) return
+  await send(ref, pending)
+  // A newer change may have come in while this one was on its way.
+  const entry = readyEntry(ref.id)
+  if (entry?.unsynced === pending) updateRecord(entry, { unsynced: undefined })
 }
 
 export const bookDownloads = {
   supported: offlineBookFiles.supported,
   localBook,
-  clearPosition,
 
   download: async (book: BookDetailed): Promise<void> => {
     useBookDownloads.setState(state => ({
@@ -159,16 +174,22 @@ export const bookDownloads = {
     if (entry.state === "ready") await offlineBookFiles.remove(entry.files)
   },
 
-  // The server cannot take the position while offline, so a downloaded book keeps it: the book resumes from it, and
-  // the next fetch of the book sends it before reading the server's copy.
-  sendPosition: async (book: BookRef, positionMs: number): Promise<"sent" | "kept"> => {
-    try {
-      await send(book, positionMs)
+  // The server cannot take a position or finished mark while offline, so a downloaded book keeps it: the book shows
+  // and resumes from it, and the next fetch of the book sends it before reading the server's copy.
+  // The change is pending before it is sent, so one that fails later cannot overwrite a newer one.
+  changePlayState: async (book: BookRef, change: PlayStateChange): Promise<"sent" | "kept"> => {
+    const entry = readyEntry(book.id)
+    if (!entry) {
+      await send(book, change)
       return "sent"
-    } catch (error) {
-      const entry = readyEntry(book.id)
-      if (!entry) throw error
-      updateRecord(entry, { unsyncedPositionMs: positionMs })
+    }
+    replaceEntry({ ...entry, unsynced: merge(entry.unsynced, change) })
+    try {
+      await flush(book)
+      return "sent"
+    } catch {
+      const kept = readyEntry(book.id)
+      if (kept) updateRecord(kept, {})
       return "kept"
     }
   },
@@ -179,8 +200,7 @@ export const bookDownloads = {
   fetchBook: async ({ libraryId, id }: BookRef, { withPeople = false } = {}): Promise<BookDetailed> => {
     await restore()
     try {
-      const pending = readyEntry(id)?.unsyncedPositionMs
-      if (pending !== undefined) await send({ libraryId, id }, pending)
+      await flush({ libraryId, id })
       const book = await Api.getBook({ libraryId, id })
       const previous = readyEntry(id)
       if (!previous) return book

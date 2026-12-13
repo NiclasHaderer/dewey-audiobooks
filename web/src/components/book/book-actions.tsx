@@ -13,7 +13,7 @@ import {
 } from "@dewey/components/generic/resource-actions"
 import { useEditOpener } from "@dewey/components/settings/settings-edit"
 import { DropdownMenuItem } from "@dewey/components/ui/dropdown-menu"
-import { useCanPlay } from "@dewey/downloads"
+import { useBookDownload, useCanPlay } from "@dewey/downloads"
 import { playback, usePlayback } from "@dewey/playback"
 import { useAutoMatchBook, useResetBookProgress, useSetBookFinished } from "@dewey/queries/resource-queries"
 
@@ -26,14 +26,16 @@ export const useBookActions = (book: Book) => {
   const target = { libraryId: book.libraryId, bookId: book.id }
   const isFinished = book.status === "FINISHED"
   const inProgress = book.status === "IN_PROGRESS" && book.durationMs > 0
-  const toggleFinished = useOnlineOnly(() =>
-    setFinished.mutate({ libraryId: book.libraryId, id: book.id, finished: !isFinished })
+  const worksOffline = useBookDownload(book.id)?.state === "ready"
+  const toggleFinished = useOnlineOnly(
+    () => setFinished.mutate({ libraryId: book.libraryId, id: book.id, finished: !isFinished }),
+    worksOffline
   )
   const reset = useOnlineOnly(() => {
     resetProgress.mutate({ libraryId: book.libraryId, id: book.id })
     // Otherwise the running playback keeps its position and syncs it straight back.
     if (isCurrentBook) void playback.play(target, { at: 0, autoplay: isPlaying })
-  })
+  }, worksOffline)
 
   return {
     play: {
