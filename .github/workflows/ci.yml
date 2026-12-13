@@ -64,6 +64,29 @@ jobs:
       packages: write
     uses: ./.github/workflows/docker.yml
 
+  # GitHub's automatic dependency submission would do this too, but it runs on every push to every branch with a cache
+  # of its own, and Maven Central rate limits it. It stays disabled in the repository settings.
+  dependency-graph:
+    name: Dependency graph
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Set up Java
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 25
+
+      - name: Submit the Gradle dependencies
+        uses: gradle/actions/dependency-submission@v6
+
   ci:
     name: CI
     needs: [changes, server, web, cli, docker]
