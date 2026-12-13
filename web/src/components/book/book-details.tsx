@@ -160,7 +160,7 @@ const Meta: FC<MetaProps> = ({ book, libraryId, runtime }) => (
         <DetailList
           items={book.series.map(series => ({
             key: series.id,
-            label: series.title,
+            label: series.index === null ? series.title : `${series.title} #${series.index}`,
             href: entityHref("series", libraryId, series.id, series.title),
           }))}
         />

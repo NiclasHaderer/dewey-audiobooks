@@ -1,5 +1,5 @@
 import { forwardRef, Fragment } from "react"
-import { Book } from "@dewey/client"
+import { Book, UUID } from "@dewey/client"
 import { BookActionsMenu, BookContextMenu } from "@dewey/components/book/book-actions"
 import { DownloadBadge } from "@dewey/components/book/book-download"
 import { GenericPreview } from "@dewey/components/generic/generic-preview.tsx"
@@ -11,12 +11,14 @@ import { playback, useBookProgress } from "@dewey/playback"
 interface BookPreviewProps extends Book {
   size?: "small" | "normal"
   className?: string
+  inSeries?: UUID
 }
 
 export const BookPreview = forwardRef<HTMLDivElement, BookPreviewProps>(
-  ({ size = "normal", className = "", ...book }, ref) => {
+  ({ size = "normal", className = "", inSeries, ...book }, ref) => {
     const { finished, inProgress, fraction } = useBookProgress(book)
     const canPlay = useCanPlay(book.id)
+    const seriesIndex = book.series.find(series => series.id === inSeries)?.index ?? null
     return (
       <GenericPreview
         size={size}
@@ -40,7 +42,16 @@ export const BookPreview = forwardRef<HTMLDivElement, BookPreviewProps>(
         type="books"
         progress={inProgress ? fraction : undefined}
         finished={finished}
-        badge={<DownloadBadge bookId={book.id} size="small" />}
+        badge={
+          <>
+            <DownloadBadge bookId={book.id} size="small" />
+            {seriesIndex === null ? null : (
+              <div className="absolute bottom-0 left-0 flex h-8 min-w-8 items-center justify-center rounded-tr-lg bg-black/55 px-2 text-sm font-semibold text-white/90 tabular-nums backdrop-blur-sm">
+                #{seriesIndex}
+              </div>
+            )}
+          </>
+        }
         onPlay={canPlay ? () => void playback.play({ libraryId: book.libraryId, bookId: book.id }) : undefined}
         menu={
           <BookActionsMenu

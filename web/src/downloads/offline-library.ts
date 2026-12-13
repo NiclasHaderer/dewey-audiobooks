@@ -74,7 +74,11 @@ export const offlineLibrary = {
       const { books, series } = await content(libraryId)
       const found = series.find(entry => entry.id === id)
       if (!found) return undefined
-      return { ...found, books: books.filter(book => book.series.some(entry => entry.id === id)) }
+      const indexIn = (book: Book) => book.series.find(entry => entry.id === id)?.index ?? Number.MAX_VALUE
+      return {
+        ...found,
+        books: books.filter(book => book.series.some(entry => entry.id === id)).sort((a, b) => indexIn(a) - indexIn(b)),
+      }
     },
   },
   narrators: byName(book => book.narrators),
