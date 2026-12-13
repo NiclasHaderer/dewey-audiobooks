@@ -122,10 +122,7 @@ class LibraryRepositoryImpl :
                     updated.toModel(bookCount(id))
                 }
 
-            if (needsScan) {
-                watcher.watch()
-                pipeline.scan(model.id, ScanReason.LIBRARY_CHANGED, reanalyze)
-            }
+            if (needsScan) pipeline.scan(model.id, ScanReason.LIBRARY_CHANGED, reanalyze)
             model
         }
 
@@ -153,7 +150,6 @@ class LibraryRepositoryImpl :
                     row.toModel(0)
                 }
 
-            watcher.watch()
             pipeline.scan(model.id, ScanReason.LIBRARY_CHANGED)
             model
         }
@@ -164,7 +160,7 @@ class LibraryRepositoryImpl :
                 if (!LibraryTable.delete(id)) throw ErrorResponse.notFound("Library", id)
                 cleanup.removeOrphanedImages()
             }
-            watcher.watch()
+            watcher.stop(id)
         }
     }
 

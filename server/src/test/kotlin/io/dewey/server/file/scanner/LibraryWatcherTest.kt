@@ -61,9 +61,12 @@ class LibraryWatcherTest : DeweyTest() {
                 fileScanners = listOf(FileScanner("AudioTagScanner"), FileScanner("AudioFolderScanner")),
             )
         // Blocks until the tree is registered; watchAsync still has to get its event loop going after that
-        watcher.watch()
+        watcher.start()
+        watcher.watch(library())
         Thread.sleep(300)
     }
+
+    private fun library() = getKoin().get<LibraryRoots>().of(libId)!!
 
     private fun addBook(
         author: String,
@@ -205,7 +208,7 @@ class LibraryWatcherTest : DeweyTest() {
 
     @Test
     fun `stopping the background scope stops the watcher`() {
-        val watching = watcher.watching!!
+        val watching = watcher.watching(libId)!!.job
         getKoin().get<CoroutineScope>().stop()
 
         assertTrue(watching.isCompleted)
@@ -213,7 +216,9 @@ class LibraryWatcherTest : DeweyTest() {
 
     @Test
     fun `concurrent watch calls leave no watcher behind after stop`() {
-        List(8) { Thread { watcher.watch() }.also { it.start() } }.forEach { it.join() }
+        watcher.stop()
+        val library = library()
+        List(8) { Thread { watcher.watch(library) }.also { it.start() } }.forEach { it.join() }
         Thread.sleep(1000)
 
         watcher.stop()

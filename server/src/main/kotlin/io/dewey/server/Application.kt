@@ -45,7 +45,6 @@ import io.ktor.server.engine.embeddedServer
 import io.ktor.server.netty.Netty
 import io.ktor.server.routing.routing
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.launch
 import org.koin.ktor.ext.get
 import org.slf4j.bridge.SLF4JBridgeHandler
 import java.util.logging.LogManager
@@ -139,7 +138,7 @@ fun Application.routing() {
 }
 
 fun Application.startBackgroundJobs() {
+    get<LibraryWatcher>().start()
     get<LibraryImportPipeline>().start()
-    launch { get<LibraryWatcher>().watch() }
     monitor.subscribe(ApplicationStopping) { get<CoroutineScope>().stop() }
 }
