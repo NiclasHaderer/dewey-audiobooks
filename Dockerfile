@@ -40,7 +40,7 @@ FROM --platform=$BUILDPLATFORM eclipse-temurin:25-jdk AS jar-build
 WORKDIR /src
 COPY . .
 RUN --mount=type=cache,target=/root/.gradle,sharing=locked \
-    ./gradlew --no-daemon :server:shadowJar -x :taglib:buildNativeHost -x :argon2:buildNativeHost && cp server/build/libs/dewey.jar /
+    ./gradlew --no-daemon :server:shadowJar -PprebuiltNatives && cp server/build/libs/dewey.jar /
 
 FROM scratch AS jar
 COPY --from=jar-build /dewey.jar /

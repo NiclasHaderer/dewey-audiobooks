@@ -32,15 +32,6 @@ public class Argon2C extends Argon2C$shared {
     public static int ARGON2_OK() {
         return ARGON2_OK;
     }
-    private static final int ARGON2_VERIFY_MISMATCH = (int)-35L;
-    /**
-     * {@snippet lang=c :
-     * enum Argon2_ErrorCodes.ARGON2_VERIFY_MISMATCH = -35
-     * }
-     */
-    public static int ARGON2_VERIFY_MISMATCH() {
-        return ARGON2_VERIFY_MISMATCH;
-    }
     private static final int Argon2_id = (int)2L;
     /**
      * {@snippet lang=c :
@@ -176,66 +167,6 @@ public class Argon2C extends Argon2C$shared {
                 traceDowncall("argon2_verify", encoded, pwd, pwdlen, type);
             }
             return (int)mh$.invokeExact(encoded, pwd, pwdlen, type);
-        } catch (Error | RuntimeException ex) {
-           throw ex;
-        } catch (Throwable ex$) {
-           throw new AssertionError("should not reach here", ex$);
-        }
-    }
-
-    private static class argon2_error_message {
-        public static final FunctionDescriptor DESC = FunctionDescriptor.of(
-            Argon2C.C_POINTER,
-            Argon2C.C_INT
-        );
-
-        public static final MemorySegment ADDR = SYMBOL_LOOKUP.findOrThrow("argon2_error_message");
-
-        public static final MethodHandle HANDLE = Linker.nativeLinker().downcallHandle(ADDR, DESC);
-    }
-
-    /**
-     * Function descriptor for:
-     * {@snippet lang=c :
-     * const char *argon2_error_message(int error_code)
-     * }
-     */
-    public static FunctionDescriptor argon2_error_message$descriptor() {
-        return argon2_error_message.DESC;
-    }
-
-    /**
-     * Downcall method handle for:
-     * {@snippet lang=c :
-     * const char *argon2_error_message(int error_code)
-     * }
-     */
-    public static MethodHandle argon2_error_message$handle() {
-        return argon2_error_message.HANDLE;
-    }
-
-    /**
-     * Address for:
-     * {@snippet lang=c :
-     * const char *argon2_error_message(int error_code)
-     * }
-     */
-    public static MemorySegment argon2_error_message$address() {
-        return argon2_error_message.ADDR;
-    }
-
-    /**
-     * {@snippet lang=c :
-     * const char *argon2_error_message(int error_code)
-     * }
-     */
-    public static MemorySegment argon2_error_message(int error_code) {
-        var mh$ = argon2_error_message.HANDLE;
-        try {
-            if (TRACE_DOWNCALLS) {
-                traceDowncall("argon2_error_message", error_code);
-            }
-            return (MemorySegment)mh$.invokeExact(error_code);
         } catch (Error | RuntimeException ex) {
            throw ex;
         } catch (Throwable ex$) {

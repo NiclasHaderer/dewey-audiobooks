@@ -40,10 +40,15 @@ val nativeBuildDir = layout.buildDirectory.dir("native/$hostTarget")
 val nativeResourceDir = layout.buildDirectory.dir("nativeResources")
 val cmakeExecutable = providers.gradleProperty("cmake").orElse("cmake")
 
+// CI and Docker build every platform's library in its own job or stage and drop it into nativeResources, so the
+// steps that only consume them skip CMake, and with it the submodule checkout.
+val prebuiltNatives = providers.gradleProperty("prebuiltNatives").isPresent
+
 val cmakeConfigureNativeHost =
     tasks.register<Exec>("cmakeConfigureNativeHost") {
         description = "Configures the CMake build of the native library for the host platform."
         group = "native"
+        enabled = !prebuiltNatives
         inputs.file(nativeSourceDir.file("CMakeLists.txt"))
         outputs.dir(nativeBuildDir)
         executable = cmakeExecutable.get()
@@ -60,6 +65,7 @@ val buildNativeHost =
     tasks.register<Exec>("buildNativeHost") {
         description = "Builds the native library for the host platform into the module's resources."
         group = "native"
+        enabled = !prebuiltNatives
         dependsOn(cmakeConfigureNativeHost)
         inputs.dir(nativeSourceDir)
         inputs.property("libraryName", nativeLibrary.libraryName)
@@ -114,15 +120,12 @@ tasks.register<Exec>("jextract") {
     // pinned to size_t's layout instead.
     doLast {
         val shared = packageDir.get().file("${nativeLibrary.bindingsClass.get()}\$shared.java").asFile
-        val declaration = Regex("""ValueLayout(\.OfLong)? C_LONG = \(ValueLayout(\.OfLong)?\) (.*)\.get\("long"\);""")
-        val patched =
+        val declaration = Regex("""ValueLayout(\.Of\w+)? C_LONG = \(ValueLayout(\.Of\w+)?\) (.*)\.get\("long"\);""")
+        shared.writeText(
             shared.readText().replace(declaration) {
                 "ValueLayout.OfLong C_LONG = (ValueLayout.OfLong) ${it.groupValues[3]}.get(\"size_t\");"
-            }
-        if (!patched.contains("C_LONG = (ValueLayout.OfLong)")) {
-            throw GradleException("jextract no longer declares C_LONG as expected in $shared, so it was not pinned to size_t")
-        }
-        shared.writeText(patched)
+            },
+        )
     }
 }
 

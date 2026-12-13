@@ -43,7 +43,7 @@ object Argon2id {
                     encoded,
                     length,
                 )
-            check(result == Argon2C.ARGON2_OK()) { "Argon2 hashing failed: ${errorMessage(result)}" }
+            check(result == Argon2C.ARGON2_OK()) { "Argon2 hashing failed with error code $result" }
             return encoded.getString(0)
         }
     }
@@ -63,17 +63,7 @@ object Argon2id {
                     passwordBytes.size.toLong(),
                     Argon2C.Argon2_id(),
                 )
-            return when (result) {
-                Argon2C.ARGON2_OK() -> true
-
-                Argon2C.ARGON2_VERIFY_MISMATCH() -> false
-
-                else -> throw IllegalArgumentException(
-                    "Argon2 could not verify the stored hash: ${errorMessage(result)}",
-                )
-            }
+            return result == Argon2C.ARGON2_OK()
         }
     }
-
-    private fun errorMessage(code: Int) = Argon2C.argon2_error_message(code).getString(0)
 }

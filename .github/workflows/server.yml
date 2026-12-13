@@ -34,11 +34,11 @@ jobs:
 
       - name: Generate the merged spec
         working-directory: head
-        run: ./gradlew :server:generateClients -x :taglib:buildNativeHost
+        run: ./gradlew :server:generateClients -PprebuiltNatives
 
       - name: Generate the base spec
         working-directory: base
-        run: ./gradlew :server:generateClients -x :taglib:buildNativeHost
+        run: ./gradlew :server:generateClients -PprebuiltNatives
 
       - name: Compare API versions
         id: gate
@@ -136,8 +136,8 @@ jobs:
       - name: Test the native bindings
         if: matrix.target != 'linux-arm64'
         run: |
-          just test-taglib -x :taglib:buildNativeHost
-          just test-argon2 -x :argon2:buildNativeHost
+          just test-taglib -PprebuiltNatives
+          just test-argon2 -PprebuiltNatives
 
       - name: Lint
         if: matrix.target == 'linux-arm64'
@@ -145,11 +145,11 @@ jobs:
 
       - name: Test everything
         if: matrix.target == 'linux-arm64'
-        run: just test-server -x :taglib:buildNativeHost -x :argon2:buildNativeHost -PskipLiveTests
+        run: just test-server -PprebuiltNatives -PskipLiveTests
 
       - name: Build the server
         if: matrix.target == 'linux-arm64'
-        run: just build-server :server:shadowJar -x :taglib:buildNativeHost -x :argon2:buildNativeHost
+        run: just build-server :server:shadowJar -PprebuiltNatives
 
       # Jobs that need a running server, like the CLI's end-to-end tests, download this instead of building their own
       - name: Upload the server
