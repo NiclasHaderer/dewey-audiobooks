@@ -1,8 +1,6 @@
-// The job outlives the page that started the download, so it carries everything the worker needs to store the files.
-// Deleting it claims the download: the page does so to cancel, the worker before it writes the record, and only one
-// of them can succeed.
 export const DOWNLOADS = "dewey-book-downloads"
 
+// The job outlives the page that started the download, so it carries everything the worker needs to store the files.
 export interface DownloadJob<R> {
   dir: string
   title: string
@@ -15,8 +13,6 @@ export type DownloadOutcome<R> = { dir: string } & (
   { type: "ready"; record: R } | { type: "failed"; error: string } | { type: "cancelled" }
 )
 
-export const PING = "dewey-downloads-ping"
-
-export const jobKey = (dir: string) => `/background-downloads/${dir}`
-
-export const claim = async (dir: string) => (await caches.open(DOWNLOADS)).delete(jobKey(dir))
+// Pages only ask: the worker alone writes and removes jobs, so it alone decides how each download ends.
+export type WorkerRequest<R = unknown> =
+  { type: "start"; job: DownloadJob<R> } | { type: "cancel"; dir: string } | { type: "jobs" }

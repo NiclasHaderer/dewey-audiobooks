@@ -1,29 +1,26 @@
 import { UUID } from "@dewey/client"
-import { claim, DOWNLOADS, DownloadJob, DownloadOutcome, jobKey, PING } from "./background-download-protocol"
+import { DOWNLOADS, DownloadJob, DownloadOutcome, WorkerRequest } from "./background-download-protocol"
 import type { RunningDownload, StoredBook } from "./offline-book-files"
 
 type Job = DownloadJob<StoredBook>
+type Outcome = DownloadOutcome<StoredBook>
 export type FileToFetch = { url: string; name: string }
 
-const answers = (worker: ServiceWorker): Promise<boolean> => {
+const ask = <T>(worker: ServiceWorker, request: WorkerRequest<StoredBook>): Promise<T> => {
   const { port1, port2 } = new MessageChannel()
-  return new Promise<boolean>(resolve => {
-    port1.onmessage = ({ data }) => resolve(data === PING)
-    setTimeout(() => resolve(false), 1000)
-    worker.postMessage(PING, [port2])
+  return new Promise<T>(resolve => {
+    port1.onmessage = ({ data }) => resolve(data as T)
+    worker.postMessage(request, [port2])
   }).finally(() => port1.close())
 }
 
-const answering = new WeakMap<ServiceWorker, Promise<boolean>>()
-
 // The fetch finishes in whichever worker is active then, and one from before background downloads would drop the
-// files.
+// files. Only a worker that handles them creates the job cache when it activates.
 const manager = async () => {
   const registration = await navigator.serviceWorker?.getRegistration()
   const worker = registration?.active
-  if (!worker || !registration.backgroundFetch) return undefined
-  if (!answering.has(worker)) answering.set(worker, answers(worker))
-  return (await answering.get(worker)) ? registration.backgroundFetch : undefined
+  if (!worker || !registration.backgroundFetch || !(await caches.has(DOWNLOADS))) return undefined
+  return { worker, backgroundFetch: registration.backgroundFetch }
 }
 
 // Chrome collects a registration nothing holds, and its progress listener with it, so the waiter keeps it until the
@@ -33,18 +30,32 @@ const waiting = new Map<
   { resolve: (record: StoredBook) => void; reject: (error: Error) => void; fetch?: BackgroundFetchRegistration }
 >()
 
+// A download can settle between the worker listing it and its waiter being set, so the outcome waits for it.
+const unclaimed = new Map<string, Outcome>()
+
+const deliver = (outcome: Outcome) => {
+  const waiter = waiting.get(outcome.dir)
+  if (!waiter) return void unclaimed.set(outcome.dir, outcome)
+  waiting.delete(outcome.dir)
+  if (outcome.type === "ready") waiter.resolve(outcome.record)
+  else waiter.reject(new Error(outcome.type === "failed" ? outcome.error : "The download was cancelled"))
+}
+
 let channel: BroadcastChannel | undefined
 
+const listen = () =>
+  (channel ??= Object.assign(new BroadcastChannel(DOWNLOADS), {
+    onmessage: ({ data }: MessageEvent<Outcome>) => deliver(data),
+  }))
+
 const settled = (dir: string) => {
-  channel ??= Object.assign(new BroadcastChannel(DOWNLOADS), {
-    onmessage: ({ data }: MessageEvent<DownloadOutcome<StoredBook>>) => {
-      const waiter = waiting.get(data.dir)
-      waiting.delete(data.dir)
-      if (data.type === "ready") waiter?.resolve(data.record)
-      else waiter?.reject(new Error(data.type === "failed" ? data.error : "The download was cancelled"))
-    },
+  listen()
+  return new Promise<StoredBook>((resolve, reject) => {
+    waiting.set(dir, { resolve, reject })
+    const outcome = unclaimed.get(dir)
+    unclaimed.delete(dir)
+    if (outcome) deliver(outcome)
   })
-  return new Promise<StoredBook>((resolve, reject) => waiting.set(dir, { resolve, reject }))
 }
 
 const fraction = (fetch: BackgroundFetchRegistration) =>
@@ -76,21 +87,15 @@ const downloadTotal = async (requests: Request[]) => {
   return sizes.every(size => size !== undefined) ? sizes.reduce((sum, size) => sum + size, 0) : undefined
 }
 
-const jobs = async (): Promise<Job[]> =>
-  Promise.all((await (await caches.open(DOWNLOADS)).matchAll()).map(response => response.json() as Promise<Job>))
-
-// A job the worker claimed first is left to settle as ready, and finish() removes it like any cancelled download.
-const cancelJobs = async (cancelled: Job[]) => {
-  const backgroundFetch = await manager()
-  for (const { dir } of cancelled) {
-    if (!(await claim(dir))) continue
-    await backgroundFetch?.get(dir).then(fetch => fetch?.abort())
-    waiting.get(dir)?.reject(new Error("The download was cancelled"))
-    waiting.delete(dir)
-  }
+const cancelJobs = async (which: (job: Job) => boolean) => {
+  const background = await manager()
+  if (!background) return
+  for (const job of await ask<Job[]>(background.worker, { type: "jobs" }))
+    if (which(job)) await ask(background.worker, { type: "cancel", dir: job.dir })
 }
 
-// A download cancelled while its sizes are asked for has no job yet to remove.
+// A download cancelled while its sizes are asked for or its fetch starts has no job or no fetch yet for the worker to
+// cancel, so the start checks this once each exists.
 const preparing = new Map<UUID, string>()
 
 export const backgroundDownloads = {
@@ -102,7 +107,8 @@ export const backgroundDownloads = {
     authorization: string,
     onProgress: (fraction: number) => void
   ): Promise<StoredBook> => {
-    const backgroundFetch = (await manager())!
+    const { worker, backgroundFetch } = (await manager())!
+    const bookId = record.book.id
     const { dir } = record.files
     const requests = files.map(({ url }) => new Request(url, { headers: { Authorization: authorization } }))
     const job: Job = {
@@ -111,49 +117,54 @@ export const backgroundDownloads = {
       files: Object.fromEntries(files.map(({ name }, index) => [requests[index].url, name])),
       record,
     }
-    preparing.set(record.book.id, dir)
-    const total = await downloadTotal(requests).finally(() => {
-      if (preparing.get(record.book.id) === dir) preparing.delete(record.book.id)
-      else throw new Error("The download was cancelled")
-    })
-    await caches.open(DOWNLOADS).then(cache => cache.put(jobKey(dir), Response.json(job)))
-    const done = settled(dir)
+    preparing.set(bookId, dir)
+    const wanted = () => preparing.get(bookId) === dir
     try {
-      const fetch = await backgroundFetch.fetch(dir, requests, {
-        title: record.book.title,
-        icons: [{ src: "/pwa-192x192.png", sizes: "192x192", type: "image/png" }],
-        downloadTotal: total,
-      })
-      follow(fetch, onProgress)
-    } catch (error) {
-      waiting.delete(dir)
-      await claim(dir)
-      throw error
+      const total = await downloadTotal(requests)
+      if (!wanted()) throw new Error("The download was cancelled")
+      const done = settled(dir)
+      await ask(worker, { type: "start", job })
+      try {
+        const fetch = await backgroundFetch.fetch(dir, requests, {
+          title: record.book.title,
+          icons: [{ src: "/pwa-192x192.png", sizes: "192x192", type: "image/png" }],
+          downloadTotal: total,
+        })
+        follow(fetch, onProgress)
+      } catch (error) {
+        waiting.delete(dir)
+        await ask(worker, { type: "cancel", dir })
+        throw error
+      }
+      if (!wanted()) await ask(worker, { type: "cancel", dir })
+      return done
+    } finally {
+      if (wanted()) preparing.delete(bookId)
     }
-    return done
   },
 
-  // A job without a fetch is either being stored by the worker or was cut off by the browser, and the two look the same.
   running: async (onProgress: (bookId: UUID, fraction: number) => void): Promise<RunningDownload[]> => {
-    const backgroundFetch = await manager()
-    if (!backgroundFetch) return []
-    const running: RunningDownload[] = []
-    for (const job of await jobs()) {
-      const done = settled(job.dir)
-      const fetch = await backgroundFetch.get(job.dir)
-      if (fetch) follow(fetch, progress => onProgress(job.record.book.id, progress))
-      running.push({ record: job.record, progress: fetch ? fraction(fetch) : 1, done })
-    }
-    return running
+    const background = await manager()
+    if (!background) return []
+    listen()
+    const listed = await ask<Job[]>(background.worker, { type: "jobs" })
+    return Promise.all(
+      listed.map(async job => {
+        const done = settled(job.dir)
+        const fetch = await background.backgroundFetch.get(job.dir)
+        if (fetch) follow(fetch, progress => onProgress(job.record.book.id, progress))
+        return { record: job.record, progress: fetch ? fraction(fetch) : 1, done }
+      })
+    )
   },
 
   cancel: async (bookId: UUID) => {
     preparing.delete(bookId)
-    await cancelJobs((await jobs()).filter(job => job.record.book.id === bookId))
+    await cancelJobs(job => job.record.book.id === bookId)
   },
 
   cancelAll: async () => {
     preparing.clear()
-    await cancelJobs(await jobs())
+    await cancelJobs(() => true)
   },
 }
