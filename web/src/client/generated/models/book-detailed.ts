@@ -1,9 +1,9 @@
 import type { BookField } from "./book-field"
+import type { BookSeries } from "./book-series"
 import type { Chapter } from "./chapter"
 import type { MetadataLanguage } from "./metadata-language"
 import type { NamedId } from "./named-id"
 import type { PlayStatus } from "./play-status"
-import type { TitledId } from "./titled-id"
 import type { Track } from "./track"
 import type { UUID } from "./uuid"
 
@@ -28,7 +28,7 @@ export interface BookDetailed {
   providerRating: number | null
   publisher: string | null
   releaseDate: string | null
-  series: Array<TitledId>
+  series: Array<BookSeries>
   status: PlayStatus
   title: string
   tracks: Array<Track>

@@ -1,7 +1,7 @@
+import type { BookSeries } from "./book-series"
 import type { MetadataLanguage } from "./metadata-language"
 import type { NamedId } from "./named-id"
 import type { PlayStatus } from "./play-status"
-import type { TitledId } from "./titled-id"
 import type { UUID } from "./uuid"
 
 export interface Book {
@@ -22,7 +22,7 @@ export interface Book {
   providerRating: number | null
   publisher: string | null
   releaseDate: string | null
-  series: Array<TitledId>
+  series: Array<BookSeries>
   status: PlayStatus
   title: string
 }

@@ -2,11 +2,11 @@ package io.dewey.server.database.rows
 
 import io.dewey.metadata.responses.MetadataLanguage
 import io.dewey.models.Book
+import io.dewey.models.BookSeries
 import io.dewey.models.ChangeType
 import io.dewey.models.ChapterMark
 import io.dewey.models.NamedId
 import io.dewey.models.PlayStatus
-import io.dewey.models.TitledId
 import io.dewey.server.database.tables.AuthorBookTable
 import io.dewey.server.database.tables.AuthorTable
 import io.dewey.server.database.tables.BookField
@@ -195,11 +195,11 @@ fun bookAuthors(bookIds: List<Uuid>): Map<Uuid, List<NamedId>> =
         }
 
 context(_: Transaction)
-fun bookSeries(bookIds: List<Uuid>): Map<Uuid, List<TitledId>> =
+fun bookSeries(bookIds: List<Uuid>): Map<Uuid, List<BookSeries>> =
     SeriesBookTable
         .join(SeriesTable, JoinType.INNER, SeriesBookTable.series, SeriesTable.id)
-        .select(SeriesBookTable.book, SeriesTable.id, SeriesTable.title)
+        .select(SeriesBookTable.book, SeriesTable.id, SeriesTable.title, SeriesBookTable.seriesIndex)
         .where { SeriesBookTable.book inList bookIds }
         .groupBy({ it[SeriesBookTable.book].value }) {
-            TitledId(it[SeriesTable.id].value, it[SeriesTable.title])
+            BookSeries(it[SeriesTable.id].value, it[SeriesTable.title], it[SeriesBookTable.seriesIndex])
         }

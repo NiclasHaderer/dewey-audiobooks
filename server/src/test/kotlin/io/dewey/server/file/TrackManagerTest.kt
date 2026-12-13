@@ -124,6 +124,31 @@ class TrackManagerTest : DeweyTest() {
         }
 
     @Test
+    fun `a series lists its books by the index the tags gave them`() =
+        imported { token ->
+            fun volume(
+                book: String,
+                index: Float,
+            ) = AudioFileAnalysisResultImpl(
+                title = book,
+                authors = listOf("Dan Brown"),
+                book = book,
+                series = "Robert Langdon",
+                seriesIndex = index,
+                durationMs = 60_000,
+                path = "${bookWithSeries.absolutePathString()}.$book",
+                lastModified = Instant.fromEpochMilliseconds(0),
+                sizeBytes = 0,
+            )
+            trackManager.insert(volume("Angels and Demons", 2f), libId)
+            trackManager.insert(volume("The Lost Symbol", 1.5f), libId)
+
+            val books = theSeries(token).books
+            assertEquals(listOf("The Lost Symbol", "Angels and Demons"), books.map { it.title })
+            assertEquals(listOf(1.5f, 2f), books.map { it.series.single().index }, "each book carries its index")
+        }
+
+    @Test
     fun `genres from the tags land on the book and on its series`() =
         imported { token ->
             trackManager.insert(taggedWith("Fantasy", "Sci-Fi"), libId)

@@ -23,7 +23,7 @@ data class Book(
     val providerRating: Float? = null,
     val publisher: String? = null,
     val releaseDate: LocalDate? = null,
-    val series: List<TitledId>,
+    val series: List<BookSeries>,
     val status: PlayStatus,
     val title: String,
 )

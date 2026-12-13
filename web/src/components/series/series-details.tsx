@@ -90,7 +90,7 @@ export const SeriesDetails: FC<{ seriesId: UUID; libraryId: UUID }> = ({ seriesI
         <h2 className={`${detailLabel} pb-3`}>{pluralize(series.books.length, "Book")}</h2>
         <ResponsiveGrid>
           {series.books.map((book, k) => (
-            <BookPreview {...book} key={k} />
+            <BookPreview {...book} inSeries={series.id} key={k} />
           ))}
         </ResponsiveGrid>
       </section>
