@@ -1,6 +1,7 @@
 import { CheckIcon, ImageOffIcon, PlayIcon } from "lucide-react"
 import { FC, forwardRef, ReactNode } from "react"
 import { UUID } from "@dewey/client"
+import { CoverProgress } from "@dewey/components/generic/cover-progress"
 import { ContextMenuTarget } from "@dewey/components/generic/resource-actions"
 import { Link } from "@dewey/components/link.tsx"
 import { useCoverSrc } from "@dewey/downloads"
@@ -133,14 +134,7 @@ export const GenericPreview = forwardRef<HTMLDivElement, GenericPreviewProps>(
                     <CheckIcon className="size-3.5" strokeWidth={2.5} />
                   </div>
                 ) : null}
-                {progress !== undefined ? (
-                  <div className="pointer-events-none absolute inset-x-0 bottom-0 h-1 bg-black/60 backdrop-blur-sm">
-                    <div
-                      className="bg-primary h-full transition-[width] duration-300 ease-linear"
-                      style={{ width: `${Math.min(1, Math.max(0, progress)) * 100}%` }}
-                    />
-                  </div>
-                ) : null}
+                {progress !== undefined ? <CoverProgress fraction={progress} /> : null}
               </div>
             </Link>
           )}

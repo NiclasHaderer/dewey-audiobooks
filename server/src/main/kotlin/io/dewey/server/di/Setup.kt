@@ -33,6 +33,8 @@ import io.dewey.server.repositories.ProgressRepository
 import io.dewey.server.repositories.ProgressRepositoryImpl
 import io.dewey.server.repositories.SeriesRepository
 import io.dewey.server.repositories.SeriesRepositoryImpl
+import io.dewey.server.repositories.SettingsRepository
+import io.dewey.server.repositories.SettingsRepositoryImpl
 import io.dewey.server.schedules.AutoMatcher
 import org.koin.core.context.startKoin
 import org.koin.dsl.module
@@ -63,6 +65,7 @@ fun deweyModule(config: DeweyConfig) =
         single<LibraryRepository> { LibraryRepositoryImpl() }
         single<ProgressRepository> { ProgressRepositoryImpl() }
         single<AccessTokenRepository> { AccessTokenRepositoryImpl() }
+        single<SettingsRepository> { SettingsRepositoryImpl() }
         single { AutoMatcher() }
         single { ChangeEvents() }
     }

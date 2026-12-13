@@ -51,5 +51,6 @@ fun UserTable.insert(row: UserRow): Uuid {
         it[admin] = row.admin
         it[tokenVersion] = row.tokenVersion
     }
+    UserSettingsTable.insert { it[user] = row.id }
     return row.id
 }

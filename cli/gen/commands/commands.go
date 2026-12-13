@@ -39,7 +39,7 @@ func Register(root *cobra.Command, api API) {
 	librariesGroup.AddCommand(createLibraryCommand(api), deleteLibraryCommand(api), getLibraryCommand(api), listLibrariesCommand(api), searchInAllLibrariesCommand(api), updateLibraryCommand(api))
 	root.AddCommand(librariesGroup)
 	meGroup := &cobra.Command{Use: "me", Short: "Your account and listening", GroupID: "account", RunE: Group}
-	meGroup.AddCommand(getContinueListeningCommand(api), getCurrentUserCommand(api), getListeningHistoryCommand(api))
+	meGroup.AddCommand(getAppSettingsCommand(api), getContinueListeningCommand(api), getCurrentUserCommand(api), getListeningHistoryCommand(api), updateAppSettingsCommand(api))
 	root.AddCommand(meGroup)
 	metadataGroup := &cobra.Command{Use: "metadata", Short: "Look up books, authors and series at the metadata agents", GroupID: "library", RunE: Group}
 	metadataGroup.AddCommand(getAuthorMetadataCommand(api), getBookChapterMetadataCommand(api), getBookMetadataCommand(api), getSeriesMetadataCommand(api), searchAuthorMetadataCommand(api), searchBookMetadataCommand(api), searchSeriesMetadataCommand(api))
@@ -320,6 +320,31 @@ func getApiVersionCommand(api API) *cobra.Command {
 			return err
 		}
 		out, err := c.GetApiVersion(cmd.Context())
+		if err != nil {
+			return err
+		}
+		return printResult(cmd, out, *jsonFlag, *jqFlag)
+	}
+	return cmd
+}
+
+func getAppSettingsCommand(api API) *cobra.Command {
+	cmd := &cobra.Command{
+		Use:   "settings",
+		Short: "Show your app settings, which every device you sign in on shares",
+		Args:  Args(),
+		Annotations: map[string]string{
+			"JSON FIELDS": "wholeBookProgress  boolean",
+		},
+	}
+	flags := cmd.Flags()
+	jsonFlag, jqFlag := outputFlags(flags, "wholeBookProgress", ".wholeBookProgress", "wholeBookProgress")
+	cmd.RunE = func(cmd *cobra.Command, args []string) error {
+		c, err := api()
+		if err != nil {
+			return err
+		}
+		out, err := c.GetAppSettings(cmd.Context())
 		if err != nil {
 			return err
 		}
@@ -1820,6 +1845,39 @@ func startJobsCommand(api API) *cobra.Command {
 			return err
 		}
 		return c.StartJobs(cmd.Context(), requestBody)
+	}
+	return cmd
+}
+
+func updateAppSettingsCommand(api API) *cobra.Command {
+	cmd := &cobra.Command{
+		Use:     "update-settings",
+		Short:   "Change the app settings you name and keep the rest",
+		Args:    Args(),
+		Example: "$ dewey me update-settings --body '{\"wholeBookProgress\": true}'",
+		Annotations: map[string]string{
+			"BODY":        "wholeBookProgress  boolean, optional",
+			"JSON FIELDS": "wholeBookProgress  boolean",
+		},
+	}
+	flags := cmd.Flags()
+	jsonFlag, jqFlag := outputFlags(flags, "wholeBookProgress", ".wholeBookProgress", "wholeBookProgress")
+	bodyFlag := flags.String("body", "", bodyUsage)
+	_ = cmd.MarkFlagRequired("body")
+	cmd.RunE = func(cmd *cobra.Command, args []string) error {
+		requestBody, err := readJSON[models.AppSettingsUpdate](cmd, *bodyFlag)
+		if err != nil {
+			return err
+		}
+		c, err := api()
+		if err != nil {
+			return err
+		}
+		out, err := c.UpdateAppSettings(cmd.Context(), requestBody)
+		if err != nil {
+			return err
+		}
+		return printResult(cmd, out, *jsonFlag, *jqFlag)
 	}
 	return cmd
 }

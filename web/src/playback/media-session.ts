@@ -1,6 +1,8 @@
 import { coverSrc } from "@dewey/downloads"
+import { appSettings } from "@dewey/state/app-settings"
 import { playback, SKIP_BACK, SKIP_FORWARD } from "./playback-actions"
 import { PlaybackState, usePlayback } from "./playback-store"
+import { seekTimeline, timeline, wholeBookSetting } from "./timeline"
 
 // No previoustrack/nexttrack handlers: iOS shows track buttons instead of the skip buttons once those exist, and
 // skipping by seconds is what an audiobook needs from the lock screen.
@@ -10,7 +12,7 @@ const handlers: [MediaSessionAction, MediaSessionActionHandler][] = [
   ["stop", () => playback.stop()],
   ["seekbackward", details => playback.skip(-(details.seekOffset ?? SKIP_BACK))],
   ["seekforward", details => playback.skip(details.seekOffset ?? SKIP_FORWARD)],
-  ["seekto", details => details.seekTime !== undefined && playback.seek(details.seekTime)],
+  ["seekto", details => details.seekTime !== undefined && seekTimeline(wholeBookSetting(), details.seekTime)],
 ]
 
 const setHandler = (action: MediaSessionAction, handler: MediaSessionActionHandler | null) => {
@@ -31,12 +33,12 @@ const describe = ({ book, track }: PlaybackState): MediaMetadata | null =>
     artwork: book.coverID ? [{ src: coverSrc(book.coverID) }] : [],
   })
 
-// The position is per track, the same timeline the seek bar and seekto use.
-const showPosition = ({ book, currentTime, duration, speed }: PlaybackState) => {
+const showPosition = ({ book, speed }: PlaybackState) => {
+  const { position, duration } = timeline(wholeBookSetting())
   if (!book || !Number.isFinite(duration) || duration <= 0) return
   navigator.mediaSession.setPositionState({
     duration,
-    position: Math.min(Math.max(currentTime, 0), duration),
+    position: Math.min(Math.max(position, 0), duration),
     playbackRate: speed,
   })
 }
@@ -54,8 +56,10 @@ export const connectMediaSession = () => {
 
   sync(usePlayback.getState())
   const unsubscribe = usePlayback.subscribe(sync)
+  const unsubscribeSettings = appSettings.subscribe(() => showPosition(usePlayback.getState()))
   return () => {
     unsubscribe()
+    unsubscribeSettings()
     for (const [action] of handlers) setHandler(action, null)
     session.metadata = null
   }

@@ -123,6 +123,17 @@ func (c *Client) GetApiVersion(ctx context.Context) (models.ApiVersion, error) {
 	return out, err
 }
 
+func (c *Client) GetAppSettings(ctx context.Context) (models.AppSettings, error) {
+	r := request{
+		method:  "GET",
+		path:    "/api/me/settings",
+		secured: true,
+	}
+	var out models.AppSettings
+	err := c.json(ctx, r, &out)
+	return out, err
+}
+
 func (c *Client) GetAudioFile(ctx context.Context, id models.UUID) (io.ReadCloser, error) {
 	r := request{
 		method:  "GET",
@@ -879,6 +890,19 @@ func (c *Client) UpdateAccessToken(ctx context.Context, id models.UUID, body mod
 		secured: true,
 	}
 	var out models.AccessToken
+	err := c.json(ctx, r, &out)
+	return out, err
+}
+
+func (c *Client) UpdateAppSettings(ctx context.Context, body models.AppSettingsUpdate) (models.AppSettings, error) {
+	r := request{
+		method:  "PATCH",
+		path:    "/api/me/settings",
+		body:    body,
+		hasBody: true,
+		secured: true,
+	}
+	var out models.AppSettings
 	err := c.json(ctx, r, &out)
 	return out, err
 }

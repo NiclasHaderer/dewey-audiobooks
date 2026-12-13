@@ -277,6 +277,23 @@ class Api {
             val offset: Long = 0,
             private val parent: Me,
         )
+
+        @Summary(
+            "Get app settings",
+            method = "GET",
+            command = "settings",
+            description = "Show your app settings, which every device you sign in on shares",
+        )
+        @Summary(
+            "Update app settings",
+            method = "PATCH",
+            command = "update-settings",
+            description = "Change the app settings you name and keep the rest",
+        )
+        @Resource("settings")
+        data class Settings(
+            private val parent: Me,
+        )
     }
 
     @Summary("Ping server", method = "POST", command = "ping", description = "Check that the server is up")

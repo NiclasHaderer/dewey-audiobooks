@@ -26,9 +26,9 @@ import {
   playback,
   useCanGoPrevious,
   usePlayback,
-  useTrackProgress,
+  useSeekBar,
 } from "@dewey/playback"
-import { ElapsedTime, TrackDuration } from "./playback-time"
+import { PlaybackTime } from "./playback-time"
 import { TrackList } from "./track/track-list"
 
 const CLOSE_FRACTION = 0.22
@@ -73,7 +73,7 @@ const FullscreenPlayerBody: FC<{ player: FullscreenPlayerController; book: Playi
   const index = usePlayback(s => s.trackIndex)
   const track = book.tracks[index]
   const hasNext = usePlayback(hasNextTrack)
-  const { progress, scrub, scrubEnd } = useTrackProgress()
+  const { progress, elapsed, duration, scrub, scrubEnd } = useSeekBar()
   const playing = usePlayback(s => !s.paused)
   const canGoPrevious = useCanGoPrevious()
   const [pane, setPane] = useState(0)
@@ -184,10 +184,10 @@ const FullscreenPlayerBody: FC<{ player: FullscreenPlayerController; book: Playi
                 />
                 <div className="text-muted-foreground flex items-center justify-between text-xs tabular-nums">
                   <span>
-                    <ElapsedTime />
+                    <PlaybackTime seconds={elapsed} />
                   </span>
                   <span>
-                    <TrackDuration />
+                    <PlaybackTime seconds={duration} />
                   </span>
                 </div>
               </div>

@@ -1,10 +1,20 @@
-import { BookMarkedIcon, KeyRoundIcon, ListChecksIcon, LucideIcon, ScaleIcon, UserIcon, UsersIcon } from "lucide-react"
+import {
+  BookMarkedIcon,
+  KeyRoundIcon,
+  ListChecksIcon,
+  LucideIcon,
+  ScaleIcon,
+  SlidersHorizontalIcon,
+  UserIcon,
+  UsersIcon,
+} from "lucide-react"
 
 export type NavEntry = { href: string; Icon: LucideIcon; label: string; needsServer?: boolean }
 
 export const accountItem: NavEntry = { href: "/settings/account", Icon: UserIcon, label: "Account" }
 export const userItems: NavEntry[] = [
   accountItem,
+  { href: "/settings/app", Icon: SlidersHorizontalIcon, label: "App" },
   { href: "/settings/tokens", Icon: KeyRoundIcon, label: "Access tokens", needsServer: true },
 ]
 export const licensesItem: NavEntry = { href: "/settings/licenses", Icon: ScaleIcon, label: "Open source licenses" }

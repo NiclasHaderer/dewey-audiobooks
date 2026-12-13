@@ -1,13 +1,7 @@
+import { motion, MotionValue, useTransform } from "motion/react"
 import { FC } from "react"
-import { usePlayback } from "@dewey/playback"
 import { toReadableTime } from "./track/track-time-format"
 
-export const ElapsedTime: FC = () => {
-  const seconds = usePlayback(s => Math.floor(s.currentTime))
-  return toReadableTime(seconds)
-}
-
-export const TrackDuration: FC = () => {
-  const duration = usePlayback(s => s.duration)
-  return toReadableTime(duration)
-}
+export const PlaybackTime: FC<{ seconds: MotionValue<number> }> = ({ seconds }) => (
+  <motion.span>{useTransform(seconds, toReadableTime)}</motion.span>
+)

@@ -6,7 +6,7 @@ import { isOnline } from "@dewey/hooks/online-status"
 import { queries } from "@dewey/queries/query-definitions"
 import { preferences } from "@dewey/state/preferences"
 import { audio } from "./active-audio-output"
-import { bookStarted, bookStopped, clearResume } from "./playback-progress"
+import { bookPositionMs, bookStarted, bookStopped, clearResume } from "./playback-progress"
 import { usePlaybackResume } from "./playback-resume"
 import { NO_SLEEP, PlayingBook, SleepTimer, usePlayback } from "./playback-store"
 import { locateTrack } from "./track-position"
@@ -88,17 +88,15 @@ const previous = () => {
   audio.seek(0)
 }
 
-const skip = (seconds: number) => {
-  const { book, trackIndex: index } = usePlayback.getState()
+const seekBook = (positionMs: number) => {
+  const { book, trackIndex, paused } = usePlayback.getState()
   if (!book) return
-  const target = audio.currentTime() + seconds
-  const duration = audio.duration()
-  const before = book.tracks[index - 1]
-  if (target < 0 && before) return jumpTo(index - 1, before.durationMs + target * 1000)
-  if (Number.isFinite(duration) && target > duration && book.tracks[index + 1])
-    return jumpTo(index + 1, (target - duration) * 1000)
-  audio.seek(Math.max(0, target))
+  const { index, offsetMs } = locateTrack(book.tracks, positionMs)
+  if (index === trackIndex) audio.seek(offsetMs / 1000)
+  else load(book, index, offsetMs, !paused)
 }
+
+const skip = (seconds: number) => seekBook(bookPositionMs() + seconds * 1000)
 
 // Without sync the stored position stays untouched. The server derives the finished flag from the
 // position, so a write here would immediately undo a mark-as-played for the same book.
@@ -127,6 +125,7 @@ export const playback = {
   previous,
   skip,
   seek: audio.seek,
+  seekBook,
   setSpeed: preferences.setPlaybackSpeed,
   setVolume: preferences.setVolume,
   sleepIn: (minutes: number) => setSleep({ minutes, endsAt: Date.now() + minutes * 60_000 }),

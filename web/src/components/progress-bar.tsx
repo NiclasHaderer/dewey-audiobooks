@@ -16,6 +16,8 @@ export const ProgressBar: FC<{
   const [trackSize, setTrackSize] = useState(0)
   const [scrubbing, setScrubbing] = useState(false)
   const thumbOffset = useTransform(progress, p => p * trackSize)
+  // Scaling the fill would squash its rounded end, so it slides in from the left and the track clips the rest.
+  const fillOffset = useTransform(progress, p => `${(p - 1) * 100}%`)
 
   useLayoutEffect(() => {
     const element = track.current
@@ -64,8 +66,8 @@ export const ProgressBar: FC<{
       <div ref={track} className={cn("relative h-1.5 overflow-hidden", trackClassName)}>
         <div className="bg-secondary/60 absolute inset-x-0 top-0 h-[var(--bar-h,0.375rem)]" />
         <motion.div
-          className="bg-primary absolute inset-x-0 top-0 h-[var(--bar-h,0.375rem)] origin-left"
-          style={{ scaleX: progress }}
+          className="bg-primary absolute inset-x-0 top-0 h-[var(--bar-h,0.375rem)] rounded-r-full"
+          style={{ x: fillOffset }}
         />
       </div>
       <motion.div

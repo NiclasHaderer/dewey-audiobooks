@@ -5,6 +5,7 @@ import { persistKey } from "@dewey/client/persistence"
 import { queryClient } from "@dewey/client/query-client"
 import { bookDownloads } from "@dewey/downloads"
 import { playback } from "@dewey/playback"
+import { appSettings } from "@dewey/state/app-settings"
 
 const RESET_PENDING = persistKey("reset-pending")
 
@@ -19,6 +20,7 @@ const resetUserData = () =>
     playback.reset()
     queryClient.clear()
     forgetLastKnown()
+    appSettings.reset()
     await bookDownloads
       .reset()
       .then(() => localStorage.removeItem(RESET_PENDING))

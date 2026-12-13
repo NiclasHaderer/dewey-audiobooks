@@ -48,7 +48,10 @@ class DatabaseMigrator {
                 .enableClassInfo()
                 .scan()
                 .use { scan ->
-                    scan.getSubclasses(Migration::class.java).loadClasses(Migration::class.java)
+                    scan
+                        .getSubclasses(Migration::class.java)
+                        .filter { !it.isAbstract }
+                        .loadClasses(Migration::class.java)
                 }.map {
                     val versionMatch =
                         classNameMatcher.matchEntire(it.simpleName)
@@ -60,9 +63,11 @@ class DatabaseMigrator {
 
         val duplicates = versions.groupBy { it.version }.filterValues { it.size > 1 }.keys
         check(duplicates.isEmpty()) { "Duplicate migration versions: $duplicates" }
-        check(versions.isNotEmpty()) { "No migrations found in package $packageName" }
         versions
     }
+
+    val latestVersion: Int
+        get() = databaseVersions.lastOrNull()?.version ?: 0
 
     private val latestAppliedVersion by lazy {
         transaction {
@@ -75,6 +80,7 @@ class DatabaseMigrator {
     }
 
     fun migrateDatabase() {
+        check(databaseVersions.isNotEmpty()) { "No migrations found in package $packageName" }
         transaction { SchemaUtils.create(SchemaTrackerTable) }
         migrateTo(latestAppliedVersion)
     }

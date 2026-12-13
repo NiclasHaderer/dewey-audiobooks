@@ -3,6 +3,7 @@ import webLicensesUrl from "@dewey/assets/third-party-licenses.json?url"
 import { Api, Order, PaginatedResponse, ThirdPartyLicense, UUID } from "@dewey/client"
 import { lastKnown, orOffline } from "@dewey/client/offline"
 import { bookDownloads, offlineLibrary } from "@dewey/downloads"
+import { appSettings } from "@dewey/state/app-settings"
 
 type Resource = "books" | "series" | "authors"
 export type NameResource = "narrators" | "genres"
@@ -98,6 +99,15 @@ export const queries = {
     queryFn: lastKnown("current-user", () => Api.getCurrentUser()),
     meta: { action: "load your profile" },
     staleTime: Infinity,
+  }),
+  appSettings: queryOptions({
+    queryKey: ["app-settings"] as const,
+    queryFn: appSettings.fetch,
+    // The copy on this device answers at once, and counts as stale so the server's copy follows.
+    initialData: appSettings.stored,
+    initialDataUpdatedAt: 0,
+    meta: { action: "load your app settings" },
+    staleTime: 5 * 60_000,
   }),
   users: queryOptions({
     queryKey: ["users"] as const,

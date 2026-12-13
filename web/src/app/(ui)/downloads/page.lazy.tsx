@@ -4,6 +4,7 @@ import { FC } from "react"
 import { BookActionsMenu, BookContextMenu } from "@dewey/components/book/book-actions"
 import { confirmRemoveDownload, percent, startDownload } from "@dewey/components/book/book-download"
 import { useOnlineOnly } from "@dewey/components/generic/online-only"
+import { Progress, ProgressValue } from "@dewey/components/generic/progress"
 import { Link } from "@dewey/components/link.tsx"
 import { MobileTopBar } from "@dewey/components/menu/mobile-top-bar"
 import { ResourceListHeader } from "@dewey/components/resource-list-header"
@@ -19,7 +20,6 @@ import {
   ItemMedia,
   ItemTitle,
 } from "@dewey/components/ui/item"
-import { Progress, ProgressValue } from "@dewey/components/ui/progress"
 import { BookDownload, bookDownloads, useBookDownloads, useCoverSrc } from "@dewey/downloads"
 import { StorageUsage, useStorageUsage } from "@dewey/hooks/use-storage-usage"
 import { useBook } from "@dewey/queries/resource-queries"
