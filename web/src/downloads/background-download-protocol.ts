@@ -13,6 +13,6 @@ export type DownloadOutcome<R> = { dir: string } & (
   { type: "ready"; record: R } | { type: "failed"; error: string } | { type: "cancelled" }
 )
 
-// Pages only ask: the worker alone writes and removes jobs, so it alone decides how each download ends.
-export type WorkerRequest<R = unknown> =
-  { type: "start"; job: DownloadJob<R> } | { type: "cancel"; dir: string } | { type: "jobs" }
+export const JOBS = "dewey-download-jobs"
+
+export const jobKey = (dir: string) => `/background-downloads/${dir}`
