@@ -31,6 +31,8 @@ const downloadFile = async (
 }
 
 export const inPageDownloader: BookDownloader = {
+  supported: true,
+
   download: async (record, onProgress, signal) => {
     const { stored, files, total } = await planDownload(record)
     return writing(stored.files.dir, async () => {

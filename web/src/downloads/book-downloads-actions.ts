@@ -1,5 +1,5 @@
 import { Api, AuthorDetailed, BookDetailed, isNetworkError, isNotFoundError, UUID } from "@dewey/client"
-import { backgroundDownloader, backgroundDownloadsSupported } from "./background-downloads"
+import { backgroundDownloader } from "./background-downloads"
 import { BookDownload, ReadyDownload, useBookDownloads } from "./book-downloads-store"
 import { inPageDownloader } from "./in-page-downloader"
 import type {
@@ -13,12 +13,14 @@ import type {
 } from "./offline-book-files"
 import { opfsBookStorage } from "./opfs-book-storage"
 
-const downloader = backgroundDownloadsSupported ? backgroundDownloader : inPageDownloader
+// In order of preference. The in-page downloader is always supported, so one is always found.
+const downloader = [backgroundDownloader, inPageDownloader].find(({ supported }) => supported)!
 
-// A background fetch still running would write its book back into the cleared folder.
+// Whether downloads work at all is the storage's call, so its supported wins.
 const offlineBookFiles: OfflineBookFiles = {
-  ...opfsBookStorage,
   ...downloader,
+  ...opfsBookStorage,
+  // A background fetch still running would write its book back into the cleared folder.
   clearAll: async () => {
     await downloader.cancelAll()
     await opfsBookStorage.clearAll()

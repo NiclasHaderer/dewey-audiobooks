@@ -6,13 +6,6 @@ import { planDownload, writing } from "./opfs-book-storage"
 type Job = DownloadJob<StoredBook>
 type Outcome = DownloadOutcome<StoredBook>
 
-// The service worker is only registered in production builds, so the dev server downloads in the page.
-export const backgroundDownloadsSupported =
-  import.meta.env.PROD &&
-  typeof navigator !== "undefined" &&
-  "serviceWorker" in navigator &&
-  "BackgroundFetchManager" in globalThis
-
 const jobs = () => caches.open(DOWNLOADS)
 
 // Chrome collects a registration nothing holds, and its progress listener with it, so the waiter keeps it until the
@@ -61,6 +54,13 @@ const follow = (fetch: BackgroundFetchRegistration, onProgress: (fraction: numbe
 }
 
 export const backgroundDownloader: BookDownloader = {
+  // The service worker is only registered in production builds, so the dev server downloads in the page.
+  supported:
+    import.meta.env.PROD &&
+    typeof navigator !== "undefined" &&
+    "serviceWorker" in navigator &&
+    "BackgroundFetchManager" in globalThis,
+
   // The lock tells the worker the job is being started, not cut off, until the fetch exists.
   download: async (record, onProgress, signal) => {
     const { stored, files, total } = await planDownload(record)
