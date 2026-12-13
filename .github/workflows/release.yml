@@ -1,0 +1,61 @@
+name: Release
+
+# The image main already built for the tagged commit gets the tag, so a release does not build the server again
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  image:
+    name: Tag the image
+    runs-on: ubuntu-latest
+    permissions:
+      packages: write
+    steps:
+      - name: Log in to the registry
+        run: echo "$GITHUB_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+
+      - name: Tag the commit's image
+        run: |
+          image="ghcr.io/${GITHUB_REPOSITORY,,}"
+          if ! docker buildx imagetools inspect "$image:$GITHUB_SHA" > /dev/null; then
+            echo "::error::There is no image for $GITHUB_SHA. Main's images are deleted after a week, so tag a commit main built in the last week, or rerun the CI run of this commit first."
+            exit 1
+          fi
+          docker buildx imagetools create -t "$image:$GITHUB_REF_NAME" "$image:$GITHUB_SHA"
+
+  cli:
+    name: Publish the CLI
+    # A release whose image is missing must not be published
+    needs: image
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Set up just
+        uses: extractions/setup-just@v3
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: cli/go.mod
+          cache-dependency-path: cli/go.sum
+
+      - name: Build the CLI for every platform
+        run: just build-cli-release "$GITHUB_REF_NAME"
+
+      # A draft, so the title and notes can be written before the installers and dewey update see it
+      - name: Create the release draft
+        run: gh release create "$GITHUB_REF_NAME" build/release/"$GITHUB_REF_NAME"/* --draft --verify-tag --generate-notes
+        env:
+          GH_TOKEN: ${{ github.token }}

@@ -1,11 +1,8 @@
 name: Docker
 
-# Every push to main publishes the image as :main and :<commit>. Pushing a v* tag adds that tag to the image its
-# commit already has, so a release never builds anything.
+# Every push to main publishes the image as :main and :<commit>, which release.yml tags with the release
 on:
   workflow_call:
-  push:
-    tags: ['v*']
 
 permissions:
   contents: read
@@ -14,7 +11,6 @@ permissions:
 jobs:
   publish:
     name: Publish
-    if: github.ref_type != 'tag'
     runs-on: ubuntu-latest
     steps:
       - name: Check out the Dockerfile
@@ -97,22 +93,3 @@ jobs:
               fi
             done
           done
-
-  release:
-    name: Tag the release
-    if: github.ref_type == 'tag'
-    runs-on: ubuntu-latest
-    steps:
-      - name: Log in to the registry
-        run: echo "$GITHUB_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-
-      - name: Tag the commit's image
-        run: |
-          image="ghcr.io/${GITHUB_REPOSITORY,,}"
-          if ! docker buildx imagetools inspect "$image:$GITHUB_SHA" > /dev/null; then
-            echo "::error::There is no image for $GITHUB_SHA. Main's images are deleted after a week, so tag a commit main built in the last week, or rerun the CI run of this commit first."
-            exit 1
-          fi
-          docker buildx imagetools create -t "$image:$GITHUB_REF_NAME" "$image:$GITHUB_SHA"

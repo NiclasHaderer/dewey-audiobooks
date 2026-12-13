@@ -68,6 +68,7 @@ class GoClientGenerator(
     private val packageName: String,
     // The import path of the client package, the models package is imported below it
     private val importPath: String,
+    private val apiVersion: String,
     dist: Path,
     fileWriter: ((File, String) -> Unit)?,
     cleanDistPackage: Boolean,
@@ -140,6 +141,7 @@ class GoClientGenerator(
             append("import (\n")
             imports.forEach { append("\t\"$it\"\n") }
             append(")\n\n")
+            append("const APIVersion = \"$apiVersion\"\n\n")
             append(functions.joinToString("\n"))
         }
     }
@@ -273,6 +275,7 @@ fun Application.goClientGenerator(
         webSockets = config.routeCollector.webSockets,
         packageName = packageName,
         importPath = importPath,
+        apiVersion = config.apiVersion,
         dist = savePath,
         fileWriter = fileWriter,
         cleanDistPackage = cleanDistPackage,
