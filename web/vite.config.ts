@@ -5,6 +5,7 @@ import path from "node:path"
 import { defineConfig } from "vite"
 import { VitePWA } from "vite-plugin-pwa"
 import { buildRoutesPlugin } from "./build-routes.ts"
+import { APP_NAME } from "./src/app-name.ts"
 
 const APP_BACKGROUND = "#29323e"
 const onAppBackground = { resizeOptions: { background: APP_BACKGROUND, fit: "contain" as const } }
@@ -19,6 +20,7 @@ export default defineConfig({
   },
   plugins: [
     buildRoutesPlugin(),
+    { name: "app-name", transformIndexHtml: html => html.replace("%APP_NAME%", APP_NAME) },
     tailwindcss(),
     react(),
     VitePWA({
@@ -32,7 +34,7 @@ export default defineConfig({
       injectManifest: { globPatterns: ["**/*.{js,css,html,svg,woff2,json}"] },
       manifest: {
         id: "/",
-        name: "Dewey Audiobooks",
+        name: APP_NAME,
         short_name: "Dewey",
         description: "Listen to your audiobook library, online or offline.",
         display: "standalone",

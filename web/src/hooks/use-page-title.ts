@@ -1,12 +1,11 @@
 import { useEffect } from "react"
-
-const APP_TITLE = document.title
+import { APP_NAME } from "@dewey/app-name"
 
 export const usePageTitle = (title: string | undefined) => {
   useEffect(() => {
-    document.title = title ? `${title} - ${APP_TITLE}` : APP_TITLE
+    document.title = title ? `${title} - ${APP_NAME}` : APP_NAME
     return () => {
-      document.title = APP_TITLE
+      document.title = APP_NAME
     }
   }, [title])
 }
