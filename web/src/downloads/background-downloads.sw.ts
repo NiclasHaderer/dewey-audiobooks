@@ -1,5 +1,5 @@
 import { claim, DOWNLOADS, DownloadJob, DownloadOutcome, jobKey, PING } from "./background-download-protocol"
-import { BOOKS_DIR, RECORD, RECORD_COPY } from "./book-folder"
+import { booksDir, writeFile, writeRecord } from "./book-folder"
 
 declare global {
   interface BackgroundFetchEvent extends ExtendableEvent {
@@ -35,26 +35,16 @@ const settle = async (outcome: Outcome) => {
   channel.postMessage(outcome)
 }
 
-const booksDir = (create: boolean) =>
-  navigator.storage.getDirectory().then(root => root.getDirectoryHandle(BOOKS_DIR, { create }))
-
-const write = async (dir: FileSystemDirectoryHandle, name: string, response: Response) => {
-  const writable = await dir.getFileHandle(name, { create: true }).then(file => file.createWritable())
-  await response.body!.pipeTo(writable)
-}
-
-// The record goes last and twice, copy first, as the page writes it: a folder with a whole record is a finished
-// download.
 const store = async (registration: BackgroundFetchRegistration, job: Job): Promise<Outcome> => {
   const dir = await booksDir(true).then(books => books.getDirectoryHandle(job.dir, { create: true }))
   for (const record of await registration.matchAll()) {
     const response = await record.responseReady
     const name = job.files[record.request.url]
     if (!name || !response.ok || !response.body) throw new Error(`The server answered with ${response.status}`)
-    await write(dir, name, response)
+    await writeFile(dir, name, response.body)
   }
   if (!(await claim(job.dir))) return { dir: job.dir, type: "cancelled" }
-  for (const name of [RECORD_COPY, RECORD]) await write(dir, name, new Response(JSON.stringify(job.record)))
+  await writeRecord(dir, job.record)
   return { dir: job.dir, type: "ready", record: job.record }
 }
 

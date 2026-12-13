@@ -2,9 +2,8 @@ import { authorizationHeader, renewedAuthorizationHeader, DeweyApiError, Track, 
 import { coverStreamUrl, trackStreamUrl } from "@dewey/client/media-urls"
 import { slug } from "@dewey/utils/utils"
 import { backgroundDownloads } from "./background-downloads"
-import { BOOKS_DIR as ROOT, RECORD, RECORD_COPY } from "./book-folder"
+import { BOOKS_DIR as ROOT, booksDir, RECORD, RECORD_COPY, writeFile, writeRecord } from "./book-folder"
 import type { OfflineBookFiles, OpenedFiles, StoredBook } from "./offline-book-files"
-import type { WorkerJob, WorkerReply } from "./opfs-file-writer-protocol"
 
 const nameFor = (label: string, id: UUID) => `${slug(label)}--${id}`
 
@@ -13,7 +12,8 @@ const trackFileName = (track: Track) => nameFor(`${String(track.trackNr).padStar
 const supported =
   typeof navigator !== "undefined" &&
   typeof navigator.storage?.getDirectory === "function" &&
-  typeof Worker !== "undefined"
+  typeof FileSystemFileHandle !== "undefined" &&
+  "createWritable" in FileSystemFileHandle.prototype
 
 const opened = new Map<string, OpenedFiles>()
 
@@ -24,56 +24,42 @@ const close = (dir: string) => {
 
 const inProgressWrites = new Set<string>()
 
-type Outcome = "done" | "unauthorized"
+const PROGRESS_STEP = 0.01
 
-let worker: Worker | undefined
-let nextRequestId = 1
-const pending = new Map<
-  number,
-  { resolve: (outcome: Outcome) => void; reject: (error: Error) => void; onProgress: (fraction: number) => void }
->()
-
-const fileWriter = () => {
-  if (worker) return worker
-  worker = new Worker(new URL("./opfs-file-writer.worker.ts", import.meta.url), { type: "module" })
-  worker.addEventListener("message", (event: MessageEvent<WorkerReply>) => {
-    const reply = event.data
-    const request = pending.get(reply.id)
-    if (!request) return
-    if (reply.type === "progress") return request.onProgress(reply.fraction)
-    pending.delete(reply.id)
-    if (reply.type === "error") request.reject(new Error(reply.error))
-    else request.resolve(reply.type)
-  })
-  return worker
-}
-
-const ask = (request: WorkerJob, onProgress: (fraction: number) => void): Promise<Outcome> => {
-  const id = nextRequestId++
-  return new Promise((resolve, reject) => {
-    pending.set(id, { resolve, reject, onProgress })
-    fileWriter().postMessage({ ...request, id })
-  })
-}
-
-const booksDir = async (create: boolean) =>
-  navigator.storage.getDirectory().then(root => root.getDirectoryHandle(ROOT, { create }))
+const fetchWith = (url: string, authorization: string) => fetch(url, { headers: { Authorization: authorization } })
 
 const downloadFile = async (
-  dir: string,
+  dir: FileSystemDirectoryHandle,
   name: string,
   url: string,
   onProgress: (fraction: number) => void
 ): Promise<void> => {
-  const request = { url, dir: [ROOT, dir], name }
-  const outcome = await ask({ ...request, authorization: await unwrap(authorizationHeader()) }, onProgress)
-  if (outcome === "done") return
+  let response = await fetchWith(url, await unwrap(authorizationHeader()))
+  if (response.status === 401) {
+    await response.body?.cancel()
+    response = await fetchWith(url, await unwrap(renewedAuthorizationHeader()))
+  }
+  if (response.status === 401) throw new DeweyApiError({ success: false, error: "Session expired", status: 401 })
+  if (!response.ok || !response.body) throw new Error(`The server answered with ${response.status}`)
 
-  const retry = await ask({ ...request, authorization: await unwrap(renewedAuthorizationHeader()) }, onProgress)
-  if (retry !== "done") throw new DeweyApiError({ success: false, error: "Session expired", status: 401 })
+  const total = Number(response.headers.get("Content-Length"))
+  let written = 0
+  let reported = 0
+  const counted = new TransformStream<Uint8Array, Uint8Array>({
+    transform: (chunk, controller) => {
+      written += chunk.byteLength
+      const fraction = total > 0 ? Math.min(1, written / total) : 0
+      if (fraction - reported >= PROGRESS_STEP) {
+        reported = fraction
+        onProgress(fraction)
+      }
+      controller.enqueue(chunk)
+    },
+  })
+  await writeFile(dir, name, response.body.pipeThrough(counted))
 }
 
-// A sync access handle is exclusive, so two writes of the same record at once would fail. They queue per folder.
+// Writes of one record queue, so an older one cannot land after a newer one.
 const recordWrites = new Map<string, Promise<unknown>>()
 
 const isNotFound = (error: unknown) => error instanceof DOMException && error.name === "NotFoundError"
@@ -128,9 +114,10 @@ export const opfsOfflineBookFiles: OfflineBookFiles = {
       if (await backgroundDownloads.available())
         return await backgroundDownloads.start(stored, files, await unwrap(renewedAuthorizationHeader()), onProgress)
 
+      const folder = await booksDir(true).then(books => books.getDirectoryHandle(dir, { create: true }))
       let doneFraction = 0
       for (const { name, url, weight } of files) {
-        await downloadFile(dir, name, url, inFile => onProgress(doneFraction + weight * inFile))
+        await downloadFile(folder, name, url, inFile => onProgress(doneFraction + weight * inFile))
         doneFraction += weight
         onProgress(doneFraction)
       }
@@ -186,16 +173,13 @@ export const opfsOfflineBookFiles: OfflineBookFiles = {
       .catch(() => undefined)
   },
 
-  // The record is written twice, copy first, so a write cut off halfway always leaves one whole version to load.
+  // Only into a folder that still exists, so a save that lands after the folder was removed fails instead of bringing
+  // it back.
   save: stored => {
     const { dir } = stored.files
-    const text = JSON.stringify(stored)
-    const write = (recordWrites.get(dir) ?? Promise.resolve()).then(async () => {
-      for (const name of [RECORD_COPY, RECORD]) {
-        const outcome = await ask({ dir: [ROOT, dir], name, text }, () => {})
-        if (outcome !== "done") throw new Error(`Could not save ${name}`)
-      }
-    })
+    const write = (recordWrites.get(dir) ?? Promise.resolve()).then(async () =>
+      writeRecord(await booksDir(false).then(books => books.getDirectoryHandle(dir)), stored)
+    )
     recordWrites.set(
       dir,
       write.catch(() => undefined)

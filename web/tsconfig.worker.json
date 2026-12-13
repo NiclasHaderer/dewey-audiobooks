@@ -5,11 +5,6 @@
     "lib": ["WebWorker", "ESNext"],
     "types": []
   },
-  "include": [
-    "src/downloads/opfs-file-writer.worker.ts",
-    "src/sw.ts",
-    "src/downloads/background-downloads.sw.ts",
-    "src/background-fetch.d.ts"
-  ],
+  "include": ["src/sw.ts", "src/downloads/background-downloads.sw.ts", "src/background-fetch.d.ts"],
   "exclude": []
 }
