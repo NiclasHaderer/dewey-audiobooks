@@ -39,6 +39,14 @@ export type BookRecord = Omit<StoredBook, "files">
 
 export type RunningDownload = { record: StoredBook; progress: number; done: Promise<StoredBook>; cancel: () => void }
 
+export type FileToFetch = { id: UUID; url: string; name: string; size: number }
+
+export interface PlannedDownload {
+  stored: StoredBook
+  files: FileToFetch[]
+  total: number
+}
+
 export interface OfflineBookFiles {
   supported: boolean
   download: (record: BookRecord, onProgress: (fraction: number) => void, signal: AbortSignal) => Promise<StoredBook>
@@ -49,3 +57,7 @@ export interface OfflineBookFiles {
   remove: (stored: StoredFiles) => Promise<void>
   clearAll: () => Promise<void>
 }
+
+export type BookDownloader = Pick<OfflineBookFiles, "download" | "running"> & { cancelAll: () => Promise<void> }
+
+export type BookStorage = Omit<OfflineBookFiles, "download" | "running">

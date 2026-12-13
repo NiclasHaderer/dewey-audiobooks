@@ -1,3 +1,6 @@
+// Background Fetch (https://wicg.github.io/background-fetch/) ships only in Chromium, so neither TypeScript's
+// lib.dom/lib.webworker nor @types/serviceworker declare it, and DefinitelyTyped has no package for it. These
+// declarations cover the parts this app uses.
 interface BackgroundFetchUIOptions {
   title?: string
   icons?: { src: string; sizes?: string; type?: string }[]

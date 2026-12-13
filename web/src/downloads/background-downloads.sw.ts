@@ -104,7 +104,6 @@ const openDownloads = async () => {
 }
 
 export const handleBackgroundDownloads = () => {
-  self.addEventListener("activate", event => event.waitUntil(jobs()))
   self.addEventListener("backgroundfetchsuccess", event => event.waitUntil(succeed(event)))
   self.addEventListener("backgroundfetchfail", event => event.waitUntil(fail(event)))
   self.addEventListener("backgroundfetchabort", event =>

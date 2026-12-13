@@ -1,5 +1,7 @@
 import { Api, AuthorDetailed, BookDetailed, isNetworkError, isNotFoundError, UUID } from "@dewey/client"
+import { backgroundDownloader, backgroundDownloadsSupported } from "./background-downloads"
 import { BookDownload, ReadyDownload, useBookDownloads } from "./book-downloads-store"
+import { inPageDownloader } from "./in-page-downloader"
 import type {
   BookPeople,
   BookRecord,
@@ -9,9 +11,19 @@ import type {
   PlayStateChange,
   StoredBook,
 } from "./offline-book-files"
-import { opfsOfflineBookFiles } from "./opfs-offline-book-files"
+import { opfsBookStorage } from "./opfs-book-storage"
 
-const offlineBookFiles: OfflineBookFiles = opfsOfflineBookFiles
+const downloader = backgroundDownloadsSupported ? backgroundDownloader : inPageDownloader
+
+// A background fetch still running would write its book back into the cleared folder.
+const offlineBookFiles: OfflineBookFiles = {
+  ...opfsBookStorage,
+  ...downloader,
+  clearAll: async () => {
+    await downloader.cancelAll()
+    await opfsBookStorage.clearAll()
+  },
+}
 
 type BookRef = { libraryId: UUID; id: UUID }
 
