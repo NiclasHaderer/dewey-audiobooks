@@ -16,9 +16,12 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
+import java.nio.file.Path
 import java.util.concurrent.locks.ReentrantLock
 import kotlin.concurrent.withLock
+import kotlin.io.path.isDirectory
 import kotlin.io.path.name
+import kotlin.uuid.Uuid
 
 class LibraryWatcher : KoinComponent {
     private val log = logger {}
@@ -26,20 +29,35 @@ class LibraryWatcher : KoinComponent {
     private val roots by inject<LibraryRoots>()
     private val scope by inject<CoroutineScope>()
 
-    private val lock = ReentrantLock()
-    internal var watching: Job? = null
-        private set
+    internal class Watching(
+        val folders: List<Path>,
+        val job: Job,
+    )
 
-    // Blocks until the folders are registered, which means querying the libraries and walking their trees, so
-    // whether that happens in the background is the caller's decision: boot launches it so readiness is not
-    // delayed, while a library mutation waits so no event can be missed afterwards. Closing the old watcher and
-    // opening the new one share the lock, or two interleaved calls leave a watcher open that nothing can close.
-    fun watch() =
+    private val lock = ReentrantLock()
+    private val watching = mutableMapOf<Uuid, Watching>()
+    private var started = false
+
+    internal fun watching(libraryId: Uuid): Watching? = lock.withLock { watching[libraryId] }
+
+    // Off until the server starts it, so tests that drive scans by hand see exactly the file changes they scan for.
+    // Stopping a watcher does not stop the events the OS already handed it, so stopping it after each scan would
+    // still let some through.
+    fun start() = lock.withLock { started = true }
+
+    // Blocks until the library's folders are registered, which walks its whole tree, so a scan calls it right
+    // before its own walk: nothing that changes after the walk can be missed, and no request waits on it.
+    // Folders that did not exist at the last registration are compared too, so the next scan picks them up once
+    // they appear. Closing the old watcher and opening the new one share the lock, or two interleaved calls leave
+    // a watcher open that nothing can close.
+    fun watch(library: LibraryEntityModel) =
         lock.withLock {
-            stop()
-            val folders = roots.all().flatMap { it.folders }.filter { it.toFile().isDirectory }
+            if (!started) return
+            val folders = library.folders.filter { it.isDirectory() }
+            if (watching[library.id]?.folders == folders) return
+            stop(library.id)
             if (folders.isEmpty()) {
-                log.info { "No library folders to watch" }
+                log.info { "No folders to watch for library '${library.name}'" }
                 return
             }
 
@@ -56,15 +74,17 @@ class LibraryWatcher : KoinComponent {
             val eventLoop = watcher.watchAsync(Dispatchers.IO.asExecutor())
             // A completion handler rather than a finally, so the watcher is closed even when the scope is already
             // cancelled and the coroutine never runs
-            watching = scope.launch { eventLoop.await() }.apply { invokeOnCompletion { watcher.close() } }
-            log.info { "Watching ${folders.size} library folder(s)" }
+            val job = scope.launch { eventLoop.await() }.apply { invokeOnCompletion { watcher.close() } }
+            watching[library.id] = Watching(folders, job)
+            log.info { "Watching ${folders.size} folder(s) of library '${library.name}'" }
         }
 
-    internal fun stop() =
+    fun stop(libraryId: Uuid) =
         lock.withLock {
-            watching?.let { runBlocking { it.cancelAndJoin() } }
-            watching = null
+            watching.remove(libraryId)?.let { runBlocking { it.job.cancelAndJoin() } }
         }
+
+    internal fun stop() = lock.withLock { watching.keys.toList().forEach(::stop) }
 
     // Nothing but classification: whether a path is ignored, gone, still being copied or already current is
     // decided by the worker that picks the item up, so there is exactly one place that knows those rules.

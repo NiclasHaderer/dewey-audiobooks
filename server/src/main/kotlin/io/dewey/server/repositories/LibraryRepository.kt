@@ -122,9 +122,6 @@ class LibraryRepositoryImpl :
                     updated.toModel(bookCount(id))
                 }
 
-            // Re-registering walks every library's tree before the request can return, and the watcher only
-            // depends on the folders
-            if (partial.folders.isSet) watcher.watch()
             if (needsScan) pipeline.scan(model.id, ScanReason.LIBRARY_CHANGED, reanalyze)
             model
         }
@@ -153,7 +150,6 @@ class LibraryRepositoryImpl :
                     row.toModel(0)
                 }
 
-            watcher.watch()
             pipeline.scan(model.id, ScanReason.LIBRARY_CHANGED)
             model
         }
@@ -164,7 +160,7 @@ class LibraryRepositoryImpl :
                 if (!LibraryTable.delete(id)) throw ErrorResponse.notFound("Library", id)
                 cleanup.removeOrphanedImages()
             }
-            watcher.watch()
+            watcher.stop(id)
         }
     }
 

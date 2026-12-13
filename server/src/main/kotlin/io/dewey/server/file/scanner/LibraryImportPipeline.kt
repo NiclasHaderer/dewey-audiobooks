@@ -65,6 +65,7 @@ class LibraryImportPipeline : KoinComponent {
     private val config by inject<DeweyConfig>()
     private val trackManager by inject<TrackManager>()
     private val roots by inject<LibraryRoots>()
+    private val watcher by inject<LibraryWatcher>()
     private val cleanup by inject<LibraryCleanup>()
 
     // Scans and watch changes share this queue, so its one active job at a time is what keeps them apart
@@ -146,6 +147,7 @@ class LibraryImportPipeline : KoinComponent {
                 return@run
             }
             log.info { "Scanning library '${library.name}'" }
+            watcher.watch(library)
             beforeWalk()
             walk(library) { add(LibraryWork.FileImport(it, library, reanalyze)) }
             // The job still holds the queue until this returns, so no watch change runs before the sweep
