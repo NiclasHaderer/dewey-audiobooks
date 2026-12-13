@@ -261,6 +261,14 @@ interface DeweyClient {
         onAfterRequest: OnAfterRequest<Unit, PaginatedResponse<Author>> = { _, _ -> },
     ): OpenApiHttpResponse<PaginatedResponse<Author>>
 
+    suspend fun listBookFiles(
+        id: Uuid,
+        libraryId: Uuid,
+        headers: Headers = Headers.Empty,
+        onBeforeRequest: OnBeforeRequest<Unit> = { _, _ -> },
+        onAfterRequest: OnAfterRequest<Unit, List<BookFile>> = { _, _ -> },
+    ): OpenApiHttpResponse<List<BookFile>>
+
     suspend fun listBooks(
         libraryId: Uuid,
         limit: Int? = null,

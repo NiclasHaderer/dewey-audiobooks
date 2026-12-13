@@ -7,6 +7,7 @@ import io.dewey.metadata.responses.MetadataLanguage
 import io.dewey.metadata.responses.MetadataRegion
 import io.dewey.models.Book
 import io.dewey.models.BookDetailed
+import io.dewey.models.BookFile
 import io.dewey.models.BookUpdate
 import io.dewey.models.Chapter
 import io.dewey.models.ChapterMark
@@ -79,6 +80,11 @@ interface BookRepository : Repository<BookRow, Book, BookDetailed, BookUpdate> {
         authors: List<Uuid>,
         series: List<Uuid>,
     ): BookRow
+
+    fun files(
+        id: Uuid,
+        libraryId: Uuid,
+    ): List<BookFile>
 }
 
 class BookRepositoryImpl :
@@ -166,6 +172,15 @@ class BookRepositoryImpl :
                 chapters = buildChapters(marks, tracks),
                 locked = book.locked.sorted(),
             )
+        }
+
+    override fun files(
+        id: Uuid,
+        libraryId: Uuid,
+    ): List<BookFile> =
+        transaction {
+            raw(id, libraryId)
+            orderedTracks(id).map { (row, _) -> BookFile(trackId = row.id, path = row.path) }
         }
 
     context(_: Transaction)
@@ -454,11 +469,13 @@ internal fun buildChapters(
 ): List<Chapter> {
     val trackStarts = tracks.runningFold(0L) { start, track -> start + track.durationMs }
     val bookEnd = trackStarts.last()
-    val inBook = marks.filter { it.startMs < bookEnd }
+    // Players find the chapter of every position, so the chapters have to cover the whole book: the first one starts
+    // at 0, and edited marks that a rescan left past the end of shorter files give way to the files' own
+    val inBook = marks.filter { it.startMs < bookEnd }.ifEmpty { fileChapterMarks(tracks) }
     return inBook.mapIndexed { index, mark ->
         Chapter(
             title = mark.title,
-            startMs = mark.startMs,
+            startMs = if (index == 0) 0 else mark.startMs,
             endMs = inBook.getOrNull(index + 1)?.startMs ?: bookEnd,
             trackId = tracks[trackStarts.indexOfLast { it <= mark.startMs }].id,
         )

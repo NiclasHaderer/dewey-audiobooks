@@ -10,7 +10,9 @@ import { connectMediaSession } from "./media-session"
 import { playback } from "./playback-actions"
 import { clearResume, syncCurrentProgress, writeResume } from "./playback-progress"
 import { usePlaybackResume } from "./playback-resume"
-import { usePlayback } from "./playback-store"
+import { playingPositionMs, usePlayback } from "./playback-store"
+import { locateChapter } from "./sections"
+import { trackStartMs } from "./track-position"
 
 const PERSIST_INTERVAL = 15_000
 
@@ -29,10 +31,35 @@ const usePersistWhilePlaying = () => {
   }, [playing])
 }
 
+// A chapter can run on into the next file, so only a file end that is also a chapter end puts the book to sleep.
 const onEnded = () => {
-  if (usePlayback.getState().sleep.afterTrack) playback.cancelSleep()
-  else playback.next()
+  const { book, trackIndex, sleep } = usePlayback.getState()
+  if (!book) return
+  const nextStartMs = trackStartMs(book.tracks, trackIndex + 1)
+  const chapterEnds =
+    trackIndex === book.tracks.length - 1 ||
+    locateChapter(book, nextStartMs - 1).index !== locateChapter(book, nextStartMs).index
+  if (sleep.afterChapter && chapterEnds) playback.cancelSleep()
+  else playback.nextTrack()
 }
+
+// The position grows by a fraction of a second between updates while playing, more only for a seek. A seek past the
+// end of the chapter is not the chapter running out, so the timer then waits for the end of the new one. The last
+// update of a file can already reach the next chapter, and the end of a file is left to onEnded, which would otherwise
+// load the next file after the pause here has already cleared the timer.
+const NATURAL_STEP_MS = 5_000
+
+const sleepAtChapterEnd = () =>
+  usePlayback.subscribe((state, previous) => {
+    const { book, sleep, paused, currentTime, duration } = state
+    if (!sleep.afterChapter || !book || book !== previous.book || paused || currentTime >= duration) return
+    const positionMs = playingPositionMs(state)
+    const step = positionMs - playingPositionMs(previous)
+    if (step <= 0 || step > NATURAL_STEP_MS) return
+    if (locateChapter(book, positionMs).index === locateChapter(book, positionMs - step).index) return
+    playback.setPlaying(false)
+    playback.cancelSleep()
+  })
 
 const copyOutputState = () => usePlayback.setState(audio.snapshot())
 
@@ -114,6 +141,7 @@ const useRestorePlayback = () => {
 export const PlaybackProvider: FC<{ children: ReactNode }> = ({ children }) => {
   useEffect(connectOutput, [])
   useEffect(connectMediaSession, [])
+  useEffect(sleepAtChapterEnd, [])
   useApplyPreferences()
   usePersistWhilePlaying()
   useSleepCountdown()

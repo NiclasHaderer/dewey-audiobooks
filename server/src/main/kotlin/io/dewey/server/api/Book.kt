@@ -2,6 +2,7 @@ package io.dewey.server.api
 
 import io.dewey.models.Book
 import io.dewey.models.BookDetailed
+import io.dewey.models.BookFile
 import io.dewey.models.BookUpdate
 import io.dewey.models.PaginatedResponse
 import io.dewey.models.TitledId
@@ -35,6 +36,10 @@ fun Routing.bookRouting() {
 
     get<Api.Libraries.Id.Books.Id, BookDetailed> { route ->
         bookRepository.get(userId = deweyPrincipal().userId, id = route.id, libraryId = route.libraryId)
+    }
+
+    get<Api.Libraries.Id.Books.Id.Files, List<BookFile>> { route ->
+        bookRepository.files(id = route.id, libraryId = route.libraryId)
     }
 
     get<Api.Libraries.Id.Books.Autocomplete, List<TitledId>> { route ->

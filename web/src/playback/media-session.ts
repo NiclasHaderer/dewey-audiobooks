@@ -1,7 +1,8 @@
 import { coverSrc } from "@dewey/downloads"
 import { appSettings } from "@dewey/state/app-settings"
 import { playback, SKIP_BACK, SKIP_FORWARD } from "./playback-actions"
-import { PlaybackState, usePlayback } from "./playback-store"
+import { PlaybackState, PlayingBook, playingPositionMs, usePlayback } from "./playback-store"
+import { locateChapter, Section } from "./sections"
 import { seekTimeline, timeline, wholeBookSetting } from "./timeline"
 
 // No previoustrack/nexttrack handlers: iOS shows track buttons instead of the skip buttons once those exist, and
@@ -24,10 +25,9 @@ const setHandler = (action: MediaSessionAction, handler: MediaSessionActionHandl
   }
 }
 
-const describe = ({ book, track }: PlaybackState): MediaMetadata | null =>
-  book &&
+const describe = (book: PlayingBook, chapter: Section | undefined): MediaMetadata =>
   new MediaMetadata({
-    title: book.tracks.length > 1 && track ? track.title : book.title,
+    title: chapter?.title ?? book.title,
     artist: book.authors.map(author => author.name).join(", "),
     album: book.title,
     artwork: book.coverID ? [{ src: coverSrc(book.coverID) }] : [],
@@ -48,8 +48,13 @@ export const connectMediaSession = () => {
   const session = navigator.mediaSession
   for (const [action, handler] of handlers) setHandler(action, handler)
 
-  const sync = (state: PlaybackState, previous?: PlaybackState) => {
-    if (state.book !== previous?.book || state.track !== previous?.track) session.metadata = describe(state)
+  let described: { book: PlayingBook | null; chapter: Section | undefined } | undefined
+  const sync = (state: PlaybackState) => {
+    const chapter = state.book ? locateChapter(state.book, playingPositionMs(state)).chapter : undefined
+    if (state.book !== described?.book || chapter !== described.chapter) {
+      session.metadata = state.book && describe(state.book, chapter)
+      described = { book: state.book, chapter }
+    }
     session.playbackState = !state.book ? "none" : state.paused ? "paused" : "playing"
     showPosition(state)
   }

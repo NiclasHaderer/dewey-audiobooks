@@ -70,12 +70,12 @@ const PickerSheet: FC<{
 const SLEEP_OPTIONS = [5, 10, 15, 30, 45, 60]
 
 export const SleepTimerPicker: FC = () => {
-  const { minutes, endsAt, afterTrack } = usePlayback(s => s.sleep)
+  const { minutes, endsAt, afterChapter } = usePlayback(s => s.sleep)
   const now = useNow(endsAt ? 1000 : null)
 
-  const active = Boolean(endsAt) || afterTrack
+  const active = Boolean(endsAt) || afterChapter
   const remaining = endsAt ? Math.max(0, Math.round((endsAt - now) / 1000)) : 0
-  const label = endsAt ? toReadableTime(remaining) : afterTrack ? "Track" : "Off"
+  const label = endsAt ? toReadableTime(remaining) : afterChapter ? "Chapter" : "Off"
 
   const options: PickerOption[] = [
     ...SLEEP_OPTIONS.map(option => ({
@@ -83,7 +83,7 @@ export const SleepTimerPicker: FC = () => {
       active: minutes === option,
       onSelect: () => playback.sleepIn(option),
     })),
-    { label: "End of track", active: afterTrack, onSelect: playback.sleepAfterTrack },
+    { label: "End of chapter", active: afterChapter, onSelect: playback.sleepAfterChapter },
     ...(active ? [{ label: "Off", separated: true, onSelect: playback.cancelSleep }] : []),
   ]
 
