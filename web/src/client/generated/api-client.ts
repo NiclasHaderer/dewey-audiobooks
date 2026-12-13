@@ -14,6 +14,7 @@ import type {
   AccessToken,
   ApiVersion,
   AppSettings,
+  AppSettingsUpdate,
   Author,
   AuthorCreate,
   AuthorDetailed,
@@ -1069,13 +1070,13 @@ export const createApi = (
       )
     },
     updateAppSettings: (
-      body: AppSettings,
+      body: AppSettingsUpdate,
       headers: HeadersInit = {},
       interceptors: ApiInterceptor[] = []
     ): Promise<ApiResponse<AppSettings>> => {
       return _request(
         `/api/me/settings`,
-        "PUT",
+        "PATCH",
         "json",
         _mergeHeaders(defaultHeadersImpl, headers),
         body,

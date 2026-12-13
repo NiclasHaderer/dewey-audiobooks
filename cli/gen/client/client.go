@@ -894,9 +894,9 @@ func (c *Client) UpdateAccessToken(ctx context.Context, id models.UUID, body mod
 	return out, err
 }
 
-func (c *Client) UpdateAppSettings(ctx context.Context, body models.AppSettings) (models.AppSettings, error) {
+func (c *Client) UpdateAppSettings(ctx context.Context, body models.AppSettingsUpdate) (models.AppSettings, error) {
 	r := request{
-		method:  "PUT",
+		method:  "PATCH",
 		path:    "/api/me/settings",
 		body:    body,
 		hasBody: true,

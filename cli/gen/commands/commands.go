@@ -1852,11 +1852,11 @@ func startJobsCommand(api API) *cobra.Command {
 func updateAppSettingsCommand(api API) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:     "update-settings",
-		Short:   "Replace your app settings",
+		Short:   "Change the app settings you name and keep the rest",
 		Args:    Args(),
 		Example: "$ dewey me update-settings --body '{\"wholeBookProgress\": true}'",
 		Annotations: map[string]string{
-			"BODY":        "wholeBookProgress  boolean",
+			"BODY":        "wholeBookProgress  boolean, optional",
 			"JSON FIELDS": "wholeBookProgress  boolean",
 		},
 	}
@@ -1865,7 +1865,7 @@ func updateAppSettingsCommand(api API) *cobra.Command {
 	bodyFlag := flags.String("body", "", bodyUsage)
 	_ = cmd.MarkFlagRequired("body")
 	cmd.RunE = func(cmd *cobra.Command, args []string) error {
-		requestBody, err := readJSON[models.AppSettings](cmd, *bodyFlag)
+		requestBody, err := readJSON[models.AppSettingsUpdate](cmd, *bodyFlag)
 		if err != nil {
 			return err
 		}

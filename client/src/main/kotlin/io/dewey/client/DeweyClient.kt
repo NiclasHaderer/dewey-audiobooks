@@ -483,10 +483,10 @@ interface DeweyClient {
     ): OpenApiHttpResponse<AccessToken>
 
     suspend fun updateAppSettings(
-        body: AppSettings,
+        body: AppSettingsUpdate,
         headers: Headers = Headers.Empty,
-        onBeforeRequest: OnBeforeRequest<AppSettings> = { _, _ -> },
-        onAfterRequest: OnAfterRequest<AppSettings, AppSettings> = { _, _ -> },
+        onBeforeRequest: OnBeforeRequest<AppSettingsUpdate> = { _, _ -> },
+        onAfterRequest: OnAfterRequest<AppSettingsUpdate, AppSettings> = { _, _ -> },
     ): OpenApiHttpResponse<AppSettings>
 
     suspend fun updateAuthor(

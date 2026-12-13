@@ -5,6 +5,8 @@ import org.jetbrains.exposed.v1.core.ReferenceOption.CASCADE
 import org.jetbrains.exposed.v1.core.Table
 import org.jetbrains.exposed.v1.core.dao.id.UuidTable
 import org.jetbrains.exposed.v1.jdbc.SchemaUtils
+import org.jetbrains.exposed.v1.jdbc.insert
+import org.jetbrains.exposed.v1.jdbc.select
 
 class `02_ADD_USER_SETTINGS` : Migration() {
     private object User : UuidTable("user")
@@ -15,5 +17,8 @@ class `02_ADD_USER_SETTINGS` : Migration() {
         override val primaryKey = PrimaryKey(user)
     }
 
-    override fun migrate() = SchemaUtils.create(UserSettings)
+    override fun migrate() {
+        SchemaUtils.create(UserSettings)
+        UserSettings.insert(User.select(User.id), columns = listOf(UserSettings.user))
+    }
 }

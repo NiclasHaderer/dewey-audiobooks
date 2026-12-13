@@ -1,28 +1,28 @@
 import { create } from "zustand"
 import { persist } from "zustand/middleware"
-import { Api, AppSettings, isNetworkError } from "@dewey/client"
+import { Api, AppSettings, AppSettingsUpdate, isNetworkError } from "@dewey/client"
 import { orOffline } from "@dewey/client/offline"
 import { persistKey } from "@dewey/client/persistence"
 
 interface StoredSettings {
   settings: AppSettings | null
   // Changed while the server could not take it. It wins over the server's copy until the server has it.
-  unsynced: boolean
+  pending: AppSettingsUpdate | null
 }
 
 const useStoredSettings = create<StoredSettings>()(
-  persist((): StoredSettings => ({ settings: null, unsynced: false }), {
+  persist((): StoredSettings => ({ settings: null, pending: null }), {
     name: persistKey("app-settings"),
     version: 1,
   })
 )
 
 const send = async () => {
-  const { settings, unsynced } = useStoredSettings.getState()
-  if (!unsynced || !settings) return
-  await Api.updateAppSettings(settings)
+  const { pending } = useStoredSettings.getState()
+  if (!pending) return
+  await Api.updateAppSettings(pending)
   // A newer change may have come in while this one was on its way.
-  if (useStoredSettings.getState().settings === settings) useStoredSettings.setState({ unsynced: false })
+  if (useStoredSettings.getState().pending === pending) useStoredSettings.setState({ pending: null })
 }
 
 // One write at a time, each sending the latest change, so the server cannot end up with an older one.
@@ -40,19 +40,21 @@ export const appSettings = {
   fetch: (): Promise<AppSettings> =>
     orOffline(async () => {
       await flush()
-      const settings = await Api.getAppSettings()
-      if (!useStoredSettings.getState().unsynced) useStoredSettings.setState({ settings })
-      return useStoredSettings.getState().settings ?? settings
+      const settings = { ...(await Api.getAppSettings()), ...useStoredSettings.getState().pending }
+      useStoredSettings.setState({ settings })
+      return settings
     }, appSettings.stored),
 
   // Offline the change waits for the server. One the server refuses is dropped, so the next fetch shows its copy.
-  change: async (settings: AppSettings): Promise<void> => {
-    useStoredSettings.setState({ settings, unsynced: true })
+  change: async (update: AppSettingsUpdate): Promise<void> => {
+    const { settings, pending } = useStoredSettings.getState()
+    const merged = { ...pending, ...update }
+    useStoredSettings.setState({ settings: settings && { ...settings, ...update }, pending: merged })
     try {
       await flush()
     } catch (error) {
       if (isNetworkError(error)) return
-      if (useStoredSettings.getState().settings === settings) useStoredSettings.setState({ unsynced: false })
+      if (useStoredSettings.getState().pending === merged) useStoredSettings.setState({ pending: null })
       throw error
     }
   },

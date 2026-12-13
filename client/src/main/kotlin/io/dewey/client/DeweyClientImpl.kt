@@ -1484,22 +1484,22 @@ abstract class DeweyClientImpl(
         }
 
     override suspend fun updateAppSettings(
-        body: AppSettings,
+        body: AppSettingsUpdate,
         headers: Headers,
-        onBeforeRequest: OnBeforeRequest<AppSettings>,
-        onAfterRequest: OnAfterRequest<AppSettings, AppSettings>,
+        onBeforeRequest: OnBeforeRequest<AppSettingsUpdate>,
+        onAfterRequest: OnAfterRequest<AppSettingsUpdate, AppSettings>,
     ): OpenApiHttpResponse<AppSettings> =
         run {
             makeRequest(
                 RequestMetadata(
                     path = "/api/me/settings",
-                    method = HttpMethod("PUT"),
+                    method = HttpMethod("PATCH"),
                     headers = headers,
                     body = body,
                     shouldLogin = true,
                     securitySchema = "normal",
                 ),
-                typeInfo<AppSettings>(),
+                typeInfo<AppSettingsUpdate>(),
                 typeInfo<AppSettings>(),
                 onBeforeRequest = onBeforeRequest,
                 onAfterRequest = onAfterRequest,

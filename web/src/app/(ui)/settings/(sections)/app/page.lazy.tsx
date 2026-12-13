@@ -9,7 +9,7 @@ export const SettingsAppOutlet = () => {
     <SettingsSection title="App" description="Shared by every device you sign in on.">
       <QueryView query={useAppSettings()}>
         {saved => {
-          const settings = update.isPending ? update.variables : saved
+          const settings = update.isPending ? { ...saved, ...update.variables } : saved
           return (
             <div className="bg-card flex items-center justify-between gap-4 rounded-xl px-4 py-3">
               <div className="flex min-w-0 flex-col gap-0.5">
@@ -21,7 +21,7 @@ export const SettingsAppOutlet = () => {
               <Switch
                 aria-label="Whole book progress"
                 isSelected={settings.wholeBookProgress}
-                onChange={wholeBookProgress => update.mutate({ ...settings, wholeBookProgress })}
+                onChange={wholeBookProgress => update.mutate({ wholeBookProgress })}
               />
             </div>
           )

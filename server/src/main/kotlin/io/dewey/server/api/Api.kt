@@ -286,9 +286,9 @@ class Api {
         )
         @Summary(
             "Update app settings",
-            method = "PUT",
+            method = "PATCH",
             command = "update-settings",
-            description = "Replace your app settings",
+            description = "Change the app settings you name and keep the rest",
         )
         @Resource("settings")
         data class Settings(
