@@ -12,6 +12,7 @@ export interface BookDetailed {
   authors: Array<NamedId>
   chapters: Array<Chapter>
   coverID: UUID | null
+  coverSizeBytes: number | null
   description: string | null
   durationMs: number
   genres: Array<string>

@@ -10,5 +10,6 @@ type Track struct {
 	TrackNr        int32     `json:"trackNr"`
 	DurationMs     int64     `json:"durationMs"`
 	FileModifiedAt time.Time `json:"fileModifiedAt"`
+	SizeBytes      int64     `json:"sizeBytes"`
 	Book           TitledID  `json:"book"`
 }

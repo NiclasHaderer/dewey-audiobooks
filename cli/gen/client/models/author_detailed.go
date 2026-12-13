@@ -3,18 +3,19 @@
 package models
 
 type AuthorDetailed struct {
-	ID         UUID              `json:"id"`
-	LibraryID  UUID              `json:"libraryId"`
-	Name       string            `json:"name"`
-	Provider   *string           `json:"provider"`
-	ProviderID *string           `json:"providerID"`
-	Biography  *string           `json:"biography"`
-	ImageID    *UUID             `json:"imageID"`
-	Website    *string           `json:"website"`
-	BornIn     *string           `json:"bornIn"`
-	BirthDate  *Date             `json:"birthDate"`
-	DeathDate  *Date             `json:"deathDate"`
-	Books      List[Book]        `json:"books"`
-	Series     List[Series]      `json:"series"`
-	Locked     List[AuthorField] `json:"locked"`
+	ID             UUID              `json:"id"`
+	LibraryID      UUID              `json:"libraryId"`
+	Name           string            `json:"name"`
+	Provider       *string           `json:"provider"`
+	ProviderID     *string           `json:"providerID"`
+	Biography      *string           `json:"biography"`
+	ImageID        *UUID             `json:"imageID"`
+	ImageSizeBytes *int64            `json:"imageSizeBytes"`
+	Website        *string           `json:"website"`
+	BornIn         *string           `json:"bornIn"`
+	BirthDate      *Date             `json:"birthDate"`
+	DeathDate      *Date             `json:"deathDate"`
+	Books          List[Book]        `json:"books"`
+	Series         List[Series]      `json:"series"`
+	Locked         List[AuthorField] `json:"locked"`
 }
