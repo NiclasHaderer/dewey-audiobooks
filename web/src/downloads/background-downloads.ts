@@ -4,7 +4,7 @@ import type { RunningDownload, StoredBook } from "./offline-book-files"
 
 type Job = DownloadJob<StoredBook>
 type Outcome = DownloadOutcome<StoredBook>
-export type FileToFetch = { url: string; name: string }
+export type FileToFetch = { id: UUID; url: string; name: string; size: number }
 
 // The fetch finishes in whichever worker is active then, and one from before background downloads would drop the
 // files. Only a worker that handles them creates the job cache when it activates.
@@ -62,40 +62,6 @@ const follow = (fetch: BackgroundFetchRegistration, onProgress: (fraction: numbe
   fetch.addEventListener("progress", () => onProgress(fraction(fetch)))
 }
 
-// Chrome aborts a fetch that downloads more than the total it was given, so the total is only set when the server
-// states every size. Images ignore the range and answer whole, with their length.
-const sizeOf = async (request: Request): Promise<number | undefined> => {
-  const response = await fetch(request.url, {
-    headers: { Authorization: request.headers.get("Authorization")!, Range: "bytes=0-0" },
-  })
-  await response.body?.cancel()
-  const size =
-    response.status === 206
-      ? /\/(\d+)$/.exec(response.headers.get("Content-Range") ?? "")?.[1]
-      : response.ok && response.headers.get("Content-Length")
-  return size ? Number(size) : undefined
-}
-
-const downloadTotal = async (requests: Request[]) => {
-  const sizes = await Promise.all(requests.map(sizeOf))
-  return sizes.every(size => size !== undefined) ? sizes.reduce((sum, size) => sum + size, 0) : undefined
-}
-
-// A download the worker is already storing cannot be aborted. It settles as ready, and finish() removes it like any
-// download whose entry is gone.
-const abort = async (which: (job: Job) => boolean) => {
-  const background = await manager()
-  if (!background) return
-  const cache = await jobs()
-  for (const response of await cache.matchAll()) {
-    const job = (await response.json()) as Job
-    if (which(job)) await background.backgroundFetch.get(job.dir).then(fetch => fetch?.abort())
-  }
-}
-
-// A download cancelled before its fetch exists is stopped by its start.
-const starting = new Map<UUID, string>()
-
 export const backgroundDownloads = {
   available: async () => (await manager()) !== undefined,
 
@@ -103,11 +69,12 @@ export const backgroundDownloads = {
   start: async (
     record: StoredBook,
     files: FileToFetch[],
+    downloadTotal: number,
     authorization: string,
-    onProgress: (fraction: number) => void
+    onProgress: (fraction: number) => void,
+    signal: AbortSignal
   ): Promise<StoredBook> => {
     const { backgroundFetch } = (await manager())!
-    const bookId = record.book.id
     const { dir } = record.files
     const requests = files.map(({ url }) => new Request(url, { headers: { Authorization: authorization } }))
     const job: Job = {
@@ -116,30 +83,25 @@ export const backgroundDownloads = {
       files: Object.fromEntries(files.map(({ name }, index) => [requests[index].url, name])),
       record,
     }
-    starting.set(bookId, dir)
-    try {
-      const total = await downloadTotal(requests)
-      if (starting.get(bookId) !== dir) throw new Error("The download was cancelled")
-      const done = settled(dir)
-      await navigator.locks.request(jobKey(dir), async () => {
-        await jobs().then(cache => cache.put(jobKey(dir), Response.json(job)))
-        try {
-          const fetch = await backgroundFetch.fetch(dir, requests, {
-            title: record.book.title,
-            icons: [{ src: "/pwa-192x192.png", sizes: "192x192", type: "image/png" }],
-            downloadTotal: total,
-          })
-          follow(fetch, onProgress)
-        } catch (error) {
-          await jobs().then(cache => cache.delete(jobKey(dir)))
-          deliver({ dir, type: "failed", error: String(error) })
-        }
-      })
-      if (starting.get(bookId) !== dir) await backgroundFetch.get(dir).then(fetch => fetch?.abort())
-      return done
-    } finally {
-      if (starting.get(bookId) === dir) starting.delete(bookId)
-    }
+    const done = settled(dir)
+    await navigator.locks.request(jobKey(dir), async () => {
+      if (signal.aborted) return deliver({ dir, type: "cancelled" })
+      await jobs().then(cache => cache.put(jobKey(dir), Response.json(job)))
+      try {
+        const fetch = await backgroundFetch.fetch(dir, requests, {
+          title: record.book.title,
+          icons: [{ src: "/pwa-192x192.png", sizes: "192x192", type: "image/png" }],
+          downloadTotal,
+        })
+        follow(fetch, onProgress)
+        if (signal.aborted) await fetch.abort()
+        else signal.addEventListener("abort", () => void fetch.abort())
+      } catch (error) {
+        await jobs().then(cache => cache.delete(jobKey(dir)))
+        deliver({ dir, type: "failed", error: String(error) })
+      }
+    })
+    return done
   },
 
   running: async (onProgress: (bookId: UUID, fraction: number) => void): Promise<RunningDownload[]> => {
@@ -156,18 +118,18 @@ export const backgroundDownloads = {
         const done = settled(job.dir)
         const fetch = await background.backgroundFetch.get(job.dir)
         if (fetch) follow(fetch, progress => onProgress(job.record.book.id, progress))
-        return { record: job.record, progress: fetch ? fraction(fetch) : 1, done }
+        // A download the worker is already storing has no fetch left to abort. It settles as ready, and finish()
+        // removes it like any cancelled download.
+        const cancel = () => void fetch?.abort()
+        return { record: job.record, progress: fetch ? fraction(fetch) : 1, done, cancel }
       })
     )
   },
 
-  cancel: async (bookId: UUID) => {
-    starting.delete(bookId)
-    await abort(job => job.record.book.id === bookId)
-  },
-
   cancelAll: async () => {
-    starting.clear()
-    await abort(() => true)
+    const background = await manager()
+    if (!background) return
+    const { backgroundFetch } = background
+    for (const id of await backgroundFetch.getIds()) await backgroundFetch.get(id).then(fetch => fetch?.abort())
   },
 }

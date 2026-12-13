@@ -57,6 +57,7 @@ class AudioFolderScanner : AudioFileAnalyzer {
             durationMs = tags.durationMs,
             path = tags.path,
             lastModified = tags.lastModified,
+            sizeBytes = tags.sizeBytes,
         )
     }
 }

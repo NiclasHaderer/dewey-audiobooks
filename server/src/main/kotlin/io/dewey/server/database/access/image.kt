@@ -3,6 +3,8 @@ package io.dewey.server.database.access
 import io.dewey.server.common.imageContentType
 import io.dewey.server.database.tables.ImageTable
 import io.github.oshai.kotlinlogging.KotlinLogging.logger
+import org.jetbrains.exposed.v1.core.CustomFunction
+import org.jetbrains.exposed.v1.core.LongColumnType
 import org.jetbrains.exposed.v1.core.Transaction
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.core.statements.api.ExposedBlob
@@ -11,6 +13,18 @@ import org.jetbrains.exposed.v1.jdbc.select
 import kotlin.uuid.Uuid
 
 private val log = logger {}
+
+private val imageLength = CustomFunction("length", LongColumnType(), ImageTable.image)
+
+context(_: Transaction)
+fun imageSizeBytes(id: Uuid?): Long? =
+    id?.let {
+        ImageTable
+            .select(imageLength)
+            .where { ImageTable.id eq it }
+            .singleOrNull()
+            ?.get(imageLength)
+    }
 
 context(_: Transaction)
 private fun createImage(imageBytes: ByteArray): Uuid =

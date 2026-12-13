@@ -37,13 +37,12 @@ export type PlayStateChange = { positionMs: number } | { finished: boolean }
 
 export type BookRecord = Omit<StoredBook, "files">
 
-export type RunningDownload = { record: StoredBook; progress: number; done: Promise<StoredBook> }
+export type RunningDownload = { record: StoredBook; progress: number; done: Promise<StoredBook>; cancel: () => void }
 
 export interface OfflineBookFiles {
   supported: boolean
-  download: (record: BookRecord, onProgress: (fraction: number) => void) => Promise<StoredBook>
+  download: (record: BookRecord, onProgress: (fraction: number) => void, signal: AbortSignal) => Promise<StoredBook>
   running: (onProgress: (bookId: UUID, fraction: number) => void) => Promise<RunningDownload[]>
-  cancel: (bookId: UUID) => Promise<void>
   save: (stored: StoredBook) => Promise<void>
   load: () => Promise<StoredBook[]>
   open: (stored: StoredFiles) => Promise<OpenedFiles>

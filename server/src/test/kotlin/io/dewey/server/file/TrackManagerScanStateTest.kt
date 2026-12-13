@@ -14,6 +14,7 @@ import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.attribute.FileTime
 import kotlin.io.path.createFile
+import kotlin.io.path.writeBytes
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -58,6 +59,16 @@ class TrackManagerScanStateTest : DeweyTest() {
     fun `a file with a newer mtime needs analysis`() {
         val path = fileWithMtime(2000)
         trackAt(path, newLibrary("lib"), fileModifiedAt = Instant.fromEpochMilliseconds(1000))
+
+        assertTrue(trackManager.needsAnalysis(path))
+    }
+
+    @Test
+    fun `a file whose size changed under the same mtime needs analysis`() {
+        val path = fileWithMtime(1000)
+        trackAt(path, newLibrary("lib"), fileModifiedAt = Instant.fromEpochMilliseconds(1000))
+        path.writeBytes(ByteArray(10))
+        Files.setLastModifiedTime(path, FileTime.fromMillis(1000))
 
         assertTrue(trackManager.needsAnalysis(path))
     }

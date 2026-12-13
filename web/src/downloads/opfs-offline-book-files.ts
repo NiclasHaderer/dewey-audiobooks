@@ -1,7 +1,7 @@
 import { authorizationHeader, renewedAuthorizationHeader, DeweyApiError, Track, unwrap, UUID } from "@dewey/client"
 import { coverStreamUrl, trackStreamUrl } from "@dewey/client/media-urls"
 import { slug } from "@dewey/utils/utils"
-import { backgroundDownloads } from "./background-downloads"
+import { backgroundDownloads, FileToFetch } from "./background-downloads"
 import { BOOKS_DIR as ROOT, booksDir, RECORD, RECORD_COPY, writeFile, writeRecord } from "./book-folder"
 import type { OfflineBookFiles, OpenedFiles, StoredBook } from "./offline-book-files"
 
@@ -26,33 +26,25 @@ const inProgressWrites = new Set<string>()
 
 const PROGRESS_STEP = 0.01
 
-const fetchWith = (url: string, authorization: string) => fetch(url, { headers: { Authorization: authorization } })
-
 const downloadFile = async (
   dir: FileSystemDirectoryHandle,
   name: string,
   url: string,
-  onProgress: (fraction: number) => void
+  onChunk: (bytes: number) => void,
+  signal: AbortSignal
 ): Promise<void> => {
-  let response = await fetchWith(url, await unwrap(authorizationHeader()))
+  const fetchWith = (authorization: string) => fetch(url, { headers: { Authorization: authorization }, signal })
+  let response = await fetchWith(await unwrap(authorizationHeader()))
   if (response.status === 401) {
     await response.body?.cancel()
-    response = await fetchWith(url, await unwrap(renewedAuthorizationHeader()))
+    response = await fetchWith(await unwrap(renewedAuthorizationHeader()))
   }
   if (response.status === 401) throw new DeweyApiError({ success: false, error: "Session expired", status: 401 })
   if (!response.ok || !response.body) throw new Error(`The server answered with ${response.status}`)
 
-  const total = Number(response.headers.get("Content-Length"))
-  let written = 0
-  let reported = 0
   const counted = new TransformStream<Uint8Array, Uint8Array>({
     transform: (chunk, controller) => {
-      written += chunk.byteLength
-      const fraction = total > 0 ? Math.min(1, written / total) : 0
-      if (fraction - reported >= PROGRESS_STEP) {
-        reported = fraction
-        onProgress(fraction)
-      }
+      onChunk(chunk.byteLength)
       controller.enqueue(chunk)
     },
   })
@@ -81,23 +73,31 @@ const readRecord = async (dir: FileSystemDirectoryHandle): Promise<StoredBook | 
 export const opfsOfflineBookFiles: OfflineBookFiles = {
   supported,
 
-  download: async (record, onProgress) => {
+  download: async (record, onProgress, signal) => {
     if (!supported) throw new Error("Downloads are not supported in this browser")
     // Otherwise the browser may evict downloads when storage runs low. Asking again once decided is a no-op.
     await navigator.storage.persist().catch(() => false)
     const { book, authors } = record
-    const totalDuration = book.tracks.reduce((sum, track) => sum + track.durationMs, 0) || 1
-    const image = (label: string, id: UUID) => ({ id, name: nameFor(label, id), url: coverStreamUrl(id), weight: 0 })
-    const files = [
-      ...(book.coverID ? [image("cover", book.coverID)] : []),
-      ...authors.flatMap(({ name, imageID }) => (imageID ? [image(name, imageID)] : [])),
+    const image = (label: string, id: UUID, size: number) => ({
+      id,
+      name: nameFor(label, id),
+      url: coverStreamUrl(id),
+      size,
+    })
+    // The server sends an image's size whenever it sends its id.
+    const files: FileToFetch[] = [
+      ...(book.coverID ? [image("cover", book.coverID, book.coverSizeBytes!)] : []),
+      ...authors.flatMap(({ name, imageID, imageSizeBytes }) =>
+        imageID ? [image(name, imageID, imageSizeBytes!)] : []
+      ),
       ...book.tracks.map(track => ({
         id: track.id,
         name: trackFileName(track),
         url: trackStreamUrl(track.id),
-        weight: track.durationMs / totalDuration,
+        size: track.sizeBytes,
       })),
     ]
+    const total = files.reduce((sum, { size }) => sum + size, 0)
     // A cancelled background download clears its folder only once the worker gets to it, which can be after the book
     // was downloaded again, so each attempt writes a folder of its own, which also names its background fetch.
     const stored: StoredBook = {
@@ -112,15 +112,26 @@ export const opfsOfflineBookFiles: OfflineBookFiles = {
 
     try {
       if (await backgroundDownloads.available())
-        return await backgroundDownloads.start(stored, files, await unwrap(renewedAuthorizationHeader()), onProgress)
+        return await backgroundDownloads.start(
+          stored,
+          files,
+          total,
+          await unwrap(renewedAuthorizationHeader()),
+          onProgress,
+          signal
+        )
 
       const folder = await booksDir(true).then(books => books.getDirectoryHandle(dir, { create: true }))
-      let doneFraction = 0
-      for (const { name, url, weight } of files) {
-        await downloadFile(folder, name, url, inFile => onProgress(doneFraction + weight * inFile))
-        doneFraction += weight
-        onProgress(doneFraction)
+      let downloaded = 0
+      let reported = 0
+      const count = (bytes: number) => {
+        downloaded += bytes
+        const fraction = total > 0 ? Math.min(1, downloaded / total) : 0
+        if (fraction - reported < PROGRESS_STEP) return
+        reported = fraction
+        onProgress(fraction)
       }
+      for (const { name, url } of files) await downloadFile(folder, name, url, count, signal)
       await opfsOfflineBookFiles.save(stored)
       return stored
     } finally {
@@ -134,9 +145,6 @@ export const opfsOfflineBookFiles: OfflineBookFiles = {
       inProgressWrites.add(dir)
       return { ...running, done: done.finally(() => inProgressWrites.delete(dir)) }
     }),
-
-  // A download in the page runs to its end and is removed then.
-  cancel: backgroundDownloads.cancel,
 
   open: async stored => {
     const cached = opened.get(stored.dir)

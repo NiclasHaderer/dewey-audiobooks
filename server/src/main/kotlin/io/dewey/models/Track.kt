@@ -11,5 +11,6 @@ data class Track(
     val trackNr: Int,
     val durationMs: Long,
     val fileModifiedAt: Instant,
+    val sizeBytes: Long,
     val book: TitledId,
 )

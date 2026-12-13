@@ -15,13 +15,11 @@ const offlineBookFiles: OfflineBookFiles = opfsOfflineBookFiles
 
 type BookRef = { libraryId: UUID; id: UUID }
 
-// Only while the book is still listed: removing a download is how one in progress is cancelled.
 const replaceEntry = (entry: BookDownload, urls: LocalUrls = {}) =>
-  useBookDownloads.setState(state =>
-    state.entries[entry.book.id]
-      ? { entries: { ...state.entries, [entry.book.id]: entry }, urls: { ...state.urls, ...urls } }
-      : state
-  )
+  useBookDownloads.setState(state => ({
+    entries: { ...state.entries, [entry.book.id]: entry },
+    urls: { ...state.urls, ...urls },
+  }))
 
 const readyEntry = (id: UUID) => {
   const entry = useBookDownloads.getState().entries[id]
@@ -101,17 +99,29 @@ const sharedCopies = async ({ book, files }: ReadyDownload) => {
   )
 }
 
-// Removing the entry is how a download is cancelled, so one that settles without its entry is not reported.
-const finish = async (book: BookDetailed, done: Promise<StoredBook>): Promise<void> => {
+// Each download runs under its own controller, so a cancelled one is dropped even when the book was downloaded again
+// before it settled.
+const attempts = new Map<UUID, AbortController>()
+
+const begin = (bookId: UUID) => {
+  attempts.get(bookId)?.abort()
+  const attempt = new AbortController()
+  attempts.set(bookId, attempt)
+  return attempt.signal
+}
+
+const finish = async (book: BookDetailed, done: Promise<StoredBook>, signal: AbortSignal): Promise<void> => {
   try {
     const stored = await done
     const { urls, bytes } = await offlineBookFiles.open(stored.files)
-    if (!useBookDownloads.getState().entries[book.id]) return offlineBookFiles.remove(stored.files)
+    if (signal.aborted) return offlineBookFiles.remove(stored.files)
     replaceEntry({ ...stored, state: "ready", bytes }, urls)
   } catch (error) {
-    if (!useBookDownloads.getState().entries[book.id]) return
+    if (signal.aborted) return
     replaceEntry({ state: "error", book })
     throw error
+  } finally {
+    if (attempts.get(book.id)?.signal === signal) attempts.delete(book.id)
   }
 }
 
@@ -127,12 +137,14 @@ let restoring: Promise<void> | undefined
 // Downloads still running go first: until they are known, their folders look like downloads that never finished.
 const restore = (): Promise<void> =>
   (restoring ??= (async () => {
-    for (const { record, progress, done } of await offlineBookFiles.running(showProgress).catch(() => [])) {
+    for (const { record, progress, done, cancel } of await offlineBookFiles.running(showProgress).catch(() => [])) {
       const { book } = record
       useBookDownloads.setState(state => ({
         entries: { [book.id]: { state: "downloading", book, progress }, ...state.entries },
       }))
-      finish(book, done).catch(() => undefined)
+      const signal = begin(book.id)
+      signal.addEventListener("abort", cancel)
+      finish(book, done, signal).catch(() => undefined)
     }
     for (const stored of await offlineBookFiles.load().catch(() => [])) {
       const opened = await offlineBookFiles.open(stored.files).catch(() => undefined)
@@ -172,10 +184,11 @@ export const bookDownloads = {
     useBookDownloads.setState(state => ({
       entries: { ...state.entries, [book.id]: { book, state: "downloading", progress: 0 } },
     }))
+    const signal = begin(book.id)
     const stored = fetchPeople(book).then(people =>
-      offlineBookFiles.download({ book, ...people }, progress => showProgress(book.id, progress))
+      offlineBookFiles.download({ book, ...people }, progress => showProgress(book.id, progress), signal)
     )
-    await finish(book, stored)
+    await finish(book, stored, signal)
   },
 
   remove: async (bookId: UUID): Promise<void> => {
@@ -190,7 +203,7 @@ export const bookDownloads = {
       for (const copy of shared) if (entries[copy.bookId]) Object.assign(urls, copy.urls)
       return { entries, urls }
     })
-    if (entry.state === "downloading") await offlineBookFiles.cancel(bookId)
+    if (entry.state === "downloading") attempts.get(bookId)?.abort()
     if (entry.state === "ready") await offlineBookFiles.remove(entry.files)
   },
 
@@ -249,6 +262,7 @@ export const bookDownloads = {
   },
 
   reset: async (): Promise<void> => {
+    for (const attempt of attempts.values()) attempt.abort()
     useBookDownloads.setState(useBookDownloads.getInitialState(), true)
     await offlineBookFiles.clearAll()
   },

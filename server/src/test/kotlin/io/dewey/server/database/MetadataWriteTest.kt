@@ -88,6 +88,7 @@ class MetadataWriteTest : DeweyTest() {
         durationMs = 60_000,
         path = path,
         lastModified = Instant.fromEpochMilliseconds(0),
+        sizeBytes = 0,
         description = description,
         narrators = narrators,
     )

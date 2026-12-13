@@ -29,6 +29,7 @@ interface BackgroundFetchManager {
     options?: BackgroundFetchOptions
   ): Promise<BackgroundFetchRegistration>
   get(id: string): Promise<BackgroundFetchRegistration | undefined>
+  getIds(): Promise<string[]>
 }
 
 interface ServiceWorkerRegistration {

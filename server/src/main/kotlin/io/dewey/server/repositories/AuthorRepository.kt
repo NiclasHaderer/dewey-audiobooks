@@ -17,6 +17,7 @@ import io.dewey.server.common.exposed.unless
 import io.dewey.server.common.extensions.escape
 import io.dewey.server.common.extensions.ilike
 import io.dewey.server.database.access.getOrCreateImage
+import io.dewey.server.database.access.imageSizeBytes
 import io.dewey.server.database.rows.AuthorRow
 import io.dewey.server.database.rows.booksToModels
 import io.dewey.server.database.rows.lockBookField
@@ -253,6 +254,7 @@ class AuthorServiceImpl :
 
             AuthorDetailed.fromModel(
                 author = author.toModel(),
+                imageSizeBytes = imageSizeBytes(author.imageID),
                 books = booksToModels(books, userId),
                 series = seriesToModels(series),
                 locked = author.locked.sorted(),

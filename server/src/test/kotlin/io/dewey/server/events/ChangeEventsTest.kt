@@ -110,6 +110,7 @@ class ChangeEventsTest : DeweyTest() {
             durationMs = 60_000,
             path = "/media/lib/1.mp3",
             lastModified = Instant.fromEpochMilliseconds(0),
+            sizeBytes = 0,
         )
 
     private fun bookId(title: String): Uuid =

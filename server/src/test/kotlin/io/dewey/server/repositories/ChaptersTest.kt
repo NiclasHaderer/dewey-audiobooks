@@ -18,6 +18,7 @@ class ChaptersTest {
         title = title,
         durationMs = durationMs,
         fileModifiedAt = Instant.fromEpochMilliseconds(0),
+        sizeBytes = 0,
         path = "/$title.mp3",
         book = Uuid.random(),
         library = Uuid.random(),

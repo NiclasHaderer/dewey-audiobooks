@@ -24,6 +24,7 @@ object TrackTable : UuidTable("track") {
     val title = text("title")
     val durationMs = long("duration_ms")
     val fileModifiedAt = timestampMillis("file_modified_at")
+    val sizeBytes = long("size_bytes")
     val path = text("path").uniqueIndex()
     val book = reference("book_id", BookTable, onDelete = ReferenceOption.CASCADE).index()
     val library = reference("library_id", LibraryTable, onDelete = ReferenceOption.CASCADE).index()
@@ -43,6 +44,7 @@ data class TrackRow(
     val title: String,
     val durationMs: Long,
     val fileModifiedAt: Instant,
+    val sizeBytes: Long,
     val path: String,
     val book: Uuid,
     val library: Uuid,
@@ -60,6 +62,7 @@ data class TrackRow(
             trackNr = trackNr,
             durationMs = durationMs,
             fileModifiedAt = fileModifiedAt,
+            sizeBytes = sizeBytes,
             book = book,
         )
 }
@@ -70,6 +73,7 @@ fun ResultRow.toTrackRow(): TrackRow =
         title = this[TrackTable.title],
         durationMs = this[TrackTable.durationMs],
         fileModifiedAt = this[TrackTable.fileModifiedAt],
+        sizeBytes = this[TrackTable.sizeBytes],
         path = this[TrackTable.path],
         book = this[TrackTable.book].value,
         library = this[TrackTable.library].value,
@@ -106,6 +110,7 @@ private fun write(
     stmt[TrackTable.title] = row.title
     stmt[TrackTable.durationMs] = row.durationMs
     stmt[TrackTable.fileModifiedAt] = row.fileModifiedAt
+    stmt[TrackTable.sizeBytes] = row.sizeBytes
     stmt[TrackTable.path] = row.path
     stmt[TrackTable.book] = row.book
     stmt[TrackTable.library] = row.library

@@ -7,6 +7,7 @@ import io.dewey.server.database.tables.TrackChapter
 import io.dewey.taglib.TagLibFile
 import kotlinx.datetime.LocalDate
 import java.nio.file.Path
+import kotlin.io.path.fileSize
 import kotlin.io.path.nameWithoutExtension
 import kotlin.time.Instant
 
@@ -22,6 +23,7 @@ class ReadonlyFileTagger(
     val durationMs: Long
     val path: String = filePath.canonicalString()
     val lastModified: Instant = filePath.lastModifiedInstant()
+    val sizeBytes: Long = filePath.fileSize()
 
     init {
         TagLibFile(filePath).use { file ->

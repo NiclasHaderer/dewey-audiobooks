@@ -54,6 +54,7 @@ class AudioFileAnalyzersTest {
         durationMs = 1,
         path = "/track.mp3",
         lastModified = Instant.fromEpochMilliseconds(0),
+        sizeBytes = 0,
         series = series,
         narrators = narrators,
         description = description,
