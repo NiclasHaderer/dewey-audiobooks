@@ -17,7 +17,7 @@ const answers = (worker: ServiceWorker): Promise<boolean> => {
 const answering = new WeakMap<ServiceWorker, Promise<boolean>>()
 
 // The fetch finishes in whichever worker is active then, and one from before background downloads would drop the
-// files. Without a worker that answers, as in development, downloads run in the page instead.
+// files.
 const manager = async () => {
   const registration = await navigator.serviceWorker?.getRegistration()
   const worker = registration?.active
@@ -79,8 +79,7 @@ const downloadTotal = async (requests: Request[]) => {
 const jobs = async (): Promise<Job[]> =>
   Promise.all((await (await caches.open(DOWNLOADS)).matchAll()).map(response => response.json() as Promise<Job>))
 
-// A worker that claimed the job first reports the book ready, and the waiter, still there, hands it on to be removed
-// like any download cancelled in the page.
+// A job the worker claimed first is left to settle as ready, and finish() removes it like any cancelled download.
 const cancelJobs = async (cancelled: Job[]) => {
   const backgroundFetch = await manager()
   for (const { dir } of cancelled) {
@@ -134,8 +133,7 @@ export const backgroundDownloads = {
     return done
   },
 
-  // A job outlives its fetch only while the worker stores the files, or when the browser stopped it halfway, which
-  // nothing can tell apart from here. Either stays listed until it settles or is cancelled.
+  // A job without a fetch is either being stored by the worker or was cut off by the browser, and the two look the same.
   running: async (onProgress: (bookId: UUID, fraction: number) => void): Promise<RunningDownload[]> => {
     const backgroundFetch = await manager()
     if (!backgroundFetch) return []

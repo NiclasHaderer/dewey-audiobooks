@@ -41,9 +41,7 @@ export type RunningDownload = { record: StoredBook; progress: number; done: Prom
 
 export interface OfflineBookFiles {
   supported: boolean
-  // Resolves once the files and the record are stored.
   download: (record: BookRecord, onProgress: (fraction: number) => void) => Promise<StoredBook>
-  // Downloads that outlive the page, started before this page loaded.
   running: (onProgress: (bookId: UUID, fraction: number) => void) => Promise<RunningDownload[]>
   cancel: (bookId: UUID) => Promise<void>
   save: (stored: StoredBook) => Promise<void>

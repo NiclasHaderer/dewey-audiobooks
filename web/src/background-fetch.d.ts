@@ -1,5 +1,3 @@
-// https://wicg.github.io/background-fetch/ - not part of TypeScript's DOM libs.
-
 interface BackgroundFetchUIOptions {
   title?: string
   icons?: { src: string; sizes?: string; type?: string }[]
