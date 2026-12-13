@@ -6,6 +6,7 @@ export interface Track {
   durationMs: number
   fileModifiedAt: string
   id: UUID
+  sizeBytes: number
   title: string
   trackNr: number
 }

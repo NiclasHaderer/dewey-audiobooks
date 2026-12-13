@@ -26,6 +26,7 @@ import org.jetbrains.exposed.v1.jdbc.update
 import org.koin.mp.KoinPlatform.getKoin
 import java.nio.file.Path
 import kotlin.io.path.absolutePathString
+import kotlin.io.path.fileSize
 import kotlin.io.path.isDirectory
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -98,6 +99,7 @@ class TrackManagerTest : DeweyTest() {
 
             val book = theBook(token)
             assertEquals(1, book.tracks.size, "the track must be imported")
+            assertEquals(bookWithSeries.fileSize(), book.tracks.single().sizeBytes, "with the size of its file")
             assertEquals(listOf("Dan Brown"), book.authors.map { it.name }, "the book must be linked to its author")
             assertEquals(listOf("Robert Langdon"), book.series.map { it.title }, "and to its series")
         }
@@ -155,6 +157,7 @@ class TrackManagerTest : DeweyTest() {
         durationMs = 60_000,
         path = fileName,
         lastModified = Instant.fromEpochMilliseconds(0),
+        sizeBytes = 0,
         cover = cover,
     )
 
@@ -212,6 +215,7 @@ class TrackManagerTest : DeweyTest() {
             durationMs = 60_000,
             path = bookWithSeries.absolutePathString(),
             lastModified = Instant.fromEpochMilliseconds(0),
+            sizeBytes = 0,
         )
 
     // The test files carry no tags at all, so a scan result is handed to the importer directly
@@ -224,6 +228,7 @@ class TrackManagerTest : DeweyTest() {
             durationMs = 60_000,
             path = bookWithSeries.absolutePathString(),
             lastModified = Instant.fromEpochMilliseconds(0),
+            sizeBytes = 0,
             genres = genres.toList(),
         )
 

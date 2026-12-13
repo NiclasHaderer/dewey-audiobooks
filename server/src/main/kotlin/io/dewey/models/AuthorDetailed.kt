@@ -14,6 +14,7 @@ class AuthorDetailed(
     val providerID: String?,
     val biography: String?,
     val imageID: Uuid?,
+    val imageSizeBytes: Long?,
     val website: String?,
     val bornIn: String?,
     val birthDate: LocalDate?,
@@ -25,6 +26,7 @@ class AuthorDetailed(
     companion object {
         fun fromModel(
             author: Author,
+            imageSizeBytes: Long?,
             books: List<Book>,
             series: List<Series>,
             locked: List<AuthorField>,
@@ -34,6 +36,7 @@ class AuthorDetailed(
             name = author.name,
             biography = author.biography,
             imageID = author.imageID,
+            imageSizeBytes = imageSizeBytes,
             website = author.website,
             bornIn = author.bornIn,
             birthDate = author.birthDate,

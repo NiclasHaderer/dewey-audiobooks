@@ -50,6 +50,7 @@ import java.io.File
 import java.nio.file.Path
 import java.nio.file.attribute.BasicFileAttributes
 import kotlin.io.path.absolute
+import kotlin.io.path.fileSize
 import kotlin.io.path.readAttributes
 import kotlin.uuid.Uuid
 
@@ -66,12 +67,12 @@ class TrackManager : KoinComponent {
         transaction {
             val known =
                 TrackTable
-                    .select(TrackTable.fileModifiedAt)
+                    .select(TrackTable.fileModifiedAt, TrackTable.sizeBytes)
                     .where { TrackTable.path eq path.canonicalString() }
                     .firstOrNull()
-                    ?.get(TrackTable.fileModifiedAt)
                     ?: return@transaction true
-            known < path.lastModifiedInstant()
+            known[TrackTable.fileModifiedAt] < path.lastModifiedInstant() ||
+                known[TrackTable.sizeBytes] != path.fileSize()
         }
 
     fun analyze(
@@ -109,35 +110,21 @@ class TrackManager : KoinComponent {
         val authorIds = getOrCreateAuthors(scan, library)
         val bookId = getOrCreateBook(scan, authorIds, library)
         writeFileMetadata(bookId, scan, authorIds, library)
-        if (track != null) {
-            TrackTable.update(
-                track.copy(
-                    title = scan.title,
-                    durationMs = scan.durationMs,
-                    fileModifiedAt = scan.lastModified,
-                    path = scan.path,
-                    book = bookId,
-                    trackNr = scan.trackNr,
-                    scanIndex = library.scanIndex,
-                    chapters = scan.chapters,
-                ),
+        val row =
+            TrackRow(
+                id = track?.id ?: Uuid.random(),
+                title = scan.title,
+                durationMs = scan.durationMs,
+                fileModifiedAt = scan.lastModified,
+                sizeBytes = scan.sizeBytes,
+                path = scan.path,
+                book = bookId,
+                library = track?.library ?: library.id,
+                scanIndex = library.scanIndex,
+                trackNr = scan.trackNr,
+                chapters = scan.chapters,
             )
-        } else {
-            TrackTable.insert(
-                TrackRow(
-                    id = Uuid.random(),
-                    title = scan.title,
-                    durationMs = scan.durationMs,
-                    fileModifiedAt = scan.lastModified,
-                    path = scan.path,
-                    book = bookId,
-                    library = library.id,
-                    scanIndex = library.scanIndex,
-                    trackNr = scan.trackNr,
-                    chapters = scan.chapters,
-                ),
-            )
-        }
+        if (track != null) TrackTable.update(row) else TrackTable.insert(row)
     }
 
     fun touch(

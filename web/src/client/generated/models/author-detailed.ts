@@ -11,6 +11,7 @@ export interface AuthorDetailed {
   deathDate: string | null
   id: UUID
   imageID: UUID | null
+  imageSizeBytes: number | null
   libraryId: UUID
   locked: Array<AuthorField>
   name: string

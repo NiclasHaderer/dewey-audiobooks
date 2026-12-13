@@ -21,6 +21,7 @@ import io.dewey.server.common.extensions.escape
 import io.dewey.server.common.extensions.ilike
 import io.dewey.server.common.extensions.naturalOrder
 import io.dewey.server.database.access.getOrCreateImage
+import io.dewey.server.database.access.imageSizeBytes
 import io.dewey.server.database.rows.BookRow
 import io.dewey.server.database.rows.bookAuthors
 import io.dewey.server.database.rows.bookSeries
@@ -160,6 +161,7 @@ class BookRepositoryImpl :
             val bookRef = TitledId(book.id, book.title)
             BookDetailed.fromModel(
                 book = book.toModel(userId),
+                coverSizeBytes = imageSizeBytes(book.coverID),
                 tracks = ordered.map { (row, trackNr) -> row.toModel(bookRef, trackNr) },
                 chapters = buildChapters(marks, tracks),
                 locked = book.locked.sorted(),

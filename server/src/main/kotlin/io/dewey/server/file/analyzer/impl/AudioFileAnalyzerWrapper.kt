@@ -46,6 +46,7 @@ private fun AudioFileAnalysisResult.fillFrom(other: AudioFileAnalysisResult): Au
         durationMs = durationMs,
         path = path,
         lastModified = lastModified,
+        sizeBytes = sizeBytes,
         description = description ?: other.description,
         date = date ?: other.date,
         language = language ?: other.language,

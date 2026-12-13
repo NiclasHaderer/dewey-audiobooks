@@ -12,6 +12,7 @@ class AudioFileAnalysisResultImpl(
     override val durationMs: Long,
     override val path: String,
     override val lastModified: Instant,
+    override val sizeBytes: Long,
     override val description: String? = null,
     override val date: LocalDate? = null,
     override val language: MetadataLanguage? = null,
@@ -43,4 +44,5 @@ interface AudioFileAnalysisResult {
     val durationMs: Long
     val path: String
     val lastModified: Instant
+    val sizeBytes: Long
 }

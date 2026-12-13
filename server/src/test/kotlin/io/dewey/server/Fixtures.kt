@@ -115,6 +115,7 @@ fun newTrack(
     trackNr: Int? = null,
     durationMs: Long = 60_000,
     chapters: List<TrackChapter> = emptyList(),
+    sizeBytes: Long = 0,
 ): Uuid =
     transaction {
         TrackTable.insert(
@@ -123,6 +124,7 @@ fun newTrack(
                 title = title,
                 durationMs = durationMs,
                 fileModifiedAt = fileModifiedAt,
+                sizeBytes = sizeBytes,
                 path = path,
                 book = bookId,
                 library = libraryId,

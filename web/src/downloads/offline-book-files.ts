@@ -1,4 +1,4 @@
-import type { Author, AuthorDetailed, BookDetailed, SeriesDetailed, UUID } from "@dewey/client"
+import type { AuthorDetailed, BookDetailed, SeriesDetailed, UUID } from "@dewey/client"
 
 export type LocalUrls = Record<UUID, string>
 
@@ -35,12 +35,32 @@ export interface PlayState {
 
 export type PlayStateChange = { positionMs: number } | { finished: boolean }
 
+export type BookRecord = Omit<StoredBook, "files">
+
+export type RunningDownload = { record: StoredBook; progress: number; done: Promise<StoredBook>; cancel: () => void }
+
+export type FileToFetch = { id: UUID; url: string; name: string; size: number }
+
+export interface PlannedDownload {
+  stored: StoredBook
+  files: FileToFetch[]
+  total: number
+}
+
 export interface OfflineBookFiles {
   supported: boolean
-  download: (book: BookDetailed, authors: Author[], onProgress: (fraction: number) => void) => Promise<StoredFiles>
+  download: (record: BookRecord, onProgress: (fraction: number) => void, signal: AbortSignal) => Promise<StoredBook>
+  running: (onProgress: (bookId: UUID, fraction: number) => void) => Promise<RunningDownload[]>
   save: (stored: StoredBook) => Promise<void>
   load: () => Promise<StoredBook[]>
   open: (stored: StoredFiles) => Promise<OpenedFiles>
   remove: (stored: StoredFiles) => Promise<void>
   clearAll: () => Promise<void>
 }
+
+export type BookDownloader = Pick<OfflineBookFiles, "download" | "running"> & {
+  supported: boolean
+  cancelAll: () => Promise<void>
+}
+
+export type BookStorage = Omit<OfflineBookFiles, "download" | "running">

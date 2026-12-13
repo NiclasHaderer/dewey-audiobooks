@@ -10,6 +10,7 @@ data class Track(
     val durationMs: Long,
     val fileModifiedAt: Instant,
     val id: Uuid,
+    val sizeBytes: Long,
     val title: String,
     val trackNr: Int,
 )

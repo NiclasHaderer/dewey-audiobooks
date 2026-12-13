@@ -24,6 +24,7 @@ class BookDetailed(
     val isbn: String?,
     val asin: String?,
     val coverID: Uuid?,
+    val coverSizeBytes: Long?,
     val genres: List<String>,
     val durationMs: Long,
     val positionMs: Long,
@@ -35,6 +36,7 @@ class BookDetailed(
     companion object {
         fun fromModel(
             book: Book,
+            coverSizeBytes: Long?,
             tracks: List<Track>,
             chapters: List<Chapter>,
             locked: List<BookField>,
@@ -51,6 +53,7 @@ class BookDetailed(
             narrators = book.narrators,
             series = book.series,
             coverID = book.coverID,
+            coverSizeBytes = coverSizeBytes,
             isbn = book.isbn,
             asin = book.asin,
             provider = book.provider,
