@@ -1,23 +1,6 @@
 import { DOWNLOADS, DownloadJob, DownloadOutcome, jobKey, JOBS } from "./background-download-protocol"
 import { booksDir, writeFile, writeRecord } from "./book-folder"
 
-declare global {
-  interface BackgroundFetchEvent extends ExtendableEvent {
-    readonly registration: BackgroundFetchRegistration
-  }
-
-  interface BackgroundFetchUpdateUIEvent extends BackgroundFetchEvent {
-    updateUI(options?: BackgroundFetchUIOptions): Promise<void>
-  }
-
-  interface ServiceWorkerGlobalScopeEventMap {
-    backgroundfetchsuccess: BackgroundFetchUpdateUIEvent
-    backgroundfetchfail: BackgroundFetchUpdateUIEvent
-    backgroundfetchabort: BackgroundFetchEvent
-    backgroundfetchclick: BackgroundFetchEvent
-  }
-}
-
 declare const self: ServiceWorkerGlobalScope
 
 type Job = DownloadJob<unknown>

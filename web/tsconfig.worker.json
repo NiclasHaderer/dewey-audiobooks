@@ -5,6 +5,11 @@
     "lib": ["WebWorker", "ESNext"],
     "types": []
   },
-  "include": ["src/sw.ts", "src/downloads/background-downloads.sw.ts", "src/background-fetch.d.ts"],
+  "include": [
+    "src/sw.ts",
+    "src/downloads/background-downloads.sw.ts",
+    "src/background-fetch.d.ts",
+    "src/background-fetch.sw.d.ts"
+  ],
   "exclude": []
 }
