@@ -63,7 +63,6 @@ class TrackManager : KoinComponent {
 
     private val log = logger {}
 
-    // A file copied with its old modification time kept still changes size, and a stale size makes downloads abort
     fun needsAnalysis(path: Path): Boolean =
         transaction {
             val known =
