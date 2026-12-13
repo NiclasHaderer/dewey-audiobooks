@@ -20,9 +20,11 @@ const useStoredSettings = create<StoredSettings>()(
 const send = async () => {
   const { pending } = useStoredSettings.getState()
   if (!pending) return
-  await Api.updateAppSettings(pending)
+  const saved = await Api.updateAppSettings(pending)
   // A newer change may have come in while this one was on its way.
-  if (useStoredSettings.getState().pending === pending) useStoredSettings.setState({ pending: null })
+  const newer = useStoredSettings.getState().pending
+  const stillPending = newer === pending ? null : newer
+  useStoredSettings.setState({ settings: { ...saved, ...stillPending }, pending: stillPending })
 }
 
 // One write at a time, each sending the latest change, so the server cannot end up with an older one.
@@ -46,17 +48,19 @@ export const appSettings = {
     }, appSettings.stored),
 
   // Offline the change waits for the server. One the server refuses is dropped, so the next fetch shows its copy.
-  change: async (update: AppSettingsUpdate): Promise<void> => {
+  change: async (update: AppSettingsUpdate): Promise<AppSettings | undefined> => {
     const { settings, pending } = useStoredSettings.getState()
     const merged = { ...pending, ...update }
     useStoredSettings.setState({ settings: settings && { ...settings, ...update }, pending: merged })
     try {
       await flush()
     } catch (error) {
-      if (isNetworkError(error)) return
-      if (useStoredSettings.getState().pending === merged) useStoredSettings.setState({ pending: null })
-      throw error
+      if (!isNetworkError(error)) {
+        if (useStoredSettings.getState().pending === merged) useStoredSettings.setState({ pending: null })
+        throw error
+      }
     }
+    return appSettings.stored()
   },
 
   reset: () => {
