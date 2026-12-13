@@ -1,6 +1,7 @@
-import { Table } from "@tanstack/react-table"
+import { RowData } from "@tanstack/react-table"
 import { SearchIcon, XIcon } from "lucide-react"
 import { ComponentType, ReactNode } from "react"
+import { DataTableInstance } from "@dewey/components/data-table/data-table"
 import { DataTableFacetedFilter } from "@dewey/components/data-table/data-table-faceted-filter"
 import { DataTableViewOptions } from "@dewey/components/data-table/data-table-view-options"
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "@dewey/components/ui/input-group"
@@ -11,8 +12,8 @@ interface FacetFilter {
   options: { label: string; value: string; icon?: ComponentType<{ className?: string }> }[]
 }
 
-interface DataTableToolbarProps<TData> {
-  table: Table<TData>
+interface DataTableToolbarProps<TData extends RowData> {
+  table: DataTableInstance<TData>
   searchColumnId?: string
   searchPlaceholder?: string
   filters?: FacetFilter[]
@@ -20,7 +21,7 @@ interface DataTableToolbarProps<TData> {
   children?: ReactNode
 }
 
-export function DataTableToolbar<TData>({
+export function DataTableToolbar<TData extends RowData>({
   table,
   searchColumnId,
   searchPlaceholder = "Filter...",

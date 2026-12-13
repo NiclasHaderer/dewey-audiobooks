@@ -1,18 +1,19 @@
-import { Column } from "@tanstack/react-table"
+import { Column, RowData } from "@tanstack/react-table"
 import { PlusCircleIcon } from "lucide-react"
 import { ComponentType } from "react"
 import { MenuTrigger, Selection } from "react-aria-components"
+import { DataTableFeatures } from "@dewey/components/data-table/data-table"
 import { Badge } from "@dewey/components/ui/badge"
 import { Button } from "@dewey/components/ui/button"
 import { DropdownMenu, DropdownMenuItem } from "@dewey/components/ui/dropdown-menu"
 
-interface DataTableFacetedFilterProps<TData, TValue> {
-  column?: Column<TData, TValue>
+interface DataTableFacetedFilterProps<TData extends RowData, TValue> {
+  column?: Column<DataTableFeatures, TData, TValue>
   title?: string
   options: { label: string; value: string; icon?: ComponentType<{ className?: string }> }[]
 }
 
-export function DataTableFacetedFilter<TData, TValue>({
+export function DataTableFacetedFilter<TData extends RowData, TValue>({
   column,
   title,
   options,

@@ -42,7 +42,7 @@ class LibraryWatcher : KoinComponent {
 
     fun start() = lock.withLock { started = true }
 
-    fun watch(library: LibraryEntityModel) =
+    fun watch(library: LibraryEntityModel): Unit =
         lock.withLock {
             if (!started) return
             val folders = library.folders.filter { it.isDirectory() }

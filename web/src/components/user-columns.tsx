@@ -1,6 +1,6 @@
-import { ColumnDef } from "@tanstack/react-table"
 import { PencilIcon, Trash2Icon } from "lucide-react"
 import { DeweyUserWithPermissions, UserPermissions, UUID } from "@dewey/client"
+import { DataTableColumnDef } from "@dewey/components/data-table/data-table"
 import { DataTableColumnHeader } from "@dewey/components/data-table/data-table-column-header"
 import { DataTableRowActions } from "@dewey/components/data-table/data-table-row-actions"
 import { LibraryBadges } from "@dewey/components/library/library-badges"
@@ -14,7 +14,7 @@ interface UserColumnsOptions {
   onDelete: (user: UserRow) => void
 }
 
-export const userColumns = ({ currentUserId, onEdit, onDelete }: UserColumnsOptions): ColumnDef<UserRow>[] => [
+export const userColumns = ({ currentUserId, onEdit, onDelete }: UserColumnsOptions): DataTableColumnDef<UserRow>[] => [
   {
     accessorKey: "username",
     meta: { label: "Username" },

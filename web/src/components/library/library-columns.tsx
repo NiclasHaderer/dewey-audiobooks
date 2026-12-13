@@ -1,6 +1,6 @@
-import { ColumnDef } from "@tanstack/react-table"
 import { PencilIcon, Trash2Icon } from "lucide-react"
 import { Library } from "@dewey/client"
+import { DataTableColumnDef } from "@dewey/components/data-table/data-table"
 import { DataTableColumnHeader } from "@dewey/components/data-table/data-table-column-header"
 import { DataTableRowActions } from "@dewey/components/data-table/data-table-row-actions"
 import { DropdownMenuItem } from "@dewey/components/ui/dropdown-menu"
@@ -10,7 +10,7 @@ interface LibraryColumnsOptions {
   onDelete: (library: Library) => void
 }
 
-export const libraryColumns = ({ onEdit, onDelete }: LibraryColumnsOptions): ColumnDef<Library>[] => [
+export const libraryColumns = ({ onEdit, onDelete }: LibraryColumnsOptions): DataTableColumnDef<Library>[] => [
   {
     accessorKey: "name",
     meta: { label: "Library" },
