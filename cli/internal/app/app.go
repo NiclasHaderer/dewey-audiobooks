@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"time"
 
 	"github.com/NiclasHaderer/dewey-audiobooks/cli/gen/client"
 	"github.com/NiclasHaderer/dewey-audiobooks/cli/gen/commands"
@@ -22,7 +23,8 @@ type IO struct {
 }
 
 func Run(ctx context.Context, configPath string, getenv func(string) string, args []string, streams IO) int {
-	root := newRoot(configPath, getenv)
+	var used *client.Client
+	root := newRoot(configPath, getenv, &used)
 	root.SetArgs(args)
 	root.SetIn(streams.In)
 	root.SetOut(streams.Out)
@@ -32,7 +34,27 @@ func Run(ctx context.Context, configPath string, getenv func(string) string, arg
 	if code != 0 {
 		report(streams.Err, cmd, err, code)
 	}
+	// An unreachable server would hold the error up for the whole timeout a second time
+	if code == 1 && used != nil && !errors.As(err, new(*url.Error)) {
+		warnAboutAPIVersion(ctx, streams.Err, used)
+	}
 	return code
+}
+
+// A server on another API version can reject or answer requests in ways that read like bugs in dewey
+func warnAboutAPIVersion(ctx context.Context, out io.Writer, c *client.Client) {
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	server, err := c.GetApiVersion(ctx)
+	if err != nil || server.Version == client.APIVersion {
+		return
+	}
+	output := commands.OutputTo(out)
+	fmt.Fprintln(out, output.Wrap(fmt.Sprintf(
+		"\nThe server speaks API version %s, but this dewey was built for %s. Run dewey update for the latest dewey, "+
+			"or dewey update --version <release> for the release your server runs.",
+		server.Version, client.APIVersion,
+	), 0))
 }
 
 type notLoggedIn string
@@ -94,10 +116,11 @@ func rootCause(err error) error {
 	}
 }
 
-func newRoot(configPath string, getenv func(string) string) *cobra.Command {
+func newRoot(configPath string, getenv func(string) string, used **client.Client) *cobra.Command {
 	root := &cobra.Command{
-		Use:   "dewey",
-		Short: "Work with a Dewey audiobook server",
+		Use:     "dewey",
+		Short:   "Work with a Dewey audiobook server",
+		Version: Version + " (API " + client.APIVersion + ")",
 		Example: `$ dewey auth login --url http://localhost:8080
 $ dewey libraries list
 $ dewey books list <library-id> --jq '.items[].title'`,
@@ -116,10 +139,12 @@ $ dewey books list <library-id> --jq '.items[].title'`,
 		if err != nil {
 			return nil, err
 		}
-		return newClient(settings)
+		c, err := newClient(settings)
+		*used = c
+		return c, err
 	}
 	commands.Register(root, api)
-	root.AddCommand(authCommand(configPath, &flags, getenv))
+	root.AddCommand(authCommand(configPath, &flags, getenv), updateCommand())
 	root.AddCommand(topics()...)
 	root.InitDefaultCompletionCmd()
 	// cobra's help finds the root for any word, as the root takes arguments to report unknown commands, and would show
@@ -140,6 +165,7 @@ $ dewey books list <library-id> --jq '.items[].title'`,
 	})
 	root.SetHelpFunc(func(cmd *cobra.Command, _ []string) { _ = printHelp(cmd.OutOrStdout(), cmd) })
 	root.SetFlagErrorFunc(commands.FlagError)
+	root.SetVersionTemplate("dewey {{.Version}}\n")
 	return root
 }
 

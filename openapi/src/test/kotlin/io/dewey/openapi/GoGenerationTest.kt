@@ -101,6 +101,11 @@ class GoGenerationTest {
     }
 
     @Test
+    fun `the client knows the API version it was generated from`() {
+        assertContains(generated.getValue("client.go"), "const APIVersion = \"1.2.3\"\n")
+    }
+
+    @Test
     fun `the event socket is left out`() {
         assertFalse("Listen" in generated.getValue("client.go"))
     }

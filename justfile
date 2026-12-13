@@ -29,6 +29,25 @@ build-taglib:
 build-cli:
     cd cli && go build -o ../build/dewey .
 
+# Cross-compiles the CLI for every platform a release ships, with the checksums that dewey update and the installers check
+build-cli-release version:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    out="$PWD/build/release/{{ version }}"
+    mkdir -p "$out"
+    cd cli
+    for target in darwin/amd64 darwin/arm64 linux/amd64 linux/arm64 windows/amd64 windows/arm64; do
+      os=${target%/*}
+      arch=${target#*/}
+      name="dewey-$os-$arch"
+      if [[ $os == windows ]]; then name+=.exe; fi
+      CGO_ENABLED=0 GOOS=$os GOARCH=$arch go build -trimpath \
+        -ldflags "-s -w -X github.com/NiclasHaderer/dewey-audiobooks/cli/internal/app.Version={{ version }}" \
+        -o "$out/$name" .
+    done
+    cd "$out"
+    shasum -a 256 dewey-* > SHA256SUMS
+
 [no-cd]
 [no-exit-message]
 [positional-arguments]
