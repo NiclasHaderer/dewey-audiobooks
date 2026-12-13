@@ -3,6 +3,7 @@ import { EyeIcon, IdCardIcon, LibraryIcon, LockIcon, PencilIcon, ShieldCheckIcon
 import { FC, useEffect, useRef } from "react"
 import { toast } from "sonner"
 import { DeweyUserWithPermissions, UserPermissions } from "@dewey/client"
+import { useOnlineOnly } from "@dewey/components/generic/online-only"
 import { FieldGroup, WIDE_LABEL } from "@dewey/components/input/field-line"
 import { ManagedInput } from "@dewey/components/input/managed-input"
 import { usePasswordToggle } from "@dewey/components/input/password-toggle"
@@ -28,6 +29,7 @@ type User = DeweyUserWithPermissions<UserPermissions>
 
 export const User: FC<{ user: User }> = ({ user }) => {
   const deleting = useDialog<User>()
+  const deleteAccount = useOnlineOnly(() => deleting.open(user))
   const isAdmin = user.permissions.isAdmin
 
   return (
@@ -94,8 +96,8 @@ export const User: FC<{ user: User }> = ({ user }) => {
       <div className="flex justify-end">
         <Button
           variant="destructive"
-          className="max-md:h-12 max-md:w-full max-md:rounded-xl"
-          onPress={() => deleting.open(user)}
+          className={cn("max-md:h-12 max-md:w-full max-md:rounded-xl", deleteAccount.offlineClass)}
+          onPress={deleteAccount.run}
         >
           <Trash2Icon />
           Delete account

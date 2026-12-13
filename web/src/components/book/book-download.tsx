@@ -1,9 +1,11 @@
+import { cn } from "cn"
 import { ArrowDownToLineIcon, CircleArrowDownIcon, TrashIcon } from "lucide-react"
 import { FC } from "react"
 import { toast } from "sonner"
 import { Book, BookDetailed, UUID } from "@dewey/client"
 import { queryClient } from "@dewey/client/query-client"
 import { DialogProps, openDialog } from "@dewey/components/dialogs"
+import { useOnlineOnly } from "@dewey/components/generic/online-only"
 import { menuItem } from "@dewey/components/generic/resource-actions"
 import {
   AlertDialog,
@@ -83,6 +85,7 @@ export const DownloadRing: FC<{ progress: number; className?: string }> = ({ pro
 
 export const BookDownloadItem: FC<{ book: Book }> = ({ book }) => {
   const entry = useBookDownload(book.id)
+  const start = useOnlineOnly(() => void startDownload(book))
   if (!bookDownloads.supported) return null
 
   if (entry?.state === "downloading") {
@@ -104,7 +107,11 @@ export const BookDownloadItem: FC<{ book: Book }> = ({ book }) => {
   }
 
   return (
-    <DropdownMenuItem className={menuItem} isDisabled={book.durationMs === 0} onAction={() => void startDownload(book)}>
+    <DropdownMenuItem
+      className={cn(menuItem, start.offlineClass)}
+      isDisabled={book.durationMs === 0}
+      onAction={start.run}
+    >
       <ArrowDownToLineIcon className="text-muted-foreground size-5" />
       {entry?.state === "error" ? "Retry download" : "Download"}
     </DropdownMenuItem>

@@ -3,6 +3,7 @@ import { ArrowDownToLineIcon, ImageOffIcon, RotateCcwIcon, TrashIcon, XIcon } fr
 import { FC } from "react"
 import { BookActionsMenu, BookContextMenu } from "@dewey/components/book/book-actions"
 import { confirmRemoveDownload, percent, startDownload } from "@dewey/components/book/book-download"
+import { useOnlineOnly } from "@dewey/components/generic/online-only"
 import { Link } from "@dewey/components/link.tsx"
 import { MobileTopBar } from "@dewey/components/menu/mobile-top-bar"
 import { ResourceListHeader } from "@dewey/components/resource-list-header"
@@ -82,6 +83,7 @@ const DownloadRow: FC<{ entry: BookDownload }> = ({ entry }) => {
   // state as it is right now.
   const book = useBook(entry.book.libraryId, entry.book.id).data ?? entry.book
   const href = `/libraries/${book.libraryId}/books/${book.id}`
+  const retry = useOnlineOnly(() => void startDownload(book))
 
   return (
     <div role="listitem" className="-mx-3 select-none [-webkit-touch-callout:none]">
@@ -121,9 +123,9 @@ const DownloadRow: FC<{ entry: BookDownload }> = ({ entry }) => {
             <Button
               variant="ghost"
               size="icon"
-              className="relative"
+              className={cn("relative", retry.offlineClass)}
               aria-label={`Retry ${book.title}`}
-              onPress={() => void startDownload(book)}
+              onPress={retry.run}
             >
               <RotateCcwIcon />
             </Button>

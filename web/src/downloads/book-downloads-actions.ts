@@ -1,16 +1,11 @@
-import { Api, BookDetailed, isNetworkError, isNotFoundError, UUID } from "@dewey/client"
-import { BookDownload, BookDownloadsState, ReadyDownload, useBookDownloads } from "./book-downloads-store"
-import type { LocalUrls, OfflineBookFiles, StoredBook } from "./offline-book-files"
+import { Api, AuthorDetailed, BookDetailed, isNetworkError, isNotFoundError, UUID } from "@dewey/client"
+import { BookDownload, ReadyDownload, useBookDownloads } from "./book-downloads-store"
+import type { BookPeople, LocalUrls, OfflineBookFiles, StoredBook } from "./offline-book-files"
 import { opfsOfflineBookFiles } from "./opfs-offline-book-files"
 
 const offlineBookFiles: OfflineBookFiles = opfsOfflineBookFiles
 
 type BookRef = { libraryId: UUID; id: UUID }
-
-const fileIds = (book: BookDetailed): UUID[] => [
-  ...(book.coverID ? [book.coverID] : []),
-  ...book.tracks.map(track => track.id),
-]
 
 // Only while the book is still listed: removing a download is how one in progress is cancelled.
 const replaceEntry = (entry: BookDownload, urls: LocalUrls = {}) =>
@@ -20,23 +15,16 @@ const replaceEntry = (entry: BookDownload, urls: LocalUrls = {}) =>
       : state
   )
 
-const withoutBook = (state: BookDownloadsState, book: BookDetailed): Partial<BookDownloadsState> => {
-  const entries = { ...state.entries }
-  const urls = { ...state.urls }
-  delete entries[book.id]
-  for (const id of fileIds(book)) delete urls[id]
-  return { entries, urls }
-}
-
 const readyEntry = (id: UUID) => {
   const entry = useBookDownloads.getState().entries[id]
   return entry?.state === "ready" ? entry : undefined
 }
 
-const readyBooks = () =>
-  Object.values(useBookDownloads.getState().entries)
-    .filter(entry => entry.state === "ready")
-    .map(entry => entry.book)
+const readyEntries = (libraryId?: UUID) =>
+  Object.values(useBookDownloads.getState().entries).filter(
+    (entry): entry is ReadyDownload =>
+      entry.state === "ready" && (libraryId === undefined || entry.book.libraryId === libraryId)
+  )
 
 // The server derives the play state from the position it stores, so until it has the kept one, its status is stale too.
 const localBook = (entry: ReadyDownload): BookDetailed =>
@@ -47,34 +35,60 @@ const localBook = (entry: ReadyDownload): BookDetailed =>
 const updateRecord = (entry: ReadyDownload, patch: Partial<Omit<StoredBook, "files">>): ReadyDownload => {
   const updated = { ...entry, ...patch }
   replaceEntry(updated)
-  const { book, files, deletedOnServer, unsyncedPositionMs } = updated
-  offlineBookFiles.save({ book, files, deletedOnServer, unsyncedPositionMs }).catch(() => undefined)
+  const { book, files, authors, series, deletedOnServer, unsyncedPositionMs } = updated
+  offlineBookFiles.save({ book, files, authors, series, deletedOnServer, unsyncedPositionMs }).catch(() => undefined)
   return updated
 }
 
-const download = async (book: BookDetailed): Promise<void> => {
-  useBookDownloads.setState(state => ({
-    entries: { ...state.entries, [book.id]: { book, state: "downloading", progress: 0 } },
-  }))
-  try {
-    const files = await offlineBookFiles.download(book, progress =>
-      replaceEntry({ state: "downloading", book, progress })
-    )
-    await offlineBookFiles.save({ book, files })
-    const { urls, bytes } = await offlineBookFiles.open(files)
-    if (!useBookDownloads.getState().entries[book.id]) return offlineBookFiles.remove(files)
-    replaceEntry({ state: "ready", book, files, bytes }, urls)
-  } catch (error) {
-    replaceEntry({ state: "error", book })
-    throw error
+// A snapshot that fails to load keeps its previous version, so a refresh that loses the connection loses nothing.
+const fetchEach = async <T extends { id: UUID }>(
+  ids: { id: UUID }[],
+  fetch: (id: UUID) => Promise<T>,
+  previous: T[]
+): Promise<T[]> => {
+  const results = await Promise.allSettled(ids.map(({ id }) => fetch(id)))
+  return results.flatMap((result, index) => {
+    if (result.status === "fulfilled") return [result.value]
+    return previous.filter(entry => entry.id === ids[index].id)
+  })
+}
+
+// Like the cover, a photo stays as downloaded: a new one on the server has no local copy.
+const localPhoto = (author: AuthorDetailed, { files, authors }: ReadyDownload) =>
+  [author.imageID, authors.find(previous => previous.id === author.id)?.imageID].find(id => id && id in files.names) ??
+  null
+
+const fetchPeople = async (
+  { libraryId, authors, series }: BookDetailed,
+  previous?: ReadyDownload
+): Promise<BookPeople> => {
+  const [authorSnapshots, seriesSnapshots] = await Promise.all([
+    fetchEach(authors, id => Api.getAuthor({ libraryId, id }), previous?.authors ?? []),
+    fetchEach(series, id => Api.getSeries({ libraryId, id }), previous?.series ?? []),
+  ])
+  return {
+    authors: authorSnapshots.map(author => ({
+      ...author,
+      imageID: previous ? localPhoto(author, previous) : author.imageID,
+      books: [],
+      series: [],
+    })),
+    series: seriesSnapshots.map(entry => ({ ...entry, books: [] })),
   }
 }
 
-const remove = async (bookId: UUID): Promise<void> => {
-  const entry = useBookDownloads.getState().entries[bookId]
-  if (!entry) return
-  useBookDownloads.setState(state => withoutBook(state, entry.book))
-  if (entry.state === "ready") await offlineBookFiles.remove(entry.files)
+// Books by the same author each keep a copy of the photo, and removing one revokes its URL, so another download that
+// still has a copy supplies it.
+const sharedCopies = async ({ book, files }: ReadyDownload) => {
+  const others = readyEntries().filter(
+    other => other.book.id !== book.id && Object.keys(other.files.names).some(id => id in files.names)
+  )
+  return Promise.all(
+    others.map(async other => ({
+      bookId: other.book.id,
+      urls: (await offlineBookFiles.open(other.files).catch(() => undefined))?.urls ?? {},
+    }))
+  )
 }
 
 let restoring: Promise<void> | undefined
@@ -85,8 +99,9 @@ const restore = (): Promise<void> =>
   (restoring ??= (async () => {
     for (const stored of await offlineBookFiles.load().catch(() => [])) {
       const opened = await offlineBookFiles.open(stored.files).catch(() => undefined)
+      const entry: ReadyDownload = { ...stored, state: "ready", bytes: opened?.bytes }
       useBookDownloads.setState(state => ({
-        entries: { [stored.book.id]: { ...stored, state: "ready", bytes: opened?.bytes }, ...state.entries },
+        entries: { [stored.book.id]: entry, ...state.entries },
         urls: { ...state.urls, ...opened?.urls },
       }))
     }
@@ -105,71 +120,96 @@ const send = async ({ libraryId, id }: BookRef, positionMs: number) => {
   if (readyEntry(id)?.unsyncedPositionMs === pending) clearPosition(id)
 }
 
-// The server cannot take the position while offline, so a downloaded book keeps it: the book resumes from it, and the
-// next fetch of the book sends it before reading the server's copy.
-const sendPosition = async (book: BookRef, positionMs: number): Promise<"sent" | "kept"> => {
-  try {
-    await send(book, positionMs)
-    return "sent"
-  } catch (error) {
-    const entry = readyEntry(book.id)
-    if (!entry) throw error
-    updateRecord(entry, { unsyncedPositionMs: positionMs })
-    return "kept"
-  }
-}
-
-// A downloaded book stays playable without the server: offline, or after the server deleted it, the downloaded copy
-// answers instead. The cover and tracks stay as downloaded either way: those are the files on disk, and a rescan can
-// give the server new ids for them that nothing local resolves.
-const fetchBook = async ({ libraryId, id }: BookRef): Promise<BookDetailed> => {
-  await restore()
-  try {
-    const pending = readyEntry(id)?.unsyncedPositionMs
-    if (pending !== undefined) await send({ libraryId, id }, pending)
-    const book = await Api.getBook({ libraryId, id })
-    const entry = readyEntry(id)
-    if (!entry) return book
-    const { coverID, tracks } = entry.book
-    return localBook(updateRecord(entry, { book: { ...book, coverID, tracks }, deletedOnServer: undefined }))
-  } catch (error) {
-    const entry = readyEntry(id)
-    if (!entry || !(isNetworkError(error) || isNotFoundError(error))) throw error
-    return localBook(isNotFoundError(error) ? updateRecord(entry, { deletedOnServer: true }) : entry)
-  }
-}
-
-const refresh = async (): Promise<void> => {
-  await restore()
-  await Promise.allSettled(readyBooks().map(fetchBook))
-}
-
-const search = (query: string): BookDetailed[] => {
-  const needle = query.trim().toLowerCase()
-  if (!needle) return []
-  const matches = (value: string) => value.toLowerCase().includes(needle)
-  return readyBooks().filter(
-    book =>
-      matches(book.title) ||
-      book.authors.some(author => matches(author.name)) ||
-      book.narrators.some(matches) ||
-      book.series.some(series => matches(series.title))
-  )
-}
-
-const reset = async (): Promise<void> => {
-  useBookDownloads.setState(useBookDownloads.getInitialState(), true)
-  await offlineBookFiles.clearAll()
-}
-
 export const bookDownloads = {
   supported: offlineBookFiles.supported,
-  download,
-  remove,
-  fetchBook,
-  sendPosition,
+  localBook,
   clearPosition,
-  refresh,
-  search,
-  reset,
+
+  download: async (book: BookDetailed): Promise<void> => {
+    useBookDownloads.setState(state => ({
+      entries: { ...state.entries, [book.id]: { book, state: "downloading", progress: 0 } },
+    }))
+    try {
+      const people = await fetchPeople(book)
+      const files = await offlineBookFiles.download(book, people.authors, progress =>
+        replaceEntry({ state: "downloading", book, progress })
+      )
+      await offlineBookFiles.save({ book, files, ...people })
+      const { urls, bytes } = await offlineBookFiles.open(files)
+      if (!useBookDownloads.getState().entries[book.id]) return offlineBookFiles.remove(files)
+      replaceEntry({ state: "ready", book, files, ...people, bytes }, urls)
+    } catch (error) {
+      replaceEntry({ state: "error", book })
+      throw error
+    }
+  },
+
+  remove: async (bookId: UUID): Promise<void> => {
+    const entry = useBookDownloads.getState().entries[bookId]
+    if (!entry) return
+    const shared = entry.state === "ready" ? await sharedCopies(entry) : []
+    useBookDownloads.setState(state => {
+      const entries = { ...state.entries }
+      const urls = { ...state.urls }
+      delete entries[bookId]
+      if (entry.state === "ready") for (const id of Object.keys(entry.files.names)) delete urls[id]
+      for (const copy of shared) if (entries[copy.bookId]) Object.assign(urls, copy.urls)
+      return { entries, urls }
+    })
+    if (entry.state === "ready") await offlineBookFiles.remove(entry.files)
+  },
+
+  // The server cannot take the position while offline, so a downloaded book keeps it: the book resumes from it, and
+  // the next fetch of the book sends it before reading the server's copy.
+  sendPosition: async (book: BookRef, positionMs: number): Promise<"sent" | "kept"> => {
+    try {
+      await send(book, positionMs)
+      return "sent"
+    } catch (error) {
+      const entry = readyEntry(book.id)
+      if (!entry) throw error
+      updateRecord(entry, { unsyncedPositionMs: positionMs })
+      return "kept"
+    }
+  },
+
+  // A downloaded book stays playable without the server: offline, or after the server deleted it, the downloaded copy
+  // answers instead. The cover and tracks stay as downloaded either way: those are the files on disk, and a rescan can
+  // give the server new ids for them that nothing local resolves.
+  fetchBook: async ({ libraryId, id }: BookRef, { withPeople = false } = {}): Promise<BookDetailed> => {
+    await restore()
+    try {
+      const pending = readyEntry(id)?.unsyncedPositionMs
+      if (pending !== undefined) await send({ libraryId, id }, pending)
+      const book = await Api.getBook({ libraryId, id })
+      const previous = readyEntry(id)
+      if (!previous) return book
+      const people = withPeople ? await fetchPeople(book, previous) : {}
+      const entry = readyEntry(id)
+      if (!entry) return book
+      const { coverID, tracks } = entry.book
+      return localBook(
+        updateRecord(entry, { ...people, book: { ...book, coverID, tracks }, deletedOnServer: undefined })
+      )
+    } catch (error) {
+      const entry = readyEntry(id)
+      if (!entry || !(isNetworkError(error) || isNotFoundError(error))) throw error
+      return localBook(isNotFoundError(error) ? updateRecord(entry, { deletedOnServer: true }) : entry)
+    }
+  },
+
+  refresh: async (): Promise<void> => {
+    await restore()
+    await Promise.allSettled(readyEntries().map(({ book }) => bookDownloads.fetchBook(book, { withPeople: true })))
+  },
+
+  downloaded: async (libraryId?: UUID): Promise<ReadyDownload[]> => {
+    await restore()
+    return readyEntries(libraryId)
+  },
+
+  reset: async (): Promise<void> => {
+    useBookDownloads.setState(useBookDownloads.getInitialState(), true)
+    await offlineBookFiles.clearAll()
+  },
 }

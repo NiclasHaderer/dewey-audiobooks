@@ -1,11 +1,30 @@
 import { cn } from "cn"
 import { ChevronRightIcon, LogOutIcon, UserIcon } from "lucide-react"
+import { FC } from "react"
+import { useOnlineOnlyNav } from "@dewey/components/generic/online-only"
 import { Link } from "@dewey/components/link.tsx"
 import { MobileTopBar } from "@dewey/components/menu/mobile-top-bar"
-import { adminItems, licensesItem, userItems } from "@dewey/components/menu/settings-nav"
+import { adminItems, licensesItem, NavEntry, userItems } from "@dewey/components/menu/settings-nav"
 import { Avatar, AvatarFallback } from "@dewey/components/ui/avatar"
 import { rowInteraction } from "@dewey/lib/interaction-styles"
 import { useCurrentUser } from "@dewey/queries/current-user-queries"
+
+const EntryRow: FC<NavEntry> = ({ href, Icon, label, needsServer }) => {
+  const offline = useOnlineOnlyNav({ href, needsServer })
+  return (
+    <li>
+      <Link
+        href={href}
+        onClick={offline.onClick}
+        className={cn(rowInteraction, "-mx-2 flex h-14 items-center gap-3 px-2", offline.offlineClass)}
+      >
+        <Icon aria-hidden className="text-muted-foreground size-5 shrink-0" />
+        <span className="text-sm font-medium">{label}</span>
+        <ChevronRightIcon aria-hidden className="text-muted-foreground ml-auto size-4" />
+      </Link>
+    </li>
+  )
+}
 
 export const YouOutlet = () => {
   const { data: user } = useCurrentUser()
@@ -30,14 +49,8 @@ export const YouOutlet = () => {
       </div>
 
       <ul className="divide-border divide-y">
-        {entries.map(({ href, Icon, label }) => (
-          <li key={href}>
-            <Link href={href} className={cn(rowInteraction, "-mx-2 flex h-14 items-center gap-3 px-2")}>
-              <Icon aria-hidden className="text-muted-foreground size-5 shrink-0" />
-              <span className="text-sm font-medium">{label}</span>
-              <ChevronRightIcon aria-hidden className="text-muted-foreground ml-auto size-4" />
-            </Link>
-          </li>
+        {entries.map(entry => (
+          <EntryRow key={entry.href} {...entry} />
         ))}
         <li>
           <Link

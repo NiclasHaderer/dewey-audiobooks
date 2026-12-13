@@ -1,6 +1,6 @@
 import { Component, FC, ReactNode, Suspense, lazy, useCallback, useEffect, useState } from "react"
 import { Button } from "@dewey/components/ui/button"
-import { isOnline } from "@dewey/hooks/online-status"
+import { isOnline, subscribeOnline } from "@dewey/hooks/online-status"
 
 export type Loader<P> = () => Promise<{ default: FC<P> }>
 
@@ -33,10 +33,13 @@ class LoadBoundary extends Component<{ fallback: ReactNode; children: ReactNode 
 }
 
 const LoadFailed: FC<{ retry: () => void }> = ({ retry }) => {
-  useEffect(() => {
-    window.addEventListener("online", retry)
-    return () => window.removeEventListener("online", retry)
-  }, [retry])
+  useEffect(
+    () =>
+      subscribeOnline(() => {
+        if (isOnline()) retry()
+      }),
+    [retry]
+  )
 
   return (
     <div className="text-muted-foreground flex flex-col items-center gap-3 py-12 text-center text-sm">

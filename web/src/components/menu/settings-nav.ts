@@ -1,16 +1,22 @@
 import { BookMarkedIcon, KeyRoundIcon, ListChecksIcon, LucideIcon, ScaleIcon, UserIcon, UsersIcon } from "lucide-react"
 
-export type NavEntry = { href: string; Icon: LucideIcon; label: string }
+export type NavEntry = { href: string; Icon: LucideIcon; label: string; needsServer?: boolean }
 
 export const accountItem: NavEntry = { href: "/settings/account", Icon: UserIcon, label: "Account" }
 export const userItems: NavEntry[] = [
   accountItem,
-  { href: "/settings/tokens", Icon: KeyRoundIcon, label: "Access tokens" },
+  { href: "/settings/tokens", Icon: KeyRoundIcon, label: "Access tokens", needsServer: true },
 ]
 export const licensesItem: NavEntry = { href: "/settings/licenses", Icon: ScaleIcon, label: "Open source licenses" }
+export const librariesItem: NavEntry = {
+  href: "/settings/libraries",
+  Icon: BookMarkedIcon,
+  label: "Libraries",
+  needsServer: true,
+}
 export const adminItems: NavEntry[] = [
-  { href: "/settings/libraries", Icon: BookMarkedIcon, label: "Libraries" },
-  { href: "/settings/users", Icon: UsersIcon, label: "Users" },
-  { href: "/settings/jobs", Icon: ListChecksIcon, label: "Jobs" },
+  librariesItem,
+  { href: "/settings/users", Icon: UsersIcon, label: "Users", needsServer: true },
+  { href: "/settings/jobs", Icon: ListChecksIcon, label: "Jobs", needsServer: true },
 ]
 export const adminPaths = adminItems.map(i => i.href)

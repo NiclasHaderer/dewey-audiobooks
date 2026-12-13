@@ -314,7 +314,8 @@ const BookPageActions: FC<{ book: Book }> = ({ book }) => {
         onPress={finished.run}
         className={cn(
           "aspect-square h-11 w-auto! shrink-0 grow-0! rounded-full px-0! sm:h-10",
-          finished.isFinished ? "text-primary" : "text-muted-foreground hover:text-foreground"
+          finished.isFinished ? "text-primary" : "text-muted-foreground hover:text-foreground",
+          finished.offlineClass
         )}
       >
         {finished.isFinished ? (

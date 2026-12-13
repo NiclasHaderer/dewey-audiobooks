@@ -1,4 +1,4 @@
-import type { BookDetailed, UUID } from "@dewey/client"
+import type { Author, AuthorDetailed, BookDetailed, SeriesDetailed, UUID } from "@dewey/client"
 
 export type LocalUrls = Record<UUID, string>
 
@@ -12,7 +12,14 @@ export interface OpenedFiles {
   bytes: number
 }
 
-export interface StoredBook {
+// The book's authors and series as the server last described them, so their pages open offline. Their own book lists
+// are left empty: offline they list the downloaded books instead.
+export interface BookPeople {
+  authors: AuthorDetailed[]
+  series: SeriesDetailed[]
+}
+
+export interface StoredBook extends BookPeople {
   book: BookDetailed
   files: StoredFiles
   deletedOnServer?: boolean
@@ -22,7 +29,7 @@ export interface StoredBook {
 
 export interface OfflineBookFiles {
   supported: boolean
-  download: (book: BookDetailed, onProgress: (fraction: number) => void) => Promise<StoredFiles>
+  download: (book: BookDetailed, authors: Author[], onProgress: (fraction: number) => void) => Promise<StoredFiles>
   save: (stored: StoredBook) => Promise<void>
   load: () => Promise<StoredBook[]>
   open: (stored: StoredFiles) => Promise<OpenedFiles>
