@@ -1,11 +1,13 @@
 import { SearchInput } from "@dewey/components/input/search-input"
 import { MobileTopBar } from "@dewey/components/menu/mobile-top-bar"
 import { SearchResults } from "@dewey/components/menu/search-results"
+import { usePageTitle } from "@dewey/hooks/use-page-title"
 import { useLibrarySearch } from "@dewey/queries/library-search-query"
 
 // TODO: add recent searches
 export const SearchOutlet = () => {
   const { query, setQuery, result } = useLibrarySearch(150)
+  usePageTitle("Search")
 
   return (
     <div className="mx-auto flex min-h-0 w-full max-w-3xl flex-col px-5 pb-4">

@@ -13,6 +13,8 @@ import { PreviewGridSkeleton } from "@dewey/components/generic/preview-skeleton"
 import { ResourceActions } from "@dewey/components/generic/resource-actions"
 import { useEditOpener } from "@dewey/components/settings/settings-edit"
 import { QueryError } from "@dewey/components/status-page.tsx"
+import { useEntityPage } from "@dewey/hooks/use-entity-page"
+import { entityEditHref, entityHref } from "@dewey/lib/entity-href"
 
 const loadSeriesEdit = () => import("./series-edit").then(module => module.SeriesEditDialog)
 
@@ -20,6 +22,7 @@ export const SeriesDetails: FC<{ seriesId: UUID; libraryId: UUID }> = ({ seriesI
   const { data: series, error, refetch, isLoadingError, isPending } = useSeries(libraryId, seriesId)
   const autoMatchSeries = useAutoMatchSeries()
   const openEdit = useEditOpener()
+  useEntityPage("series", libraryId, seriesId, series?.title)
 
   if (isLoadingError) return <QueryError error={error} onRetry={refetch} />
   if (isPending)
@@ -46,7 +49,7 @@ export const SeriesDetails: FC<{ seriesId: UUID; libraryId: UUID }> = ({ seriesI
             items={series.authors.map(author => ({
               key: author.id,
               label: author.name,
-              href: `/libraries/${libraryId}/authors/${author.id}`,
+              href: entityHref("authors", libraryId, author.id, author.name),
             }))}
           />
         ) : null
@@ -76,7 +79,9 @@ export const SeriesDetails: FC<{ seriesId: UUID; libraryId: UUID }> = ({ seriesI
       }
       actions={
         <>
-          <EditButton onPress={() => openEdit(`/edit/${libraryId}/series/${series.id}`, loadSeriesEdit, { series })} />
+          <EditButton
+            onPress={() => openEdit(entityEditHref("series", libraryId, series.id), loadSeriesEdit, { series })}
+          />
           <ResourceActions libraryId={libraryId} id={series.id} label="series" autoMatch={autoMatchSeries} />
         </>
       }

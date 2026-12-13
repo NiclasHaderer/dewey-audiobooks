@@ -7,6 +7,7 @@ import { PreviewGridSkeleton, PreviewSkeleton } from "@dewey/components/generic/
 import { ResourceGrid } from "@dewey/components/resource-grid"
 import { RESPONSIVE_GRID } from "@dewey/components/responsive-grid"
 import { QueryError } from "@dewey/components/status-page.tsx"
+import { usePageTitle } from "@dewey/hooks/use-page-title"
 import { NameResource } from "@dewey/queries/query-definitions"
 import { useNameDetail } from "@dewey/queries/resource-queries"
 import { pluralize } from "@dewey/utils/utils"
@@ -17,6 +18,7 @@ export const NameBooks: FC<{ resource: NameResource; libraryId: UUID; name: stri
   name,
 }) => {
   const { data, error, refetch, isLoadingError, isPending } = useNameDetail(resource, libraryId, name)
+  usePageTitle(data?.name)
 
   if (isLoadingError) return <QueryError error={error} onRetry={refetch} />
   if (isPending)

@@ -6,6 +6,7 @@ import { Link } from "@dewey/components/link.tsx"
 import { MobileTopBar } from "@dewey/components/menu/mobile-top-bar"
 import { adminItems, licensesItem, NavEntry, userItems } from "@dewey/components/menu/settings-nav"
 import { Avatar, AvatarFallback } from "@dewey/components/ui/avatar"
+import { usePageTitle } from "@dewey/hooks/use-page-title"
 import { rowInteraction } from "@dewey/lib/interaction-styles"
 import { useCurrentUser } from "@dewey/queries/current-user-queries"
 
@@ -28,6 +29,7 @@ const EntryRow: FC<NavEntry> = ({ href, Icon, label, needsServer }) => {
 
 export const YouOutlet = () => {
   const { data: user } = useCurrentUser()
+  usePageTitle("You")
 
   const isAdmin = user?.permissions?.isAdmin ?? false
   const entries = [...userItems, ...(isAdmin ? adminItems : [])]
