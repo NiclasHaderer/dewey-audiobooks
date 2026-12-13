@@ -1,5 +1,6 @@
 package io.dewey.taglib
 
+import io.dewey.nativeloader.NativeLoader
 import io.dewey.taglib.ffi.TagLibC
 import io.dewey.taglib.ffi.TagLib_Chapter
 import io.dewey.taglib.ffi.TagLib_Complex_Property_Picture_Data
@@ -8,6 +9,13 @@ import java.lang.foreign.MemorySegment
 import java.lang.foreign.ValueLayout
 import java.nio.charset.StandardCharsets
 import java.nio.file.Path
+
+// UTF-8 in and out is already tag_c's default, but the flag is process-global and unsynchronized, so it is set once
+// here rather than from every TagLibFile.
+private val tagLibLoaded by lazy {
+    NativeLoader.load("tag_c")
+    TagLibC.taglib_set_strings_unicode(1)
+}
 
 /**
  * Read-only view of the tags of a single audio file, backed by TagLib.
@@ -22,7 +30,7 @@ class TagLibFile(
     private var closed = false
 
     init {
-        NativeLoader.ensureLoaded()
+        tagLibLoaded
         val handle = TagLibC.taglib_file_new(arena.allocateFrom(path.toString(), StandardCharsets.UTF_8))
         // tag_c hands back a FileRef even for a path it could not open, so an unreadable
         // file or an unrecognized format only shows up as "not valid".

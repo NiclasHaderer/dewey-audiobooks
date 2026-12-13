@@ -127,9 +127,17 @@ jobs:
         if: steps.native-cache.outputs.cache-hit != 'true'
         run: just build-taglib
 
-      - name: Test the TagLib bindings
+      # Argon2 builds in seconds, so it is not cached
+      - name: Build Argon2
+        run: |
+          git submodule update --init argon2/native/argon2
+          just build-argon2
+
+      - name: Test the native bindings
         if: matrix.target != 'linux-arm64'
-        run: just test-taglib -x :taglib:buildNativeHost
+        run: |
+          just test-taglib -x :taglib:buildNativeHost
+          just test-argon2 -x :argon2:buildNativeHost
 
       - name: Lint
         if: matrix.target == 'linux-arm64'
@@ -137,11 +145,11 @@ jobs:
 
       - name: Test everything
         if: matrix.target == 'linux-arm64'
-        run: just test-server -x :taglib:buildNativeHost -PskipLiveTests
+        run: just test-server -x :taglib:buildNativeHost -x :argon2:buildNativeHost -PskipLiveTests
 
       - name: Build the server
         if: matrix.target == 'linux-arm64'
-        run: just build-server :server:shadowJar -x :taglib:buildNativeHost
+        run: just build-server :server:shadowJar -x :taglib:buildNativeHost -x :argon2:buildNativeHost
 
       # Jobs that need a running server, like the CLI's end-to-end tests, download this instead of building their own
       - name: Upload the server
@@ -168,5 +176,14 @@ jobs:
         with:
           name: taglib-${{ matrix.target }}
           path: taglib/build/nativeResources
+          if-no-files-found: error
+          retention-days: 1
+
+      - name: Upload Argon2 for the Docker image
+        if: startsWith(matrix.target, 'linux-') && github.event_name == 'push'
+        uses: actions/upload-artifact@v7
+        with:
+          name: argon2-${{ matrix.target }}
+          path: argon2/build/nativeResources
           if-no-files-found: error
           retention-days: 1

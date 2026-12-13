@@ -39,6 +39,13 @@ jobs:
           path: context/taglib
           merge-multiple: true
 
+      - name: Download Argon2 for every platform
+        uses: actions/download-artifact@v8
+        with:
+          pattern: argon2-linux-*
+          path: context/argon2
+          merge-multiple: true
+
       - name: Log in to the registry
         run: echo "$GITHUB_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
         env:
@@ -64,6 +71,7 @@ jobs:
             --build-context web=context/web \
             --build-context jar=context/jar \
             --build-context taglib=context/taglib \
+            --build-context argon2=context/argon2 \
             "${tags[@]}" \
             --push
 

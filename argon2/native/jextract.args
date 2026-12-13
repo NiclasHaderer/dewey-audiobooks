@@ -1,0 +1,15 @@
+# Consumed by ./gradlew :argon2:jextract, which regenerates src/main/java.
+--include-function
+argon2id_hash_encoded
+--include-function
+argon2_verify
+--include-function
+argon2_encodedlen
+--include-function
+argon2_error_message
+--include-constant
+ARGON2_OK
+--include-constant
+ARGON2_VERIFY_MISMATCH
+--include-constant
+Argon2_id

@@ -10,7 +10,6 @@ dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
     repositories {
         mavenCentral()
-        maven("https://jitpack.io")
         maven("https://plugins.gradle.org/m2/")
     }
 }
@@ -24,5 +23,7 @@ include(
     "auth",
     "auth-models",
     "client",
+    "native-loader",
     "taglib",
+    "argon2",
 )

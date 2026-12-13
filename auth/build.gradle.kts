@@ -1,12 +1,12 @@
 plugins {
     kotlin("jvm")
-    id("maven-publish")
     kotlin("plugin.serialization")
 }
 
 dependencies {
     implementation(project(":openapi"))
     implementation(project(":auth-models"))
+    implementation(project(":argon2"))
 
     implementation(libs.kotlin.logging)
 
@@ -20,22 +20,5 @@ dependencies {
     implementation(libs.ktor.server.auth.jwt)
 
     // Security
-    implementation(libs.spring.security.core)
     implementation(libs.java.jwt)
-    implementation(libs.nimbus.jose.jwt)
-    implementation(libs.bundles.bouncycastle)
-}
-
-afterEvaluate {
-    publishing {
-        publications {
-            // publish to jitpack
-            create<MavenPublication>("maven") {
-                groupId = "com.github.niclashaderer"
-                artifactId = "auth"
-                version = "0.0.1"
-                from(components["java"])
-            }
-        }
-    }
 }

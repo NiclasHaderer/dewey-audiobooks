@@ -26,6 +26,9 @@ build-web:
 build-taglib:
     ./gradlew :taglib:buildNativeHost
 
+build-argon2:
+    ./gradlew :argon2:buildNativeHost
+
 build-cli:
     cd cli && go build -o ../build/dewey .
 
@@ -72,6 +75,9 @@ test-server *gradle_args:
 
 test-taglib *gradle_args:
     ./gradlew :taglib:test {{ gradle_args }}
+
+test-argon2 *gradle_args:
+    ./gradlew :argon2:test {{ gradle_args }}
 
 test-cli:
     cd cli && go test ./...
