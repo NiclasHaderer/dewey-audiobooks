@@ -4,10 +4,21 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="theme-color" />
     <title>Dewey Audiobooks</title>
     <link href="./src/styles/globals.css" rel="stylesheet" />
+    <script>
+      // Runs before the first paint, so a stored theme or accent does not flash in after the app loads.
+      const { theme, accent } = JSON.parse(localStorage.getItem("dewey.preferences") ?? "{}").state ?? {}
+      if (theme) document.documentElement.dataset.theme = theme
+      if (accent) document.documentElement.dataset.accent = accent
+      // An iOS home screen app draws white status bar text over the page with black-translucent, which is unreadable
+      // on the light theme. iOS reads this tag only on launch and ignores theme-color, so this is the one place to set it.
+      const light = theme === "light" || (theme !== "dark" && matchMedia("(prefers-color-scheme: light)").matches)
+      if (light) document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]').content = "default"
+    </script>
   </head>
-  <body class="dark bg-background text-foreground h-full">
+  <body class="bg-background text-foreground h-full">
     <div class="flex h-full flex-col overflow-hidden pt-[env(safe-area-inset-top)]" id="root"></div>
     <script type="module" src="./src/main.tsx"></script>
   </body>

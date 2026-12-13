@@ -1,32 +1,116 @@
+import { LucideIcon, MonitorIcon, MoonIcon, SunIcon } from "lucide-react"
+import { FC, ReactNode } from "react"
+import { Radio, RadioGroup } from "react-aria-components"
 import { SettingsSection } from "@dewey/components/settings/settings-section"
 import { QueryView } from "@dewey/components/status-page"
 import { Switch } from "@dewey/components/ui/switch"
 import { useAppSettings, useUpdateAppSettings } from "@dewey/queries/app-settings-queries"
+import { Accent, accents, preferences, Theme, usePreferences } from "@dewey/state/preferences"
 
-export const SettingsAppOutlet = () => {
+const themeOptions: Record<Theme, { label: string; Icon: LucideIcon }> = {
+  system: { label: "System", Icon: MonitorIcon },
+  light: { label: "Light", Icon: SunIcon },
+  dark: { label: "Dark", Icon: MoonIcon },
+}
+
+const Group: FC<{ title: string; description: string; children: ReactNode }> = ({ title, description, children }) => (
+  <section className="flex flex-col gap-2">
+    <div className="flex flex-col gap-0.5 px-1">
+      <h3 className="text-sm font-medium">{title}</h3>
+      <p className="text-muted-foreground text-sm">{description}</p>
+    </div>
+    <div className="bg-card flex flex-col divide-y rounded-xl">{children}</div>
+  </section>
+)
+
+const Row: FC<{ label: string; description?: string; children: ReactNode }> = ({ label, description, children }) => (
+  <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 px-4 py-3">
+    <div className="flex min-w-0 flex-col gap-0.5">
+      <span className="text-sm font-medium">{label}</span>
+      {description ? <span className="text-muted-foreground text-sm">{description}</span> : null}
+    </div>
+    {children}
+  </div>
+)
+
+const Appearance = () => {
+  const theme = usePreferences(state => state.theme)
+  const accent = usePreferences(state => state.accent)
+  return (
+    <Group title="Appearance" description="Only on this device.">
+      <Row label="Theme">
+        <RadioGroup
+          aria-label="Theme"
+          orientation="horizontal"
+          value={theme}
+          onChange={value => preferences.setTheme(value as Theme)}
+          className="bg-muted flex rounded-lg p-0.5"
+        >
+          {Object.entries(themeOptions).map(([value, { label, Icon }]) => (
+            <Radio
+              key={value}
+              value={value}
+              className="text-muted-foreground data-selected:bg-background data-selected:text-foreground data-focus-visible:ring-ring/50 flex h-8 cursor-pointer items-center gap-1.5 rounded-md px-3 text-sm font-medium transition-colors outline-none data-focus-visible:ring-3 data-selected:shadow-sm"
+            >
+              <Icon aria-hidden className="size-4" />
+              {label}
+            </Radio>
+          ))}
+        </RadioGroup>
+      </Row>
+      <Row label="Accent color">
+        <RadioGroup
+          aria-label="Accent color"
+          orientation="horizontal"
+          value={accent}
+          onChange={value => preferences.setAccent(value as Accent)}
+          className="flex gap-2"
+        >
+          {accents.map(value => (
+            <Radio
+              key={value}
+              value={value}
+              aria-label={value}
+              data-accent={value}
+              className="bg-primary ring-offset-card data-selected:ring-foreground data-focus-visible:ring-ring size-7 cursor-pointer rounded-full ring-offset-2 transition-shadow outline-none data-focus-visible:ring-2 data-selected:ring-2"
+            />
+          ))}
+        </RadioGroup>
+      </Row>
+    </Group>
+  )
+}
+
+const Playback = () => {
   const update = useUpdateAppSettings()
   return (
-    <SettingsSection title="App" description="Shared by every device you sign in on.">
+    <Group title="Playback" description="Shared by every device you sign in on.">
       <QueryView query={useAppSettings()}>
         {saved => {
           const settings = update.isPending ? { ...saved, ...update.variables } : saved
           return (
-            <div className="bg-card flex items-center justify-between gap-4 rounded-xl px-4 py-3">
-              <div className="flex min-w-0 flex-col gap-0.5">
-                <span className="text-sm font-medium">Whole book progress</span>
-                <span className="text-muted-foreground text-sm">
-                  The seek bar and its times span the whole book instead of the current chapter.
-                </span>
-              </div>
+            <Row
+              label="Whole book progress"
+              description="The seek bar and its times span the whole book instead of the current chapter."
+            >
               <Switch
                 aria-label="Whole book progress"
                 isSelected={settings.wholeBookProgress}
                 onChange={wholeBookProgress => update.mutate({ wholeBookProgress })}
               />
-            </div>
+            </Row>
           )
         }}
       </QueryView>
-    </SettingsSection>
+    </Group>
   )
 }
+
+export const SettingsAppOutlet = () => (
+  <SettingsSection title="App">
+    <div className="flex flex-col gap-8">
+      <Appearance />
+      <Playback />
+    </div>
+  </SettingsSection>
+)

@@ -30,7 +30,11 @@ interface GenericPreviewProps {
 
 const STACK_POSITIONS = ["size-[86%] bottom-0 left-0", "size-[86%] top-[7%] right-[7%]", "size-[86%] top-0 right-0"]
 const STACK_DIMMING = ["", "brightness-[.75]", "brightness-[.55]"]
-const STACK_PLACEHOLDER_BG = ["bg-black/45", "bg-black/35", "bg-black/25"]
+const STACK_PLACEHOLDER_BG = [
+  "bg-black/12 dark:bg-black/45",
+  "bg-black/9 dark:bg-black/35",
+  "bg-black/6 dark:bg-black/25",
+]
 
 const CoverStack: FC<{ ids: UUID[]; alt: string }> = ({ ids, alt }) => {
   const cover = useCoverSrc()
@@ -50,7 +54,7 @@ const CoverStack: FC<{ ids: UUID[]; alt: string }> = ({ ids, alt }) => {
           <div
             key={index}
             aria-hidden={index !== 0}
-            className={`absolute rounded-lg shadow-[0_1px_5px_rgba(0,0,0,0.4)] ring-1 ring-white/10 ${STACK_POSITIONS[index]} ${STACK_PLACEHOLDER_BG[index]}`}
+            className={`absolute rounded-lg shadow-[0_1px_5px_rgba(0,0,0,0.4)] ring-1 ring-black/5 dark:ring-white/10 ${STACK_POSITIONS[index]} ${STACK_PLACEHOLDER_BG[index]}`}
           >
             {index === 0 ? (
               <ImageOffIcon className="text-muted-foreground absolute top-1/2 left-1/2 h-6 w-6 -translate-x-1/2 -translate-y-1/2" />
@@ -99,7 +103,7 @@ export const GenericPreview = forwardRef<HTMLDivElement, GenericPreviewProps>(
                     : `group-hover:ring-primary group-focus-within:ring-primary group-focus-within:ring-2 group-hover:ring-2 ${
                         imageId
                           ? "bg-popover overflow-hidden shadow-md group-hover:shadow-xl group-focus-visible:shadow-xl"
-                          : "overflow-hidden bg-black/45 shadow-[0_1px_5px_rgba(0,0,0,0.4)]"
+                          : "overflow-hidden bg-black/12 shadow-[0_1px_5px_rgba(0,0,0,0.4)] dark:bg-black/45"
                       }`
                 }`}
               >
