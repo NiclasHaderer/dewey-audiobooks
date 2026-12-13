@@ -1,9 +1,9 @@
 module github.com/NiclasHaderer/dewey-audiobooks/cli
 
-go 1.26.7
+go 1.27.3
 
 require (
-	github.com/cli/go-gh/v2 v2.17.0
+	github.com/cli/go-gh/v2 v2.17.1
 	github.com/muesli/reflow v0.3.0
 	github.com/spf13/cobra v1.10.2
 	github.com/spf13/pflag v1.1.0
