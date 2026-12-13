@@ -18,6 +18,7 @@ import { Button } from "@dewey/components/ui/button"
 import { useCoverSrc } from "@dewey/downloads"
 import { useEvent } from "@dewey/hooks/use-event"
 import { FullscreenPlayerController, playerSpring } from "@dewey/hooks/use-fullscreen-player"
+import { entityHref } from "@dewey/lib/entity-href"
 import {
   PlayingBook,
   SKIP_BACK,
@@ -43,13 +44,13 @@ export const BookByline: FC<{ book: PlayingBook }> = ({ book }) => (
     {book.authors.map((author, position) => (
       <Fragment key={author.id}>
         {position > 0 ? ", " : null}
-        <Link href={`/libraries/${book.libraryId}/authors/${author.id}`} className={bylineLink}>
+        <Link href={entityHref("authors", book.libraryId, author.id, author.name)} className={bylineLink}>
           {author.name}
         </Link>
       </Fragment>
     ))}
     {book.authors.length ? " - " : null}
-    <Link href={`/libraries/${book.libraryId}/books/${book.id}`} className={bylineLink}>
+    <Link href={entityHref("books", book.libraryId, book.id, book.title)} className={bylineLink}>
       {book.title}
     </Link>
   </>
@@ -163,7 +164,7 @@ const FullscreenPlayerBody: FC<{ player: FullscreenPlayerController; book: Playi
 
               <div className="flex min-w-0 flex-col gap-1">
                 <Link
-                  href={`/libraries/${book.libraryId}/books/${book.id}`}
+                  href={entityHref("books", book.libraryId, book.id, book.title)}
                   className="block truncate text-xl font-bold tracking-tight outline-none"
                 >
                   {track.trackNr}. {track.title}

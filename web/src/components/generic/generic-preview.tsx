@@ -5,6 +5,7 @@ import { CoverProgress } from "@dewey/components/generic/cover-progress"
 import { ContextMenuTarget } from "@dewey/components/generic/resource-actions"
 import { Link } from "@dewey/components/link.tsx"
 import { useCoverSrc } from "@dewey/downloads"
+import { entityHref, EntityType } from "@dewey/lib/entity-href"
 import { getSizing } from "@dewey/utils/responsive-sizing.ts"
 
 interface GenericPreviewProps {
@@ -14,7 +15,7 @@ interface GenericPreviewProps {
   subtitle?: ReactNode
   imageId?: UUID | null
   stackImageIds?: UUID[]
-  type: "books" | "series" | "authors"
+  type: EntityType
   size: "small" | "normal"
   round?: boolean
   className: string
@@ -88,7 +89,7 @@ export const GenericPreview = forwardRef<HTMLDivElement, GenericPreviewProps>(
     const { containerClasses, widthClasses, heightClasses } = getSizing(size)
     const roundedClasses = round ? "rounded-full" : "rounded-xl"
     const labelCenter = round ? "text-center" : "text-left"
-    const href = `/libraries/${item.libraryId}/${item.type}/${item.id}`
+    const href = entityHref(item.type, item.libraryId, item.id, item.label)
     const stack = stackImageIds
     const imageId = item.imageId
     return (

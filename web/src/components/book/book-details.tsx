@@ -31,7 +31,9 @@ import { Link } from "@dewey/components/link.tsx"
 import { QueryError } from "@dewey/components/status-page.tsx"
 import { Button } from "@dewey/components/ui/button"
 import { useCanPlay, useCoverSrc } from "@dewey/downloads"
+import { useEntityPage } from "@dewey/hooks/use-entity-page"
 import { useBreakpoint } from "@dewey/hooks/use-media-query"
+import { entityHref } from "@dewey/lib/entity-href"
 import { playback, useBookProgress, usePlayback } from "@dewey/playback"
 import { locateTrack } from "@dewey/playback/track-position"
 import { useBook } from "@dewey/queries/resource-queries"
@@ -147,7 +149,7 @@ const Meta: FC<MetaProps> = ({ book, libraryId, runtime }) => (
           items={book.authors.map(author => ({
             key: author.id,
             label: author.name,
-            href: `/libraries/${libraryId}/authors/${author.id}`,
+            href: entityHref("authors", libraryId, author.id, author.name),
           }))}
         />
       </MetaRow>
@@ -159,7 +161,7 @@ const Meta: FC<MetaProps> = ({ book, libraryId, runtime }) => (
           items={book.series.map(series => ({
             key: series.id,
             label: series.title,
-            href: `/libraries/${libraryId}/series/${series.id}`,
+            href: entityHref("series", libraryId, series.id, series.title),
           }))}
         />
       </MetaRow>
@@ -331,6 +333,7 @@ export const BookDetails: FC<{ bookId: UUID; libraryId: UUID }> = ({ bookId, lib
   const isDesktop = useBreakpoint("md")
   const { data: book, error, refetch, isLoadingError, isPending } = useBook(libraryId, bookId)
   const canPlay = useCanPlay(bookId)
+  useEntityPage("books", libraryId, bookId, book?.title)
 
   if (isLoadingError) return <QueryError error={error} onRetry={refetch} />
   if (isPending)

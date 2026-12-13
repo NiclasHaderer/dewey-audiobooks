@@ -5,6 +5,8 @@ import { BookPreview } from "@dewey/components/book/book-preview.tsx"
 import { PreviewSkeleton } from "@dewey/components/generic/preview-skeleton"
 import { ScrollRow } from "@dewey/components/scroll-row"
 import { SeriesPreview } from "@dewey/components/series/series-preview.tsx"
+import { usePageTitle } from "@dewey/hooks/use-page-title"
+import { useLibrary } from "@dewey/queries/library-queries"
 import {
   useAuthorsPreview,
   useBooksPreview,
@@ -25,6 +27,8 @@ export const LibraryPreview: FC<{ libraryId: UUID }> = ({ libraryId }) => {
   const librarySeries = useSeriesPreview(libraryId)
   const libraryAuthors = useAuthorsPreview(libraryId)
   const continueListening = useContinueListening()
+  const { data: library } = useLibrary(libraryId)
+  usePageTitle(library?.name)
 
   return (
     <div>

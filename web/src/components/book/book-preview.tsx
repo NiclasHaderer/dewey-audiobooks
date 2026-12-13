@@ -5,6 +5,7 @@ import { DownloadBadge } from "@dewey/components/book/book-download"
 import { GenericPreview } from "@dewey/components/generic/generic-preview.tsx"
 import { Link } from "@dewey/components/link.tsx"
 import { useCanPlay } from "@dewey/downloads"
+import { entityHref } from "@dewey/lib/entity-href"
 import { playback, useBookProgress } from "@dewey/playback"
 
 interface BookPreviewProps extends Book {
@@ -24,7 +25,7 @@ export const BookPreview = forwardRef<HTMLDivElement, BookPreviewProps>(
           <Fragment key={author.id}>
             {i > 0 ? ", " : null}
             <Link
-              href={`/libraries/${book.libraryId}/authors/${author.id}`}
+              href={entityHref("authors", book.libraryId, author.id, author.name)}
               className="hover:underline focus-visible:underline focus-visible:outline-none"
             >
               {author.name}

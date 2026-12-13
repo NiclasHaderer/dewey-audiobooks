@@ -22,6 +22,7 @@ import {
 } from "@dewey/components/ui/item"
 import { BookDownload, bookDownloads, useBookDownloads, useCoverSrc } from "@dewey/downloads"
 import { StorageUsage, useStorageUsage } from "@dewey/hooks/use-storage-usage"
+import { entityHref } from "@dewey/lib/entity-href"
 import { useBook } from "@dewey/queries/resource-queries"
 import { formatGigabytes, pluralize } from "@dewey/utils/utils"
 
@@ -82,7 +83,7 @@ const DownloadRow: FC<{ entry: BookDownload }> = ({ entry }) => {
   // Fetching the book also refreshes the entry, which otherwise waits for the periodic refresh; the menu needs the play
   // state as it is right now.
   const book = useBook(entry.book.libraryId, entry.book.id).data ?? entry.book
-  const href = `/libraries/${book.libraryId}/books/${book.id}`
+  const href = entityHref("books", book.libraryId, book.id, book.title)
   const retry = useOnlineOnly(() => void startDownload(book))
 
   return (

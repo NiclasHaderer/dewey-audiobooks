@@ -10,7 +10,7 @@ import {
   TriangleAlertIcon,
 } from "lucide-react"
 import { FC, ReactNode, useState } from "react"
-import { JobKind, JobSummary, MatchableEntity, ScanReason, TaskError, TaskSubject, UUID } from "@dewey/client"
+import { JobKind, JobSummary, ScanReason, TaskError, TaskSubject, UUID } from "@dewey/client"
 import { Progress } from "@dewey/components/generic/progress"
 import { Link } from "@dewey/components/link.tsx"
 import { JobToStart, RunJobDialog } from "@dewey/components/settings/run-job"
@@ -32,6 +32,7 @@ import {
 import { Tooltip, TooltipTrigger } from "@dewey/components/ui/tooltip"
 import { useJobs } from "@dewey/hooks/use-jobs"
 import { useNow } from "@dewey/hooks/use-now"
+import { ENTITIES, entityHref } from "@dewey/lib/entity-href"
 import { useLibrary } from "@dewey/queries/library-queries"
 import { formatDuration, pluralize, timeAgo } from "@dewey/utils/utils"
 
@@ -65,12 +66,6 @@ const REASONS: Record<ScanReason, string> = {
   MISSED_FILE_CHANGES: "File changes were missed",
 }
 
-const ENTITIES: Record<MatchableEntity, { label: string; path: string }> = {
-  BOOK: { label: "Book", path: "books" },
-  AUTHOR: { label: "Author", path: "authors" },
-  SERIES: { label: "Series", path: "series" },
-}
-
 const DOT: Record<JobSummary["progress"]["status"], string> = {
   WAITING: "bg-muted-foreground/30",
   ACTIVE: "bg-primary animate-pulse",
@@ -92,9 +87,9 @@ const Subject: FC<{ subject: TaskSubject }> = ({ subject }) => {
     case "file":
       return <span className="font-medium break-all">{subject.path}</span>
     case "item": {
-      const { label, path } = ENTITIES[subject.entity]
+      const { label, type } = ENTITIES[subject.entity]
       return (
-        <Link href={`/libraries/${subject.libraryId}/${path}/${subject.id}`} className="font-medium underline">
+        <Link href={entityHref(type, subject.libraryId, subject.id)} className="font-medium underline">
           {label}
         </Link>
       )
