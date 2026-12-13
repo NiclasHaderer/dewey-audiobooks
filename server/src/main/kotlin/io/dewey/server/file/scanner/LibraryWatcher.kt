@@ -40,16 +40,8 @@ class LibraryWatcher : KoinComponent {
 
     internal fun watching(libraryId: Uuid): Watching? = lock.withLock { watching[libraryId] }
 
-    // Off until the server starts it, so tests that drive scans by hand see exactly the file changes they scan for.
-    // Stopping a watcher does not stop the events the OS already handed it, so stopping it after each scan would
-    // still let some through.
     fun start() = lock.withLock { started = true }
 
-    // Blocks until the library's folders are registered, which walks its whole tree, so a scan calls it right
-    // before its own walk: nothing that changes after the walk can be missed, and no request waits on it.
-    // Folders that did not exist at the last registration are compared too, so the next scan picks them up once
-    // they appear. Closing the old watcher and opening the new one share the lock, or two interleaved calls leave
-    // a watcher open that nothing can close.
     fun watch(library: LibraryEntityModel) =
         lock.withLock {
             if (!started) return

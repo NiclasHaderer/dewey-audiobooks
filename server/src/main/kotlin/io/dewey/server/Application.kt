@@ -138,7 +138,6 @@ fun Application.routing() {
 }
 
 fun Application.startBackgroundJobs() {
-    // Before the pipeline, whose startup scans register each library's watcher
     get<LibraryWatcher>().start()
     get<LibraryImportPipeline>().start()
     monitor.subscribe(ApplicationStopping) { get<CoroutineScope>().stop() }
