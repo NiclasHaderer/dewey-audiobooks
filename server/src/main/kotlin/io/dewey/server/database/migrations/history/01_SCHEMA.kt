@@ -1,43 +1,179 @@
 package io.dewey.server.database.migrations.history
 
-import io.dewey.server.database.migrations.SqlMigration
+import io.dewey.server.database.migrations.Migration
+import org.jetbrains.exposed.v1.core.ReferenceOption.CASCADE
+import org.jetbrains.exposed.v1.core.ReferenceOption.SET_NULL
+import org.jetbrains.exposed.v1.core.Table
+import org.jetbrains.exposed.v1.core.dao.id.UuidTable
+import org.jetbrains.exposed.v1.jdbc.SchemaUtils
 
-class `01_SCHEMA` :
-    SqlMigration(
-        """CREATE TABLE IF NOT EXISTS "user" (id BINARY(16) NOT NULL PRIMARY KEY, username VARCHAR(255) NOT NULL, password_hash VARCHAR(255) NOT NULL, "admin" BOOLEAN DEFAULT 0 NOT NULL, token_version INT NOT NULL, CONSTRAINT chk_user_signed_integer_token_version CHECK (token_version BETWEEN -2147483648 AND 2147483647))""",
-        """CREATE UNIQUE INDEX user_username ON "user" (username)""",
-        """CREATE TABLE IF NOT EXISTS access_token (id BINARY(16) NOT NULL PRIMARY KEY, user_id BINARY(16) NOT NULL, "name" TEXT NOT NULL, permissions TEXT NOT NULL, created_at BIGINT NOT NULL, last_used_at BIGINT NULL, expires_at BIGINT NULL, CONSTRAINT fk_access_token_user_id__id FOREIGN KEY (user_id) REFERENCES "user"(id) ON DELETE CASCADE ON UPDATE RESTRICT)""",
-        """CREATE INDEX access_token_user_id ON access_token (user_id)""",
-        """CREATE UNIQUE INDEX access_token_user_id_name ON access_token (user_id, "name")""",
-        """CREATE TABLE IF NOT EXISTS library (id BINARY(16) NOT NULL PRIMARY KEY, "name" VARCHAR(255) NOT NULL, icon TEXT NULL, scan_index NUMERIC(20) DEFAULT 0 NOT NULL, folders TEXT NOT NULL, prefer_embedded_metadata BOOLEAN DEFAULT 0 NOT NULL, metadata_agents TEXT NOT NULL, combine_metadata_agent_fields BOOLEAN DEFAULT 1 NOT NULL, file_scanners TEXT NOT NULL, combine_file_scanner_fields BOOLEAN DEFAULT 1 NOT NULL, "language" VARCHAR(255) NOT NULL, region VARCHAR(255) NOT NULL)""",
-        """CREATE TABLE IF NOT EXISTS image (id BINARY(16) NOT NULL PRIMARY KEY, image BLOB NOT NULL)""",
-        """CREATE TABLE IF NOT EXISTS author (id BINARY(16) NOT NULL PRIMARY KEY, library_id BINARY(16) NOT NULL, defer_deletion_until BIGINT NULL, "name" TEXT COLLATE NOCASE NOT NULL, tagged_name TEXT COLLATE NOCASE NULL, biography TEXT NULL, website VARCHAR(255) NULL, birth_date TEXT NULL, born_in VARCHAR(255) NULL, death_date TEXT NULL, provider VARCHAR(255) NULL, provider_id VARCHAR(255) NULL, image_id BINARY(16) NULL, locked TEXT DEFAULT '[]' NOT NULL, CONSTRAINT fk_author_library_id__id FOREIGN KEY (library_id) REFERENCES library(id) ON DELETE CASCADE ON UPDATE RESTRICT, CONSTRAINT fk_author_image_id__id FOREIGN KEY (image_id) REFERENCES image(id) ON DELETE SET NULL ON UPDATE RESTRICT)""",
-        """CREATE INDEX author_library_id ON author (library_id)""",
-        """CREATE INDEX author_library_id_name_defer_deletion_until ON author (library_id, "name", defer_deletion_until)""",
-        """CREATE INDEX author_library_id_tagged_name ON author (library_id, tagged_name)""",
-        """CREATE TABLE IF NOT EXISTS book (id BINARY(16) NOT NULL PRIMARY KEY, library_id BINARY(16) NOT NULL, defer_deletion_until BIGINT NULL, title TEXT COLLATE NOCASE NOT NULL, tagged_name TEXT COLLATE NOCASE NULL, release_date TEXT NULL, publisher VARCHAR(255) NULL, "language" VARCHAR(255) NULL, description TEXT NULL, isbn VARCHAR(255) NULL, asin VARCHAR(255) NULL, provider VARCHAR(255) NULL, provider_id VARCHAR(255) NULL, provider_rating SINGLE NULL, cover_id BINARY(16) NULL, genres TEXT NULL, narrators TEXT NULL, chapters TEXT NULL, locked TEXT DEFAULT '[]' NOT NULL, CONSTRAINT fk_book_library_id__id FOREIGN KEY (library_id) REFERENCES library(id) ON DELETE CASCADE ON UPDATE RESTRICT, CONSTRAINT fk_book_cover_id__id FOREIGN KEY (cover_id) REFERENCES image(id) ON DELETE SET NULL ON UPDATE RESTRICT)""",
-        """CREATE INDEX book_library_id ON book (library_id)""",
-        """CREATE INDEX book_library_id_title_defer_deletion_until ON book (library_id, title, defer_deletion_until)""",
-        """CREATE INDEX book_library_id_tagged_name ON book (library_id, tagged_name)""",
-        """CREATE TABLE IF NOT EXISTS author_book (author_id BINARY(16) NOT NULL, book_id BINARY(16) NOT NULL, CONSTRAINT pk_author_book PRIMARY KEY (author_id, book_id), CONSTRAINT fk_author_book_author_id__id FOREIGN KEY (author_id) REFERENCES author(id) ON DELETE CASCADE ON UPDATE RESTRICT, CONSTRAINT fk_author_book_book_id__id FOREIGN KEY (book_id) REFERENCES book(id) ON DELETE CASCADE ON UPDATE RESTRICT)""",
-        """CREATE INDEX author_book_book_id ON author_book (book_id)""",
-        """CREATE TABLE IF NOT EXISTS library_user (library_id BINARY(16) NOT NULL, user_id BINARY(16) NOT NULL, permissions VARCHAR(16) NOT NULL, CONSTRAINT pk_library_user PRIMARY KEY (library_id, user_id), CONSTRAINT fk_library_user_library_id__id FOREIGN KEY (library_id) REFERENCES library(id) ON DELETE CASCADE ON UPDATE RESTRICT, CONSTRAINT fk_library_user_user_id__id FOREIGN KEY (user_id) REFERENCES "user"(id) ON DELETE CASCADE ON UPDATE RESTRICT)""",
-        """CREATE INDEX library_user_user_id ON library_user (user_id)""",
-        """CREATE TABLE IF NOT EXISTS progress_log (id BINARY(16) NOT NULL PRIMARY KEY, user_id BINARY(16) NOT NULL, book_id BINARY(16) NOT NULL, library_id BINARY(16) NOT NULL, position_ms BIGINT NOT NULL, "at" BIGINT NOT NULL, CONSTRAINT fk_progress_log_user_id__id FOREIGN KEY (user_id) REFERENCES "user"(id) ON DELETE CASCADE ON UPDATE RESTRICT, CONSTRAINT fk_progress_log_book_id__id FOREIGN KEY (book_id) REFERENCES book(id) ON DELETE CASCADE ON UPDATE RESTRICT, CONSTRAINT fk_progress_log_library_id__id FOREIGN KEY (library_id) REFERENCES library(id) ON DELETE CASCADE ON UPDATE RESTRICT)""",
-        """CREATE INDEX progress_log_library_id ON progress_log (library_id)""",
-        """CREATE INDEX progress_log_user_id_at ON progress_log (user_id, "at")""",
-        """CREATE INDEX progress_log_user_id_book_id ON progress_log (user_id, book_id)""",
-        """CREATE TABLE IF NOT EXISTS series (id BINARY(16) NOT NULL PRIMARY KEY, library_id BINARY(16) NOT NULL, defer_deletion_until BIGINT NULL, title TEXT COLLATE NOCASE NOT NULL, tagged_name TEXT COLLATE NOCASE NULL, total_books INT NULL, primary_works INT NULL, description TEXT NULL, provider VARCHAR(255) NULL, provider_id VARCHAR(255) NULL, cover_id BINARY(16) NULL, locked TEXT DEFAULT '[]' NOT NULL, CONSTRAINT fk_series_library_id__id FOREIGN KEY (library_id) REFERENCES library(id) ON DELETE CASCADE ON UPDATE RESTRICT, CONSTRAINT fk_series_cover_id__id FOREIGN KEY (cover_id) REFERENCES image(id) ON DELETE SET NULL ON UPDATE RESTRICT, CONSTRAINT chk_series_signed_integer_total_books CHECK (total_books BETWEEN -2147483648 AND 2147483647), CONSTRAINT chk_series_signed_integer_primary_works CHECK (primary_works BETWEEN -2147483648 AND 2147483647))""",
-        """CREATE INDEX series_library_id ON series (library_id)""",
-        """CREATE INDEX series_library_id_title_defer_deletion_until ON series (library_id, title, defer_deletion_until)""",
-        """CREATE INDEX series_library_id_tagged_name ON series (library_id, tagged_name)""",
-        """CREATE TABLE IF NOT EXISTS series_book (series_id BINARY(16) NOT NULL, book_id BINARY(16) NOT NULL, series_index SINGLE NULL, CONSTRAINT pk_series_book PRIMARY KEY (series_id, book_id), CONSTRAINT fk_series_book_series_id__id FOREIGN KEY (series_id) REFERENCES series(id) ON DELETE CASCADE ON UPDATE RESTRICT, CONSTRAINT fk_series_book_book_id__id FOREIGN KEY (book_id) REFERENCES book(id) ON DELETE CASCADE ON UPDATE RESTRICT)""",
-        """CREATE INDEX series_book_book_id ON series_book (book_id)""",
-        """CREATE TABLE IF NOT EXISTS track (id BINARY(16) NOT NULL PRIMARY KEY, title TEXT NOT NULL, duration_ms BIGINT NOT NULL, file_modified_at BIGINT NOT NULL, "path" TEXT NOT NULL, book_id BINARY(16) NOT NULL, library_id BINARY(16) NOT NULL, scan_index NUMERIC(20) NOT NULL, track_nr INT NULL, chapters TEXT DEFAULT '[]' NOT NULL, CONSTRAINT fk_track_book_id__id FOREIGN KEY (book_id) REFERENCES book(id) ON DELETE CASCADE ON UPDATE RESTRICT, CONSTRAINT fk_track_library_id__id FOREIGN KEY (library_id) REFERENCES library(id) ON DELETE CASCADE ON UPDATE RESTRICT, CONSTRAINT chk_track_signed_integer_track_nr CHECK (track_nr BETWEEN -2147483648 AND 2147483647))""",
-        """CREATE UNIQUE INDEX track_path ON track ("path")""",
-        """CREATE INDEX track_book_id ON track (book_id)""",
-        """CREATE INDEX track_library_id ON track (library_id)""",
-        """CREATE TABLE IF NOT EXISTS user_book_progress (user_id BINARY(16) NOT NULL, book_id BINARY(16) NOT NULL, library_id BINARY(16) NOT NULL, position_ms BIGINT NOT NULL, updated_at BIGINT NOT NULL, finished_at BIGINT NULL, dismissed_at BIGINT NULL, CONSTRAINT pk_user_book_progress PRIMARY KEY (user_id, book_id), CONSTRAINT fk_user_book_progress_user_id__id FOREIGN KEY (user_id) REFERENCES "user"(id) ON DELETE CASCADE ON UPDATE RESTRICT, CONSTRAINT fk_user_book_progress_book_id__id FOREIGN KEY (book_id) REFERENCES book(id) ON DELETE CASCADE ON UPDATE RESTRICT, CONSTRAINT fk_user_book_progress_library_id__id FOREIGN KEY (library_id) REFERENCES library(id) ON DELETE CASCADE ON UPDATE RESTRICT)""",
-        """CREATE INDEX user_book_progress_library_id ON user_book_progress (library_id)""",
-        """CREATE INDEX user_book_progress_user_id_updated_at ON user_book_progress (user_id, updated_at)""",
-    )
+class `01_SCHEMA` : Migration() {
+    private object User : UuidTable("user") {
+        val username = varchar("username", 255).uniqueIndex()
+        val passwordHash = varchar("password_hash", 255)
+        val admin = bool("admin").default(false)
+        val tokenVersion = integer("token_version")
+    }
+
+    private object AccessToken : UuidTable("access_token") {
+        val user = reference("user_id", User, onDelete = CASCADE).index()
+        val name = text("name")
+        val permissions = text("permissions")
+        val createdAt = long("created_at")
+        val lastUsedAt = long("last_used_at").nullable()
+        val expiresAt = long("expires_at").nullable()
+
+        init {
+            uniqueIndex(user, name)
+        }
+    }
+
+    private object Library : UuidTable("library") {
+        val name = varchar("name", 255)
+        val icon = text("icon").nullable()
+        val scanIndex = ulong("scan_index").default(0uL)
+        val folders = text("folders")
+        val preferEmbeddedMetadata = bool("prefer_embedded_metadata").default(false)
+        val metadataAgents = text("metadata_agents")
+        val combineMetadataAgentFields = bool("combine_metadata_agent_fields").default(true)
+        val fileScanners = text("file_scanners")
+        val combineFileScannerFields = bool("combine_file_scanner_fields").default(true)
+        val language = varchar("language", 255)
+        val region = varchar("region", 255)
+    }
+
+    private object Image : UuidTable("image") {
+        val image = blob("image")
+    }
+
+    private abstract class LibraryEntity(
+        table: String,
+        nameColumn: String,
+    ) : UuidTable(table) {
+        val library = reference("library_id", Library, onDelete = CASCADE).index()
+        val deferDeletionUntil = long("defer_deletion_until").nullable()
+        val name = text(nameColumn, collate = "NOCASE")
+        val taggedName = text("tagged_name", collate = "NOCASE").nullable()
+
+        init {
+            index(false, library, name, deferDeletionUntil)
+            index(false, library, taggedName)
+        }
+    }
+
+    private object Author : LibraryEntity("author", "name") {
+        val biography = text("biography").nullable()
+        val website = varchar("website", 255).nullable()
+        val birthDate = text("birth_date").nullable()
+        val bornIn = varchar("born_in", 255).nullable()
+        val deathDate = text("death_date").nullable()
+        val provider = varchar("provider", 255).nullable()
+        val providerId = varchar("provider_id", 255).nullable()
+        val imageId = reference("image_id", Image, onDelete = SET_NULL).nullable()
+        val locked = text("locked").default("[]")
+    }
+
+    private object Book : LibraryEntity("book", "title") {
+        val releaseDate = text("release_date").nullable()
+        val publisher = varchar("publisher", 255).nullable()
+        val language = varchar("language", 255).nullable()
+        val description = text("description").nullable()
+        val isbn = varchar("isbn", 255).nullable()
+        val asin = varchar("asin", 255).nullable()
+        val provider = varchar("provider", 255).nullable()
+        val providerId = varchar("provider_id", 255).nullable()
+        val providerRating = float("provider_rating").nullable()
+        val coverId = reference("cover_id", Image, onDelete = SET_NULL).nullable()
+        val genres = text("genres").nullable()
+        val narrators = text("narrators").nullable()
+        val chapters = text("chapters").nullable()
+        val locked = text("locked").default("[]")
+    }
+
+    private object Series : LibraryEntity("series", "title") {
+        val totalBooks = integer("total_books").nullable()
+        val primaryWorks = integer("primary_works").nullable()
+        val description = text("description").nullable()
+        val provider = varchar("provider", 255).nullable()
+        val providerId = varchar("provider_id", 255).nullable()
+        val coverId = reference("cover_id", Image, onDelete = SET_NULL).nullable()
+        val locked = text("locked").default("[]")
+    }
+
+    private object AuthorBook : Table("author_book") {
+        val author = reference("author_id", Author, onDelete = CASCADE)
+        val book = reference("book_id", Book, onDelete = CASCADE).index()
+        override val primaryKey = PrimaryKey(author, book)
+    }
+
+    private object SeriesBook : Table("series_book") {
+        val series = reference("series_id", Series, onDelete = CASCADE)
+        val book = reference("book_id", Book, onDelete = CASCADE).index()
+        val seriesIndex = float("series_index").nullable()
+        override val primaryKey = PrimaryKey(series, book)
+    }
+
+    private object LibraryUser : Table("library_user") {
+        val library = reference("library_id", Library, onDelete = CASCADE)
+        val user = reference("user_id", User, onDelete = CASCADE).index()
+        val permissions = varchar("permissions", 16)
+        override val primaryKey = PrimaryKey(library, user)
+    }
+
+    private object ProgressLog : UuidTable("progress_log") {
+        val user = reference("user_id", User, onDelete = CASCADE)
+        val book = reference("book_id", Book, onDelete = CASCADE)
+        val library = reference("library_id", Library, onDelete = CASCADE).index()
+        val positionMs = long("position_ms")
+        val at = long("at")
+
+        init {
+            index(false, user, at)
+            index(false, user, book)
+        }
+    }
+
+    private object Track : UuidTable("track") {
+        val title = text("title")
+        val durationMs = long("duration_ms")
+        val fileModifiedAt = long("file_modified_at")
+        val path = text("path").uniqueIndex()
+        val book = reference("book_id", Book, onDelete = CASCADE).index()
+        val library = reference("library_id", Library, onDelete = CASCADE).index()
+        val scanIndex = ulong("scan_index")
+        val trackNr = integer("track_nr").nullable()
+        val chapters = text("chapters").default("[]")
+    }
+
+    private object UserBookProgress : Table("user_book_progress") {
+        val user = reference("user_id", User, onDelete = CASCADE)
+        val book = reference("book_id", Book, onDelete = CASCADE)
+        val library = reference("library_id", Library, onDelete = CASCADE).index()
+        val positionMs = long("position_ms")
+        val updatedAt = long("updated_at")
+        val finishedAt = long("finished_at").nullable()
+        val dismissedAt = long("dismissed_at").nullable()
+        override val primaryKey = PrimaryKey(user, book)
+
+        init {
+            index(false, user, updatedAt)
+        }
+    }
+
+    override fun migrate() =
+        SchemaUtils.create(
+            User,
+            AccessToken,
+            Library,
+            Image,
+            Author,
+            Book,
+            Series,
+            AuthorBook,
+            SeriesBook,
+            LibraryUser,
+            ProgressLog,
+            Track,
+            UserBookProgress,
+        )
+}

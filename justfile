@@ -10,10 +10,6 @@ default:
 generate: && format
     ./gradlew :server:generateClients
 
-# Write the next database migration after changing a table, named in SCREAMING_SNAKE_CASE
-migration name: && format
-    ./gradlew :server:generateMigration --args={{ quote(name) }}
-
 format:
     ./gradlew ktlintFormat
     gofmt -l -w cli

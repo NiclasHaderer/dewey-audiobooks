@@ -107,11 +107,3 @@ tasks.register<JavaExec>("generateClients") {
     classpath = sourceSets["main"].runtimeClasspath
     workingDir = rootProject.projectDir
 }
-
-tasks.register<JavaExec>("generateMigration") {
-    group = "build"
-    description = "Writes the next database migration, from the difference between the migrations and the tables"
-    mainClass.set("io.dewey.server.database.migrations.GenerateMigrationKt")
-    classpath = sourceSets["main"].runtimeClasspath
-    workingDir = rootProject.projectDir
-}
