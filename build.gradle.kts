@@ -15,7 +15,22 @@ plugins {
     alias(libs.plugins.ktlint)
 }
 
+// One native/<os>-<arch>/ tree with every module's library, which the Docker image puts on the classpath next to the jar
+val collectNatives by tasks.registering(Sync::class) {
+    group = "native"
+    into(layout.buildDirectory.dir("nativeResources"))
+}
+
+val testNatives by tasks.registering {
+    group = "native"
+}
+
 subprojects {
+    plugins.withId("dewey.native-library") {
+        collectNatives { from(tasks.named("buildNativeHost")) }
+        testNatives { dependsOn(tasks.named("test")) }
+    }
+
     group = "io.dewey"
     version = "0.0.1"
 

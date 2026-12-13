@@ -32,18 +32,11 @@ jobs:
           name: server-jar
           path: context/jar
 
-      - name: Download TagLib for every platform
+      - name: Download the native libraries for every platform
         uses: actions/download-artifact@v8
         with:
-          pattern: taglib-linux-*
-          path: context/taglib
-          merge-multiple: true
-
-      - name: Download Argon2 for every platform
-        uses: actions/download-artifact@v8
-        with:
-          pattern: argon2-linux-*
-          path: context/argon2
+          pattern: native-linux-*
+          path: context/native
           merge-multiple: true
 
       - name: Log in to the registry
@@ -70,8 +63,7 @@ jobs:
             --provenance=false \
             --build-context web=context/web \
             --build-context jar=context/jar \
-            --build-context taglib=context/taglib \
-            --build-context argon2=context/argon2 \
+            --build-context native=context/native \
             "${tags[@]}" \
             --push
 

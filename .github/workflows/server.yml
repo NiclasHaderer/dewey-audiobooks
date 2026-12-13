@@ -92,22 +92,22 @@ jobs:
         with:
           persist-credentials: false
 
-      # The library only changes with the TagLib fork or its CMake setup. Keying on the submodule
-      # commit instead of its files lets a cache hit skip the submodule checkout as well as the
-      # CMake build, which takes up to 18 minutes on macOS.
-      - name: Compute the TagLib cache key
+      # The libraries only change with their submodules or CMake setup. Keying on the submodule commits instead of
+      # their files lets a cache hit skip the submodule checkout as well as the CMake builds, which take up to 18
+      # minutes on macOS for TagLib.
+      - name: Compute the native cache key
         id: native-key
         shell: bash
-        run: echo "key=libtag_c-${{ matrix.target }}-$(git rev-parse HEAD:taglib/native/taglib)-${{ hashFiles('taglib/native/CMakeLists.txt') }}" >> "$GITHUB_OUTPUT"
+        run: echo "key=native-${{ matrix.target }}-$(git ls-files -s '*/native/*' | grep '^160000' | git hash-object --stdin)-${{ hashFiles('*/native/CMakeLists.txt') }}" >> "$GITHUB_OUTPUT"
 
-      - name: Restore the built TagLib
+      - name: Restore the built native libraries
         id: native-cache
         uses: actions/cache@v6
         with:
-          path: taglib/build/nativeResources/native/${{ matrix.target }}
+          path: '*/build/nativeResources/native/${{ matrix.target }}'
           key: ${{ steps.native-key.outputs.key }}
 
-      - name: Check out the TagLib sources
+      - name: Check out the native sources
         if: steps.native-cache.outputs.cache-hit != 'true'
         run: git submodule update --init --recursive
 
@@ -123,21 +123,13 @@ jobs:
       - name: Set up just
         uses: extractions/setup-just@v4
 
-      - name: Build TagLib
-        if: steps.native-cache.outputs.cache-hit != 'true'
-        run: just build-taglib
-
-      # Argon2 builds in seconds, so it is not cached
-      - name: Build Argon2
-        run: |
-          git submodule update --init argon2/native/argon2
-          just build-argon2
+      # On a cache hit this only gathers the restored libraries for the Docker upload
+      - name: Build the native libraries
+        run: just build-native ${{ steps.native-cache.outputs.cache-hit == 'true' && '-PprebuiltNatives' || '' }}
 
       - name: Test the native bindings
         if: matrix.target != 'linux-arm64'
-        run: |
-          just test-taglib -PprebuiltNatives
-          just test-argon2 -PprebuiltNatives
+        run: just test-native -PprebuiltNatives
 
       - name: Lint
         if: matrix.target == 'linux-arm64'
@@ -160,7 +152,7 @@ jobs:
           path: server/build/install/server
           if-no-files-found: error
 
-      # The Docker image is assembled from these instead of building the jar and TagLib again
+      # The Docker image is assembled from these instead of building the jar and native libraries again
       - name: Upload the server jar for the Docker image
         if: matrix.target == 'linux-arm64' && github.event_name == 'push'
         uses: actions/upload-artifact@v7
@@ -170,20 +162,11 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
-      - name: Upload TagLib for the Docker image
+      - name: Upload the native libraries for the Docker image
         if: startsWith(matrix.target, 'linux-') && github.event_name == 'push'
         uses: actions/upload-artifact@v7
         with:
-          name: taglib-${{ matrix.target }}
-          path: taglib/build/nativeResources
-          if-no-files-found: error
-          retention-days: 1
-
-      - name: Upload Argon2 for the Docker image
-        if: startsWith(matrix.target, 'linux-') && github.event_name == 'push'
-        uses: actions/upload-artifact@v7
-        with:
-          name: argon2-${{ matrix.target }}
-          path: argon2/build/nativeResources
+          name: native-${{ matrix.target }}
+          path: build/nativeResources
           if-no-files-found: error
           retention-days: 1
