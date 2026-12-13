@@ -62,7 +62,7 @@ export const HtmlEditorImpl: FC<{
       <button type="button" className="hidden" />
       <EditorContent
         editor={editor}
-        className={`prose prose-invert max-h-36 max-w-none cursor-auto overflow-y-auto p-2 [&_.ProseMirror]:outline-none ${
+        className={`prose dark:prose-invert max-h-36 max-w-none cursor-auto overflow-y-auto p-2 [&_.ProseMirror]:outline-none ${
           className ?? ""
         }`}
       />

@@ -54,7 +54,7 @@ export const HtmlViewerImpl: FC<{
         <div
           ref={contentRef}
           style={clamp}
-          className={`prose prose-invert max-w-none ${className ?? ""}`}
+          className={`prose dark:prose-invert max-w-none ${className ?? ""}`}
           dangerouslySetInnerHTML={{ __html: dompurify.sanitize(content ?? "") }}
         />
       </motion.div>

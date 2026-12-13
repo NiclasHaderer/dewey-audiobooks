@@ -88,7 +88,7 @@ const DownloadRow: FC<{ entry: BookDownload }> = ({ entry }) => {
   return (
     <div role="listitem" className="-mx-3 select-none [-webkit-touch-callout:none]">
       <Item className="no-touch:hover:bg-muted has-[a:active]:bg-muted has-[a:focus-visible]:ring-ring/50 relative has-[a:focus-visible]:ring-3">
-        <ItemMedia variant="image" className="relative size-14 rounded-lg bg-black/45">
+        <ItemMedia variant="image" className="relative size-14 rounded-lg bg-black/12 dark:bg-black/45">
           {book.coverID ? (
             <img src={cover(book.coverID)} alt="" />
           ) : (

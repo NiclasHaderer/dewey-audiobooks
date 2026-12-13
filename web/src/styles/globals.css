@@ -5,6 +5,16 @@
 
 @plugin "@tailwindcss/typography";
 
+@custom-variant dark {
+  &:where([data-theme="dark"] *) {
+    @slot;
+  }
+  @media (prefers-color-scheme: dark) {
+    &:where(:root:not([data-theme="light"]) *) {
+      @slot;
+    }
+  }
+}
 @custom-variant touch (@media (hover: none));
 @custom-variant no-touch (@media (hover: hover));
 @custom-variant field-control (& :is([data-slot="input-group"], [data-slot="select-trigger"], [data-slot="combobox-chips"]));
@@ -52,19 +62,6 @@
   --font-heading: var(--font-sans);
   --font-sans: var(--app-font);
 
-  --color-sidebar-ring: var(--sidebar-ring);
-  --color-sidebar-border: var(--sidebar-border);
-  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
-  --color-sidebar-accent: var(--sidebar-accent);
-  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
-  --color-sidebar-primary: var(--sidebar-primary);
-  --color-sidebar-foreground: var(--sidebar-foreground);
-  --color-sidebar: var(--sidebar);
-  --color-chart-5: var(--chart-5);
-  --color-chart-4: var(--chart-4);
-  --color-chart-3: var(--chart-3);
-  --color-chart-2: var(--chart-2);
-  --color-chart-1: var(--chart-1);
   --color-ring: var(--ring);
   --color-input: var(--input);
   --color-border: var(--border);
@@ -156,71 +153,60 @@
   }
 }
 
+/* Colors that differ between light and dark are light-dark() pairs, so following the system needs no script:
+   color-scheme picks the side. */
 :root {
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
+  color-scheme: light dark;
+  --background: light-dark(oklch(0.985 0.004 255), #29323e);
+  --foreground: light-dark(oklch(0.24 0.02 255), #eeeeee);
+  --card: light-dark(oklch(0.955 0.007 255), #232b35);
+  --card-foreground: var(--foreground);
+  --popover: light-dark(oklch(0.935 0.009 255), #1e252d);
+  --popover-foreground: var(--foreground);
+  --secondary: light-dark(oklch(0.9 0.012 255), #3f4752);
+  --secondary-foreground: var(--foreground);
+  --muted: light-dark(oklch(0.95 0.008 255), #2f3a47);
+  --muted-foreground: light-dark(oklch(0.5 0.02 255), #b7c0cb);
+  --accent: var(--secondary);
+  --accent-foreground: light-dark(oklch(0.2 0.02 255), #ffffff);
+  --destructive: light-dark(oklch(0.577 0.245 27.325), oklch(0.704 0.191 22.216));
+  --border: light-dark(#0000001a, #ffffff1a);
+  --input: light-dark(#00000026, #ffffff26);
+  --ring: light-dark(oklch(0.65 0.02 255), #6b7684);
+  --primary-foreground: #ffffff;
   --radius: 0.625rem;
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: oklch(0.205 0 0);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.97 0 0);
-  --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(0.922 0 0);
-  --sidebar-ring: oklch(0.708 0 0);
 }
 
-.dark {
-  --background: #29323e;
-  --foreground: #eeeeee;
-  --card: #232b35;
-  --card-foreground: #eeeeee;
-  --popover: #1e252d;
-  --popover-foreground: #eeeeee;
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+}
+
+/* Not scoped to :root, so the accent picker can show each swatch as bg-primary inside its own data-accent. */
+:root,
+[data-accent="rust"] {
   --primary: #a13e29;
-  --primary-foreground: #ffffff;
-  --secondary: #3f4752;
-  --secondary-foreground: #eeeeee;
-  --muted: #2f3a47;
-  --muted-foreground: #b7c0cb;
-  --accent: #3f4752;
-  --accent-foreground: #ffffff;
-  --destructive: oklch(0.704 0.191 22.216);
-  --border: #ffffff1a;
-  --input: #ffffff26;
-  --ring: #6b7684;
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --sidebar: oklch(0.205 0 0);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.488 0.243 264.376);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.269 0 0);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.556 0 0);
+}
+
+[data-accent="blue"] {
+  --primary: oklch(0.52 0.16 255);
+}
+
+[data-accent="green"] {
+  --primary: oklch(0.52 0.12 155);
+}
+
+[data-accent="violet"] {
+  --primary: oklch(0.5 0.18 295);
+}
+
+[data-accent="pink"] {
+  --primary: oklch(0.54 0.19 355);
+}
+
+[data-accent="amber"] {
+  --primary: oklch(0.6 0.14 65);
 }
