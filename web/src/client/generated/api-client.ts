@@ -21,6 +21,7 @@ import type {
   AuthorUpdate,
   Book,
   BookDetailed,
+  BookFile,
   BookUpdate,
   ChangeEventBatch,
   CreateAccessToken,
@@ -597,6 +598,22 @@ export const createApi = (
     ): Promise<ApiResponse<PaginatedResponse<Author>>> => {
       return _request(
         _createUrl(`/api/libraries/${libraryId}/authors`, { limit, offset, order, showInvisible }),
+        "GET",
+        "json",
+        _mergeHeaders(defaultHeadersImpl, headers),
+        undefined,
+        [...defaultInterceptors, ...interceptors],
+        executor,
+        true
+      )
+    },
+    listBookFiles: (
+      { id, libraryId }: { id: UUID; libraryId: UUID },
+      headers: HeadersInit = {},
+      interceptors: ApiInterceptor[] = []
+    ): Promise<ApiResponse<Array<BookFile>>> => {
+      return _request(
+        `/api/libraries/${libraryId}/books/${id}/files`,
         "GET",
         "json",
         _mergeHeaders(defaultHeadersImpl, headers),

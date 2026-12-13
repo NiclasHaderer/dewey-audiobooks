@@ -789,6 +789,30 @@ abstract class DeweyClientImpl(
             )
         }
 
+    override suspend fun listBookFiles(
+        id: Uuid,
+        libraryId: Uuid,
+        headers: Headers,
+        onBeforeRequest: OnBeforeRequest<Unit>,
+        onAfterRequest: OnAfterRequest<Unit, List<BookFile>>,
+    ): OpenApiHttpResponse<List<BookFile>> =
+        run {
+            makeRequest(
+                RequestMetadata(
+                    path = "/api/libraries/$libraryId/books/$id/files",
+                    method = HttpMethod("GET"),
+                    headers = headers,
+                    body = Unit,
+                    shouldLogin = true,
+                    securitySchema = "admin",
+                ),
+                typeInfo<Unit>(),
+                typeInfo<List<BookFile>>(),
+                onBeforeRequest = onBeforeRequest,
+                onAfterRequest = onAfterRequest,
+            )
+        }
+
     override suspend fun listBooks(
         libraryId: Uuid,
         limit: Int?,

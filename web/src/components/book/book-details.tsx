@@ -18,8 +18,9 @@ import {
   TagsIcon,
   UserIcon,
 } from "lucide-react"
-import { FC, ReactNode } from "react"
-import { Book, UUID } from "@dewey/client"
+import { FC, ReactNode, useState } from "react"
+import { Radio, RadioGroup } from "react-aria-components"
+import { Book, BookDetailed, UUID } from "@dewey/client"
 import { BookActionsMenu, useBookActions } from "@dewey/components/book/book-actions"
 import { DownloadBadge } from "@dewey/components/book/book-download"
 import { MobileDetailHeader } from "@dewey/components/detail/detail-layout"
@@ -34,10 +35,19 @@ import { useCanPlay, useCoverSrc } from "@dewey/downloads"
 import { useEntityPage } from "@dewey/hooks/use-entity-page"
 import { useBreakpoint } from "@dewey/hooks/use-media-query"
 import { entityHref } from "@dewey/lib/entity-href"
-import { playback, useBookProgress, usePlayback } from "@dewey/playback"
-import { locateTrack } from "@dewey/playback/track-position"
-import { useBook } from "@dewey/queries/resource-queries"
-import { TrackList, TrackListSkeleton } from "../track/track-list"
+import {
+  Section,
+  chapterSections,
+  trackSections,
+  locateSection,
+  playback,
+  useBookProgress,
+  usePlayback,
+  usePlayingChapter,
+} from "@dewey/playback"
+import { useCurrentUser } from "@dewey/queries/current-user-queries"
+import { useBook, useBookFiles } from "@dewey/queries/resource-queries"
+import { SectionList, SectionListSkeleton } from "../track/section-list"
 import { toReadableTime, toRuntime } from "../track/track-time-format"
 
 const RATING_MAX = 5
@@ -217,7 +227,7 @@ const GenreLinks: FC<{ book: Book; libraryId: UUID }> = ({ book, libraryId }) =>
 )
 
 interface HeaderProps extends MetaProps {
-  tracks: number
+  chaptersLabel: string | undefined
   actions: ReactNode
 }
 
@@ -253,9 +263,8 @@ const DesktopHeader: FC<HeaderProps> = ({ book, libraryId, runtime, actions }) =
   </div>
 )
 
-const MobileHeader: FC<HeaderProps> = ({ book, libraryId, runtime, tracks, actions }) => {
+const MobileHeader: FC<HeaderProps> = ({ book, libraryId, runtime, chaptersLabel, actions }) => {
   const cover = useCoverSrc()
-  const tracksLabel = tracks > 0 ? pluralize(tracks, "Track") : undefined
 
   return (
     <MobileDetailHeader
@@ -270,7 +279,7 @@ const MobileHeader: FC<HeaderProps> = ({ book, libraryId, runtime, tracks, actio
         <>
           {book.providerRating ? <Rating value={book.providerRating} /> : null}
           {runtime ? <span>{toRuntime(runtime)}</span> : null}
-          {tracksLabel ? <span>{tracksLabel}</span> : null}
+          {chaptersLabel ? <span>{chaptersLabel}</span> : null}
           <BookProgress book={book} />
         </>
       }
@@ -325,36 +334,104 @@ const BookPageActions: FC<{ book: Book }> = ({ book }) => {
   )
 }
 
-export const BookDetails: FC<{ bookId: UUID; libraryId: UUID }> = ({ bookId, libraryId }) => {
-  const isCurrentBook = usePlayback(s => s.book?.id === bookId)
-  const currentTrack = usePlayback(s => s.track)
-  const currentTrackIndex = usePlayback(s => s.trackIndex)
+type SectionView = "chapters" | "tracks" | "files"
+
+interface ViewOption {
+  value: SectionView
+  label: string
+  sections: Section[]
+  playing: number
+}
+
+const BookSections: FC<{ book: BookDetailed; runtime: number }> = ({ book, runtime }) => {
+  const [view, setView] = useState<SectionView>(book.chapters.length > 0 ? "chapters" : "tracks")
+  const isAdmin = useCurrentUser().data?.permissions.isAdmin ?? false
+  const { data: files } = useBookFiles(book.libraryId, book.id, isAdmin)
+  const isCurrentBook = usePlayback(s => s.book?.id === book.id)
+  const playingChapter = usePlayingChapter()
+  const playingTrack = usePlayback(s => s.trackIndex)
   const isPlaying = usePlayback(s => !s.paused)
+  const canPlay = useCanPlay(book.id)
+
+  const paths = new Map(files?.map(file => [file.trackId, file.path]))
+  const views: ViewOption[] = [
+    {
+      value: "chapters",
+      label: pluralize(book.chapters.length, "Chapter"),
+      sections: chapterSections(book.chapters),
+      playing: playingChapter,
+    },
+    {
+      value: "tracks",
+      label: pluralize(book.tracks.length, "Track"),
+      sections: trackSections(book.tracks),
+      playing: playingTrack,
+    },
+  ]
+  if (isAdmin)
+    views.push({
+      value: "files",
+      label: pluralize(book.tracks.length, "File"),
+      sections: trackSections(book.tracks, track => paths.get(track.id) ?? track.title),
+      playing: playingTrack,
+    })
+  const { sections, playing } = views.find(option => option.value === view) ?? views[1]
+  const playedCount = isCurrentBook
+    ? playing
+    : book.status === "FINISHED"
+      ? sections.length
+      : locateSection(sections, book.positionMs)
+
+  return (
+    <SectionList
+      className="pt-8 md:pt-10"
+      label={
+        <RadioGroup
+          aria-label="Show"
+          orientation="horizontal"
+          value={view}
+          onChange={value => setView(value as SectionView)}
+          className="flex gap-4"
+        >
+          {views.map(({ value, label }) => (
+            <Radio
+              key={value}
+              value={value}
+              className="data-selected:text-foreground data-focus-visible:ring-ring/50 cursor-pointer rounded-sm outline-none data-focus-visible:ring-3"
+            >
+              {label}
+            </Radio>
+          ))}
+        </RadioGroup>
+      }
+      trailing={runtime ? toRuntime(runtime) : undefined}
+      sections={sections}
+      activeIndex={isCurrentBook ? playing : undefined}
+      playedCount={playedCount}
+      playing={isPlaying}
+      disabled={!canPlay}
+      scrollTitles={view === "files"}
+      onStart={index => void playback.play(book, { at: sections[index].startMs })}
+      onToggle={playback.setPlaying}
+    />
+  )
+}
+
+export const BookDetails: FC<{ bookId: UUID; libraryId: UUID }> = ({ bookId, libraryId }) => {
   const isDesktop = useBreakpoint("md")
   const { data: book, error, refetch, isLoadingError, isPending } = useBook(libraryId, bookId)
-  const canPlay = useCanPlay(bookId)
   useEntityPage("books", libraryId, bookId, book?.title)
 
   if (isLoadingError) return <QueryError error={error} onRetry={refetch} />
   if (isPending)
     return (
       <DetailSkeleton>
-        <TrackListSkeleton />
+        <SectionListSkeleton />
       </DetailSkeleton>
     )
 
-  const currentTrackId = isCurrentBook ? currentTrack?.id : undefined
-
   const totalDuration = book.tracks.reduce((sum, track) => sum + track.durationMs / 1000, 0)
-
-  const startPlayback = (index: number) => void playback.play(book, { track: index })
-
-  const isFinished = book.status === "FINISHED"
-  const playedCount = isCurrentBook
-    ? currentTrackIndex
-    : isFinished
-      ? book.tracks.length
-      : locateTrack(book.tracks, book.positionMs).index
+  const chaptersLabel = book.chapters.length > 0 ? pluralize(book.chapters.length, "Chapter") : undefined
 
   const actions = <BookPageActions book={book} />
 
@@ -362,22 +439,15 @@ export const BookDetails: FC<{ bookId: UUID; libraryId: UUID }> = ({ bookId, lib
 
   return (
     <div className="mx-auto w-full max-w-5xl min-w-0">
-      <Header book={book} libraryId={libraryId} runtime={totalDuration} tracks={book.tracks.length} actions={actions} />
+      <Header
+        book={book}
+        libraryId={libraryId}
+        runtime={totalDuration}
+        chaptersLabel={chaptersLabel}
+        actions={actions}
+      />
 
-      {book.tracks.length > 0 ? (
-        <TrackList
-          className="pt-8 md:pt-10"
-          label={pluralize(book.tracks.length, "Track")}
-          trailing={totalDuration ? toRuntime(totalDuration) : undefined}
-          tracks={book.tracks}
-          activeId={currentTrackId}
-          playedCount={playedCount}
-          playing={isPlaying}
-          disabled={!canPlay}
-          onStart={startPlayback}
-          onToggle={playback.setPlaying}
-        />
-      ) : null}
+      {book.tracks.length > 0 ? <BookSections key={book.id} book={book} runtime={totalDuration} /> : null}
     </div>
   )
 }

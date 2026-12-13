@@ -1,5 +1,6 @@
+import { cn } from "cn"
 import { LucideIcon, MonitorIcon, MoonIcon, SunIcon } from "lucide-react"
-import { FC, ReactNode } from "react"
+import { FC, ReactNode, useId } from "react"
 import { Radio, RadioGroup } from "react-aria-components"
 import { SettingsSection } from "@dewey/components/settings/settings-section"
 import { QueryView } from "@dewey/components/status-page"
@@ -23,15 +24,25 @@ const Group: FC<{ title: string; description: string; children: ReactNode }> = (
   </section>
 )
 
-const Row: FC<{ label: string; description?: string; children: ReactNode }> = ({ label, description, children }) => (
-  <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 px-4 py-3">
-    <div className="flex min-w-0 flex-col gap-0.5">
-      <span className="text-sm font-medium">{label}</span>
-      {description ? <span className="text-muted-foreground text-sm">{description}</span> : null}
+// With htmlFor the text labels that control, so tapping anywhere on it works the control, and it takes the room left
+// next to the control instead of pushing the control onto a line of its own.
+const Row: FC<{ label: string; description?: string; htmlFor?: string; children: ReactNode }> = ({
+  label,
+  description,
+  htmlFor,
+  children,
+}) => {
+  const Text = htmlFor ? "label" : "div"
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 px-4 py-3">
+      <Text htmlFor={htmlFor} className={cn("flex min-w-0 flex-col gap-0.5", htmlFor && "flex-1 cursor-pointer")}>
+        <span className="text-sm font-medium">{label}</span>
+        {description ? <span className="text-muted-foreground text-sm">{description}</span> : null}
+      </Text>
+      {children}
     </div>
-    {children}
-  </div>
-)
+  )
+}
 
 const Appearance = () => {
   const theme = usePreferences(state => state.theme)
@@ -83,6 +94,7 @@ const Appearance = () => {
 
 const Playback = () => {
   const update = useUpdateAppSettings()
+  const wholeBookId = useId()
   return (
     <Group title="Playback" description="Shared by every device you sign in on.">
       <QueryView query={useAppSettings()}>
@@ -92,9 +104,10 @@ const Playback = () => {
             <Row
               label="Whole book progress"
               description="The seek bar and its times span the whole book instead of the current chapter."
+              htmlFor={wholeBookId}
             >
               <Switch
-                aria-label="Whole book progress"
+                id={wholeBookId}
                 isSelected={settings.wholeBookProgress}
                 onChange={wholeBookProgress => update.mutate({ wholeBookProgress })}
               />

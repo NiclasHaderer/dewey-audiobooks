@@ -4,16 +4,17 @@ import { FC } from "react"
 import { rowInteraction } from "@dewey/lib/interaction-styles"
 import { toReadableTime } from "./track-time-format"
 
-export type TrackState = "playing" | "paused" | "idle"
+export type SectionState = "playing" | "paused" | "idle"
 
-interface TrackProps {
+interface SectionRowProps {
   title: string
   durationMs: number
   index: number
-  trackNr: number
-  state: TrackState
+  number: number
+  state: SectionState
   played?: boolean
   disabled?: boolean
+  scrollTitle?: boolean
   startPlayback: (index: number) => void
   togglePlayback: (shouldPlay: boolean) => void
 }
@@ -30,14 +31,15 @@ const Equalizer: FC<{ animated: boolean }> = ({ animated }) => (
   </span>
 )
 
-export const Track: FC<TrackProps> = ({
+export const SectionRow: FC<SectionRowProps> = ({
   title,
   durationMs,
-  trackNr,
+  number,
   index,
   state,
   played,
   disabled,
+  scrollTitle,
   startPlayback,
   togglePlayback,
 }) => {
@@ -63,13 +65,14 @@ export const Track: FC<TrackProps> = ({
           {active ? (
             <Equalizer animated={state === "playing"} />
           ) : (
-            <span className="text-muted-foreground/70 text-xs tabular-nums">{trackNr}</span>
+            <span className="text-muted-foreground/70 text-xs tabular-nums">{number}</span>
           )}
         </span>
 
         <span
           className={cn(
-            "min-w-0 grow truncate text-sm sm:text-base",
+            "min-w-0 grow text-sm sm:text-base",
+            scrollTitle ? "[scrollbar-width:thin] overflow-x-auto whitespace-nowrap" : "truncate",
             active && "font-medium",
             played && !active && "text-muted-foreground/60"
           )}

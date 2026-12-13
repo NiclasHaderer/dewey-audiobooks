@@ -9,6 +9,7 @@ import { audio } from "./active-audio-output"
 import { bookPositionMs, bookStarted, bookStopped, clearResume } from "./playback-progress"
 import { usePlaybackResume } from "./playback-resume"
 import { NO_SLEEP, PlayingBook, SleepTimer, usePlayback } from "./playback-store"
+import { chapterSections, locateChapter } from "./sections"
 import { locateTrack } from "./track-position"
 
 export const RESTART_THRESHOLD = 5
@@ -18,7 +19,6 @@ export const SKIP_FORWARD = 30
 export interface PlayOptions {
   // Book-level position; defaults to the stored progress when the book is in progress.
   at?: number
-  track?: number
   autoplay?: boolean
 }
 
@@ -30,6 +30,7 @@ const toPlayingBook = (book: BookDetailed): PlayingBook => ({
   authors: book.authors,
   coverID: book.coverID,
   tracks: book.tracks,
+  chapters: book.chapters,
 })
 
 const load = (book: PlayingBook, index: number, offsetMs: number, autoplay: boolean) => {
@@ -43,17 +44,17 @@ const load = (book: PlayingBook, index: number, offsetMs: number, autoplay: bool
   const changed = previous.book?.id !== book.id
   if (changed) void bookStopped(previous)
   audio.load(trackSrc(track), offsetMs / 1000, autoplay)
-  usePlayback.setState({ book, trackIndex: index, track })
+  usePlayback.setState({ book, trackIndex: index, currentTime: offsetMs / 1000 })
   if (changed) void bookStarted()
 }
 
 // Picking the qplaying book again only resumes it: its cached position is behind the audio.
 const play = async (
   target: BookDetailed | { libraryId: UUID; bookId: UUID },
-  { at, track, autoplay = true }: PlayOptions = {}
+  { at, autoplay = true }: PlayOptions = {}
 ): Promise<boolean> => {
   const id = "bookId" in target ? target.bookId : target.id
-  if (usePlayback.getState().book?.id === id && at === undefined && track === undefined) {
+  if (usePlayback.getState().book?.id === id && at === undefined) {
     audio.setPlaying(autoplay)
     return true
   }
@@ -63,29 +64,43 @@ const play = async (
       ? await queryClient.query(queries.books.detail(target.libraryId, target.bookId)).catch(() => undefined)
       : target
   if (!book || book.tracks.length === 0) return false
-  if (track !== undefined) {
-    if (!book.tracks[track]) return false
-    load(toPlayingBook(book), track, 0, autoplay)
-    return true
-  }
   const resumeAt = book.status === "IN_PROGRESS" ? book.positionMs : 0
   const { index, offsetMs } = locateTrack(book.tracks, at ?? resumeAt)
   load(toPlayingBook(book), index, offsetMs, autoplay)
   return true
 }
 
-const jumpTo = (index: number, offsetMs = 0) => {
+const jumpTo = (chapterIndex: number) => {
   const { book } = usePlayback.getState()
-  if (book?.tracks[index]) load(book, index, offsetMs, true)
+  const chapter = book && chapterSections(book.chapters)[chapterIndex]
+  if (!book || !chapter) return
+  const { index, offsetMs } = locateTrack(book.tracks, chapter.startMs)
+  load(book, index, offsetMs, true)
 }
 
-const next = () => jumpTo(usePlayback.getState().trackIndex + 1)
+const next = () => {
+  const { book } = usePlayback.getState()
+  if (book) jumpTo(locateChapter(book, bookPositionMs()).index + 1)
+}
 
-// Restarts the track, or goes back one when the current one has barely started.
+// Previous restarts the chapter, or goes back one when the current one has barely started.
+export const previousChapter = (book: PlayingBook, positionMs: number) => {
+  const { index, chapter } = locateChapter(book, positionMs)
+  if (positionMs - chapter.startMs > RESTART_THRESHOLD * 1000) return { restartAt: chapter.startMs }
+  return index > 0 ? { index: index - 1 } : undefined
+}
+
 const previous = () => {
-  const { trackIndex } = usePlayback.getState()
-  if (trackIndex > 0 && audio.currentTime() <= RESTART_THRESHOLD) return jumpTo(trackIndex - 1)
-  audio.seek(0)
+  const { book } = usePlayback.getState()
+  const target = book && previousChapter(book, bookPositionMs())
+  if (!target) return
+  if (target.restartAt !== undefined) seekBook(target.restartAt)
+  else jumpTo(target.index)
+}
+
+const nextTrack = () => {
+  const { book, trackIndex } = usePlayback.getState()
+  if (book?.tracks[trackIndex + 1]) load(book, trackIndex + 1, 0, true)
 }
 
 const seekBook = (positionMs: number) => {
@@ -102,7 +117,7 @@ const skip = (seconds: number) => seekBook(bookPositionMs() + seconds * 1000)
 // position, so a write here would immediately undo a mark-as-played for the same book.
 const stop = ({ sync = true }: { sync?: boolean } = {}) => {
   if (sync) void bookStopped(usePlayback.getState())
-  usePlayback.setState({ book: null, trackIndex: 0, track: undefined })
+  usePlayback.setState({ book: null, trackIndex: 0 })
   audio.unload()
   clearResume()
 }
@@ -123,13 +138,13 @@ export const playback = {
   jumpTo,
   next,
   previous,
+  nextTrack,
   skip,
-  seek: audio.seek,
   seekBook,
   setSpeed: preferences.setPlaybackSpeed,
   setVolume: preferences.setVolume,
   sleepIn: (minutes: number) => setSleep({ minutes, endsAt: Date.now() + minutes * 60_000 }),
-  sleepAfterTrack: () => setSleep({ afterTrack: true }),
+  sleepAfterChapter: () => setSleep({ afterChapter: true }),
   cancelSleep: () => setSleep({}),
   stop,
   reset,

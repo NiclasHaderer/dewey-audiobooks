@@ -85,6 +85,8 @@ export const useContinueListening = (): Book[] => {
 
 export const useBooks = (libraryId: UUID, order: Order = "ASC") => usePagedList(queries.books, libraryId, order)
 export const useBook = (libraryId: UUID, id: UUID) => useQuery(queries.books.detail(libraryId, id))
+export const useBookFiles = (libraryId: UUID, id: UUID, enabled: boolean) =>
+  useQuery({ ...queries.bookFiles(libraryId, id), enabled })
 export const useUpdateBook = () => useResourceUpdate(queries.books, Api.updateBook)
 export const useAutoMatchBook = () => useResourceAutoMatch(queries.books, Api.autoMatchBook)
 

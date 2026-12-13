@@ -2,7 +2,6 @@ import { cn } from "cn"
 import { ImageOffIcon, Volume1Icon, Volume2Icon, VolumeXIcon } from "lucide-react"
 import { AnimatePresence, animate, motion, useMotionValue } from "motion/react"
 import { FC, PropsWithChildren, useRef } from "react"
-import { Track } from "@dewey/client"
 import { BookByline, FullscreenPlayer } from "@dewey/components/fullscreen-player"
 import { PlayerButton } from "@dewey/components/player-button"
 import {
@@ -22,10 +21,13 @@ import {
   PlayingBook,
   SKIP_BACK,
   SKIP_FORWARD,
-  hasNextTrack,
+  Section,
+  chapterSections,
   playback,
   useCanGoPrevious,
+  useHasNextChapter,
   usePlayback,
+  usePlayingChapter,
   useSeekBar,
   useVolume,
 } from "@dewey/playback"
@@ -94,11 +96,13 @@ const VolumeIcon: FC<{ level: number; className?: string }> = ({ level, classNam
   return <Icon className={className} />
 }
 
-const TrackLabel: FC<{ book: PlayingBook; track: Track; linked?: boolean }> = ({ book, track, linked }) => (
+const ChapterLabel: FC<{ book: PlayingBook; chapter: Section | undefined; linked?: boolean }> = ({
+  book,
+  chapter,
+  linked,
+}) => (
   <div className="min-w-0 grow">
-    <div className="truncate text-sm font-medium">
-      {track.trackNr}. {track.title}
-    </div>
+    <div className="truncate text-sm font-medium">{chapter ? `${chapter.number}. ${chapter.title}` : book.title}</div>
     <div className="text-muted-foreground truncate text-xs">
       {linked ? (
         <BookByline book={book} />
@@ -115,8 +119,9 @@ const TrackLabel: FC<{ book: PlayingBook; track: Track; linked?: boolean }> = ({
 
 export const MiniPlayer: FC<{ player: FullscreenPlayerController }> = ({ player }) => {
   const book = usePlayback(s => s.book)
-  const track = usePlayback(s => s.track)
-  const hasNext = usePlayback(hasNextTrack)
+  const playingChapter = usePlayingChapter()
+  const chapter = book ? chapterSections(book.chapters)[playingChapter] : undefined
+  const hasNext = useHasNextChapter()
   const { progress, elapsed, duration, scrub, scrubEnd } = useSeekBar()
   const playing = usePlayback(s => !s.paused)
   const canGoPrevious = useCanGoPrevious()
@@ -127,7 +132,7 @@ export const MiniPlayer: FC<{ player: FullscreenPlayerController }> = ({ player 
     <>
       <FullscreenPlayer player={player} enabled={!isDesktop} />
       <AnimatePresence initial={false}>
-        {book && track ? (
+        {book ? (
           <motion.div
             key="playback"
             initial={{ height: 0 }}
@@ -157,7 +162,7 @@ export const MiniPlayer: FC<{ player: FullscreenPlayerController }> = ({ player 
                 {isDesktop ? (
                   <div className="mr-auto flex min-w-0 items-center gap-3">
                     <Cover book={book} />
-                    <TrackLabel book={book} track={track} linked />
+                    <ChapterLabel book={book} chapter={chapter} linked />
                   </div>
                 ) : (
                   <button
@@ -166,7 +171,7 @@ export const MiniPlayer: FC<{ player: FullscreenPlayerController }> = ({ player 
                     className="flex min-w-0 grow items-center gap-3 text-left outline-none"
                   >
                     <Cover book={book} />
-                    <TrackLabel book={book} track={track} />
+                    <ChapterLabel book={book} chapter={chapter} />
                   </button>
                 )}
 
@@ -200,7 +205,7 @@ export const MiniPlayer: FC<{ player: FullscreenPlayerController }> = ({ player 
 
                 <div data-dock-control className="flex shrink-0 items-center">
                   <PlayerButton
-                    label="Previous track"
+                    label="Previous chapter"
                     onPress={playback.previous}
                     isDisabled={!canGoPrevious}
                     className="hidden size-10 rounded-full md:flex"
@@ -229,7 +234,7 @@ export const MiniPlayer: FC<{ player: FullscreenPlayerController }> = ({ player 
                     <RotateCwIcon className="size-5 max-md:[&_text]:hidden" seconds={SKIP_FORWARD} />
                   </PlayerButton>
                   <PlayerButton
-                    label="Next track"
+                    label="Next chapter"
                     onPress={playback.next}
                     isDisabled={!hasNext}
                     className="hidden size-10 rounded-full md:flex"

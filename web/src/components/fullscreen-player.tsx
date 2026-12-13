@@ -23,14 +23,16 @@ import {
   PlayingBook,
   SKIP_BACK,
   SKIP_FORWARD,
-  hasNextTrack,
+  chapterSections,
   playback,
   useCanGoPrevious,
+  useHasNextChapter,
   usePlayback,
+  usePlayingChapter,
   useSeekBar,
 } from "@dewey/playback"
 import { PlaybackTime } from "./playback-time"
-import { TrackList } from "./track/track-list"
+import { SectionList } from "./track/section-list"
 
 const CLOSE_FRACTION = 0.22
 const CLOSE_VELOCITY = 600
@@ -71,9 +73,10 @@ export const FullscreenPlayer: FC<{ player: FullscreenPlayerController; enabled:
 
 const FullscreenPlayerBody: FC<{ player: FullscreenPlayerController; book: PlayingBook }> = ({ player, book }) => {
   const { y, viewportHeight, close } = player
-  const index = usePlayback(s => s.trackIndex)
-  const track = book.tracks[index]
-  const hasNext = usePlayback(hasNextTrack)
+  const chapters = chapterSections(book.chapters)
+  const index = usePlayingChapter()
+  const chapter = chapters[index]
+  const hasNext = useHasNextChapter()
   const { progress, elapsed, duration, scrub, scrubEnd } = useSeekBar()
   const playing = usePlayback(s => !s.paused)
   const canGoPrevious = useCanGoPrevious()
@@ -167,7 +170,7 @@ const FullscreenPlayerBody: FC<{ player: FullscreenPlayerController; book: Playi
                   href={entityHref("books", book.libraryId, book.id, book.title)}
                   className="block truncate text-xl font-bold tracking-tight outline-none"
                 >
-                  {track.trackNr}. {track.title}
+                  {chapter ? `${chapter.number}. ${chapter.title}` : book.title}
                 </Link>
                 <div className="text-muted-foreground truncate text-sm">
                   <BookByline book={book} />
@@ -195,7 +198,7 @@ const FullscreenPlayerBody: FC<{ player: FullscreenPlayerController; book: Playi
 
               <div className="flex items-center justify-between pt-4">
                 <PlayerButton
-                  label="Previous track"
+                  label="Previous chapter"
                   onPress={playback.previous}
                   isDisabled={!canGoPrevious}
                   className="size-11 rounded-full"
@@ -224,7 +227,7 @@ const FullscreenPlayerBody: FC<{ player: FullscreenPlayerController; book: Playi
                   <RotateCwIcon className="size-7" seconds={SKIP_FORWARD} />
                 </PlayerButton>
                 <PlayerButton
-                  label="Next track"
+                  label="Next chapter"
                   onPress={playback.next}
                   isDisabled={!hasNext}
                   className="size-11 rounded-full"
@@ -247,9 +250,9 @@ const FullscreenPlayerBody: FC<{ player: FullscreenPlayerController; book: Playi
                   queueAtTop ? "touch-pan-down" : "touch-pan-y"
                 )}
               >
-                <TrackList
-                  tracks={book.tracks}
-                  activeId={track.id}
+                <SectionList
+                  sections={chapters}
+                  activeIndex={index}
                   playedCount={index}
                   playing={playing}
                   onStart={playback.jumpTo}

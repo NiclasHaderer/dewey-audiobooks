@@ -94,4 +94,22 @@ class ChaptersTest {
 
         assertEquals(listOf("Intro" to 1000L), chapters.map { it.title to it.endMs })
     }
+
+    @Test
+    fun `a book whose marks all lie past its end falls back to the files`() {
+        val tracks = listOf(track("Part 1", 1000), track("Part 2", 1000))
+
+        val chapters = buildChapters(listOf(ChapterMark("Gone", 5000)), tracks)
+
+        assertEquals(listOf("Part 1" to 0L, "Part 2" to 1000L), chapters.map { it.title to it.startMs })
+    }
+
+    @Test
+    fun `the first chapter starts with the book`() {
+        val tracks = listOf(track("Part 1", 3000))
+
+        val chapters = buildChapters(listOf(ChapterMark("One", 500), ChapterMark("Two", 2000)), tracks)
+
+        assertEquals(listOf(0L to 2000L, 2000L to 3000L), chapters.map { it.startMs to it.endMs })
+    }
 }

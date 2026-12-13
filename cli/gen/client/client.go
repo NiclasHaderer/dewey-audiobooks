@@ -433,6 +433,17 @@ func (c *Client) ListAuthors(ctx context.Context, libraryID models.UUID, opts *L
 	return out, err
 }
 
+func (c *Client) ListBookFiles(ctx context.Context, libraryID models.UUID, id models.UUID) (models.List[models.BookFile], error) {
+	r := request{
+		method:  "GET",
+		path:    "/api/libraries/" + pathValue(libraryID) + "/books/" + pathValue(id) + "/files",
+		secured: true,
+	}
+	var out models.List[models.BookFile]
+	err := c.json(ctx, r, &out)
+	return out, err
+}
+
 type ListBooksOptions struct {
 	Limit         *int32
 	Offset        *int64
