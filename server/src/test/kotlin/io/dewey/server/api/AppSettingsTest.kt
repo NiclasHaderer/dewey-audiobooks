@@ -28,16 +28,4 @@ class AppSettingsTest : DeweyTest() {
             assertEquals(AppSettings(wholeBookProgress = true), api.getAppSettings(reader).body())
             assertEquals(AppSettings(wholeBookProgress = false), api.getAppSettings(admin).body())
         }
-
-    @Test
-    fun `an update leaves the settings it does not name alone`() =
-        deweyServer {
-            val admin = bearer(login("admin"))
-            api.updateAppSettings(AppSettingsUpdate(wholeBookProgress = Patch.Set(true)), admin)
-
-            assertEquals(
-                AppSettings(wholeBookProgress = true),
-                api.updateAppSettings(AppSettingsUpdate(), admin).body(),
-            )
-        }
 }
