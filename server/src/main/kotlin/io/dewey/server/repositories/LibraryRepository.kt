@@ -122,10 +122,10 @@ class LibraryRepositoryImpl :
                     updated.toModel(bookCount(id))
                 }
 
-            if (needsScan) {
-                watcher.watch()
-                pipeline.scan(model.id, ScanReason.LIBRARY_CHANGED, reanalyze)
-            }
+            // Re-registering walks every library's tree before the request can return, and the watcher only
+            // depends on the folders
+            if (partial.folders.isSet) watcher.watch()
+            if (needsScan) pipeline.scan(model.id, ScanReason.LIBRARY_CHANGED, reanalyze)
             model
         }
 
