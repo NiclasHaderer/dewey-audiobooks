@@ -9,6 +9,11 @@ on:
   schedule:
     - cron: "17 4 * * 1"
 
+# A new push to a PR replaces its older runs, while every commit on main keeps its own result
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 permissions:
   contents: read
 

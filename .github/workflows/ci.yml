@@ -6,6 +6,11 @@ on:
   pull_request:
     types: [opened, synchronize, reopened, labeled, edited]
 
+# A new push to a PR replaces its older runs, while every commit on main keeps its own result
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 # Builds run third-party actions and dependencies, so only the job that needs to write gets a token that can
 permissions:
   contents: read
