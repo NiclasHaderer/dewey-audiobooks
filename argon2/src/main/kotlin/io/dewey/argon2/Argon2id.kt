@@ -11,7 +11,7 @@ private val random = SecureRandom()
 
 /** Argon2id through the reference implementation, with hashes in the PHC string format (`$argon2id$v=19$m=...`). */
 object Argon2id {
-    /** The defaults are RFC 9106's second recommended option, which argon2-cffi also uses as its defaults. */
+    /** The defaults are RFC 9106's second recommended option. */
     fun hash(
         password: String,
         salt: ByteArray = ByteArray(16).also(random::nextBytes),
