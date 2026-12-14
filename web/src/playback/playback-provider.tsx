@@ -11,8 +11,7 @@ import { playback } from "./playback-actions"
 import { clearResume, syncCurrentProgress, writeResume } from "./playback-progress"
 import { usePlaybackResume } from "./playback-resume"
 import { playingPositionMs, usePlayback } from "./playback-store"
-import { locateChapter } from "./sections"
-import { trackStartMs } from "./track-position"
+import { locateChapter, trackStartMs } from "./sections"
 
 const PERSIST_INTERVAL = 15_000
 
