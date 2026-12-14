@@ -1,7 +1,7 @@
 import { cn } from "cn"
 import { ChevronDownIcon } from "lucide-react"
 import { animate, motion, useMotionValue } from "motion/react"
-import { FC, Fragment, useDeferredValue, useEffect, useRef, useState } from "react"
+import { FC, Fragment, useDeferredValue, useEffect, useMemo, useRef, useState } from "react"
 import { createPortal } from "react-dom"
 import { CoverPlaceholder } from "@dewey/components/generic/cover-placeholder"
 import { Link } from "@dewey/components/link.tsx"
@@ -79,7 +79,7 @@ export const FullscreenPlayer: FC<{ player: FullscreenPlayerController }> = ({ p
 const FullscreenPlayerBody: FC<{ player: FullscreenPlayerController; book: PlayingBook }> = ({ player, book }) => {
   const { y, viewportHeight, close } = player
   const isDesktop = useBreakpoint("md")
-  const chapters = chapterSections(book.chapters)
+  const chapters = useMemo(() => chapterSections(book.chapters), [book.chapters])
   // Mounting every chapter row in the frame the player opens stalls its slide-in on slow phones, so the rows follow in
   // an interruptible background render that yields to the animation.
   const listedChapters = useDeferredValue(chapters, NO_SECTIONS)
