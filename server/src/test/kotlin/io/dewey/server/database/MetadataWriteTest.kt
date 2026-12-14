@@ -18,7 +18,6 @@ import io.dewey.server.database.rows.bookSeries
 import io.dewey.server.database.tables.AuthorField
 import io.dewey.server.database.tables.BookField
 import io.dewey.server.database.tables.BookTable
-import io.dewey.server.database.tables.SeriesBookTable
 import io.dewey.server.database.tables.SeriesField
 import io.dewey.server.database.tables.SeriesTable
 import io.dewey.server.database.tables.TrackTable
@@ -437,13 +436,11 @@ class MetadataWriteTest : DeweyTest() {
 
         bookRepository.modify(userId, id, libId, bookUpdate(series = listOf(series, other)))
 
-        val index =
-            transaction {
-                SeriesBookTable
-                    .selectAll()
-                    .where { SeriesBookTable.series eq series }
-                    .single()[SeriesBookTable.seriesIndex]
-            }
+        val index = bookRepository
+            .get(userId, id, libId)
+            .series
+            .single { it.id == series }
+            .index
         assertEquals(3f, index)
     }
 

@@ -6,7 +6,7 @@ type BookDetailed struct {
 	ID             UUID              `json:"id"`
 	LibraryID      UUID              `json:"libraryId"`
 	Authors        List[NamedID]     `json:"authors"`
-	Series         List[TitledID]    `json:"series"`
+	Series         List[BookSeries]  `json:"series"`
 	Title          string            `json:"title"`
 	Provider       *string           `json:"provider"`
 	ProviderID     *string           `json:"providerID"`

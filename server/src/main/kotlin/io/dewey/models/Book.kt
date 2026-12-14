@@ -10,7 +10,7 @@ open class Book(
     val id: Uuid,
     val libraryId: Uuid,
     val authors: List<NamedId>,
-    val series: List<TitledId>,
+    val series: List<BookSeries>,
     val title: String,
     val provider: String?,
     val providerID: String?,

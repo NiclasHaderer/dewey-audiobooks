@@ -4,10 +4,21 @@ import { bookDownloads } from "./book-downloads-actions"
 // What a library looks like offline: only its downloaded books, and the authors, series, narrators and genres they
 // belong to. Lists come back sorted ascending, the way the server sorts them.
 
+// SQLite's NOCASE collation and lower() fold only ASCII letters, then compare UTF-8 bytes, which order like code points.
+// localeCompare or UTF-16 code units would put accented titles and astral characters somewhere else than the server.
+const foldAscii = (text: string) => text.replace(/[A-Z]/g, letter => letter.toLowerCase())
+
+const byCodePoint = (a: string, b: string) => {
+  const left = Array.from(a, char => char.codePointAt(0)!)
+  const right = Array.from(b, char => char.codePointAt(0)!)
+  for (let i = 0; i < Math.min(left.length, right.length); i++) if (left[i] !== right[i]) return left[i] - right[i]
+  return left.length - right.length
+}
+
 const byText =
   <T>(text: (item: T) => string) =>
   (a: T, b: T) =>
-    text(a).localeCompare(text(b))
+    byCodePoint(foldAscii(text(a)), foldAscii(text(b)))
 
 const uniqueById = <T extends { id: UUID }>(items: T[]): T[] => [
   ...new Map(items.map(item => [item.id, item])).values(),
@@ -23,15 +34,25 @@ const content = async (libraryId?: UUID) => {
   }
 }
 
+// Names that differ only in ASCII case are one group, shown under the spelling that sorts first byte-wise.
 const byName = (namesOf: (book: Book) => string[]) => ({
   list: async (libraryId: UUID) => {
-    const counts = new Map<string, number>()
+    const groups = new Map<string, { name: string; books: Set<UUID> }>()
     for (const book of (await content(libraryId)).books)
-      for (const name of namesOf(book)) counts.set(name, (counts.get(name) ?? 0) + 1)
-    return [...counts].map(([name, bookCount]) => ({ name, bookCount })).sort(byText(entry => entry.name))
+      for (const name of namesOf(book)) {
+        const group = groups.get(foldAscii(name)) ?? { name, books: new Set<UUID>() }
+        if (byCodePoint(name, group.name) < 0) group.name = name
+        group.books.add(book.id)
+        groups.set(foldAscii(name), group)
+      }
+    return [...groups.values()]
+      .map(group => ({ name: group.name, bookCount: group.books.size }))
+      .sort(byText(entry => entry.name))
   },
   get: async (libraryId: UUID, name: string) => {
-    const books = (await content(libraryId)).books.filter(book => namesOf(book).includes(name))
+    const books = (await content(libraryId)).books.filter(book =>
+      namesOf(book).some(entry => foldAscii(entry) === foldAscii(name))
+    )
     return books.length > 0 ? { name, books } : undefined
   },
 })
@@ -74,7 +95,11 @@ export const offlineLibrary = {
       const { books, series } = await content(libraryId)
       const found = series.find(entry => entry.id === id)
       if (!found) return undefined
-      return { ...found, books: books.filter(book => book.series.some(entry => entry.id === id)) }
+      const indexIn = (book: Book) => book.series.find(entry => entry.id === id)?.index ?? Number.MAX_VALUE
+      return {
+        ...found,
+        books: books.filter(book => book.series.some(entry => entry.id === id)).sort((a, b) => indexIn(a) - indexIn(b)),
+      }
     },
   },
   narrators: byName(book => book.narrators),

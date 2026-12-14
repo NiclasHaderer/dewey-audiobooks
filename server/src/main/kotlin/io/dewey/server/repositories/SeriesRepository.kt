@@ -266,7 +266,7 @@ class SeriesRepositoryImpl :
         seriesLinksWithBooks
             .selectAll()
             .where { (SeriesBookTable.series eq seriesId) and BookTable.visible }
-            .orderBy(BookTable.title to SortOrder.ASC)
+            .orderBy(SeriesBookTable.seriesIndex to SortOrder.ASC_NULLS_LAST, BookTable.title to SortOrder.ASC)
             .map { it.toBookRow() }
 
     override suspend fun autoMatch(
