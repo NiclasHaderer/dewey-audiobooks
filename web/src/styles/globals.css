@@ -17,6 +17,14 @@
 }
 @custom-variant touch (@media (hover: none));
 @custom-variant no-touch (@media (hover: hover));
+/* Like group-hover, but also while a menu opened from inside the group is open, because the pointer is on the menu then. */
+@custom-variant group-active {
+  @media (hover: hover) {
+    &:is(:where(.group):is(:hover, :has([aria-expanded="true"])) *) {
+      @slot;
+    }
+  }
+}
 @custom-variant field-control (& :is([data-slot="input-group"], [data-slot="select-trigger"], [data-slot="combobox-chips"]));
 
 @source "../**/*.{js,ts,jsx,tsx,mdx}";
@@ -143,7 +151,12 @@
 }
 
 ::-webkit-scrollbar-thumb {
-  @apply bg-muted hover:bg-accent rounded-full transition-colors;
+  @apply rounded-full transition-colors;
+  background-color: light-dark(oklch(0.82 0.015 255), var(--muted));
+
+  &:hover {
+    background-color: light-dark(oklch(0.72 0.02 255), var(--accent));
+  }
 }
 
 @media (width < theme(--breakpoint-md)) {

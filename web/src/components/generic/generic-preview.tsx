@@ -1,6 +1,7 @@
 import { CheckIcon, ImageOffIcon, PlayIcon } from "lucide-react"
 import { FC, forwardRef, ReactNode } from "react"
 import { UUID } from "@dewey/client"
+import { CoverPlaceholder } from "@dewey/components/generic/cover-placeholder"
 import { CoverProgress } from "@dewey/components/generic/cover-progress"
 import { ContextMenuTarget } from "@dewey/components/generic/resource-actions"
 import { Link } from "@dewey/components/link.tsx"
@@ -32,9 +33,9 @@ interface GenericPreviewProps {
 const STACK_POSITIONS = ["size-[86%] bottom-0 left-0", "size-[86%] top-[7%] right-[7%]", "size-[86%] top-0 right-0"]
 const STACK_DIMMING = ["", "brightness-[.75]", "brightness-[.55]"]
 const STACK_PLACEHOLDER_BG = [
-  "bg-black/12 dark:bg-black/45",
-  "bg-black/9 dark:bg-black/35",
-  "bg-black/6 dark:bg-black/25",
+  "bg-[color-mix(in_oklab,var(--background),black_12%)] dark:bg-[color-mix(in_oklab,var(--background),black_45%)]",
+  "bg-[color-mix(in_oklab,var(--background),black_9%)] dark:bg-[color-mix(in_oklab,var(--background),black_35%)]",
+  "bg-[color-mix(in_oklab,var(--background),black_6%)] dark:bg-[color-mix(in_oklab,var(--background),black_25%)]",
 ]
 
 const CoverStack: FC<{ ids: UUID[]; alt: string }> = ({ ids, alt }) => {
@@ -46,7 +47,7 @@ const CoverStack: FC<{ ids: UUID[]; alt: string }> = ({ ids, alt }) => {
           <img
             key={index}
             className={`absolute rounded-lg object-cover shadow-md ring-1 ring-black/40 transition-[filter] duration-200 ${STACK_POSITIONS[index]} ${STACK_DIMMING[index]} ${
-              index === 0 ? "group-hover:brightness-110 group-focus-visible:brightness-110" : ""
+              index === 0 ? "group-focus-visible:brightness-110 group-active:brightness-110" : ""
             }`}
             src={cover(ids[index])}
             alt={index === 0 ? alt : ""}
@@ -101,10 +102,10 @@ export const GenericPreview = forwardRef<HTMLDivElement, GenericPreviewProps>(
                 className={`${widthClasses} ${heightClasses} ${roundedClasses} relative transition-shadow duration-200 ${
                   stack
                     ? ""
-                    : `group-hover:ring-primary group-focus-within:ring-primary group-focus-within:ring-2 group-hover:ring-2 ${
+                    : `group-active:ring-primary group-focus-within:ring-primary group-focus-within:ring-2 group-active:ring-2 ${
                         imageId
-                          ? "bg-popover overflow-hidden shadow-md group-hover:shadow-xl group-focus-visible:shadow-xl"
-                          : "overflow-hidden bg-black/12 shadow-[0_1px_5px_rgba(0,0,0,0.4)] dark:bg-black/45"
+                          ? "bg-popover overflow-hidden shadow-md group-focus-visible:shadow-xl group-active:shadow-xl"
+                          : "overflow-hidden shadow-[0_1px_5px_rgba(0,0,0,0.4)]"
                       }`
                 }`}
               >
@@ -113,22 +114,22 @@ export const GenericPreview = forwardRef<HTMLDivElement, GenericPreviewProps>(
                     <CoverStack ids={stack} alt={item.label} />
                     <div
                       aria-hidden
-                      className="ring-primary pointer-events-none absolute inset-0 rounded-xl opacity-0 ring-2 transition-opacity duration-200 group-focus-within:opacity-100 group-hover:opacity-100"
+                      className="ring-primary pointer-events-none absolute inset-0 rounded-xl opacity-0 ring-2 transition-opacity duration-200 group-focus-within:opacity-100 group-active:opacity-100"
                     />
                   </>
                 ) : imageId ? (
                   <img
                     className={`h-full w-full object-cover transition-[filter] duration-200 ${
-                      onPlay ? "" : "group-hover:brightness-110 group-focus-visible:brightness-110"
+                      onPlay ? "" : "group-focus-visible:brightness-110 group-active:brightness-110"
                     }`}
                     src={cover(imageId)}
                     alt={item.label}
                   />
                 ) : (
-                  <ImageOffIcon className="text-muted-foreground absolute top-1/2 left-1/2 h-6 w-6 -translate-x-1/2 -translate-y-1/2" />
+                  <CoverPlaceholder kind={item.type === "authors" ? "person" : "cover"} className="size-full" />
                 )}
                 {onPlay ? (
-                  <div className="pointer-events-none absolute inset-0 bg-black/45 opacity-0 transition-opacity duration-200 group-focus-within:opacity-100 group-hover:opacity-100" />
+                  <div className="pointer-events-none absolute inset-0 bg-black/30 opacity-0 transition-opacity duration-200 group-focus-within:opacity-100 group-active:opacity-100 dark:bg-black/45" />
                 ) : null}
                 {badge}
                 {finished ? (
@@ -149,7 +150,7 @@ export const GenericPreview = forwardRef<HTMLDivElement, GenericPreviewProps>(
               type="button"
               aria-label={`Play ${item.label}`}
               onClick={onPlay}
-              className={`pointer-events-none absolute top-1/2 left-1/2 flex -translate-x-1/2 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full bg-white/20 text-white opacity-0 shadow-lg ring-1 ring-white/30 backdrop-blur-md transition duration-200 group-hover:pointer-events-auto group-hover:opacity-100 hover:scale-110 hover:bg-white/30 focus-visible:pointer-events-auto focus-visible:opacity-100 focus-visible:outline-none ${
+              className={`pointer-events-none absolute top-1/2 left-1/2 flex -translate-x-1/2 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full bg-white/30 text-white opacity-0 shadow-lg ring-1 ring-white/30 backdrop-blur-md transition duration-200 group-active:pointer-events-auto group-active:opacity-100 hover:scale-110 hover:bg-white/40 focus-visible:pointer-events-auto focus-visible:opacity-100 focus-visible:outline-none ${
                 size === "small" ? "size-11" : "size-14"
               }`}
             >

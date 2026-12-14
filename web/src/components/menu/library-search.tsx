@@ -78,8 +78,8 @@ export const LibrarySearch: FC = () => {
         }}
       />
       {result && resultVisible ? (
-        <div className="bg-popover absolute right-0 bottom-0 left-0 z-10 mx-3 translate-y-full overflow-hidden rounded-md p-3 shadow-2xl">
-          <SearchResults search={result} onClose={() => setResultVisible(false)} />
+        <div className="bg-popover border-border/60 absolute inset-x-3 top-full z-10 mt-2 max-h-[min(70dvh,40rem)] overflow-y-auto rounded-xl border p-2 shadow-2xl shadow-black/20">
+          <SearchResults search={result} query={query} onClose={() => setResultVisible(false)} />
         </div>
       ) : null}
     </div>

@@ -1,15 +1,14 @@
 import { cn } from "cn"
 import { ChevronDownIcon, LogOutIcon, UserIcon, SettingsIcon } from "lucide-react"
-import { FC, ReactNode } from "react"
+import { FC } from "react"
 import { Button, MenuTrigger } from "react-aria-components"
 import { UUID } from "@dewey/client"
-import { useOnlineOnlyNav } from "@dewey/components/generic/online-only"
 import { Logo } from "@dewey/components/icons/logo"
 import { Link } from "@dewey/components/link.tsx"
 import { LibrarySearch } from "@dewey/components/menu/library-search"
-import { accountItem, librariesItem } from "@dewey/components/menu/settings-nav"
+import { accountItem, appItem } from "@dewey/components/menu/settings-nav"
 import { Avatar, AvatarFallback } from "@dewey/components/ui/avatar"
-import { DropdownMenu, DropdownMenuItem } from "@dewey/components/ui/dropdown-menu"
+import { DropdownMenu, DropdownMenuItem, DropdownMenuSeparator } from "@dewey/components/ui/dropdown-menu"
 import { useCurrentLibraryId } from "@dewey/hooks/use-current-library"
 import { useCurrentUser } from "@dewey/queries/current-user-queries"
 
@@ -38,45 +37,11 @@ const LogoLink: FC<{ libraryId: UUID | undefined; className?: string }> = ({ lib
   </Link>
 )
 
-interface AccountMenuItem {
-  key: string
-  label: string
-  icon: ReactNode
-  href?: string
-  onAction?: () => void
-  offlineClass?: string
-}
+const menuItem = "gap-2.5 px-2.5 py-2 text-sm"
 
 const AccountMenu: FC = () => {
   const { data: user } = useCurrentUser()
-  const settings = useOnlineOnlyNav(librariesItem)
   const initial = user?.username ? user.username.charAt(0).toUpperCase() : <UserIcon className="h-5 w-5" />
-
-  const menuItems: AccountMenuItem[] = [
-    {
-      key: "account",
-      label: "Account",
-      icon: (
-        <Avatar className="size-5">
-          <AvatarFallback className="text-xs">
-            {user?.username ? user.username.charAt(0).toUpperCase() : <UserIcon className="h-3.5 w-3.5" />}
-          </AvatarFallback>
-        </Avatar>
-      ),
-      href: accountItem.href,
-    },
-    ...(user?.permissions?.isAdmin
-      ? [
-          {
-            key: "settings",
-            label: "Settings",
-            icon: <SettingsIcon className="size-5" />,
-            ...settings,
-          },
-        ]
-      : []),
-    { key: "logout", label: "Logout", icon: <LogOutIcon className="size-5" />, href: "/logout" },
-  ]
 
   return (
     <MenuTrigger>
@@ -89,18 +54,32 @@ const AccountMenu: FC = () => {
         </Avatar>
         <ChevronDownIcon className="text-muted-foreground h-4 w-4 transition-transform duration-200 group-aria-expanded:rotate-180" />
       </Button>
-      <DropdownMenu placement="bottom end" className="w-60">
-        {menuItems.map(item => (
-          <DropdownMenuItem
-            key={item.key}
-            className={cn("gap-2.5 px-2.5 py-2 text-sm", item.offlineClass)}
-            href={item.href}
-            onAction={item.onAction}
-          >
-            {item.icon}
-            {item.label}
-          </DropdownMenuItem>
-        ))}
+      <DropdownMenu placement="bottom end" className="w-64">
+        <DropdownMenuItem
+          className="gap-3 px-2.5 py-2"
+          href={accountItem.href}
+          textValue={user?.username ?? accountItem.label}
+        >
+          <Avatar size="lg">
+            <AvatarFallback>{initial}</AvatarFallback>
+          </Avatar>
+          <span className="flex min-w-0 flex-col">
+            <span className="truncate text-sm font-medium">{user?.username}</span>
+            <span className="text-muted-foreground text-xs">
+              {user?.permissions?.isAdmin ? "Administrator" : "Member"}
+            </span>
+          </span>
+        </DropdownMenuItem>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem className={menuItem} href={appItem.href}>
+          <SettingsIcon className="size-5" />
+          Settings
+        </DropdownMenuItem>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem variant="destructive" className={menuItem} href="/logout">
+          <LogOutIcon className="size-5" />
+          Log out
+        </DropdownMenuItem>
       </DropdownMenu>
     </MenuTrigger>
   )

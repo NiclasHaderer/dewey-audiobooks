@@ -1,5 +1,6 @@
 import { useEffect } from "react"
 import { useLocation } from "wouter"
+import { librariesItem } from "@dewey/components/menu/settings-nav"
 import { useActiveLibraryId } from "@dewey/hooks/use-current-library"
 import { useCurrentUser } from "@dewey/queries/current-user-queries"
 import { useLibraries } from "@dewey/queries/library-queries"
@@ -18,7 +19,7 @@ export const LibrariesOutlet = () => {
     }
     // Only admins can create libraries (in settings). Regular users stay here
     // and get the contact-your-admin message below.
-    if (user?.permissions.isAdmin) navigate("/settings")
+    if (user?.permissions.isAdmin) navigate(librariesItem.href)
   }, [libraries, libraryId, user, navigate])
 
   if (!libraries || libraries.length > 0) return null

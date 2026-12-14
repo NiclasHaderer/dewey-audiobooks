@@ -1,5 +1,5 @@
 import { cn } from "cn"
-import { LoaderCircleIcon, MoreVerticalIcon, PencilIcon, WandSparklesIcon } from "lucide-react"
+import { LoaderCircleIcon, MoreVerticalIcon } from "lucide-react"
 import { ComponentProps, FC, ReactNode } from "react"
 import { MenuTrigger, Pressable } from "react-aria-components"
 import { toast } from "sonner"
@@ -39,7 +39,6 @@ const ResourceMenuItems: FC<ResourceMenuProps> = ({ libraryId, id, label, autoMa
       {leading}
       {onEdit ? (
         <DropdownMenuItem className={cn(menuItem, edit.offlineClass)} onAction={edit.run}>
-          <PencilIcon className="text-muted-foreground size-5" />
           Edit
         </DropdownMenuItem>
       ) : null}
@@ -48,7 +47,6 @@ const ResourceMenuItems: FC<ResourceMenuProps> = ({ libraryId, id, label, autoMa
         isDisabled={autoMatch.isPending}
         onAction={match.run}
       >
-        <WandSparklesIcon className="text-muted-foreground size-5" />
         Auto match
       </DropdownMenuItem>
       {children}

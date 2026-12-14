@@ -1,38 +1,28 @@
-import { CircleArrowDownIcon, ImageOffIcon, UserIcon } from "lucide-react"
-import { FC } from "react"
-import { LibrarySearchResult, UUID } from "@dewey/client"
+import { cn } from "cn"
+import { CircleArrowDownIcon } from "lucide-react"
+import { FC, ReactNode } from "react"
+import { LibrarySearchResult, NamedId, UUID } from "@dewey/client"
+import { detailLabel } from "@dewey/components/detail/detail-layout"
+import { CoverPlaceholder, PlaceholderKind } from "@dewey/components/generic/cover-placeholder"
 import { Link } from "@dewey/components/link.tsx"
-import { useCoverSrc, useBookDownload } from "@dewey/downloads"
+import { useBookDownload, useCoverSrc } from "@dewey/downloads"
 import { entityHref } from "@dewey/lib/entity-href"
 
-export const SearchResults: FC<{ search: LibrarySearchResult; onClose: () => void }> = ({ search, onClose }) => (
-  <>
-    {search.books.length || search.authors.length || search.series.length ? (
-      <>
-        {search.books.length ? (
-          <>
-            <h2 className="text-muted-foreground py-3 uppercase">Books</h2>
-            <BookSearchResult books={search.books} onClose={onClose} />
-          </>
-        ) : null}
-        {search.authors.length ? (
-          <>
-            <h2 className="text-muted-foreground py-3 uppercase">Authors</h2>
-            <AuthorSearchResult authors={search.authors} onClose={onClose} />
-          </>
-        ) : null}
-        {search.series.length ? (
-          <>
-            <h2 className="text-muted-foreground py-3 uppercase">Series</h2>
-            <SeriesSearchResult series={search.series} onClose={onClose} />
-          </>
-        ) : null}
-      </>
-    ) : (
-      <div>Nothing was found</div>
-    )}
-  </>
-)
+const Highlight: FC<{ text: string; query: string }> = ({ text, query }) => {
+  const needle = query.trim().toLowerCase()
+  const start = needle ? text.toLowerCase().indexOf(needle) : -1
+  if (start === -1) return text
+  const end = start + needle.length
+  return (
+    <>
+      {text.slice(0, start)}
+      <mark className="bg-transparent font-semibold text-inherit">{text.slice(start, end)}</mark>
+      {text.slice(end)}
+    </>
+  )
+}
+
+const names = (people: NamedId[]) => people.map(person => person.name).join(", ")
 
 const DownloadDot: FC<{ bookId: UUID }> = ({ bookId }) => {
   const entry = useBookDownload(bookId)
@@ -40,80 +30,109 @@ const DownloadDot: FC<{ bookId: UUID }> = ({ bookId }) => {
   return <CircleArrowDownIcon aria-label="Downloaded" className="text-muted-foreground size-4 shrink-0" />
 }
 
-const AuthorSearchResult: FC<{ authors: LibrarySearchResult["authors"]; onClose: () => void }> = ({
-  authors,
+const ResultRow: FC<{
+  href: string
+  label: string
+  query: string
+  imageId: UUID | null
+  kind?: PlaceholderKind
+  subtitle?: string
+  trailing?: ReactNode
+  onClose: () => void
+}> = ({ href, label, query, imageId, kind = "cover", subtitle, trailing, onClose }) => {
+  const cover = useCoverSrc()
+  const shape = kind === "person" ? "rounded-full" : "rounded-md"
+  return (
+    <Link
+      href={href}
+      onClick={onClose}
+      aria-label={label}
+      className="no-touch:hover:bg-foreground/5 focus-visible:bg-foreground/5 active:bg-foreground/5 flex items-center gap-3 rounded-lg px-2 py-1.5 outline-none"
+    >
+      {imageId ? (
+        <img className={cn("size-10 shrink-0 object-cover shadow-sm", shape)} src={cover(imageId)} alt="" />
+      ) : (
+        <CoverPlaceholder kind={kind} className={cn("size-10", shape)} iconClassName="size-4" />
+      )}
+      <span className="flex min-w-0 grow flex-col">
+        <span className="truncate text-sm">
+          <Highlight text={label} query={query} />
+        </span>
+        {subtitle ? <span className="text-muted-foreground/80 truncate text-xs">{subtitle}</span> : null}
+      </span>
+      {trailing}
+    </Link>
+  )
+}
+
+const Section: FC<{ title: string; children: ReactNode }> = ({ title, children }) => (
+  <section className="flex flex-col">
+    <h2 className={cn(detailLabel, "px-2 pt-3 pb-1.5")}>{title}</h2>
+    {children}
+  </section>
+)
+
+export const SearchResults: FC<{ search: LibrarySearchResult; query: string; onClose: () => void }> = ({
+  search,
+  query,
   onClose,
 }) => {
-  const cover = useCoverSrc()
+  if (!search.books.length && !search.authors.length && !search.series.length) {
+    return (
+      <p className="text-muted-foreground px-2 py-8 text-center text-sm">
+        No results for <span className="text-foreground font-medium">{query.trim()}</span>
+      </p>
+    )
+  }
+
   return (
-    <>
-      {authors.map((author, i) => (
-        <Link
-          href={entityHref("authors", author.libraryId, author.id, author.name)}
-          onClick={onClose}
-          key={i}
-          aria-label={author.name}
-          className="hover:bg-muted no-touch:focus:bg-muted block rounded-md transition-colors"
-        >
-          <div className="flex items-center p-2">
-            {author.imageID ? (
-              <img className="h-8 w-8 rounded-full" src={cover(author.imageID)} alt="Author" />
-            ) : (
-              <UserIcon className="h-8 w-8 rounded-full" />
-            )}
-            <h4 className="pl-3">{author.name}</h4>
-          </div>
-        </Link>
-      ))}
-    </>
+    <div className="flex flex-col gap-1">
+      {search.books.length ? (
+        <Section title="Books">
+          {search.books.map(book => (
+            <ResultRow
+              key={book.id}
+              href={entityHref("books", book.libraryId, book.id, book.title)}
+              label={book.title}
+              query={query}
+              imageId={book.coverID}
+              subtitle={names(book.authors)}
+              trailing={<DownloadDot bookId={book.id} />}
+              onClose={onClose}
+            />
+          ))}
+        </Section>
+      ) : null}
+      {search.authors.length ? (
+        <Section title="Authors">
+          {search.authors.map(author => (
+            <ResultRow
+              key={author.id}
+              href={entityHref("authors", author.libraryId, author.id, author.name)}
+              label={author.name}
+              query={query}
+              imageId={author.imageID}
+              kind="person"
+              onClose={onClose}
+            />
+          ))}
+        </Section>
+      ) : null}
+      {search.series.length ? (
+        <Section title="Series">
+          {search.series.map(series => (
+            <ResultRow
+              key={series.id}
+              href={entityHref("series", series.libraryId, series.id, series.title)}
+              label={series.title}
+              query={query}
+              imageId={series.coverID ?? series.bookCoverIDs[0] ?? null}
+              subtitle={names(series.authors)}
+              onClose={onClose}
+            />
+          ))}
+        </Section>
+      ) : null}
+    </div>
   )
 }
-
-const BookSearchResult: FC<{ books: LibrarySearchResult["books"]; onClose: () => void }> = ({ books, onClose }) => {
-  const cover = useCoverSrc()
-  return (
-    <>
-      {books.map((book, i) => (
-        <Link
-          href={entityHref("books", book.libraryId, book.id, book.title)}
-          onClick={onClose}
-          key={i}
-          aria-label={book.title}
-          className="hover:bg-muted no-touch:focus:bg-muted block rounded-md transition-colors"
-        >
-          <div className="flex items-center p-2">
-            {book.coverID ? (
-              <img className="h-8 w-8 rounded-md object-cover" src={cover(book.coverID)} alt={book.title} />
-            ) : (
-              <ImageOffIcon className="h-8 w-8 rounded-full" />
-            )}
-            <h4 className="min-w-0 grow truncate pl-3">{book.title}</h4>
-            <DownloadDot bookId={book.id} />
-          </div>
-        </Link>
-      ))}
-    </>
-  )
-}
-
-const SeriesSearchResult: FC<{ series: LibrarySearchResult["series"]; onClose: () => void }> = ({
-  series,
-  onClose,
-}) => (
-  <>
-    {series.map((series, i) => (
-      <Link
-        href={entityHref("series", series.libraryId, series.id, series.title)}
-        onClick={onClose}
-        key={i}
-        aria-label={series.title}
-        className="hover:bg-muted no-touch:focus:bg-muted block rounded-md transition-colors"
-      >
-        <div className="flex items-center p-2">
-          <ImageOffIcon className="h-8 w-8 rounded-md" />
-          <h4 className="pl-3">{series.title}</h4>
-        </div>
-      </Link>
-    ))}
-  </>
-)

@@ -11,7 +11,8 @@ import {
   SearchIcon,
 } from "lucide-react"
 import { FC, useMemo, useState } from "react"
-import { Book, BookUpdate, MetadataBook, UUID } from "@dewey/client"
+import { Book, BookDetailed, BookUpdate, MetadataBook, UUID } from "@dewey/client"
+import { ChapterEdit, chapterMarks, validateChapters } from "@dewey/components/book/chapter-edit"
 import { GenericEdit, genericEditDialog } from "@dewey/components/generic/generic-edit.tsx"
 import { AudibleIcon } from "@dewey/components/icons/audible"
 import { CoverPicker } from "@dewey/components/input/cover-picker"
@@ -22,6 +23,7 @@ import {
   useAllAuthors,
   useAllGenres,
   useAllSeries,
+  useBook,
   useCreateAuthor,
   useCreateSeries,
   useUpdateBook,
@@ -46,9 +48,11 @@ const mergeMetaIntoBook = ({ ...book }: BookUpdate, meta: MetadataBook): BookUpd
   return book
 }
 
-const bookToUpdate = (book: Book): BookUpdate => {
+const bookToUpdate = (book: BookDetailed): BookUpdate => {
   return {
     authors: book.authors.map(a => a.id),
+    chapters: chapterMarks(book),
+    unlock: [],
     cover: book.coverID,
     description: book.description,
     genres: book.genres,
@@ -66,7 +70,7 @@ const bookToUpdate = (book: Book): BookUpdate => {
   }
 }
 
-export const BookEdit: FC<{ book: Book }> = ({ book }) => {
+export const BookEdit: FC<{ book: BookDetailed }> = ({ book }) => {
   const updateBook = useUpdateBook()
 
   return (
@@ -85,10 +89,14 @@ export const BookEdit: FC<{ book: Book }> = ({ book }) => {
               .map(narrator => narrator.trim())
               .filter(Boolean) ?? [],
         },
-        validate: { title: title => !!title || "Title is required" },
+        validate: {
+          title: title => !!title || "Title is required",
+          chapters: validateChapters(book.durationMs),
+        },
       }}
       onSubmit={changes => updateBook.mutateAsync({ libraryId: book.libraryId, id: book.id, data: changes })}
       information={form => <BookForm form={form} libraryId={book.libraryId} />}
+      extraTabs={[{ id: "chapters", label: "Chapters", content: form => <ChapterEdit form={form} book={book} /> }]}
       search={(form, onSelect) => (
         <BookSearch
           libraryId={book.libraryId}
@@ -104,7 +112,13 @@ export const BookEdit: FC<{ book: Book }> = ({ book }) => {
   )
 }
 
-export const BookEditDialog = genericEditDialog(BookEdit)
+// Menus only hold the listed book, but the editor needs its chapters.
+const LoadedBookEdit: FC<{ book: Book }> = ({ book }) => {
+  const { data } = useBook(book.libraryId, book.id)
+  return data ? <BookEdit book={data} /> : null
+}
+
+export const BookEditDialog = genericEditDialog(LoadedBookEdit)
 
 const BookForm: FC<{ form: FormContext<BookUpdate>; libraryId: UUID }> = ({ form, libraryId }) => {
   const { data: authors } = useAllAuthors(libraryId)

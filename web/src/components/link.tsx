@@ -11,20 +11,26 @@ type LinkProps = ComponentProps<"a"> & {
   prefetch?: PrefetchMode
 }
 
-const whenIdle = (task: () => void) => {
-  // Safari being slow again https://caniuse.com/requestidlecallback
-  if ("requestIdleCallback" in window) {
-    const handle = requestIdleCallback(task)
-    return () => cancelIdleCallback(handle)
+// A page mounts dozens of links at once, often in the frame a page slides in. One idle callback per link costs more to
+// schedule than the prefetch itself, so they share one.
+const pending = new Set<string>()
+
+const prefetchWhenIdle = (href: string) => {
+  if (pending.size === 0) {
+    const flush = () => {
+      for (const path of pending) prefetchRoute(path)
+      pending.clear()
+    }
+    // Safari being slow again https://caniuse.com/requestidlecallback
+    if ("requestIdleCallback" in window) requestIdleCallback(flush)
+    else setTimeout(flush)
   }
-  const handle = setTimeout(task)
-  return () => clearTimeout(handle)
+  pending.add(href)
 }
 
 export const Link: FC<LinkProps> = ({ prefetch = "render", ...props }) => {
   useEffect(() => {
-    if (prefetch !== "render") return
-    return whenIdle(() => prefetchRoute(props.href))
+    if (prefetch === "render") prefetchWhenIdle(props.href)
   }, [prefetch, props.href])
 
   const prefetchOnIntent = () => {
