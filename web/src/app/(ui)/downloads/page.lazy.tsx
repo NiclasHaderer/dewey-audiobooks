@@ -141,11 +141,7 @@ const DownloadRow: FC<{ entry: BookDownload }> = ({ entry }) => {
           >
             {entry.state === "downloading" ? <XIcon /> : <TrashIcon />}
           </Button>
-          <BookActionsMenu
-            book={book}
-            withPlayback
-            triggerClassName="touch:hidden opacity-0 group-hover/item:opacity-100 aria-expanded:opacity-100 relative h-8! focus-visible:opacity-100 sm:h-8! [&_svg]:size-4!"
-          />
+          <BookActionsMenu book={book} className="relative group-hover/item:opacity-100" />
         </ItemActions>
       </Item>
     </div>

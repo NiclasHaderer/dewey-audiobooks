@@ -1,6 +1,5 @@
 import { PlusIcon, CheckIcon, XIcon, FolderIcon } from "lucide-react"
 import { FC, useState } from "react"
-import { InputError } from "@dewey/components/input/input-error"
 import {
   Breadcrumb,
   BreadcrumbEllipsis,
@@ -15,17 +14,14 @@ import { DropdownMenu, DropdownMenuItem, DropdownMenuTrigger } from "@dewey/comp
 import { useFolders } from "@dewey/queries/system-queries"
 
 export const FolderManager: FC<{
-  onSelectFolder?: (path: string) => void
-  onRemoveFolder?: (path: string) => void
-  contentClassName?: string
-  className?: string
-  errors: string[] | undefined
-  selectedFolders?: string[]
-}> = ({ onSelectFolder, onRemoveFolder, contentClassName, className, errors, selectedFolders }) => {
+  onSelectFolder: (path: string) => void
+  onRemoveFolder: (path: string) => void
+  selectedFolders: string[]
+}> = ({ onSelectFolder, onRemoveFolder, selectedFolders }) => {
   const [currentPath, setCurrentPath] = useState("/")
   const { data: folders } = useFolders(currentPath)
 
-  const selected = new Set(selectedFolders ?? [])
+  const selected = new Set(selectedFolders)
 
   const segments = currentPath.split("/").filter(path => path !== "")
   const pathAt = (index: number) => "/" + segments.slice(0, index + 1).join("/")
@@ -36,7 +32,7 @@ export const FolderManager: FC<{
   const trailing = segments.slice(trailingStart)
 
   return (
-    <div className={`flex flex-col ${className ?? ""}`}>
+    <div className="flex flex-col">
       <Breadcrumb className="max-w-full overflow-hidden p-2">
         <BreadcrumbList>
           <BreadcrumbItem>
@@ -75,7 +71,7 @@ export const FolderManager: FC<{
           })}
         </BreadcrumbList>
       </Breadcrumb>
-      <div tabIndex={-1} className={`flex flex-col py-1 pr-2 pl-1 ${contentClassName ?? ""}`}>
+      <div tabIndex={-1} className="flex h-80 flex-col overflow-y-auto py-1 pr-2 pl-1">
         {folders?.length === 0 && <div className="p-2 text-sm opacity-60">No subfolders</div>}
         {folders?.map(folder => {
           const added = selected.has(folder.path)
@@ -96,7 +92,7 @@ export const FolderManager: FC<{
                   size="icon"
                   className="group text-primary hover:bg-destructive/10 hover:text-destructive"
                   aria-label={`Remove folder ${folder.name}`}
-                  onPress={() => onRemoveFolder?.(folder.path)}
+                  onPress={() => onRemoveFolder(folder.path)}
                 >
                   <CheckIcon className="group-hover:hidden" aria-hidden />
                   <XIcon className="hidden group-hover:block" aria-hidden />
@@ -106,7 +102,7 @@ export const FolderManager: FC<{
                   variant="ghost"
                   size="icon"
                   aria-label={`Add folder ${folder.name}`}
-                  onPress={() => onSelectFolder?.(folder.path)}
+                  onPress={() => onSelectFolder(folder.path)}
                 >
                   <PlusIcon />
                 </Button>
@@ -115,7 +111,6 @@ export const FolderManager: FC<{
           )
         })}
       </div>
-      <InputError errors={errors} className="justify-start" />
     </div>
   )
 }

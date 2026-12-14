@@ -20,13 +20,13 @@ import {
 import { FC, ReactNode, useState } from "react"
 import { Radio, RadioGroup } from "react-aria-components"
 import { Book, BookDetailed, UUID } from "@dewey/client"
-import { BookActionsMenu, useBookActions, useOpenBookEdit } from "@dewey/components/book/book-actions"
+import { BookPageActions, useBookActions } from "@dewey/components/book/book-actions"
 import { DownloadBadge } from "@dewey/components/book/book-download"
 import { MobileDetailHeader } from "@dewey/components/detail/detail-layout"
 import { DetailSkeleton } from "@dewey/components/detail/detail-skeleton"
 import { CoverPlaceholder } from "@dewey/components/generic/cover-placeholder"
 import { CoverProgress } from "@dewey/components/generic/cover-progress"
-import { EditButton } from "@dewey/components/generic/edit-button"
+import { pageAction } from "@dewey/components/generic/resource-actions"
 import { HtmlViewer } from "@dewey/components/html-editor"
 import { AudibleIcon } from "@dewey/components/icons/audible"
 import { QueryError } from "@dewey/components/status-page.tsx"
@@ -248,7 +248,7 @@ const DesktopHeader: FC<HeaderProps> = ({ book, libraryId, runtime, actions }) =
 
     {book.description ? (
       <div className="col-span-2">
-        <HtmlViewer content={book.description} collapsedLines={3} />
+        <HtmlViewer content={book.description} />
       </div>
     ) : null}
   </div>
@@ -276,7 +276,7 @@ const MobileHeader: FC<HeaderProps> = ({ book, libraryId, runtime, chaptersLabel
       }
       revealBottom={
         <div className="flex flex-col gap-4 pt-4 text-left">
-          {book.description ? <HtmlViewer content={book.description} collapsedLines={3} /> : null}
+          {book.description ? <HtmlViewer content={book.description} /> : null}
 
           <div className="border-border/60 flex flex-col gap-2 rounded-lg border p-4">
             <Meta book={book} libraryId={libraryId} runtime={0} />
@@ -287,11 +287,10 @@ const MobileHeader: FC<HeaderProps> = ({ book, libraryId, runtime, chaptersLabel
   )
 }
 
-const BookPageActions: FC<{ book: Book; isDesktop: boolean }> = ({ book, isDesktop }) => {
+const BookActions: FC<{ book: Book }> = ({ book }) => {
   const { play, finished } = useBookActions(book)
-  const openEdit = useOpenBookEdit(book)
 
-  return (
+  const primary = (
     <>
       <Button onPress={play.run} isDisabled={play.isDisabled} className="h-11 grow px-5 md:h-10 md:grow-0">
         <CirclePlayIcon className="mr-2" />
@@ -305,34 +304,18 @@ const BookPageActions: FC<{ book: Book; isDesktop: boolean }> = ({ book, isDeskt
       </Button>
       <Button
         variant="ghost"
-        size="icon-lg"
+        size="icon"
         aria-label={finished.label}
         aria-pressed={finished.isFinished}
         isDisabled={finished.isDisabled}
         onPress={finished.run}
-        className={cn(
-          "aspect-square h-11 w-auto! shrink-0 grow-0! px-0! sm:h-10",
-          finished.isFinished ? "text-primary" : "text-muted-foreground hover:text-foreground",
-          finished.offlineClass
-        )}
+        className={cn(pageAction, finished.isFinished && "text-primary hover:text-primary", finished.offlineClass)}
       >
-        {finished.isFinished ? (
-          <CircleCheckIcon className="[&>path]:stroke-background size-5 fill-current" />
-        ) : (
-          <CircleCheckIcon className="size-5" />
-        )}
+        <CircleCheckIcon className={cn("size-5", finished.isFinished && "[&>path]:stroke-background fill-current")} />
       </Button>
-      {isDesktop ? (
-        <EditButton
-          onPress={openEdit}
-          iconOnly
-          variant="ghost"
-          className="text-muted-foreground hover:text-foreground aspect-square h-10 w-auto px-0"
-        />
-      ) : null}
-      <BookActionsMenu book={book} withEdit={!isDesktop} />
     </>
   )
+  return <BookPageActions book={book} primary={primary} />
 }
 
 type SectionView = "chapters" | "tracks" | "files"
@@ -434,7 +417,7 @@ export const BookDetails: FC<{ bookId: UUID; libraryId: UUID }> = ({ bookId, lib
   const totalDuration = book.tracks.reduce((sum, track) => sum + track.durationMs / 1000, 0)
   const chaptersLabel = book.chapters.length > 0 ? pluralize(book.chapters.length, "Chapter") : undefined
 
-  const actions = <BookPageActions book={book} isDesktop={isDesktop} />
+  const actions = <BookActions book={book} />
 
   const Header = isDesktop ? DesktopHeader : MobileHeader
 

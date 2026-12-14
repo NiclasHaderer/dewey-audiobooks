@@ -187,13 +187,7 @@ export const DetailLayout: FC<DetailLayoutProps> = ({
               ) : null}
             </>
           }
-          actions={
-            actions ? (
-              <div className="flex w-full items-center gap-1.5 [&_[data-slot=button]_span]:not-sr-only [&>[data-slot=button]]:h-11 [&>[data-slot=button]]:w-auto [&>[data-slot=button]]:grow [&>[data-slot=button]]:px-5">
-                {actions}
-              </div>
-            ) : null
-          }
+          actions={actions}
         />
 
         {body ? <div className="pt-6">{body}</div> : null}
@@ -214,9 +208,7 @@ export const DetailLayout: FC<DetailLayoutProps> = ({
               {title}
             </h1>
 
-            {actions ? (
-              <div className="flex shrink-0 items-center gap-1.5 pt-1 [&>[data-slot=button]]:h-9">{actions}</div>
-            ) : null}
+            {actions ? <div className="flex shrink-0 items-center gap-3 pt-1">{actions}</div> : null}
           </div>
 
           {subtitle ? <div className="flex w-full flex-wrap items-center gap-x-3 text-lg">{subtitle}</div> : null}

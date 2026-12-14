@@ -228,14 +228,12 @@ export const LibraryForm: FC<{ library?: Library }> = ({ library }) => {
         Back
       </Button>
       <FolderManager
-        contentClassName="h-80 overflow-y-auto"
         onSelectFolder={path => {
           form.setFields({ folders: unique([...form.fields.folders, path]) })
         }}
         onRemoveFolder={path => {
           form.setFields({ folders: form.fields.folders.filter(folder => folder !== path) })
         }}
-        errors={undefined}
         selectedFolders={form.fields.folders}
       />
     </>

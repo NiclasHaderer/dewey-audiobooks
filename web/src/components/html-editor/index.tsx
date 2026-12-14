@@ -38,8 +38,8 @@ export const HtmlViewer: FC<{
   content: string | null | undefined
   className?: string | undefined
   collapsedLines?: number
-}> = props => {
+}> = ({ collapsedLines = 3, ...props }) => {
   if (!props.content) return null
 
-  return <HtmlViewerImpl {...props} />
+  return <HtmlViewerImpl {...props} collapsedLines={collapsedLines} />
 }
