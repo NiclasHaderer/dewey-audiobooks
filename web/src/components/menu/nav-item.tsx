@@ -5,6 +5,7 @@ import { useLocation } from "wouter"
 import { useOnlineOnlyNav } from "@dewey/components/generic/online-only"
 import { Link } from "@dewey/components/link.tsx"
 import { CollapsibleLabel } from "@dewey/components/menu/collapsible-label"
+import { isDestinationActive } from "@dewey/components/menu/library-nav"
 
 export const NavItem: FC<{
   href: string
@@ -21,7 +22,7 @@ export const NavItem: FC<{
   return (
     <Link
       href={href}
-      data-active={exact ? pathname === href : pathname.startsWith(href)}
+      data-active={isDestinationActive({ href, exact }, pathname)}
       aria-label={collapsed ? label : undefined}
       onClick={offline.onClick}
       className={cn(

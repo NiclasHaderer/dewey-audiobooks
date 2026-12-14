@@ -9,7 +9,6 @@ import {
   CircleCheckIcon,
   CirclePlayIcon,
   ClockIcon,
-  ImageOffIcon,
   LanguagesIcon,
   LayersIcon,
   LucideIcon,
@@ -21,14 +20,15 @@ import {
 import { FC, ReactNode, useState } from "react"
 import { Radio, RadioGroup } from "react-aria-components"
 import { Book, BookDetailed, UUID } from "@dewey/client"
-import { BookActionsMenu, useBookActions } from "@dewey/components/book/book-actions"
+import { BookActionsMenu, useBookActions, useOpenBookEdit } from "@dewey/components/book/book-actions"
 import { DownloadBadge } from "@dewey/components/book/book-download"
 import { MobileDetailHeader } from "@dewey/components/detail/detail-layout"
 import { DetailSkeleton } from "@dewey/components/detail/detail-skeleton"
+import { CoverPlaceholder } from "@dewey/components/generic/cover-placeholder"
 import { CoverProgress } from "@dewey/components/generic/cover-progress"
+import { EditButton } from "@dewey/components/generic/edit-button"
 import { HtmlViewer } from "@dewey/components/html-editor"
 import { AudibleIcon } from "@dewey/components/icons/audible"
-import { Link } from "@dewey/components/link.tsx"
 import { QueryError } from "@dewey/components/status-page.tsx"
 import { Button } from "@dewey/components/ui/button"
 import { useCanPlay, useCoverSrc } from "@dewey/downloads"
@@ -136,9 +136,7 @@ const Cover: FC<CoverProps> = ({ book, className }) => {
           src={cover(book.coverID)}
         />
       ) : (
-        <div className="border-border text-muted-foreground/60 flex aspect-square w-full items-center justify-center rounded-lg border">
-          <ImageOffIcon className="size-2/5" />
-        </div>
+        <CoverPlaceholder className="aspect-square w-full rounded-lg shadow-[0_1px_5px_rgba(0,0,0,0.4)]" />
       )}
       <CoverIndicators book={book} />
     </div>
@@ -189,6 +187,18 @@ const Meta: FC<MetaProps> = ({ book, libraryId, runtime }) => (
       </MetaRow>
     ) : null}
 
+    {book.genres.length > 0 ? (
+      <MetaRow icon={TagsIcon}>
+        <DetailList
+          items={book.genres.map(genre => ({
+            key: genre,
+            label: genre,
+            href: `/libraries/${libraryId}/genres/${encodeURIComponent(genre)}`,
+          }))}
+        />
+      </MetaRow>
+    ) : null}
+
     <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5">
       {runtime ? <MetaItem icon={ClockIcon}>{toRuntime(runtime)}</MetaItem> : null}
       {book.releaseDate ? <MetaItem icon={CalendarIcon}>{parseDate(book.releaseDate).getFullYear()}</MetaItem> : null}
@@ -212,20 +222,6 @@ const Meta: FC<MetaProps> = ({ book, libraryId, runtime }) => (
   </>
 )
 
-const GenreLinks: FC<{ book: Book; libraryId: UUID }> = ({ book, libraryId }) => (
-  <>
-    {book.genres.map(genre => (
-      <Link
-        key={genre}
-        href={`/libraries/${libraryId}/genres/${encodeURIComponent(genre)}`}
-        className="text-muted-foreground min-w-0 truncate text-sm hover:underline"
-      >
-        {genre}
-      </Link>
-    ))}
-  </>
-)
-
 interface HeaderProps extends MetaProps {
   chaptersLabel: string | undefined
   actions: ReactNode
@@ -241,18 +237,13 @@ const DesktopHeader: FC<HeaderProps> = ({ book, libraryId, runtime, actions }) =
     <div className="flex min-w-0 flex-col gap-2">
       <h1 className="min-w-0 text-4xl font-bold tracking-tight text-balance">{book.title}</h1>
 
-      {book.providerRating || book.genres.length > 0 ? (
-        <div className="flex min-w-0 items-center gap-x-5">
-          {book.providerRating ? <Rating value={book.providerRating} /> : null}
-          <GenreLinks book={book} libraryId={libraryId} />
-        </div>
-      ) : null}
+      {book.providerRating ? <Rating value={book.providerRating} /> : null}
 
       <div className="border-border/60 mt-1 flex flex-col gap-1.5 border-t pt-3">
         <Meta book={book} libraryId={libraryId} runtime={runtime} />
       </div>
 
-      <div className="flex items-center gap-1.5 pt-4">{actions}</div>
+      <div className="flex items-center gap-3 pt-4">{actions}</div>
     </div>
 
     {book.description ? (
@@ -289,13 +280,6 @@ const MobileHeader: FC<HeaderProps> = ({ book, libraryId, runtime, chaptersLabel
 
           <div className="border-border/60 flex flex-col gap-2 rounded-lg border p-4">
             <Meta book={book} libraryId={libraryId} runtime={0} />
-            {book.genres.length > 0 ? (
-              <MetaRow icon={TagsIcon}>
-                <div className="flex min-w-0 gap-x-2">
-                  <GenreLinks book={book} libraryId={libraryId} />
-                </div>
-              </MetaRow>
-            ) : null}
           </div>
         </div>
       }
@@ -303,22 +287,31 @@ const MobileHeader: FC<HeaderProps> = ({ book, libraryId, runtime, chaptersLabel
   )
 }
 
-const BookPageActions: FC<{ book: Book }> = ({ book }) => {
+const BookPageActions: FC<{ book: Book; isDesktop: boolean }> = ({ book, isDesktop }) => {
   const { play, finished } = useBookActions(book)
+  const openEdit = useOpenBookEdit(book)
 
   return (
     <>
       <Button onPress={play.run} isDisabled={play.isDisabled} className="h-11 grow px-5 md:h-10 md:grow-0">
-        <CirclePlayIcon className="mr-2" /> {play.label}
+        <CirclePlayIcon className="mr-2" />
+        {/* Sized to the longest label, so switching between Play and Resume does not shift the buttons next to it. */}
+        <span className="grid justify-items-center">
+          <span aria-hidden className="invisible col-start-1 row-start-1">
+            Resume
+          </span>
+          <span className="col-start-1 row-start-1">{play.label}</span>
+        </span>
       </Button>
       <Button
         variant="ghost"
         size="icon-lg"
         aria-label={finished.label}
+        aria-pressed={finished.isFinished}
         isDisabled={finished.isDisabled}
         onPress={finished.run}
         className={cn(
-          "aspect-square h-11 w-auto! shrink-0 grow-0! rounded-full px-0! sm:h-10",
+          "aspect-square h-11 w-auto! shrink-0 grow-0! px-0! sm:h-10",
           finished.isFinished ? "text-primary" : "text-muted-foreground hover:text-foreground",
           finished.offlineClass
         )}
@@ -329,7 +322,15 @@ const BookPageActions: FC<{ book: Book }> = ({ book }) => {
           <CircleCheckIcon className="size-5" />
         )}
       </Button>
-      <BookActionsMenu book={book} />
+      {isDesktop ? (
+        <EditButton
+          onPress={openEdit}
+          iconOnly
+          variant="ghost"
+          className="text-muted-foreground hover:text-foreground aspect-square h-10 w-auto px-0"
+        />
+      ) : null}
+      <BookActionsMenu book={book} withEdit={!isDesktop} />
     </>
   )
 }
@@ -433,7 +434,7 @@ export const BookDetails: FC<{ bookId: UUID; libraryId: UUID }> = ({ bookId, lib
   const totalDuration = book.tracks.reduce((sum, track) => sum + track.durationMs / 1000, 0)
   const chaptersLabel = book.chapters.length > 0 ? pluralize(book.chapters.length, "Chapter") : undefined
 
-  const actions = <BookPageActions book={book} />
+  const actions = <BookPageActions book={book} isDesktop={isDesktop} />
 
   const Header = isDesktop ? DesktopHeader : MobileHeader
 

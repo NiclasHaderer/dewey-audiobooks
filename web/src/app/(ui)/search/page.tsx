@@ -25,7 +25,7 @@ export const SearchOutlet = () => {
 
       {query.trim() !== "" ? (
         result ? (
-          <SearchResults search={result} onClose={() => {}} />
+          <SearchResults search={result} query={query} onClose={() => {}} />
         ) : null
       ) : (
         <p className="text-muted-foreground mt-16 text-center text-sm">Search books, series and authors.</p>

@@ -1,5 +1,5 @@
 import { cn } from "cn"
-import { ArrowDownToLineIcon, CircleArrowDownIcon, TrashIcon } from "lucide-react"
+import { CircleArrowDownIcon } from "lucide-react"
 import { FC } from "react"
 import { toast } from "sonner"
 import { Book, BookDetailed, UUID } from "@dewey/client"
@@ -91,7 +91,6 @@ export const BookDownloadItem: FC<{ book: Book }> = ({ book }) => {
   if (entry?.state === "downloading") {
     return (
       <DropdownMenuItem className={menuItem} isDisabled>
-        <DownloadRing className="text-muted-foreground size-5" progress={entry.progress} />
         Downloading {percent(entry.progress)}%
       </DropdownMenuItem>
     )
@@ -100,7 +99,6 @@ export const BookDownloadItem: FC<{ book: Book }> = ({ book }) => {
   if (entry?.state === "ready") {
     return (
       <DropdownMenuItem className={menuItem} onAction={() => confirmRemoveDownload(book)}>
-        <TrashIcon className="text-muted-foreground size-5" />
         Remove download
       </DropdownMenuItem>
     )
@@ -112,7 +110,6 @@ export const BookDownloadItem: FC<{ book: Book }> = ({ book }) => {
       isDisabled={book.durationMs === 0}
       onAction={start.run}
     >
-      <ArrowDownToLineIcon className="text-muted-foreground size-5" />
       {entry?.state === "error" ? "Retry download" : "Download"}
     </DropdownMenuItem>
   )

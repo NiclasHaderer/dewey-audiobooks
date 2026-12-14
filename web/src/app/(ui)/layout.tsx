@@ -4,6 +4,7 @@ import { FC, ReactNode, useCallback, useEffect, useRef } from "react"
 import { SessionProvider } from "@dewey/client"
 import { DialogHost } from "@dewey/components/dialogs"
 import { MobileTabBar } from "@dewey/components/menu/mobile-tab-bar"
+import { SideMenuHost } from "@dewey/components/menu/side-menu"
 import { AppBar } from "@dewey/components/menu/top-bar"
 import { MiniPlayer } from "@dewey/components/mini-player"
 import { RequireLogin } from "@dewey/components/require-login"
@@ -50,13 +51,15 @@ export const UiLayout: FC<{ children: ReactNode }> = ({ children }) => {
           <PlaybackProvider>
             <AppBar />
             <DialogHost />
-            <motion.div
-              data-scroll-area
-              style={{ "--bottom-height": bottomHeightPx } as MotionStyle}
-              className="flex min-h-0 grow [scrollbar-gutter:stable] flex-col overflow-y-auto max-md:-mb-(--bottom-height) max-md:pb-(--bottom-height)"
-            >
-              {children}
-            </motion.div>
+            <SideMenuHost>
+              <motion.div
+                data-scroll-area
+                style={{ "--bottom-height": bottomHeightPx } as MotionStyle}
+                className="flex min-h-0 min-w-0 grow flex-col overflow-y-auto max-md:-mb-(--bottom-height) max-md:pb-(--bottom-height)"
+              >
+                {children}
+              </motion.div>
+            </SideMenuHost>
             <div ref={bottomRef} className={cn("relative z-40 shrink-0", player.expanded && "pointer-events-none")}>
               <div ref={playerRef}>
                 <motion.div style={{ y: miniY, scaleY: miniScale }} className="origin-bottom">

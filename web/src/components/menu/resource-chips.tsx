@@ -4,19 +4,27 @@ import { FC } from "react"
 import { useLocation } from "wouter"
 import { UUID } from "@dewey/client"
 import { Link } from "@dewey/components/link.tsx"
-import { browseDestinations } from "@dewey/components/menu/library-nav"
+import { isDestinationActive, libraryDestinations } from "@dewey/components/menu/library-nav"
 
-const reveal = (chip: HTMLAnchorElement | null) =>
-  chip?.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "smooth" })
+// Scrolling during the commit would force a layout of the page that just mounted, in the frame it starts sliding in.
+// A frame later that layout is already done.
+const reveal = (chip: HTMLAnchorElement | null) => {
+  if (!chip) return
+  const frame = requestAnimationFrame(() =>
+    chip.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "smooth" })
+  )
+  return () => cancelAnimationFrame(frame)
+}
 
 export const ResourceChips: FC<{ libraryId: UUID; className?: string }> = ({ libraryId, className }) => {
   const [pathname] = useLocation()
-  const destinations = browseDestinations(libraryId)
+  const destinations = libraryDestinations(libraryId)
 
   return (
-    <div className={cn("no-scrollbar flex gap-2 overflow-x-auto px-4 pb-2", className)}>
-      {destinations.map(({ href, label }) => {
-        const active = pathname.startsWith(href)
+    <div className={cn("no-scrollbar flex scroll-px-4 gap-2 overflow-x-auto px-4 pb-2", className)}>
+      {destinations.map(destination => {
+        const { href, label } = destination
+        const active = isDestinationActive(destination, pathname)
         return (
           <Link
             key={href}

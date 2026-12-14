@@ -1,14 +1,15 @@
 import { cn } from "cn"
-import { ChevronDownIcon, LucideIcon } from "lucide-react"
+import { ChevronDownIcon } from "lucide-react"
 import { motion } from "motion/react"
 import { FC, ReactNode, useState } from "react"
+import { CoverPlaceholder, PlaceholderKind } from "@dewey/components/generic/cover-placeholder"
 import { useBreakpoint } from "@dewey/hooks/use-media-query"
 
 export interface DetailLayoutProps {
   title: string
   titleClassName?: string
   image?: string
-  fallbackIcon?: LucideIcon
+  placeholder?: PlaceholderKind
   round?: boolean
   subtitle?: ReactNode
   credit?: ReactNode
@@ -137,7 +138,7 @@ export const DetailLayout: FC<DetailLayoutProps> = ({
   title,
   titleClassName,
   image,
-  fallbackIcon: FallbackIcon,
+  placeholder,
   round,
   subtitle,
   credit,
@@ -161,16 +162,11 @@ export const DetailLayout: FC<DetailLayoutProps> = ({
         alt={title}
         src={image}
       />
-    ) : FallbackIcon ? (
-      <div
-        className={cn(
-          "border-border text-muted-foreground/60 flex aspect-square items-center justify-center border",
-          artShape,
-          sizeClass
-        )}
-      >
-        <FallbackIcon className="size-2/5" />
-      </div>
+    ) : placeholder ? (
+      <CoverPlaceholder
+        kind={placeholder}
+        className={cn("aspect-square shadow-[0_1px_5px_rgba(0,0,0,0.4)]", artShape, sizeClass)}
+      />
     ) : null
 
   if (!isDesktop) {

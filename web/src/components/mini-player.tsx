@@ -1,8 +1,9 @@
 import { cn } from "cn"
-import { ImageOffIcon, Volume1Icon, Volume2Icon, VolumeXIcon } from "lucide-react"
+import { ChevronUpIcon, Volume1Icon, Volume2Icon, VolumeXIcon } from "lucide-react"
 import { AnimatePresence, animate, motion, useMotionValue } from "motion/react"
 import { FC, PropsWithChildren, useRef } from "react"
 import { BookByline, FullscreenPlayer } from "@dewey/components/fullscreen-player"
+import { CoverPlaceholder } from "@dewey/components/generic/cover-placeholder"
 import { PlayerButton } from "@dewey/components/player-button"
 import {
   PlayPauseIcon,
@@ -87,7 +88,7 @@ const Cover: FC<{ book: PlayingBook }> = ({ book }) => {
   return book.coverID ? (
     <img className="size-12 rounded-md object-cover md:size-16" alt={book.title} src={cover(book.coverID)} />
   ) : (
-    <ImageOffIcon className="text-muted-foreground size-12 rounded-md md:size-16" />
+    <CoverPlaceholder className="size-12 rounded-md md:size-16" iconClassName="size-5" />
   )
 }
 
@@ -130,7 +131,7 @@ export const MiniPlayer: FC<{ player: FullscreenPlayerController }> = ({ player 
 
   return (
     <>
-      <FullscreenPlayer player={player} enabled={!isDesktop} />
+      <FullscreenPlayer player={player} />
       <AnimatePresence initial={false}>
         {book ? (
           <motion.div
@@ -161,7 +162,14 @@ export const MiniPlayer: FC<{ player: FullscreenPlayerController }> = ({ player 
 
                 {isDesktop ? (
                   <div className="mr-auto flex min-w-0 items-center gap-3">
-                    <Cover book={book} />
+                    <button
+                      type="button"
+                      aria-label="Open player"
+                      onClick={player.open}
+                      className="focus-visible:ring-ring/50 shrink-0 cursor-pointer rounded-md outline-none focus-visible:ring-3"
+                    >
+                      <Cover book={book} />
+                    </button>
                     <ChapterLabel book={book} chapter={chapter} linked />
                   </div>
                 ) : (
@@ -247,6 +255,13 @@ export const MiniPlayer: FC<{ player: FullscreenPlayerController }> = ({ player 
                     className="hidden size-10 rounded-full md:flex"
                   >
                     <SquareIcon className="size-5" />
+                  </PlayerButton>
+                  <PlayerButton
+                    label="Open player"
+                    onPress={player.open}
+                    className="hidden size-10 rounded-full md:flex"
+                  >
+                    <ChevronUpIcon className="size-5" />
                   </PlayerButton>
                 </div>
               </SwipeDock>

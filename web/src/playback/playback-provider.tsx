@@ -7,7 +7,7 @@ import { usePreferences } from "@dewey/state/preferences"
 import { withoutSearchParam } from "@dewey/utils/utils"
 import { audio } from "./active-audio-output"
 import { connectMediaSession } from "./media-session"
-import { playback } from "./playback-actions"
+import { followBookEdits, playback } from "./playback-actions"
 import { clearResume, syncCurrentProgress, writeResume } from "./playback-progress"
 import { usePlaybackResume } from "./playback-resume"
 import { playingPositionMs, usePlayback } from "./playback-store"
@@ -141,6 +141,7 @@ export const PlaybackProvider: FC<{ children: ReactNode }> = ({ children }) => {
   useEffect(connectOutput, [])
   useEffect(connectMediaSession, [])
   useEffect(sleepAtChapterEnd, [])
+  useEffect(followBookEdits, [])
   useApplyPreferences()
   usePersistWhilePlaying()
   useSleepCountdown()

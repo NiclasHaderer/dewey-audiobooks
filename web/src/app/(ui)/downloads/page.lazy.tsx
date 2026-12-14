@@ -1,8 +1,9 @@
 import { cn } from "cn"
-import { ArrowDownToLineIcon, ImageOffIcon, RotateCcwIcon, TrashIcon, XIcon } from "lucide-react"
+import { ArrowDownToLineIcon, RotateCcwIcon, TrashIcon, XIcon } from "lucide-react"
 import { FC } from "react"
 import { BookActionsMenu, BookContextMenu } from "@dewey/components/book/book-actions"
 import { confirmRemoveDownload, percent, startDownload } from "@dewey/components/book/book-download"
+import { CoverPlaceholder } from "@dewey/components/generic/cover-placeholder"
 import { useOnlineOnly } from "@dewey/components/generic/online-only"
 import { Progress, ProgressValue } from "@dewey/components/generic/progress"
 import { Link } from "@dewey/components/link.tsx"
@@ -89,11 +90,11 @@ const DownloadRow: FC<{ entry: BookDownload }> = ({ entry }) => {
   return (
     <div role="listitem" className="-mx-3 select-none [-webkit-touch-callout:none]">
       <Item className="no-touch:hover:bg-muted has-[a:active]:bg-muted has-[a:focus-visible]:ring-ring/50 relative has-[a:focus-visible]:ring-3">
-        <ItemMedia variant="image" className="relative size-14 rounded-lg bg-black/12 dark:bg-black/45">
+        <ItemMedia variant="image" className="relative size-14 rounded-lg">
           {book.coverID ? (
             <img src={cover(book.coverID)} alt="" />
           ) : (
-            <ImageOffIcon className="text-muted-foreground size-5" />
+            <CoverPlaceholder className="size-full" iconClassName="size-5" />
           )}
         </ItemMedia>
 

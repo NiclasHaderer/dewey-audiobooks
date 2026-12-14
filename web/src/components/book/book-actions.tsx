@@ -1,5 +1,4 @@
 import { cn } from "cn"
-import { CircleCheckIcon, CirclePlayIcon, RotateCcwIcon } from "lucide-react"
 import { FC } from "react"
 import { Book } from "@dewey/client"
 import { BookDownloadItem } from "@dewey/components/book/book-download"
@@ -62,22 +61,27 @@ export const useBookActions = (book: Book) => {
 // bundle.
 const loadBookEdit = () => import("./book-edit").then(module => module.BookEditDialog)
 
-// The book page shows play and played as buttons next to the menu; everywhere else they live in it.
-const useBookMenu = (book: Book, withPlayback: boolean): ResourceMenuProps => {
+export const useOpenBookEdit = (book: Book) => {
+  const openEdit = useEditOpener()
+  return () => openEdit(entityEditHref("books", book.libraryId, book.id), loadBookEdit, { book })
+}
+
+// The book page shows play and played (and on desktop edit) as buttons next to the menu; everywhere else they live in
+// it.
+const useBookMenu = (book: Book, withPlayback: boolean, withEdit: boolean): ResourceMenuProps => {
   const actions = useBookActions(book)
   const autoMatch = useAutoMatchBook()
-  const openEdit = useEditOpener()
+  const openEdit = useOpenBookEdit(book)
 
   return {
     libraryId: book.libraryId,
     id: book.id,
     label: "book",
     autoMatch,
-    onEdit: () => openEdit(entityEditHref("books", book.libraryId, book.id), loadBookEdit, { book }),
+    onEdit: withEdit ? openEdit : undefined,
     leading: withPlayback ? (
       <>
         <DropdownMenuItem className={menuItem} isDisabled={actions.play.isDisabled} onAction={actions.play.run}>
-          <CirclePlayIcon className="text-muted-foreground size-5" />
           {actions.play.label}
         </DropdownMenuItem>
         <DropdownMenuItem
@@ -85,7 +89,6 @@ const useBookMenu = (book: Book, withPlayback: boolean): ResourceMenuProps => {
           isDisabled={actions.finished.isDisabled}
           onAction={actions.finished.run}
         >
-          <CircleCheckIcon className="text-muted-foreground size-5" />
           {actions.finished.label}
         </DropdownMenuItem>
       </>
@@ -97,7 +100,6 @@ const useBookMenu = (book: Book, withPlayback: boolean): ResourceMenuProps => {
           isDisabled={actions.resetProgress.isDisabled}
           onAction={actions.resetProgress.run}
         >
-          <RotateCcwIcon className="text-muted-foreground size-5" />
           {actions.resetProgress.label}
         </DropdownMenuItem>
         <BookDownloadItem book={book} />
@@ -106,14 +108,19 @@ const useBookMenu = (book: Book, withPlayback: boolean): ResourceMenuProps => {
   }
 }
 
-export const BookActionsMenu: FC<{ book: Book; withPlayback?: boolean; triggerClassName?: string }> = ({
-  book,
-  withPlayback = false,
-  triggerClassName,
-}) => (
-  <ResourceActions {...useBookMenu(book, withPlayback)} triggerClassName={triggerClassName} placement="bottom start" />
+export const BookActionsMenu: FC<{
+  book: Book
+  withPlayback?: boolean
+  withEdit?: boolean
+  triggerClassName?: string
+}> = ({ book, withPlayback = false, withEdit = true, triggerClassName }) => (
+  <ResourceActions
+    {...useBookMenu(book, withPlayback, withEdit)}
+    triggerClassName={triggerClassName}
+    placement="bottom start"
+  />
 )
 
 export const BookContextMenu: FC<{ book: Book; target: ContextMenuTarget }> = ({ book, target }) => (
-  <ResourceContextMenu {...useBookMenu(book, true)} target={target} />
+  <ResourceContextMenu {...useBookMenu(book, true, true)} target={target} />
 )
