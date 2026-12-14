@@ -9,8 +9,7 @@ import { audio } from "./active-audio-output"
 import { bookPositionMs, bookStarted, bookStopped, clearResume } from "./playback-progress"
 import { usePlaybackResume } from "./playback-resume"
 import { NO_SLEEP, PlayingBook, SleepTimer, usePlayback } from "./playback-store"
-import { chapterSections, locateChapter } from "./sections"
-import { locateTrack } from "./track-position"
+import { locateChapter, locateTrack } from "./sections"
 
 export const RESTART_THRESHOLD = 5
 export const SKIP_BACK = 15
@@ -72,7 +71,7 @@ const play = async (
 
 const jumpTo = (chapterIndex: number) => {
   const { book } = usePlayback.getState()
-  const chapter = book && chapterSections(book.chapters)[chapterIndex]
+  const chapter = book?.chapters[chapterIndex]
   if (!book || !chapter) return
   const { index, offsetMs } = locateTrack(book.tracks, chapter.startMs)
   load(book, index, offsetMs, true)

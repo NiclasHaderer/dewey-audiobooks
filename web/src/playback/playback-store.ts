@@ -1,7 +1,7 @@
 import { create } from "zustand"
 import { Chapter, NamedId, Track, UUID } from "@dewey/client"
 import { PlaybackSnapshot } from "./audio-output"
-import { trackStartMs } from "./track-position"
+import { trackStartMs } from "./sections"
 
 export interface PlayingBook {
   libraryId: UUID

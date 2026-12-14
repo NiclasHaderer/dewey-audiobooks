@@ -13,7 +13,7 @@ export const timeline = (wholeBook: boolean): { position: number; duration: numb
   const positionMs = bookPositionMs()
   if (wholeBook) return { position: positionMs / 1000, duration: book.durationMs / 1000 }
   const { chapter } = locateChapter(book, positionMs)
-  return { position: (positionMs - chapter.startMs) / 1000, duration: chapter.durationMs / 1000 }
+  return { position: (positionMs - chapter.startMs) / 1000, duration: (chapter.endMs - chapter.startMs) / 1000 }
 }
 
 export const seekTimeline = (wholeBook: boolean, seconds: number) => {
