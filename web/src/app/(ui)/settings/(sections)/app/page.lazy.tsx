@@ -24,22 +24,25 @@ const Group: FC<{ title: string; description: string; children: ReactNode }> = (
   </section>
 )
 
-// With htmlFor the text labels that control, so tapping anywhere on it works the control, and it takes the room left
-// next to the control instead of pushing the control onto a line of its own.
-const Row: FC<{ label: string; description?: string; htmlFor?: string; children: ReactNode }> = ({
-  label,
-  description,
-  htmlFor,
-  children,
-}) => {
+const Row: FC<{
+  label: string
+  description?: string
+  htmlFor?: string
+  children: (labelId: string) => ReactNode
+}> = ({ label, description, htmlFor, children }) => {
+  const labelId = useId()
   const Text = htmlFor ? "label" : "div"
   return (
     <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 px-4 py-3">
-      <Text htmlFor={htmlFor} className={cn("flex min-w-0 flex-col gap-0.5", htmlFor && "flex-1 cursor-pointer")}>
+      <Text
+        id={labelId}
+        htmlFor={htmlFor}
+        className={cn("flex min-w-0 grow basis-48 flex-col gap-0.5", htmlFor && "cursor-pointer")}
+      >
         <span className="text-sm font-medium">{label}</span>
         {description ? <span className="text-muted-foreground text-sm">{description}</span> : null}
       </Text>
-      {children}
+      {children(labelId)}
     </div>
   )
 }
@@ -50,43 +53,47 @@ const Appearance = () => {
   return (
     <Group title="Appearance" description="Only on this device.">
       <Row label="Theme">
-        <RadioGroup
-          aria-label="Theme"
-          orientation="horizontal"
-          value={theme}
-          onChange={value => preferences.setTheme(value as Theme)}
-          className="bg-muted flex rounded-lg p-0.5"
-        >
-          {Object.entries(themeOptions).map(([value, { label, Icon }]) => (
-            <Radio
-              key={value}
-              value={value}
-              className="text-muted-foreground data-selected:bg-background data-selected:text-foreground data-focus-visible:ring-ring/50 flex h-8 cursor-pointer items-center gap-1.5 rounded-md px-3 text-sm font-medium transition-colors outline-none data-focus-visible:ring-3 data-selected:shadow-sm"
-            >
-              <Icon aria-hidden className="size-4" />
-              {label}
-            </Radio>
-          ))}
-        </RadioGroup>
+        {labelId => (
+          <RadioGroup
+            aria-labelledby={labelId}
+            orientation="horizontal"
+            value={theme}
+            onChange={value => preferences.setTheme(value as Theme)}
+            className="bg-muted flex rounded-lg p-0.5"
+          >
+            {Object.entries(themeOptions).map(([value, { label, Icon }]) => (
+              <Radio
+                key={value}
+                value={value}
+                className="text-muted-foreground data-selected:bg-background data-selected:text-foreground data-focus-visible:ring-ring/50 flex h-8 cursor-pointer items-center gap-1.5 rounded-md px-3 text-sm font-medium transition-colors outline-none data-focus-visible:ring-3 data-selected:shadow-sm"
+              >
+                <Icon aria-hidden className="size-4" />
+                {label}
+              </Radio>
+            ))}
+          </RadioGroup>
+        )}
       </Row>
       <Row label="Accent color">
-        <RadioGroup
-          aria-label="Accent color"
-          orientation="horizontal"
-          value={accent}
-          onChange={value => preferences.setAccent(value as Accent)}
-          className="flex gap-2"
-        >
-          {accents.map(value => (
-            <Radio
-              key={value}
-              value={value}
-              aria-label={value}
-              data-accent={value}
-              className="bg-primary ring-offset-card data-selected:ring-foreground data-focus-visible:ring-ring size-7 cursor-pointer rounded-full ring-offset-2 transition-shadow outline-none data-focus-visible:ring-2 data-selected:ring-2"
-            />
-          ))}
-        </RadioGroup>
+        {labelId => (
+          <RadioGroup
+            aria-labelledby={labelId}
+            orientation="horizontal"
+            value={accent}
+            onChange={value => preferences.setAccent(value as Accent)}
+            className="flex gap-2"
+          >
+            {accents.map(value => (
+              <Radio
+                key={value}
+                value={value}
+                aria-label={value}
+                data-accent={value}
+                className="bg-primary ring-offset-card data-selected:ring-foreground data-focus-visible:ring-ring size-7 cursor-pointer rounded-full ring-offset-2 transition-shadow outline-none data-focus-visible:ring-2 data-selected:ring-2"
+              />
+            ))}
+          </RadioGroup>
+        )}
       </Row>
     </Group>
   )
@@ -106,11 +113,13 @@ const Playback = () => {
               description="The seek bar and its times span the whole book instead of the current chapter."
               htmlFor={wholeBookId}
             >
-              <Switch
-                id={wholeBookId}
-                isSelected={settings.wholeBookProgress}
-                onChange={wholeBookProgress => update.mutate({ wholeBookProgress })}
-              />
+              {() => (
+                <Switch
+                  id={wholeBookId}
+                  isSelected={settings.wholeBookProgress}
+                  onChange={wholeBookProgress => update.mutate({ wholeBookProgress })}
+                />
+              )}
             </Row>
           )
         }}
