@@ -7,7 +7,6 @@ import { formatDate, pluralize } from "@/utils/utils.ts"
 import { FC, Fragment } from "react"
 import { DetailLayout, detailLabel, entityLink } from "@dewey/components/detail/detail-layout"
 import { DetailSkeleton } from "@dewey/components/detail/detail-skeleton"
-import { EditButton } from "@dewey/components/generic/edit-button"
 import { PreviewGridSkeleton } from "@dewey/components/generic/preview-skeleton"
 import { ResourceActions } from "@dewey/components/generic/resource-actions"
 import { useEditOpener } from "@dewey/components/settings/settings-edit"
@@ -70,14 +69,15 @@ export const AuthorDetails: FC<{ authorId: UUID; libraryId: UUID }> = ({ authorI
           </span>
         ) : null
       }
-      body={author.biography ? <HtmlViewer className="prose-sm" content={author.biography} collapsedLines={3} /> : null}
+      body={author.biography ? <HtmlViewer className="prose-sm" content={author.biography} /> : null}
       actions={
-        <>
-          <EditButton
-            onPress={() => openEdit(entityEditHref("authors", libraryId, author.id), loadAuthorEdit, { author })}
-          />
-          <ResourceActions libraryId={libraryId} id={author.id} label="author" autoMatch={autoMatchAuthor} />
-        </>
+        <ResourceActions
+          libraryId={libraryId}
+          id={author.id}
+          label="author"
+          autoMatch={autoMatchAuthor}
+          onEdit={() => openEdit(entityEditHref("authors", libraryId, author.id), loadAuthorEdit, { author })}
+        />
       }
     >
       <section>

@@ -52,7 +52,7 @@ export const BookSearch: FC<{
             }
           />
         ) : null}
-        {loading ? <LoadingCards amount={10} /> : null}
+        {loading ? <LoadingCards /> : null}
       </div>
     </>
   )

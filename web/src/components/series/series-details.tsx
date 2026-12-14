@@ -8,7 +8,6 @@ import { ResponsiveGrid } from "@/components/responsive-grid"
 import { useAutoMatchSeries, useSeries } from "@/queries/resource-queries"
 import { pluralize } from "@/utils/utils.ts"
 import { FC } from "react"
-import { EditButton } from "@dewey/components/generic/edit-button"
 import { PreviewGridSkeleton } from "@dewey/components/generic/preview-skeleton"
 import { ResourceActions } from "@dewey/components/generic/resource-actions"
 import { useEditOpener } from "@dewey/components/settings/settings-edit"
@@ -74,16 +73,15 @@ export const SeriesDetails: FC<{ seriesId: UUID; libraryId: UUID }> = ({ seriesI
           ))}
         </>
       }
-      body={
-        series.description ? <HtmlViewer className="prose-sm" content={series.description} collapsedLines={3} /> : null
-      }
+      body={series.description ? <HtmlViewer className="prose-sm" content={series.description} /> : null}
       actions={
-        <>
-          <EditButton
-            onPress={() => openEdit(entityEditHref("series", libraryId, series.id), loadSeriesEdit, { series })}
-          />
-          <ResourceActions libraryId={libraryId} id={series.id} label="series" autoMatch={autoMatchSeries} />
-        </>
+        <ResourceActions
+          libraryId={libraryId}
+          id={series.id}
+          label="series"
+          autoMatch={autoMatchSeries}
+          onEdit={() => openEdit(entityEditHref("series", libraryId, series.id), loadSeriesEdit, { series })}
+        />
       }
     >
       <section>
