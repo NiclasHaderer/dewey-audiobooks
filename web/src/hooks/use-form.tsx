@@ -43,6 +43,7 @@ export interface FormContext<T extends Record<string, any>> {
   }
 
   restoreInitial: () => void
+  trimChanged: () => T
   markAllAsTouched: () => void
   revalidateAll: () => void
   forceValidateAll: () => void
@@ -67,6 +68,7 @@ const CONTEXT = createContext<FormContext<Record<any, any>>>({
   markAllAsTouched: () => {},
   contextType: DEFAULT,
   restoreInitial: () => {},
+  trimChanged: () => ({}),
   formValidators: {},
   revalidateAll: () => {},
   forceValidateAll: () => {},
@@ -101,11 +103,22 @@ export interface FormOptions<T extends Record<string, any>> {
   fromForm?: FormContext<T>["fromFormTransformers"]
   validate?: FormContext<T>["formValidators"]
   reloadOnInitialChange?: boolean
+  // Passwords may start or end with a space on purpose
+  keepWhitespace?: (keyof T)[]
+}
+
+const trimmed = (value: unknown): unknown => {
+  if (typeof value === "string") return value.trim()
+  if (Array.isArray(value)) return value.map(trimmed)
+  if (value && Object.getPrototypeOf(value) === Object.prototype) {
+    return Object.fromEntries(Object.entries(value).map(([key, entry]) => [key, trimmed(entry)]))
+  }
+  return value
 }
 
 export const useForm = <T extends Record<string, any>>(
   initialState: T,
-  { reloadOnInitialChange, ...options }: FormOptions<T> = {}
+  { reloadOnInitialChange, keepWhitespace = [], ...options }: FormOptions<T> = {}
 ): FormContext<T> => {
   const [fields, setFields, currentFields] = useCurrentState(initialState)
   // What the fields were last seeded with. changedFields diffs against this and not initialState, which follows
@@ -202,6 +215,15 @@ export const useForm = <T extends Record<string, any>>(
       setTouched(getFilledObject<keyof T, boolean>(Object.keys(initialState), false))
       validateFields(initialState)
     },
+    // Only what the user changed, so saving an untouched value that came with spaces does not count as an edit
+    trimChanged: () => {
+      const keys = Object.keys(changedFields(seeded.current, currentFields.current)) as (keyof T)[]
+      const edits = keys
+        .filter(key => !keepWhitespace.includes(key))
+        .map(key => [key, trimmed(currentFields.current[key])])
+      setFields({ ...currentFields.current, ...(Object.fromEntries(edits) as Partial<T>) })
+      return currentFields.current
+    },
     fromFormTransformers: options.fromForm || {},
     toFormTransformers: options.toForm || {},
     formValidators: options.validate || {},
@@ -287,13 +309,14 @@ export const Form = <T extends Record<string, any>>({
     onSubmit={e => {
       e.preventDefault()
       e.stopPropagation()
+      const values = form.trimChanged()
       form.forceValidateAll()
       if (form.hasErrors()) {
         form.markAllAsTouched()
         onSubmitError?.(form.getErrors())
         return
       }
-      onSubmit?.(form.fields)
+      onSubmit?.(values)
     }}
   >
     <CONTEXT.Provider value={form}>{children}</CONTEXT.Provider>

@@ -29,6 +29,16 @@ class ReadonlyFileTaggerTest {
     }
 
     @Test
+    fun `tags lose the spaces around them`() {
+        val tags = ReadonlyFileTagger(taglibFixture("padded-tags.mp3"))
+
+        assertEquals("Chapter One", tags.title)
+        assertEquals("Kingdom of the Wicked", tags.book)
+        assertEquals(listOf("Derek Landy"), tags.authors)
+        assertEquals(listOf("Prologue"), tags.chapters.map { it.title })
+    }
+
+    @Test
     fun `reads the ASIN from an mp4 freeform tag`() {
         assertEquals("B017V4IM1G", ReadonlyFileTagger(taglibFixture("asin.m4b")).asin)
     }

@@ -128,7 +128,7 @@ const TokenSecret: FC<{ title: string; secret: string }> = ({ title, secret }) =
 
 const ShowTokenForm: FC<{ token: AccessToken }> = ({ token }) => {
   const reveal = useRevealAccessToken()
-  const form = useForm({ password: "" }, { validate: { password: requirePassword } })
+  const form = useForm({ password: "" }, { keepWhitespace: ["password"], validate: { password: requirePassword } })
   const [secret, setSecret] = useState<string>()
   const title = `Show token "${token.name}"`
 
@@ -158,7 +158,7 @@ const RevokeTokenDialog: FC<{ token: AccessToken; isOpen: boolean; onClose: () =
   onClose,
 }) => {
   const revoke = useRevokeAccessToken()
-  const form = useForm({ password: "" }, { validate: { password: requirePassword } })
+  const form = useForm({ password: "" }, { keepWhitespace: ["password"], validate: { password: requirePassword } })
 
   const submit = ({ password }: { password: string }) =>
     revoke.mutate(
@@ -211,6 +211,7 @@ export const TokenForm: FC<{ user: User; token?: AccessToken }> = ({ user, token
       password: "",
     },
     {
+      keepWhitespace: ["password"],
       validate: {
         name: (name: string) => name.trim().length > 0 || "Name is required",
         password: requirePassword,
