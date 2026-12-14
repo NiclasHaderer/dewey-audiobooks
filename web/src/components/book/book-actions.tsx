@@ -14,6 +14,7 @@ import {
 import { useEditOpener } from "@dewey/components/settings/settings-edit"
 import { DropdownMenuItem } from "@dewey/components/ui/dropdown-menu"
 import { useBookDownload, useCanPlay } from "@dewey/downloads"
+import { entityEditHref } from "@dewey/lib/entity-href"
 import { playback, usePlayback } from "@dewey/playback"
 import { useAutoMatchBook, useResetBookProgress, useSetBookFinished } from "@dewey/queries/resource-queries"
 
@@ -72,7 +73,7 @@ const useBookMenu = (book: Book, withPlayback: boolean): ResourceMenuProps => {
     id: book.id,
     label: "book",
     autoMatch,
-    onEdit: () => openEdit(`/edit/${book.libraryId}/books/${book.id}`, loadBookEdit, { book }),
+    onEdit: () => openEdit(entityEditHref("books", book.libraryId, book.id), loadBookEdit, { book }),
     leading: withPlayback ? (
       <>
         <DropdownMenuItem className={menuItem} isDisabled={actions.play.isDisabled} onAction={actions.play.run}>

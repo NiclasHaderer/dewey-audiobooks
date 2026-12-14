@@ -4,6 +4,7 @@ import { createContext, FC, ReactNode, useCallback, useContext } from "react"
 import { useLocation } from "wouter"
 import { DeweyUserWithPermissions, UserPermissions } from "@dewey/client"
 import { Link } from "@dewey/components/link"
+import { usePageTitle } from "@dewey/hooks/use-page-title"
 
 export const SettingsUserContext = createContext<DeweyUserWithPermissions<UserPermissions> | null>(null)
 
@@ -57,23 +58,26 @@ export const SettingsSection: FC<{
   back?: string | undefined
   description?: ReactNode
   children: ReactNode
-}> = ({ title, back, description, children }) => (
-  <>
-    <header className="bg-background/75 sticky top-0 z-10 -mx-4 mb-4 flex h-14 shrink-0 items-center gap-2 px-2 backdrop-blur-xl sm:-mx-8 sm:mb-8 sm:px-6 md:hidden">
-      {back ? (
-        <BackLink back={back} className="rounded-md p-2" />
-      ) : (
-        <Link href="/you" aria-label="Back to all settings" className="rounded-md p-2">
-          <ArrowLeftIcon className="size-5" />
-        </Link>
-      )}
-      <h1 className="truncate text-lg font-medium">{title}</h1>
-    </header>
-    <div className={cn("flex items-center gap-2 max-md:hidden", description ? "mb-1" : "mb-4")}>
-      {back && <BackLink back={back} className="-ml-2 rounded-md p-1" />}
-      <h2 className="text-xl">{title}</h2>
-    </div>
-    {description ? <p className="text-muted-foreground mb-6 text-sm">{description}</p> : null}
-    {children}
-  </>
-)
+}> = ({ title, back, description, children }) => {
+  usePageTitle(title)
+  return (
+    <>
+      <header className="bg-background/75 sticky top-0 z-10 -mx-4 mb-4 flex h-14 shrink-0 items-center gap-2 px-2 backdrop-blur-xl sm:-mx-8 sm:mb-8 sm:px-6 md:hidden">
+        {back ? (
+          <BackLink back={back} className="rounded-md p-2" />
+        ) : (
+          <Link href="/you" aria-label="Back to all settings" className="rounded-md p-2">
+            <ArrowLeftIcon className="size-5" />
+          </Link>
+        )}
+        <h1 className="truncate text-lg font-medium">{title}</h1>
+      </header>
+      <div className={cn("flex items-center gap-2 max-md:hidden", description ? "mb-1" : "mb-4")}>
+        {back && <BackLink back={back} className="-ml-2 rounded-md p-1" />}
+        <h2 className="text-xl">{title}</h2>
+      </div>
+      {description ? <p className="text-muted-foreground mb-6 text-sm">{description}</p> : null}
+      {children}
+    </>
+  )
+}

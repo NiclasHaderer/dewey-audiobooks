@@ -14,6 +14,8 @@ import { ResourceActions } from "@dewey/components/generic/resource-actions"
 import { useEditOpener } from "@dewey/components/settings/settings-edit"
 import { QueryError } from "@dewey/components/status-page.tsx"
 import { useCoverSrc } from "@dewey/downloads"
+import { useEntityPage } from "@dewey/hooks/use-entity-page"
+import { entityEditHref } from "@dewey/lib/entity-href"
 
 const loadAuthorEdit = () => import("./author-edit").then(module => module.AuthorEditDialog)
 
@@ -22,6 +24,7 @@ export const AuthorDetails: FC<{ authorId: UUID; libraryId: UUID }> = ({ authorI
   const autoMatchAuthor = useAutoMatchAuthor()
   const openEdit = useEditOpener()
   const cover = useCoverSrc()
+  useEntityPage("authors", libraryId, authorId, author?.name)
   if (isLoadingError) return <QueryError error={error} onRetry={refetch} />
   if (isPending)
     return (
@@ -71,7 +74,9 @@ export const AuthorDetails: FC<{ authorId: UUID; libraryId: UUID }> = ({ authorI
       body={author.biography ? <HtmlViewer className="prose-sm" content={author.biography} collapsedLines={3} /> : null}
       actions={
         <>
-          <EditButton onPress={() => openEdit(`/edit/${libraryId}/authors/${author.id}`, loadAuthorEdit, { author })} />
+          <EditButton
+            onPress={() => openEdit(entityEditHref("authors", libraryId, author.id), loadAuthorEdit, { author })}
+          />
           <ResourceActions libraryId={libraryId} id={author.id} label="author" autoMatch={autoMatchAuthor} />
         </>
       }

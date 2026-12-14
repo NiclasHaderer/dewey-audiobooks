@@ -3,6 +3,7 @@ import { FC } from "react"
 import { LibrarySearchResult, UUID } from "@dewey/client"
 import { Link } from "@dewey/components/link.tsx"
 import { useCoverSrc, useBookDownload } from "@dewey/downloads"
+import { entityHref } from "@dewey/lib/entity-href"
 
 export const SearchResults: FC<{ search: LibrarySearchResult; onClose: () => void }> = ({ search, onClose }) => (
   <>
@@ -48,7 +49,7 @@ const AuthorSearchResult: FC<{ authors: LibrarySearchResult["authors"]; onClose:
     <>
       {authors.map((author, i) => (
         <Link
-          href={`/libraries/${author.libraryId}/authors/${author.id}`}
+          href={entityHref("authors", author.libraryId, author.id, author.name)}
           onClick={onClose}
           key={i}
           aria-label={author.name}
@@ -74,7 +75,7 @@ const BookSearchResult: FC<{ books: LibrarySearchResult["books"]; onClose: () =>
     <>
       {books.map((book, i) => (
         <Link
-          href={`/libraries/${book.libraryId}/books/${book.id}`}
+          href={entityHref("books", book.libraryId, book.id, book.title)}
           onClick={onClose}
           key={i}
           aria-label={book.title}
@@ -102,7 +103,7 @@ const SeriesSearchResult: FC<{ series: LibrarySearchResult["series"]; onClose: (
   <>
     {series.map((series, i) => (
       <Link
-        href={`/libraries/${series.libraryId}/series/${series.id}`}
+        href={entityHref("series", series.libraryId, series.id, series.title)}
         onClick={onClose}
         key={i}
         aria-label={series.title}
