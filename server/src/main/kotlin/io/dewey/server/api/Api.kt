@@ -462,6 +462,24 @@ class Api {
                         get() = parent.libraryId
 
                     @Summary(
+                        "List book files",
+                        method = "GET",
+                        command = "files",
+                        description = "Where the tracks of a book lie on the server (admins only)",
+                    )
+                    @Secured(Guards.Admin)
+                    @Resource("files")
+                    data class Files(
+                        private val parent: Id,
+                    ) {
+                        val libraryId
+                            get() = parent.libraryId
+
+                        val id
+                            get() = parent.id
+                    }
+
+                    @Summary(
                         "Auto match book",
                         method = "POST",
                         description = "Match a book with the metadata agents and apply the best result",

@@ -21,7 +21,7 @@ func Register(root *cobra.Command, api API) {
 	authorsGroup.AddCommand(autoMatchAuthorCommand(api), createAuthorCommand(api), getAuthorCommand(api), getAuthorAutocompleteCommand(api), listAuthorsCommand(api), updateAuthorCommand(api))
 	root.AddCommand(authorsGroup)
 	booksGroup := &cobra.Command{Use: "books", Short: "Books and your progress in them", GroupID: "library", RunE: Group}
-	booksGroup.AddCommand(autoMatchBookCommand(api), getBookCommand(api), getBookAutocompleteCommand(api), listBooksCommand(api), setBookDismissedCommand(api), setBookFinishedCommand(api), setBookProgressCommand(api), updateBookCommand(api))
+	booksGroup.AddCommand(autoMatchBookCommand(api), getBookCommand(api), getBookAutocompleteCommand(api), listBookFilesCommand(api), listBooksCommand(api), setBookDismissedCommand(api), setBookFinishedCommand(api), setBookProgressCommand(api), updateBookCommand(api))
 	root.AddCommand(booksGroup)
 	filesGroup := &cobra.Command{Use: "files", Short: "Download audio and images", GroupID: "library", RunE: Group}
 	filesGroup.AddCommand(getAudioFileCommand(api), getImageFileCommand(api))
@@ -1069,6 +1069,40 @@ func listAuthorsCommand(api API) *cobra.Command {
 			return err
 		}
 		out, err := c.ListAuthors(cmd.Context(), libraryID, &opts)
+		if err != nil {
+			return err
+		}
+		return printResult(cmd, out, *jsonFlag, *jqFlag)
+	}
+	return cmd
+}
+
+func listBookFilesCommand(api API) *cobra.Command {
+	cmd := &cobra.Command{
+		Use:   "files <library-id> <id>",
+		Short: "Where the tracks of a book lie on the server (admins only)",
+		Args:  Args("library-id", "id"),
+		Annotations: map[string]string{
+			"ARGUMENTS":   "<library-id>  uuid\n<id>          uuid",
+			"JSON FIELDS": "A list, each item with:\ntrackId  uuid\npath     string",
+		},
+	}
+	flags := cmd.Flags()
+	jsonFlag, jqFlag := outputFlags(flags, "trackId,path", ".[].trackId", "trackId", "path")
+	cmd.RunE = func(cmd *cobra.Command, args []string) error {
+		libraryID, err := arg(args[0], "library-id", uuidKind)
+		if err != nil {
+			return err
+		}
+		id, err := arg(args[1], "id", uuidKind)
+		if err != nil {
+			return err
+		}
+		c, err := api()
+		if err != nil {
+			return err
+		}
+		out, err := c.ListBookFiles(cmd.Context(), libraryID, id)
 		if err != nil {
 			return err
 		}

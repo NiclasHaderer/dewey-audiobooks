@@ -1,6 +1,7 @@
 import { create } from "zustand"
-import { NamedId, Track, UUID } from "@dewey/client"
+import { Chapter, NamedId, Track, UUID } from "@dewey/client"
 import { PlaybackSnapshot } from "./audio-output"
+import { trackStartMs } from "./sections"
 
 export interface PlayingBook {
   libraryId: UUID
@@ -10,27 +11,26 @@ export interface PlayingBook {
   authors: NamedId[]
   coverID: UUID | null
   tracks: Track[]
+  chapters: Chapter[]
 }
 
 export interface SleepTimer {
   minutes: number | null
   endsAt: number | null
-  afterTrack: boolean
+  afterChapter: boolean
 }
 
 export interface PlaybackState extends PlaybackSnapshot {
   book: PlayingBook | null
   trackIndex: number
-  track: Track | undefined
   sleep: SleepTimer
 }
 
-export const NO_SLEEP: SleepTimer = { minutes: null, endsAt: null, afterTrack: false }
+export const NO_SLEEP: SleepTimer = { minutes: null, endsAt: null, afterChapter: false }
 
 export const usePlayback = create<PlaybackState>(() => ({
   book: null,
   trackIndex: 0,
-  track: undefined,
   paused: true,
   currentTime: 0,
   duration: NaN,
@@ -39,5 +39,9 @@ export const usePlayback = create<PlaybackState>(() => ({
   sleep: NO_SLEEP,
 }))
 
-export const hasNextTrack = (state: PlaybackState): boolean =>
-  !!state.book && state.trackIndex < state.book.tracks.length - 1
+export const playingPositionMs = ({
+  book,
+  trackIndex,
+  currentTime,
+}: Pick<PlaybackState, "book" | "trackIndex" | "currentTime">): number =>
+  book ? trackStartMs(book.tracks, trackIndex) + currentTime * 1000 : 0

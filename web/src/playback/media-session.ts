@@ -1,7 +1,9 @@
+import { Chapter } from "@dewey/client"
 import { coverSrc } from "@dewey/downloads"
 import { appSettings } from "@dewey/state/app-settings"
 import { playback, SKIP_BACK, SKIP_FORWARD } from "./playback-actions"
-import { PlaybackState, usePlayback } from "./playback-store"
+import { PlaybackState, PlayingBook, playingPositionMs, usePlayback } from "./playback-store"
+import { chapterTitle, locateChapter } from "./sections"
 import { seekTimeline, timeline, wholeBookSetting } from "./timeline"
 
 // No previoustrack/nexttrack handlers: iOS shows track buttons instead of the skip buttons once those exist, and
@@ -24,10 +26,9 @@ const setHandler = (action: MediaSessionAction, handler: MediaSessionActionHandl
   }
 }
 
-const describe = ({ book, track }: PlaybackState): MediaMetadata | null =>
-  book &&
+const describe = (book: PlayingBook, located: ReturnType<typeof locateChapter> | undefined): MediaMetadata =>
   new MediaMetadata({
-    title: book.tracks.length > 1 && track ? track.title : book.title,
+    title: located?.chapter ? chapterTitle(located.chapter, located.index) : book.title,
     artist: book.authors.map(author => author.name).join(", "),
     album: book.title,
     artwork: book.coverID ? [{ src: coverSrc(book.coverID) }] : [],
@@ -48,8 +49,13 @@ export const connectMediaSession = () => {
   const session = navigator.mediaSession
   for (const [action, handler] of handlers) setHandler(action, handler)
 
-  const sync = (state: PlaybackState, previous?: PlaybackState) => {
-    if (state.book !== previous?.book || state.track !== previous?.track) session.metadata = describe(state)
+  let described: { book: PlayingBook | null; chapter: Chapter | undefined } | undefined
+  const sync = (state: PlaybackState) => {
+    const located = state.book ? locateChapter(state.book, playingPositionMs(state)) : undefined
+    if (state.book !== described?.book || located?.chapter !== described.chapter) {
+      session.metadata = state.book && describe(state.book, located)
+      described = { book: state.book, chapter: located?.chapter }
+    }
     session.playbackState = !state.book ? "none" : state.paused ? "paused" : "playing"
     showPosition(state)
   }

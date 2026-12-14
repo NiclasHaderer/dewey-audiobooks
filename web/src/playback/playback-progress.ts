@@ -4,13 +4,13 @@ import { bookDownloads } from "@dewey/downloads"
 import { invalidates, queries } from "@dewey/queries/query-definitions"
 import { audio } from "./active-audio-output"
 import { usePlaybackResume } from "./playback-resume"
-import { PlaybackState, PlayingBook, usePlayback } from "./playback-store"
-import { trackStartMs } from "./track-position"
+import { PlaybackState, PlayingBook, playingPositionMs, usePlayback } from "./playback-store"
 
 type Playing = Pick<PlaybackState, "book" | "trackIndex">
 
+// Reads the audio itself, which is ahead of the store's copy between two position updates.
 export const bookPositionMs = (state: Playing = usePlayback.getState()): number =>
-  state.book ? Math.round(trackStartMs(state.book.tracks, state.trackIndex) + audio.currentTime() * 1000) : 0
+  Math.round(playingPositionMs({ ...state, currentTime: audio.currentTime() }))
 
 // Refetch only after the write lands: the server derives the play state from the stored position.
 const syncProgress = async (book: PlayingBook, positionMs: number, stale: readonly QueryKey[]) => {

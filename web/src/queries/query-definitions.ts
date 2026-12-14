@@ -141,6 +141,12 @@ export const queries = {
     queryFn: () => Api.listFileScanners(),
     meta: { action: "load file scanners" },
   }),
+  bookFiles: (libraryId: UUID, id: UUID) =>
+    queryOptions({
+      queryKey: [...libraryContent, libraryId, "books", "files", id] as const,
+      queryFn: () => Api.listBookFiles({ libraryId, id }),
+      meta: { action: "load the files of the book" },
+    }),
   folders: (path: string) =>
     queryOptions({
       queryKey: ["folders", path] as const,

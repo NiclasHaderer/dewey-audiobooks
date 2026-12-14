@@ -1,5 +1,6 @@
+import { cn } from "cn"
 import { LucideIcon, MonitorIcon, MoonIcon, SunIcon } from "lucide-react"
-import { FC, ReactNode } from "react"
+import { FC, ReactNode, useId } from "react"
 import { Radio, RadioGroup } from "react-aria-components"
 import { SettingsSection } from "@dewey/components/settings/settings-section"
 import { QueryView } from "@dewey/components/status-page"
@@ -23,15 +24,28 @@ const Group: FC<{ title: string; description: string; children: ReactNode }> = (
   </section>
 )
 
-const Row: FC<{ label: string; description?: string; children: ReactNode }> = ({ label, description, children }) => (
-  <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 px-4 py-3">
-    <div className="flex min-w-0 flex-col gap-0.5">
-      <span className="text-sm font-medium">{label}</span>
-      {description ? <span className="text-muted-foreground text-sm">{description}</span> : null}
+const Row: FC<{
+  label: string
+  description?: string
+  htmlFor?: string
+  children: (labelId: string) => ReactNode
+}> = ({ label, description, htmlFor, children }) => {
+  const labelId = useId()
+  const Text = htmlFor ? "label" : "div"
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 px-4 py-3">
+      <Text
+        id={labelId}
+        htmlFor={htmlFor}
+        className={cn("flex min-w-0 grow basis-48 flex-col gap-0.5", htmlFor && "cursor-pointer")}
+      >
+        <span className="text-sm font-medium">{label}</span>
+        {description ? <span className="text-muted-foreground text-sm">{description}</span> : null}
+      </Text>
+      {children(labelId)}
     </div>
-    {children}
-  </div>
-)
+  )
+}
 
 const Appearance = () => {
   const theme = usePreferences(state => state.theme)
@@ -39,43 +53,47 @@ const Appearance = () => {
   return (
     <Group title="Appearance" description="Only on this device.">
       <Row label="Theme">
-        <RadioGroup
-          aria-label="Theme"
-          orientation="horizontal"
-          value={theme}
-          onChange={value => preferences.setTheme(value as Theme)}
-          className="bg-muted flex rounded-lg p-0.5"
-        >
-          {Object.entries(themeOptions).map(([value, { label, Icon }]) => (
-            <Radio
-              key={value}
-              value={value}
-              className="text-muted-foreground data-selected:bg-background data-selected:text-foreground data-focus-visible:ring-ring/50 flex h-8 cursor-pointer items-center gap-1.5 rounded-md px-3 text-sm font-medium transition-colors outline-none data-focus-visible:ring-3 data-selected:shadow-sm"
-            >
-              <Icon aria-hidden className="size-4" />
-              {label}
-            </Radio>
-          ))}
-        </RadioGroup>
+        {labelId => (
+          <RadioGroup
+            aria-labelledby={labelId}
+            orientation="horizontal"
+            value={theme}
+            onChange={value => preferences.setTheme(value as Theme)}
+            className="bg-muted flex rounded-lg p-0.5"
+          >
+            {Object.entries(themeOptions).map(([value, { label, Icon }]) => (
+              <Radio
+                key={value}
+                value={value}
+                className="text-muted-foreground data-selected:bg-background data-selected:text-foreground data-focus-visible:ring-ring/50 flex h-8 cursor-pointer items-center gap-1.5 rounded-md px-3 text-sm font-medium transition-colors outline-none data-focus-visible:ring-3 data-selected:shadow-sm"
+              >
+                <Icon aria-hidden className="size-4" />
+                {label}
+              </Radio>
+            ))}
+          </RadioGroup>
+        )}
       </Row>
       <Row label="Accent color">
-        <RadioGroup
-          aria-label="Accent color"
-          orientation="horizontal"
-          value={accent}
-          onChange={value => preferences.setAccent(value as Accent)}
-          className="flex gap-2"
-        >
-          {accents.map(value => (
-            <Radio
-              key={value}
-              value={value}
-              aria-label={value}
-              data-accent={value}
-              className="bg-primary ring-offset-card data-selected:ring-foreground data-focus-visible:ring-ring size-7 cursor-pointer rounded-full ring-offset-2 transition-shadow outline-none data-focus-visible:ring-2 data-selected:ring-2"
-            />
-          ))}
-        </RadioGroup>
+        {labelId => (
+          <RadioGroup
+            aria-labelledby={labelId}
+            orientation="horizontal"
+            value={accent}
+            onChange={value => preferences.setAccent(value as Accent)}
+            className="flex gap-2"
+          >
+            {accents.map(value => (
+              <Radio
+                key={value}
+                value={value}
+                aria-label={value}
+                data-accent={value}
+                className="bg-primary ring-offset-card data-selected:ring-foreground data-focus-visible:ring-ring size-7 cursor-pointer rounded-full ring-offset-2 transition-shadow outline-none data-focus-visible:ring-2 data-selected:ring-2"
+              />
+            ))}
+          </RadioGroup>
+        )}
       </Row>
     </Group>
   )
@@ -83,6 +101,7 @@ const Appearance = () => {
 
 const Playback = () => {
   const update = useUpdateAppSettings()
+  const wholeBookId = useId()
   return (
     <Group title="Playback" description="Shared by every device you sign in on.">
       <QueryView query={useAppSettings()}>
@@ -92,12 +111,15 @@ const Playback = () => {
             <Row
               label="Whole book progress"
               description="The seek bar and its times span the whole book instead of the current chapter."
+              htmlFor={wholeBookId}
             >
-              <Switch
-                aria-label="Whole book progress"
-                isSelected={settings.wholeBookProgress}
-                onChange={wholeBookProgress => update.mutate({ wholeBookProgress })}
-              />
+              {() => (
+                <Switch
+                  id={wholeBookId}
+                  isSelected={settings.wholeBookProgress}
+                  onChange={wholeBookProgress => update.mutate({ wholeBookProgress })}
+                />
+              )}
             </Row>
           )
         }}
