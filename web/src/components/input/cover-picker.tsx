@@ -1,5 +1,5 @@
-import { ImageOffIcon } from "lucide-react"
 import { FC, useRef } from "react"
+import { CoverPlaceholder } from "@dewey/components/generic/cover-placeholder"
 import { ResponsiveImage } from "@dewey/components/responsive-image"
 import { Button } from "@dewey/components/ui/button"
 import { useCoverSrc } from "@dewey/downloads"
@@ -24,7 +24,9 @@ export const CoverPicker: FC<{
             onClick={openPicker}
           />
         ) : (
-          <ImageOffIcon className="h-52 w-52 cursor-pointer rounded-md lg:h-72 lg:w-72" onClick={openPicker} />
+          <button type="button" aria-label="Upload image" onClick={openPicker} className="cursor-pointer">
+            <CoverPlaceholder className="size-52 rounded-md lg:size-72" />
+          </button>
         )}
         <input
           className="hidden"

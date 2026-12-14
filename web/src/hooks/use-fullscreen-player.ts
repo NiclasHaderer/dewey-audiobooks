@@ -2,7 +2,6 @@ import { MotionValue, animate, useMotionValue, useTransform } from "motion/react
 import { useEffect, useRef, useState } from "react"
 import { useLocation, useSearch } from "wouter"
 import { useEvent } from "@dewey/hooks/use-event"
-import { useBreakpoint } from "@dewey/hooks/use-media-query"
 import { usePlayback } from "@dewey/playback"
 import { withoutSearchParam } from "@dewey/utils/utils"
 
@@ -29,11 +28,10 @@ export const useFullscreenPlayer = (): FullscreenPlayerController => {
   const progress = useTransform(y, [viewportHeight, 0], [0, 1])
   const [path, navigate] = useLocation()
   const search = useSearch()
-  const isDesktop = useBreakpoint("md")
   const hasTrack = usePlayback(s => !!s.book)
 
   const playerOpen = new URLSearchParams(search).has("player")
-  const expanded = playerOpen && hasTrack && !isDesktop
+  const expanded = playerOpen && hasTrack
   const [visible, setVisible] = useState(expanded)
   if (expanded && !visible) setVisible(true)
 
@@ -49,10 +47,8 @@ export const useFullscreenPlayer = (): FullscreenPlayerController => {
   const pathWithoutPlayer = () => withoutSearchParam(path, search, "player")
 
   useEffect(() => {
-    if (playerOpen && isDesktop) navigate(pathWithoutPlayer(), { replace: true })
     if (!playerOpen) restored.current = false
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [playerOpen, isDesktop])
+  }, [playerOpen])
 
   useEffect(() => {
     if (wasExpanded.current === expanded) return

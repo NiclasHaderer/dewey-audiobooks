@@ -2,6 +2,7 @@ import { toBase64 } from "@/utils/utils.ts"
 import { LinkIcon, MapPinIcon, PartyPopperIcon, SkullIcon, UserIcon, UploadIcon } from "lucide-react"
 import { FC, useRef } from "react"
 import { AuthorUpdate } from "@dewey/client"
+import { CoverPlaceholder } from "@dewey/components/generic/cover-placeholder"
 import { FieldGroup } from "@dewey/components/input/field-line"
 import { ManagedInput } from "@dewey/components/input/managed-input"
 import { ResponsiveImage } from "@dewey/components/responsive-image"
@@ -25,10 +26,14 @@ export const AuthorForm: FC<{ form: FormContext<AuthorUpdate> }> = ({ form }) =>
                 onClick={() => imageInputRef.current && imageInputRef.current.click()}
               />
             ) : (
-              <UserIcon
-                className="m-2 h-52 w-52 cursor-pointer rounded-full"
+              <button
+                type="button"
+                aria-label="Upload image"
+                className="m-2 cursor-pointer"
                 onClick={() => imageInputRef.current && imageInputRef.current.click()}
-              />
+              >
+                <CoverPlaceholder kind="person" className="size-52 rounded-full" />
+              </button>
             )}
             <input
               className="hidden"

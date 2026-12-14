@@ -37,6 +37,7 @@ export const useFocusTrap = (
 
   useEvent(window, "keydown", e => {
     if (!element || e.key.toLowerCase() !== "tab" || escapeTrap(e)) return
+    e.preventDefault()
     modifyTab(e.shiftKey ? "previous" : "next")
   })
   return {

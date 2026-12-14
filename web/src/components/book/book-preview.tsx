@@ -58,7 +58,7 @@ export const BookPreview = forwardRef<HTMLDivElement, BookPreviewProps>(
             book={book}
             withPlayback
             // On touch the context menu (long press on the cover) replaces it.
-            triggerClassName="touch:hidden no-touch:group-hover:opacity-100 absolute right-1 bottom-2 h-8! bg-transparent! text-white/80 opacity-0 drop-shadow-[0_1px_2px_rgba(0,0,0,0.8)] hover:text-white focus-visible:opacity-100 aria-expanded:opacity-100 sm:h-8! [&_svg]:size-4!"
+            triggerClassName="touch:hidden no-touch:group-hover:opacity-100 absolute right-1 bottom-2 h-8! bg-transparent! text-white/80 opacity-0 hover:text-white focus-visible:border-transparent focus-visible:text-white focus-visible:opacity-100 focus-visible:ring-0 aria-expanded:opacity-100 sm:h-8! [&_svg]:size-4!"
           />
         }
         contextMenu={target => <BookContextMenu book={book} target={target} />}

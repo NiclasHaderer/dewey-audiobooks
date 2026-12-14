@@ -1,3 +1,4 @@
+import { hashKey } from "@tanstack/react-query"
 import { toast } from "sonner"
 import { BookDetailed, UUID } from "@dewey/client"
 import { queryClient } from "@dewey/client/query-client"
@@ -31,6 +32,16 @@ const toPlayingBook = (book: BookDetailed): PlayingBook => ({
   tracks: book.tracks,
   chapters: book.chapters,
 })
+
+// The player holds a copy of the book it started, so an edit, like new chapters, only reaches it through the
+// refetched detail. The tracks stay because trackIndex and the loaded audio point into them.
+export const followBookEdits = () =>
+  queryClient.getQueryCache().subscribe(event => {
+    const { book } = usePlayback.getState()
+    if (!book || event.type !== "updated" || event.action.type !== "success") return
+    if (event.query.queryHash !== hashKey(queries.books.detail(book.libraryId, book.id).queryKey)) return
+    usePlayback.setState({ book: { ...toPlayingBook(event.query.state.data as BookDetailed), tracks: book.tracks } })
+  })
 
 const load = (book: PlayingBook, index: number, offsetMs: number, autoplay: boolean) => {
   const track = book.tracks[index]

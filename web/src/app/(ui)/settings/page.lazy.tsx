@@ -1,8 +1,4 @@
 import { Redirect } from "wouter"
-import { useCurrentUser } from "@dewey/queries/current-user-queries"
+import { appItem } from "@dewey/components/menu/settings-nav"
 
-export const SettingsOutlet = () => {
-  const { data: user } = useCurrentUser()
-  if (!user) return null
-  return <Redirect to={user.permissions.isAdmin ? "/settings/libraries" : "/settings/account"} />
-}
+export const SettingsOutlet = () => <Redirect to={appItem.href} replace />

@@ -12,9 +12,10 @@ import {
 export type NavEntry = { href: string; Icon: LucideIcon; label: string; needsServer?: boolean }
 
 export const accountItem: NavEntry = { href: "/settings/account", Icon: UserIcon, label: "Account" }
+export const appItem: NavEntry = { href: "/settings/app", Icon: SlidersHorizontalIcon, label: "App" }
 export const userItems: NavEntry[] = [
   accountItem,
-  { href: "/settings/app", Icon: SlidersHorizontalIcon, label: "App" },
+  appItem,
   { href: "/settings/tokens", Icon: KeyRoundIcon, label: "Access tokens", needsServer: true },
 ]
 export const licensesItem: NavEntry = { href: "/settings/licenses", Icon: ScaleIcon, label: "Open source licenses" }

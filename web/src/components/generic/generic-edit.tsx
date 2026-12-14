@@ -20,6 +20,7 @@ export function GenericEdit<T extends Record<string, any>>({
   options,
   onSubmit,
   information,
+  extraTabs = [],
   search,
 }: {
   title: string
@@ -27,12 +28,23 @@ export function GenericEdit<T extends Record<string, any>>({
   options?: FormOptions<T>
   onSubmit: (changes: Partial<T>) => Promise<unknown>
   information: (form: FormContext<T>) => ReactNode
+  extraTabs?: { id: string; label: string; content: (form: FormContext<T>) => ReactNode }[]
   search: (form: FormContext<T>, onSelect: () => void) => ReactNode
 }) {
   const form = useForm(initial, options)
   const done = useEditDone()
   const [selectedTab, setSelectedTab] = useState<Key>("information")
   const [submitting, setSubmitting] = useState(false)
+  const tabs = [
+    { id: "information", label: "Information", content: information(form), className: undefined },
+    ...extraTabs.map(tab => ({ ...tab, content: tab.content(form), className: undefined })),
+    {
+      id: "lookup",
+      label: "Find match",
+      content: search(form, () => setSelectedTab("information")),
+      className: "flex flex-col",
+    },
+  ]
 
   return (
     <Form
@@ -50,20 +62,18 @@ export function GenericEdit<T extends Record<string, any>>({
       <EditBody title={title} submit={{ isPending: submitting }}>
         <Tabs selectedKey={selectedTab} onSelectionChange={setSelectedTab}>
           <TabsList className="w-full">
-            <TabsTrigger id="information" className="w-1/2">
-              Information
-            </TabsTrigger>
-            <TabsTrigger id="lookup" className="w-1/2">
-              Find match
-            </TabsTrigger>
+            {tabs.map(tab => (
+              <TabsTrigger key={tab.id} id={tab.id} className="flex-1">
+                {tab.label}
+              </TabsTrigger>
+            ))}
           </TabsList>
           <div className="mt-2 grid [&>*]:col-start-1 [&>*]:row-start-1 [&>[inert]]:invisible [&>[inert]_*]:transition-none">
-            <TabsContent id="information" shouldForceMount>
-              {information(form)}
-            </TabsContent>
-            <TabsContent id="lookup" shouldForceMount className="flex flex-col">
-              {search(form, () => setSelectedTab("information"))}
-            </TabsContent>
+            {tabs.map(tab => (
+              <TabsContent key={tab.id} id={tab.id} shouldForceMount className={tab.className}>
+                {tab.content}
+              </TabsContent>
+            ))}
           </div>
         </Tabs>
       </EditBody>

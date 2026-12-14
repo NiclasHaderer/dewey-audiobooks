@@ -19,7 +19,7 @@ import { useCurrentUser } from "@dewey/queries/current-user-queries"
 import { useLibraries } from "@dewey/queries/library-queries"
 import { pluralize } from "@dewey/utils/utils"
 
-export const LibraryMenu: FC<{ libraryId: UUID | undefined; className?: string }> = ({ libraryId, className }) => {
+export const LibraryMenu: FC<{ libraryId: UUID | undefined }> = ({ libraryId }) => {
   const libraries = useLibraries().data ?? []
   const library = libraries.find(entry => entry.id === libraryId)
   const isAdmin = useCurrentUser().data?.permissions.isAdmin ?? false
@@ -30,7 +30,6 @@ export const LibraryMenu: FC<{ libraryId: UUID | undefined; className?: string }
 
   return (
     <SideMenu
-      className={className}
       items={destinations}
       header={collapsed =>
         libraries.length > 1 ? (

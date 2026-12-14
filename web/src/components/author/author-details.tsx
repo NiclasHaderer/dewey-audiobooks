@@ -4,7 +4,6 @@ import { HtmlViewer } from "@/components/html-editor"
 import { ResponsiveGrid } from "@/components/responsive-grid"
 import { useAuthor, useAutoMatchAuthor } from "@/queries/resource-queries"
 import { formatDate, pluralize } from "@/utils/utils.ts"
-import { UserIcon } from "lucide-react"
 import { FC, Fragment } from "react"
 import { DetailLayout, detailLabel, entityLink } from "@dewey/components/detail/detail-layout"
 import { DetailSkeleton } from "@dewey/components/detail/detail-skeleton"
@@ -56,7 +55,7 @@ export const AuthorDetails: FC<{ authorId: UUID; libraryId: UUID }> = ({ authorI
     <DetailLayout
       title={author.name}
       image={cover(author.imageID)}
-      fallbackIcon={UserIcon}
+      placeholder="person"
       round
       subtitle={lifespan}
       credit={
