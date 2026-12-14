@@ -1,3 +1,5 @@
 cli/gen/** linguist-generated
 client/src/main/kotlin/io/dewey/client/** linguist-generated
 web/src/client/generated/** linguist-generated
+argon2/src/main/java/io/dewey/argon2/ffi/** linguist-generated
+taglib/src/main/java/io/dewey/taglib/ffi/** linguist-generated
