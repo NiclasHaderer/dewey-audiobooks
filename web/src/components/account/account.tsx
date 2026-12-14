@@ -159,6 +159,7 @@ export const PasswordForm: FC<{ user: User }> = ({ user }) => {
   const form = useForm(
     { currentPassword: "", newPassword: "", confirmPassword: "" },
     {
+      keepWhitespace: ["currentPassword", "newPassword", "confirmPassword"],
       validate: {
         currentPassword: value => value.length > 0 || "Current password is required",
         newPassword: value => value.length >= 6 || "Password must be at least 6 characters",

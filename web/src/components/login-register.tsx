@@ -24,6 +24,7 @@ export const LoginRegister: FC<{ type: "register" | "login"; redirectPath?: stri
       confirmPassword: "",
     },
     {
+      keepWhitespace: ["password", "confirmPassword"],
       validate: {
         username: value => value.length > 0 || "Username is required",
         password: value => {
