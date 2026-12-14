@@ -23,8 +23,8 @@ build-server *gradle_args:
 build-web:
     cd web && npm run build-routes && npm run build
 
-build-taglib:
-    ./gradlew :taglib:buildNativeHost
+build-native *gradle_args:
+    ./gradlew collectNatives {{ gradle_args }}
 
 build-cli:
     cd cli && go build -o ../build/dewey .
@@ -70,8 +70,8 @@ test: test-server test-cli
 test-server *gradle_args:
     ./gradlew check {{ gradle_args }}
 
-test-taglib *gradle_args:
-    ./gradlew :taglib:test {{ gradle_args }}
+test-native *gradle_args:
+    ./gradlew testNatives {{ gradle_args }}
 
 test-cli:
     cd cli && go test ./...

@@ -1,17 +1,11 @@
 package io.dewey.auth.utils
 
+import io.dewey.argon2.Argon2id
 import io.dewey.auth.models.DeweyDatabaseUser
-import org.springframework.security.crypto.argon2.Argon2PasswordEncoder
 
 internal fun passwordMatches(
     password: String,
     user: DeweyDatabaseUser,
-): Boolean {
-    val encoder = Argon2PasswordEncoder.defaultsForSpringSecurity_v5_8()
-    return encoder.matches(password, user.passwordHash)
-}
+): Boolean = Argon2id.verify(user.passwordHash, password)
 
-internal fun hashPassword(password: String): String {
-    val encoder = Argon2PasswordEncoder.defaultsForSpringSecurity_v5_8()
-    return encoder.encode(password)!!
-}
+internal fun hashPassword(password: String): String = Argon2id.hash(password)

@@ -1,3 +1,6 @@
 [submodule "taglib/native/taglib"]
 	path = taglib/native/taglib
 	url = https://github.com/niclashaderer/taglib
+[submodule "argon2/native/argon2"]
+	path = argon2/native/argon2
+	url = https://github.com/P-H-C/phc-winner-argon2

@@ -48,9 +48,6 @@ dependencies {
 
     // JWT
     implementation(libs.java.jwt)
-    implementation(libs.nimbus.jose.jwt)
-    implementation(libs.spring.security.core)
-    implementation(libs.bundles.bouncycastle)
 
     // Config
     implementation(libs.bundles.hoplite)

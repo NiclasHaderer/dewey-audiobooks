@@ -1,36 +1,37 @@
-package io.dewey.taglib
+package io.dewey.nativeloader
 
-import io.dewey.taglib.ffi.TagLibC
 import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.StandardCopyOption
 import java.security.MessageDigest
 import java.util.HexFormat
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.io.path.absolutePathString
 
-internal object NativeLoader {
-    private val loaded by lazy { load() }
+object NativeLoader {
+    private val loaded = ConcurrentHashMap<String, Unit>()
 
-    /** Idempotent; the first caller performs the extraction and System.load. */
-    fun ensureLoaded() = loaded
+    /**
+     * Loads the library a module bundles under `native/<os>-<arch>/`. Idempotent per name; the first caller performs
+     * the extraction and System.load.
+     */
+    fun load(name: String) {
+        loaded.computeIfAbsent(name) { loadBundled(it) }
+    }
 
-    private fun load() {
+    private fun loadBundled(name: String) {
         val target = "$osName-$archName"
-        val libraryName = System.mapLibraryName("tag_c")
+        val libraryName = System.mapLibraryName(name)
         val resource = "/native/$target/$libraryName"
         val bytes =
             NativeLoader::class.java.getResourceAsStream(resource)?.use { it.readBytes() }
                 ?: throw UnsatisfiedLinkError(
-                    "No bundled TagLib native for $target (looked for $resource). " +
-                        "Run ./gradlew :taglib:buildNativeHost to build it for this host.",
+                    "No bundled $libraryName for $target (looked for $resource). " +
+                        "Run the buildNativeHost task of the module that bundles it to build it for this host.",
                 )
 
         System.load(extract(libraryName, bytes).absolutePathString())
-
-        // UTF-8 in and out is already tag_c's default, but the flag is process-global and
-        // unsynchronized, so it is set once here rather than from every TagLibFile.
-        TagLibC.taglib_set_strings_unicode(1)
     }
 
     /**
@@ -62,7 +63,7 @@ internal object NativeLoader {
         }
 
         if (!matches(file, bytes)) {
-            throw UnsatisfiedLinkError("Extracted TagLib native at $file does not match the bundled library")
+            throw UnsatisfiedLinkError("Extracted native library at $file does not match the bundled library")
         }
         return file
     }
@@ -84,13 +85,13 @@ internal object NativeLoader {
         val roots =
             listOfNotNull(
                 runCatching { userCacheRoot() }.getOrNull(),
-                runCatching { Path.of(System.getProperty("java.io.tmpdir"), "dewey-taglib") }.getOrNull(),
+                runCatching { Path.of(System.getProperty("java.io.tmpdir"), "dewey-native") }.getOrNull(),
             )
         for (root in roots) {
             val directory = root.resolve(digest)
             if (runCatching { Files.createDirectories(directory) }.isSuccess) return directory
         }
-        throw UnsatisfiedLinkError("Could not create a cache directory for the TagLib native in any of $roots")
+        throw UnsatisfiedLinkError("Could not create a cache directory for native libraries in any of $roots")
     }
 
     private fun userCacheRoot(): Path {
@@ -110,7 +111,7 @@ internal object NativeLoader {
                         ?: Path.of(home, ".cache")
                 }
             }
-        return base.resolve("dewey-taglib")
+        return base.resolve("dewey-native")
     }
 
     private val osName: String

@@ -32,11 +32,11 @@ jobs:
           name: server-jar
           path: context/jar
 
-      - name: Download TagLib for every platform
+      - name: Download the native libraries for every platform
         uses: actions/download-artifact@v8
         with:
-          pattern: taglib-linux-*
-          path: context/taglib
+          pattern: native-linux-*
+          path: context/native
           merge-multiple: true
 
       - name: Log in to the registry
@@ -63,7 +63,7 @@ jobs:
             --provenance=false \
             --build-context web=context/web \
             --build-context jar=context/jar \
-            --build-context taglib=context/taglib \
+            --build-context native=context/native \
             "${tags[@]}" \
             --push
 

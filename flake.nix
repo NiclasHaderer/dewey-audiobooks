@@ -14,11 +14,16 @@
     devShells = forAllSystems (pkgs: {
       default = pkgs.mkShell {
         packages = with pkgs; [
-          jdk25              # Gradle runs on it; :taglib needs the FFM API
-          clang              # builds the bundled TagLib fork
+          jdk25              # Gradle runs on it; :taglib and :argon2 need the FFM API
+          clang              # builds the bundled TagLib fork and Argon2
           cmake
           gnumake
-          jextract           # regenerates :taglib's committed FFM bindings
+          # Regenerates the committed FFM bindings. jextract's libclang does not know the macOS SDK, so headers that
+          # include <stdint.h> fail to parse without it on the include path.
+          (writeShellScriptBin "jextract" ''
+            ${lib.optionalString stdenv.hostPlatform.isDarwin ''export C_INCLUDE_PATH="$SDKROOT/usr/include''${C_INCLUDE_PATH:+:$C_INCLUDE_PATH}"''}
+            exec ${jextract}/bin/jextract "$@"
+          '')
           git
           ffmpeg             # regenerates the audio test fixtures
           atomicparsley      # writes the mp4 freeform tags ffmpeg cannot
