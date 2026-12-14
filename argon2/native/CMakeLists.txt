@@ -22,9 +22,8 @@ add_library(argon2 SHARED
   ${ARGON2_SOURCE_DIR}/src/blake2/blake2b.c
 )
 target_include_directories(argon2 PRIVATE ${ARGON2_SOURCE_DIR}/include ${ARGON2_SOURCE_DIR}/src)
-# Hashes use a single lane, so threads would only add a pthread dependency. Multi-lane hashes still verify, with the
-# lanes filled one after another.
-target_compile_definitions(argon2 PRIVATE ARGON2_NO_THREADS)
+find_package(Threads REQUIRED)
+target_link_libraries(argon2 PRIVATE Threads::Threads)
 # A2_VISCTL makes argon2.h mark its API visible, so everything else can stay hidden. MSVC exports through the
 # __declspec(dllexport) the header uses there instead.
 if(NOT MSVC)
