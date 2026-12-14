@@ -1,17 +1,18 @@
-import { Column } from "@tanstack/react-table"
+import { Column, RowData } from "@tanstack/react-table"
 import { cn } from "cn"
 import { ArrowDownIcon, ArrowUpIcon, ChevronsUpDownIcon, EyeOffIcon } from "lucide-react"
 import { MenuTrigger } from "react-aria-components"
+import { DataTableFeatures } from "@dewey/components/data-table/data-table"
 import { Button } from "@dewey/components/ui/button"
 import { DropdownMenu, DropdownMenuItem, DropdownMenuSeparator } from "@dewey/components/ui/dropdown-menu"
 
-interface DataTableColumnHeaderProps<TData, TValue> {
-  column: Column<TData, TValue>
+interface DataTableColumnHeaderProps<TData extends RowData, TValue> {
+  column: Column<DataTableFeatures, TData, TValue>
   title: string
   className?: string
 }
 
-export function DataTableColumnHeader<TData, TValue>({
+export function DataTableColumnHeader<TData extends RowData, TValue>({
   column,
   title,
   className,

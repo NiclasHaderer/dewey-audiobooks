@@ -37,7 +37,7 @@ data class DeweyConfig(
         private const val ENV_PREFIX = "DEWEY_"
         private const val CONFIG_PATH_ENV = "DEWEY_CONFIG_PATH"
 
-        fun load(): DeweyConfig {
+        fun load(environment: Map<String, String> = System.getenv()): DeweyConfig {
             val loader =
                 ConfigLoaderBuilder
                     .default()
@@ -45,14 +45,12 @@ data class DeweyConfig(
                     .addDecoder(CronDecoder())
                     .addPropertySource(
                         EnvironmentVariablesPropertySource(
-                            useUnderscoresAsSeparator = true,
-                            allowUppercaseNames = true,
-                            environmentVariableMap = ::deweyEnvironment,
+                            environmentVariableMap = { deweyEnvironment(environment) },
                             prefix = ENV_PREFIX,
                         ),
                     )
 
-            val configPath = System.getenv(CONFIG_PATH_ENV)
+            val configPath = environment[CONFIG_PATH_ENV]
             if (configPath != null) {
                 loader.addFileSource(configPath)
             } else {
@@ -63,11 +61,18 @@ data class DeweyConfig(
             return loader.build().loadConfigOrThrow<DeweyConfig>().also { it.dataDir.createDirectories() }
         }
 
-        private fun deweyEnvironment(): Map<String, String> =
-            System
-                .getenv()
+        private fun deweyEnvironment(environment: Map<String, String>): Map<String, String> =
+            environment
                 .filterKeys { it.startsWith(ENV_PREFIX) && it != CONFIG_PATH_ENV }
-                // Hoplite nests on "__", but DEWEY_DATABASE_HOST is friendlier than DEWEY_DATABASE__HOST
-                .mapKeys { (key, _) -> key.replace(Regex("^DEWEY_DATABASE_+"), "DEWEY_DATABASE__") }
+                // Hoplite nests on every "_", which would turn DEWEY_DATA_DIR into data.dir instead of dataDir
+                .mapKeys { (key, _) -> ENV_PREFIX + camelCase(key.removePrefix(ENV_PREFIX)) }
+
+        private fun camelCase(name: String): String =
+            name
+                .lowercase()
+                .split('_')
+                .filter { it.isNotEmpty() }
+                .mapIndexed { index, word -> if (index == 0) word else word.replaceFirstChar { it.uppercase() } }
+                .joinToString("")
     }
 }

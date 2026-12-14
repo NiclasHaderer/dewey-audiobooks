@@ -44,15 +44,17 @@ class DatabaseMigrator {
     private val databaseVersions: List<DatabaseVersion> by lazy {
         val versions =
             ClassGraph()
+                .enableClasspath()
                 .acceptPackages(packageName)
                 .enableClassInfo()
                 .scan()
                 .use { scan ->
                     scan
-                        .getSubclasses(Migration::class.java)
+                        .getAllSubclasses(Migration::class.java)
                         .filter { !it.isAbstract }
-                        .loadClasses(Migration::class.java)
-                }.map {
+                        .map { it.name }
+                }.map { Class.forName(it).asSubclass(Migration::class.java) }
+                .map {
                     val versionMatch =
                         classNameMatcher.matchEntire(it.simpleName)
                             ?: error("Migration class ${it.name} does not match the '<version>_<name>' pattern")

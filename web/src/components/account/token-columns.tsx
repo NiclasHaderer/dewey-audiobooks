@@ -1,6 +1,6 @@
-import { ColumnDef } from "@tanstack/react-table"
 import { EyeIcon, PencilIcon, Trash2Icon } from "lucide-react"
 import { AccessToken, LibraryPermissions } from "@dewey/client"
+import { DataTableColumnDef } from "@dewey/components/data-table/data-table"
 import { DataTableColumnHeader } from "@dewey/components/data-table/data-table-column-header"
 import { DataTableRowActions } from "@dewey/components/data-table/data-table-row-actions"
 import { LibraryBadges } from "@dewey/components/library/library-badges"
@@ -32,7 +32,7 @@ export const tokenColumns = ({
   onEdit,
   onShow,
   onRevoke,
-}: TokenColumnsOptions): ColumnDef<AccessToken>[] => [
+}: TokenColumnsOptions): DataTableColumnDef<AccessToken>[] => [
   {
     accessorKey: "name",
     meta: { label: "Name" },

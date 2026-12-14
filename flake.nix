@@ -25,7 +25,7 @@
           actionlint
           ktlint
           fnm
-          go                 # builds the cli, gofmt formats its generated code
+          go_1_27            # builds the cli, gofmt formats its generated code
           just               # runs the recipes in the justfile
         ];
 

@@ -1,6 +1,7 @@
-import { Table } from "@tanstack/react-table"
+import { RowData } from "@tanstack/react-table"
 import { Settings2Icon } from "lucide-react"
 import { Key, MenuTrigger, Selection } from "react-aria-components"
+import { DataTableInstance } from "@dewey/components/data-table/data-table"
 import { Button } from "@dewey/components/ui/button"
 import {
   DropdownMenu,
@@ -9,11 +10,11 @@ import {
   DropdownMenuSeparator,
 } from "@dewey/components/ui/dropdown-menu"
 
-interface DataTableViewOptionsProps<TData> {
-  table: Table<TData>
+interface DataTableViewOptionsProps<TData extends RowData> {
+  table: DataTableInstance<TData>
 }
 
-export function DataTableViewOptions<TData>({ table }: DataTableViewOptionsProps<TData>) {
+export function DataTableViewOptions<TData extends RowData>({ table }: DataTableViewOptionsProps<TData>) {
   const columns = table.getAllColumns().filter(c => typeof c.accessorFn !== "undefined" && c.getCanHide())
   const visibleKeys = new Set<Key>(columns.filter(c => c.getIsVisible()).map(c => c.id))
 
@@ -40,9 +41,7 @@ export function DataTableViewOptions<TData>({ table }: DataTableViewOptionsProps
         <DropdownMenuSeparator />
         {columns.map(column => (
           <DropdownMenuItem key={column.id} id={column.id} className="whitespace-nowrap capitalize">
-            {typeof column.columnDef.meta === "object" && column.columnDef.meta && "label" in column.columnDef.meta
-              ? String((column.columnDef.meta as { label?: string }).label)
-              : column.id}
+            {column.columnDef.meta?.label ?? column.id}
           </DropdownMenuItem>
         ))}
       </DropdownMenu>
