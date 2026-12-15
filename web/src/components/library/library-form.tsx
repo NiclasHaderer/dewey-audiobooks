@@ -96,6 +96,7 @@ export const LibraryForm: FC<{ library?: Library }> = ({ library }) => {
   const [original] = useState(library)
 
   const form = useForm<LibraryFormValues>(original ?? EMPTY, {
+    keepWhitespace: ["folders"],
     validate: {
       name: (name: string) => name.length > 0 || "Name is required",
       language: (language: string) => language.length > 0 || "Language is required",

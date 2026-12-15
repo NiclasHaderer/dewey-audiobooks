@@ -29,7 +29,7 @@ class ReadonlyFileTagger(
         TagLibFile(filePath).use { file ->
             properties = file.properties()
             cover = file.pictures().firstOrNull()?.data
-            chapters = file.chapters().map { TrackChapter(it.title?.ifBlank { null }, it.startMs) }
+            chapters = file.chapters().map { TrackChapter(it.title?.trim()?.ifEmpty { null }, it.startMs) }
             durationMs = file.lengthInMilliseconds.toLong()
         }
     }
@@ -45,7 +45,7 @@ class ReadonlyFileTagger(
 
     /** TagLib splits multi-valued fields for us, replacing the NUL separated string jaudiotagger produced. */
     val authors: List<String>?
-        get() = properties["ARTIST"]?.filter { it.isNotBlank() }?.ifEmpty { null }
+        get() = properties["ARTIST"]?.mapNotNull { it.trim().ifBlank { null } }?.ifEmpty { null }
 
     val book: String?
         get() = first("ALBUM")
@@ -76,7 +76,7 @@ class ReadonlyFileTagger(
     val asin: String?
         get() = first("ASIN") ?: first("AUDIBLE_ASIN")
 
-    private fun first(key: String): String? = properties[key]?.firstOrNull()?.ifBlank { null }
+    private fun first(key: String): String? = properties[key]?.firstOrNull()?.trim()?.ifEmpty { null }
 
     private companion object {
         /** Tags carry either a full date or a bare year, depending on the format and tagger. */

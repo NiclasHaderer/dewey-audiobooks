@@ -1,13 +1,18 @@
 name: CodeQL
 
-# GitHub's default setup builds Kotlin with `./gradlew testClasses`, which also builds the bundled TagLib from a
-# submodule it never checks out. It stays disabled in the repository settings, since the two cannot run side by side.
+# GitHub's default setup builds Kotlin with `./gradlew testClasses`, which also builds the bundled native libraries
+# from submodules it never checks out. It stays disabled in the repository settings, since the two cannot run side by side.
 on:
   push:
     branches: [main]
   pull_request:
   schedule:
     - cron: "17 4 * * 1"
+
+# A new push to a PR replaces its older runs, while every commit on main keeps its own result
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
@@ -57,7 +62,7 @@ jobs:
       # CodeQL only sees code the compiler runs on, so nothing may come from the build cache
       - name: Build
         if: matrix.build-mode == 'manual'
-        run: ./gradlew --no-daemon --no-build-cache testClasses -x :taglib:buildNativeHost
+        run: ./gradlew --no-daemon --no-build-cache testClasses -PprebuiltNatives
 
       - name: Analyze
         uses: github/codeql-action/analyze@v4

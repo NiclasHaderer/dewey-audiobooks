@@ -9,7 +9,7 @@ import (
 	"net/url"
 )
 
-const APIVersion = "0.0.3"
+const APIVersion = "0.0.4"
 
 func (c *Client) AutoMatchAuthor(ctx context.Context, libraryID models.UUID, id models.UUID) (models.Author, error) {
 	r := request{

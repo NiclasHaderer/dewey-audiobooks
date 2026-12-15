@@ -36,9 +36,11 @@ jobs:
         working-directory: head
         run: ./gradlew :server:generateClients -PprebuiltNatives
 
+      # The base is main even for a stacked PR, and a main from before the native-library plugin ignores
+      # prebuiltNatives, so its TagLib build is skipped by name
       - name: Generate the base spec
         working-directory: base
-        run: ./gradlew :server:generateClients -PprebuiltNatives
+        run: ./gradlew :server:generateClients -PprebuiltNatives -x :taglib:buildNativeHost
 
       - name: Compare API versions
         id: gate

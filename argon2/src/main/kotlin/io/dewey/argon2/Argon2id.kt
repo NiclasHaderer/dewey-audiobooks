@@ -4,18 +4,21 @@ import io.dewey.argon2.ffi.Argon2C
 import io.dewey.nativeloader.NativeLoader
 import java.lang.foreign.Arena
 import java.lang.foreign.ValueLayout.JAVA_BYTE
+import java.security.SecureRandom
 
 private val argon2Loaded by lazy { NativeLoader.load("argon2") }
+private val random = SecureRandom()
 
 /** Argon2id through the reference implementation, with hashes in the PHC string format (`$argon2id$v=19$m=...`). */
 object Argon2id {
+    /** The defaults are RFC 9106's second recommended option. */
     fun hash(
         password: String,
-        salt: ByteArray,
-        iterations: Int,
-        memoryKiB: Int,
-        parallelism: Int,
-        hashLength: Int,
+        salt: ByteArray = ByteArray(16).also(random::nextBytes),
+        iterations: Int = 3,
+        memoryKiB: Int = 64 * 1024,
+        parallelism: Int = 4,
+        hashLength: Int = 32,
     ): String {
         argon2Loaded
         Arena.ofConfined().use { arena ->
