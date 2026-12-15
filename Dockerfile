@@ -48,7 +48,9 @@ EOF
 # uid the container is run as
 WORKDIR /data
 ENV DEWEY_DATA_DIR=/data \
-    DEWEY_WEB_DIR=/opt/dewey/web
+    DEWEY_WEB_DIR=/opt/dewey/web \
+    JDK_JAVA_OPTIONS="-XX:G1PeriodicGCInterval=60000 -XX:MinHeapFreeRatio=10 -XX:MaxHeapFreeRatio=30" \
+    MALLOC_ARENA_MAX=2
 VOLUME /data
 EXPOSE 8080
 ENTRYPOINT ["/usr/bin/java", "--enable-native-access=ALL-UNNAMED", "-cp", "/opt/dewey/dewey.jar:/opt/dewey/lib", "io.dewey.server.ApplicationKt"]

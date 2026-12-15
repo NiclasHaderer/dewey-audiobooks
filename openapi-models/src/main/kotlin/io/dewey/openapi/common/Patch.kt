@@ -36,11 +36,15 @@ class PatchSerializer<T>(
         encoder: Encoder,
         value: Patch<T>,
     ) = when (value) {
-        is Patch.Set -> encoder.encodeSerializableValue(valueSerializer, value.value)
+        is Patch.Set -> {
+            encoder.encodeSerializableValue(valueSerializer, value.value)
+        }
 
-        Patch.Absent -> throw SerializationException(
-            "Patch.Absent cannot be written, annotate the property with @EncodeDefault(EncodeDefault.Mode.NEVER)",
-        )
+        Patch.Absent -> {
+            throw SerializationException(
+                "Patch.Absent cannot be written, annotate the property with @EncodeDefault(EncodeDefault.Mode.NEVER)",
+            )
+        }
     }
 
     @OptIn(ExperimentalSerializationApi::class)
