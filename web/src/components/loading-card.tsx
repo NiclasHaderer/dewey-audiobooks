@@ -1,6 +1,6 @@
 import { FC } from "react"
 
-export const LoadingCards: FC<{ amount: number }> = ({ amount }) => (
+export const LoadingCards: FC<{ amount?: number }> = ({ amount = 10 }) => (
   <>
     {new Array(amount).fill(null).map((_, i) => (
       <LoadingCard key={i} />

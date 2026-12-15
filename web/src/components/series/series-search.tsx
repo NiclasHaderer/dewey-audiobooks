@@ -56,7 +56,7 @@ export const SeriesSearch: FC<{
             description={series => series.description}
           />
         ) : null}
-        {loading ? <LoadingCards amount={10} /> : null}
+        {loading ? <LoadingCards /> : null}
       </div>
     </>
   )

@@ -1,5 +1,5 @@
 import { cn } from "cn"
-import { FC } from "react"
+import { FC, ReactNode } from "react"
 import { Book } from "@dewey/client"
 import { BookDownloadItem } from "@dewey/components/book/book-download"
 import { useOnlineOnly } from "@dewey/components/generic/online-only"
@@ -8,6 +8,7 @@ import {
   menuItem,
   ResourceActions,
   ResourceContextMenu,
+  ResourceMenu,
   ResourceMenuProps,
 } from "@dewey/components/generic/resource-actions"
 import { useEditOpener } from "@dewey/components/settings/settings-edit"
@@ -61,25 +62,33 @@ export const useBookActions = (book: Book) => {
 // bundle.
 const loadBookEdit = () => import("./book-edit").then(module => module.BookEditDialog)
 
-export const useOpenBookEdit = (book: Book) => {
-  const openEdit = useEditOpener()
-  return () => openEdit(entityEditHref("books", book.libraryId, book.id), loadBookEdit, { book })
-}
-
-// The book page shows play and played (and on desktop edit) as buttons next to the menu; everywhere else they live in
-// it.
-const useBookMenu = (book: Book, withPlayback: boolean, withEdit: boolean): ResourceMenuProps => {
+// The book page shows play and played as buttons next to the menu, so only tiles and rows put them in the menu.
+const useBookMenu = (book: Book): { menu: ResourceMenuProps & { onEdit: () => void }; playback: ReactNode } => {
   const actions = useBookActions(book)
   const autoMatch = useAutoMatchBook()
-  const openEdit = useOpenBookEdit(book)
+  const openEdit = useEditOpener()
 
   return {
-    libraryId: book.libraryId,
-    id: book.id,
-    label: "book",
-    autoMatch,
-    onEdit: withEdit ? openEdit : undefined,
-    leading: withPlayback ? (
+    menu: {
+      libraryId: book.libraryId,
+      id: book.id,
+      label: "book",
+      autoMatch,
+      onEdit: () => openEdit(entityEditHref("books", book.libraryId, book.id), loadBookEdit, { book }),
+      children: (
+        <>
+          <DropdownMenuItem
+            className={cn(menuItem, actions.resetProgress.offlineClass)}
+            isDisabled={actions.resetProgress.isDisabled}
+            onAction={actions.resetProgress.run}
+          >
+            {actions.resetProgress.label}
+          </DropdownMenuItem>
+          <BookDownloadItem book={book} />
+        </>
+      ),
+    },
+    playback: (
       <>
         <DropdownMenuItem className={menuItem} isDisabled={actions.play.isDisabled} onAction={actions.play.run}>
           {actions.play.label}
@@ -92,35 +101,30 @@ const useBookMenu = (book: Book, withPlayback: boolean, withEdit: boolean): Reso
           {actions.finished.label}
         </DropdownMenuItem>
       </>
-    ) : null,
-    children: (
-      <>
-        <DropdownMenuItem
-          className={cn(menuItem, actions.resetProgress.offlineClass)}
-          isDisabled={actions.resetProgress.isDisabled}
-          onAction={actions.resetProgress.run}
-        >
-          {actions.resetProgress.label}
-        </DropdownMenuItem>
-        <BookDownloadItem book={book} />
-      </>
     ),
   }
 }
 
-export const BookActionsMenu: FC<{
-  book: Book
-  withPlayback?: boolean
-  withEdit?: boolean
-  triggerClassName?: string
-}> = ({ book, withPlayback = false, withEdit = true, triggerClassName }) => (
-  <ResourceActions
-    {...useBookMenu(book, withPlayback, withEdit)}
-    triggerClassName={triggerClassName}
-    placement="bottom start"
-  />
+export const BookPageActions: FC<{ book: Book; primary: ReactNode }> = ({ book, primary }) => (
+  <ResourceActions {...useBookMenu(book).menu} primary={primary} />
 )
 
-export const BookContextMenu: FC<{ book: Book; target: ContextMenuTarget }> = ({ book, target }) => (
-  <ResourceContextMenu {...useBookMenu(book, true, true)} target={target} />
-)
+// Shown on hover, because on touch the book's context menu (long press) replaces it.
+export const BookActionsMenu: FC<{ book: Book; className: string }> = ({ book, className }) => {
+  const { menu, playback } = useBookMenu(book)
+  return (
+    <ResourceMenu
+      {...menu}
+      leading={playback}
+      triggerClassName={cn(
+        "touch:hidden text-muted-foreground hover:text-foreground opacity-0 focus-visible:opacity-100 aria-expanded:opacity-100 [&_svg]:size-4!",
+        className
+      )}
+    />
+  )
+}
+
+export const BookContextMenu: FC<{ book: Book; target: ContextMenuTarget }> = ({ book, target }) => {
+  const { menu, playback } = useBookMenu(book)
+  return <ResourceContextMenu {...menu} leading={playback} target={target} />
+}

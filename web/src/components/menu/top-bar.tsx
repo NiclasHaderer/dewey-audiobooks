@@ -3,6 +3,7 @@ import { ChevronDownIcon, LogOutIcon, UserIcon, SettingsIcon } from "lucide-reac
 import { FC } from "react"
 import { Button, MenuTrigger } from "react-aria-components"
 import { UUID } from "@dewey/client"
+import { menuItem } from "@dewey/components/generic/resource-actions"
 import { Logo } from "@dewey/components/icons/logo"
 import { Link } from "@dewey/components/link.tsx"
 import { LibrarySearch } from "@dewey/components/menu/library-search"
@@ -36,8 +37,6 @@ const LogoLink: FC<{ libraryId: UUID | undefined; className?: string }> = ({ lib
     <Logo className="size-full object-contain" />
   </Link>
 )
-
-const menuItem = "gap-2.5 px-2.5 py-2 text-sm"
 
 const AccountMenu: FC = () => {
   const { data: user } = useCurrentUser()
