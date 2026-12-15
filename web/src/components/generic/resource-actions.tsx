@@ -66,7 +66,7 @@ export const ResourceMenu: FC<ResourceMenuProps & { triggerClassName: string }> 
         <MoreVerticalIcon className="size-5" />
       )}
     </Button>
-    <DropdownMenu placement="bottom end" className="w-48">
+    <DropdownMenu placement="bottom start" className="w-48">
       <ResourceMenuItems {...menu} />
     </DropdownMenu>
   </MenuTrigger>
