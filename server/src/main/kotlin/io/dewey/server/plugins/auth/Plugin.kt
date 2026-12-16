@@ -7,6 +7,7 @@ import io.dewey.models.AccessTokenPermissions
 import io.dewey.models.UpdateUserPermissions
 import io.dewey.models.UserPermissions
 import io.dewey.openapi.ktor.errors.ErrorResponse
+import io.dewey.server.api.Api
 import io.dewey.server.config.DeweyConfig
 import io.dewey.server.database.extensions.rejectDuplicate
 import io.dewey.server.database.tables.AccessTokenTable
@@ -18,6 +19,8 @@ import io.dewey.server.database.tables.insert
 import io.dewey.server.database.tables.toUserRow
 import io.dewey.server.events.ChangeEvents
 import io.dewey.server.repositories.AccessTokenRepository
+import io.ktor.resources.href
+import io.ktor.resources.serialization.ResourcesFormat
 import io.ktor.server.application.Application
 import io.ktor.server.application.install
 import org.jetbrains.exposed.v1.core.*
@@ -49,6 +52,8 @@ fun Application.configureAuthentication() {
     install(DeweyAuthenticationPlugin.build<UserPermissions, UpdateUserPermissions, AccessTokenPermissions>()) {
         ssl = deweyConfig.tls
         issuer = "dewey.io"
+        accessCookiePath = href(ResourcesFormat(), Api())
+        refreshCookiePath = href(ResourcesFormat(), Api.Auth.User.Refresh(Api.Auth.User(Api.Auth(Api()))))
         keyPairs["dewey"] = keyPair
         activeKeyId = "dewey"
 

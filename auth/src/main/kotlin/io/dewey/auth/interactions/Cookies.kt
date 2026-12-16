@@ -9,10 +9,11 @@ internal const val ACCESS_COOKIE = "access"
 internal const val REFRESH_COOKIE = "refresh"
 
 // Clearing a cookie only works if every attribute matches the one that set it, so both go through here.
-// The access cookie is scoped to "/" because the media routes under /api/stream need it too, not just /api/auth.
+// Without an explicit path every route that sets a cookie leaves its own copy, and a stale one can win.
 private fun ApplicationCall.appendAuthCookie(
     name: String,
     value: String,
+    path: String,
     lifetimeMillis: Long,
     config: DeweyAuthConfig<*, *, *>,
 ) = response.cookies.append(
@@ -21,7 +22,7 @@ private fun ApplicationCall.appendAuthCookie(
         value = value,
         httpOnly = true,
         secure = config.ssl,
-        path = if (name == ACCESS_COOKIE) "/" else null,
+        path = path,
         extensions = mapOf("SameSite" to "Strict"),
         maxAge = (lifetimeMillis / 1000).toInt(),
     ),
@@ -31,11 +32,11 @@ internal fun ApplicationCall.appendAuthCookies(
     pair: DeweyJwtPair,
     config: DeweyAuthConfig<*, *, *>,
 ) {
-    appendAuthCookie(ACCESS_COOKIE, pair.accessToken, config.accessTokenExpiryTime, config)
-    appendAuthCookie(REFRESH_COOKIE, pair.refreshToken, config.refreshTokenExpiryTime, config)
+    appendAuthCookie(ACCESS_COOKIE, pair.accessToken, config.accessCookiePath, config.accessTokenExpiryTime, config)
+    appendAuthCookie(REFRESH_COOKIE, pair.refreshToken, config.refreshCookiePath, config.refreshTokenExpiryTime, config)
 }
 
 internal fun ApplicationCall.clearAuthCookies(config: DeweyAuthConfig<*, *, *>) {
-    appendAuthCookie(ACCESS_COOKIE, "", 0, config)
-    appendAuthCookie(REFRESH_COOKIE, "", 0, config)
+    appendAuthCookie(ACCESS_COOKIE, "", config.accessCookiePath, 0, config)
+    appendAuthCookie(REFRESH_COOKIE, "", config.refreshCookiePath, 0, config)
 }

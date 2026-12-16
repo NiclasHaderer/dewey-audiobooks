@@ -71,6 +71,8 @@ class DeweyAuthConfig<PERMISSIONS, UPDATE_PERMISSIONS, TOKEN_PERMISSIONS>(
     val keyPairs: Map<KeyId, KeyPair>,
     val activeKeyId: KeyId,
     val issuer: String,
+    val accessCookiePath: String,
+    val refreshCookiePath: String,
     val guards: Map<String, GetPrincipal<TOKEN_PERMISSIONS>>,
     val guardAuthHeaders: Map<String, AuthHeaderProvider>,
     val getUserByUsername: (username: String) -> DeweyDatabaseUser?,
@@ -161,6 +163,10 @@ class DeweyAuthConfigBuilder<PERMISSIONS, UPDATE_PERMISSIONS, TOKEN_PERMISSIONS>
     // Application paths
     lateinit var issuer: String
 
+    // The narrowest paths that cover every route reading each cookie, so neither is sent anywhere else
+    lateinit var accessCookiePath: String
+    lateinit var refreshCookiePath: String
+
     // Functionality
     private lateinit var getUserByUsername: (username: String) -> DeweyDatabaseUser?
     private lateinit var allowNewSignups: () -> Boolean
@@ -241,6 +247,8 @@ class DeweyAuthConfigBuilder<PERMISSIONS, UPDATE_PERMISSIONS, TOKEN_PERMISSIONS>
             keyPairs = keyPairs,
             activeKeyId = activeKeyId,
             issuer = issuer,
+            accessCookiePath = accessCookiePath,
+            refreshCookiePath = refreshCookiePath,
             guards = guards.toMap(),
             guardAuthHeaders = guardAuthHeaders.toMap(),
             getUserByUsername = getUserByUsername,

@@ -41,6 +41,7 @@ fun sqliteDataSource(
         // WAL readers do not conflict with the writer, but the import workers all read concurrently and
         // would otherwise starve the Ktor handlers out of the pool.
         maximumPoolSize = 4 + importThreads
+        minimumIdle = 1
         transactionIsolation = "TRANSACTION_SERIALIZABLE"
     }
 
