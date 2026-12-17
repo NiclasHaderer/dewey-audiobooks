@@ -65,7 +65,7 @@ const bookToUpdate = (book: BookDetailed): BookUpdate => {
     providerRating: book.providerRating,
     publisher: book.publisher,
     releaseDate: book.releaseDate,
-    series: book.series.map(s => s.id),
+    series: book.series.map(({ id, index }) => ({ id, index })),
     title: book.title,
   }
 }
@@ -120,6 +120,36 @@ const LoadedBookEdit: FC<{ book: Book }> = ({ book }) => {
 
 export const BookEditDialog = genericEditDialog(LoadedBookEdit)
 
+// The chip is a row of react-aria's tag grid, which would take Backspace as removing the chip and letters as
+// typeahead, so keys stay with the input.
+const SeriesNumberInput: FC<{ initial: number | null; onChange: (index: number | null) => void }> = ({
+  initial,
+  onChange,
+}) => {
+  const [text, setText] = useState(initial?.toString() ?? "")
+  return (
+    <label className="text-muted-foreground flex items-center">
+      #
+      <input
+        aria-label="Number in series"
+        inputMode="decimal"
+        placeholder="-"
+        value={text}
+        onKeyDown={event => event.stopPropagation()}
+        onPointerDown={event => event.stopPropagation()}
+        onChange={event => {
+          const next = event.target.value.replace(",", ".")
+          if (next !== "" && !/^\d*\.?\d*$/.test(next)) return
+          setText(next)
+          onChange(next === "" || next === "." ? null : Number(next))
+        }}
+        style={{ width: `${Math.max(1, text.length) + 0.5}ch` }}
+        className="text-foreground placeholder:text-muted-foreground bg-transparent tabular-nums outline-none"
+      />
+    </label>
+  )
+}
+
 const BookForm: FC<{ form: FormContext<BookUpdate>; libraryId: UUID }> = ({ form, libraryId }) => {
   const { data: authors } = useAllAuthors(libraryId)
   const { data: series } = useAllSeries(libraryId)
@@ -129,6 +159,7 @@ const BookForm: FC<{ form: FormContext<BookUpdate>; libraryId: UUID }> = ({ form
 
   const authorOptions = useMemo(() => (authors ?? []).map(author => ({ id: author.id, label: author.name })), [authors])
   const seriesOptions = useMemo(() => (series ?? []).map(entry => ({ id: entry.id, label: entry.title })), [series])
+  const links = form.fields.series ?? []
   const [createdGenres, setCreatedGenres] = useState<string[]>([])
   const genreOptions = useMemo(
     () =>
@@ -157,9 +188,21 @@ const BookForm: FC<{ form: FormContext<BookUpdate>; libraryId: UUID }> = ({ form
               label="Series"
               leftIcon={<LayersIcon />}
               options={seriesOptions}
-              value={form.fields.series ?? []}
-              onChange={series => form.setFields({ series })}
+              value={links.map(link => link.id)}
+              onChange={ids =>
+                form.setFields({
+                  series: ids.map(id => ({ id, index: links.find(link => link.id === id)?.index ?? null })),
+                })
+              }
               onCreate={async title => (await createSeries.mutateAsync({ libraryId, data: { title } })).id}
+              chipExtra={id => (
+                <SeriesNumberInput
+                  initial={links.find(link => link.id === id)?.index ?? null}
+                  onChange={index =>
+                    form.setFields({ series: links.map(link => (link.id === id ? { ...link, index } : link)) })
+                  }
+                />
+              )}
             />
             <ManagedInput name="narrators" label="Narrators" leftIcon={<UserIcon />} />
             <MultiCombobox

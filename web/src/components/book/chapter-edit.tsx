@@ -103,8 +103,8 @@ export const ChapterEdit: FC<{ form: FormContext<BookUpdate>; book: BookDetailed
     )
 
   return (
-    <div className="flex flex-col gap-3">
-      <ol className="flex flex-col gap-1.5">
+    <div className="flex min-h-0 flex-1 flex-col gap-3">
+      <ol className="-m-1 flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto p-1">
         {chapters.map((chapter, index) => (
           <li key={index} className="flex items-center gap-1.5">
             <span className="text-muted-foreground w-6 shrink-0 text-right text-xs tabular-nums">{index + 1}</span>

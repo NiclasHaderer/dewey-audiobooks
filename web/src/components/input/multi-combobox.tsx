@@ -27,6 +27,7 @@ export const MultiCombobox = <K extends string>({
   onCreate,
   labelClassName,
   leftIcon,
+  chipExtra,
 }: {
   label: string
   options: Option<K>[]
@@ -35,6 +36,7 @@ export const MultiCombobox = <K extends string>({
   onCreate?: ((label: string) => Promise<K>) | undefined
   labelClassName?: string | undefined
   leftIcon?: ReactNode | undefined
+  chipExtra?: ((id: K) => ReactNode) | undefined
 }) => {
   const [query, setQuery] = useState("")
   const trimmed = query.trim()
@@ -68,6 +70,7 @@ export const MultiCombobox = <K extends string>({
             {option => (
               <ComboboxChip id={option.id} className="max-w-full">
                 <span className="min-w-0 truncate">{option.label}</span>
+                {chipExtra?.(option.id)}
               </ComboboxChip>
             )}
           </ComboboxChipList>

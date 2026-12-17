@@ -9,6 +9,7 @@ import io.dewey.metadata.testSeries
 import io.dewey.models.AuthorUpdate
 import io.dewey.models.BookUpdate
 import io.dewey.models.NamedMetadataAgent
+import io.dewey.models.SeriesLink
 import io.dewey.models.SeriesUpdate
 import io.dewey.openapi.common.Patch
 import io.dewey.openapi.common.orAbsent
@@ -424,7 +425,7 @@ class MetadataWriteTest : DeweyTest() {
     }
 
     @Test
-    fun `a user moving a book between series keeps the index the tags gave it`() {
+    fun `a user sets and clears the index of a book in a series and a rescan keeps it`() {
         trackManager.insert(scan(series = "Tagged Series", seriesIndex = 3f), libId)
         val id = bookId()
         val series = bookRepository
@@ -434,14 +435,29 @@ class MetadataWriteTest : DeweyTest() {
             .id
         val other = newSeries("Other Series", libId)
 
-        bookRepository.modify(userId, id, libId, bookUpdate(series = listOf(series, other)))
+        fun indices() = bookRepository.get(userId, id, libId).series.associate { it.id to it.index }
 
-        val index = bookRepository
-            .get(userId, id, libId)
-            .series
-            .single { it.id == series }
-            .index
-        assertEquals(3f, index)
+        bookRepository.modify(
+            userId,
+            id,
+            libId,
+            BookUpdate(series = Patch.Set(listOf(SeriesLink(series, 3f), SeriesLink(other, 1.5f)))),
+        )
+        assertEquals(mapOf(series to 3f, other to 1.5f), indices())
+
+        bookRepository.modify(userId, id, libId, BookUpdate(series = Patch.Set(listOf(SeriesLink(series, null)))))
+        trackManager.insert(scan(series = "Tagged Series", seriesIndex = 3f), libId)
+        assertEquals(mapOf(series to null), indices())
+    }
+
+    @Test
+    fun `an index that disappears from the tags leaves the one they wrote`() {
+        trackManager.insert(scan(series = "Tagged Series", seriesIndex = 3f), libId)
+        val id = bookId()
+
+        trackManager.insert(scan(series = "Tagged Series"), libId)
+
+        assertEquals(listOf(3f), bookRepository.get(userId, id, libId).series.map { it.index })
     }
 
     @Test
@@ -615,7 +631,7 @@ class MetadataWriteTest : DeweyTest() {
     ) = BookUpdate(
         title = title.orAbsent(),
         authors = authors.orAbsent(),
-        series = series.orAbsent(),
+        series = series?.map { SeriesLink(it) }.orAbsent(),
         description = description.orAbsent(),
     )
 }

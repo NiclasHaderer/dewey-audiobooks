@@ -18,6 +18,7 @@ import io.dewey.server.database.tables.insert
 import io.dewey.server.database.tables.remove
 import io.dewey.server.database.tables.replaceBookAuthors
 import io.dewey.server.database.tables.replaceBookSeries
+import io.dewey.server.database.tables.seriesLinksOfBook
 import io.dewey.server.database.tables.toLibraryRow
 import io.dewey.server.database.tables.toTrackRow
 import io.dewey.server.database.tables.unhide
@@ -228,7 +229,9 @@ class TrackManager : KoinComponent {
         val linkedSeries =
             if (write.mayWrite(BookField.SERIES)) {
                 val seriesId = scan.series?.let { seriesRepository.getOrCreate(it, library.id).id }
-                replaceBookSeries(bookId, listOfNotNull(seriesId).associateWith { scan.seriesIndex })
+                // Like any other tag, an index that disappears from the files leaves the one it wrote
+                val index = scan.seriesIndex ?: seriesLinksOfBook(bookId).find { it.id == seriesId }?.index
+                replaceBookSeries(bookId, listOfNotNull(seriesId).associateWith { index })
                 listOfNotNull(seriesId)
             } else {
                 emptyList()

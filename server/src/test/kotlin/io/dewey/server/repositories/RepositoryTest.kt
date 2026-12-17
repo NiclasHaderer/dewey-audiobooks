@@ -2,6 +2,7 @@ package io.dewey.server.repositories
 
 import io.dewey.models.AuthorUpdate
 import io.dewey.models.BookUpdate
+import io.dewey.models.SeriesLink
 import io.dewey.models.SeriesUpdate
 import io.dewey.openapi.common.Patch
 import io.dewey.openapi.common.orAbsent
@@ -291,7 +292,7 @@ class RepositoryTest : DeweyTest() {
     private fun bookAssignedTo(
         authors: List<Uuid>? = null,
         series: List<Uuid>? = null,
-    ) = bookRenamedTo("Mort").copy(authors = authors.orAbsent(), series = series.orAbsent())
+    ) = bookRenamedTo("Mort").copy(authors = authors.orAbsent(), series = series?.map { SeriesLink(it) }.orAbsent())
 
     private fun bookRenamedTo(newTitle: String) = BookUpdate(title = Patch.Set(newTitle))
 

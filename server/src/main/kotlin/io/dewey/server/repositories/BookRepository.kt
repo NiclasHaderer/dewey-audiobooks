@@ -40,6 +40,7 @@ import io.dewey.server.database.tables.create
 import io.dewey.server.database.tables.replaceBookAuthors
 import io.dewey.server.database.tables.replaceBookSeries
 import io.dewey.server.database.tables.seriesIdsLinkedToBook
+import io.dewey.server.database.tables.seriesLinksOfBook
 import io.dewey.server.database.tables.toTrackRow
 import io.dewey.server.file.scanner.LibraryImportPipeline
 import io.dewey.server.schedules.AutoMatchRequest
@@ -234,7 +235,7 @@ class BookRepositoryImpl :
             val book = raw(id, libraryId)
             val edit = UserEdit(book.locked, partial.unlock)
             val authors = edit.links(BookField.AUTHORS, authorIdsLinkedToBook(id), partial.authors)
-            val series = edit.links(BookField.SERIES, seriesIdsLinkedToBook(id), partial.series)
+            val series = edit.links(BookField.SERIES, seriesLinksOfBook(id), partial.series)
             val cover = partial.cover.map { it?.let { getOrCreateImage(newCover, currentImageID = currentCover) } }
             partial.chapters.ifSet { marks ->
                 val durationMs = orderedTracks(id).sumOf { (row, _) -> row.durationMs }
@@ -278,9 +279,9 @@ class BookRepositoryImpl :
                 refreshAuthorDeferral(touched)
             }
             if (series != null) {
-                val seriesIds = series.map { seriesRepository.raw(it, libraryId).id }
-                val touched = seriesIdsLinkedToBook(id) + seriesIds
-                replaceBookSeries(id, seriesIds.associateWith { null })
+                val links = series.associate { seriesRepository.raw(it.id, libraryId).id to it.index }
+                val touched = seriesIdsLinkedToBook(id) + links.keys
+                replaceBookSeries(id, links)
                 refreshSeriesDeferral(touched)
             }
             // Chapters are never written by a scan, so unlocking them needs no file

@@ -6,6 +6,7 @@ import { BookByline, FullscreenPlayer } from "@dewey/components/fullscreen-playe
 import { CoverPlaceholder } from "@dewey/components/generic/cover-placeholder"
 import { PlayerButton } from "@dewey/components/player-button"
 import {
+  LoadingRing,
   PlayPauseIcon,
   RotateCcwIcon,
   RotateCwIcon,
@@ -125,6 +126,7 @@ export const MiniPlayer: FC<{ player: FullscreenPlayerController }> = ({ player 
   const hasNext = useHasNextChapter()
   const { progress, elapsed, duration, scrub, scrubEnd } = useSeekBar()
   const playing = usePlayback(s => !s.paused)
+  const loading = usePlayback(s => s.loading)
   const canGoPrevious = useCanGoPrevious()
   const volume = useVolume()
   const isDesktop = useBreakpoint("md")
@@ -230,9 +232,10 @@ export const MiniPlayer: FC<{ player: FullscreenPlayerController }> = ({ player 
                   <PlayerButton
                     label={playing ? "Pause" : "Play"}
                     onPress={playback.toggle}
-                    className="size-11 rounded-full"
+                    className="relative size-11 rounded-full"
                   >
                     <PlayPauseIcon playing={playing} className="size-6" />
+                    <LoadingRing loading={loading} />
                   </PlayerButton>
                   <PlayerButton
                     label={`Skip forward ${SKIP_FORWARD} seconds`}

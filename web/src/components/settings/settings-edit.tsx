@@ -32,6 +32,8 @@ const useFrame = () => {
 
 export const useEditDone = () => useFrame().done
 
+export const useEditInPage = () => useFrame().back !== undefined
+
 export const EditBody: FC<{
   title: string
   description?: ReactNode
@@ -69,9 +71,9 @@ export const EditBody: FC<{
 
   return (
     <SettingsSection title={title} back={back} description={description}>
-      <div className="mx-auto flex w-full max-w-3xl flex-col">
+      <div className="mx-auto flex w-full max-w-3xl grow flex-col">
         {children}
-        <div className="flex flex-col max-md:mt-6">{action}</div>
+        <div className="mt-auto flex flex-col max-md:pt-6">{action}</div>
       </div>
     </SettingsSection>
   )
@@ -83,7 +85,11 @@ export const EditDialog: FC<{
   className?: string
   children: ReactNode
 }> = ({ isOpen = true, onClose, className, children }) => (
-  <Dialog isOpen={isOpen} onOpenChange={open => !open && onClose()} className={cn("sm:max-w-lg", className)}>
+  <Dialog
+    isOpen={isOpen}
+    onOpenChange={open => !open && onClose()}
+    className={cn("max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-lg", className)}
+  >
     <FrameContext.Provider value={{ done: onClose }}>{children}</FrameContext.Provider>
   </Dialog>
 )

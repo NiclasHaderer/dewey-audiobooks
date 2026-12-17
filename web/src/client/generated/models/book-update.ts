@@ -1,6 +1,7 @@
 import type { BookField } from "./book-field"
 import type { ChapterMark } from "./chapter-mark"
 import type { MetadataLanguage } from "./metadata-language"
+import type { SeriesLink } from "./series-link"
 import type { UUID } from "./uuid"
 
 export interface BookUpdate {
@@ -18,7 +19,7 @@ export interface BookUpdate {
   providerRating?: number | null
   publisher?: string | null
   releaseDate?: string | null
-  series?: Array<UUID> | null
+  series?: Array<SeriesLink> | null
   title?: string
   unlock?: Array<BookField>
 }
