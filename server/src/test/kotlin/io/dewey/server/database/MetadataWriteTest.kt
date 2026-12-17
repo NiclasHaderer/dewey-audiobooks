@@ -451,6 +451,19 @@ class MetadataWriteTest : DeweyTest() {
     }
 
     @Test
+    fun `a retagged series moves the book`() {
+        trackManager.insert(scan(series = "Tagged Series", seriesIndex = 3f), libId)
+        val id = bookId()
+
+        trackManager.insert(scan(series = "Other Series"), libId)
+
+        assertEquals(
+            listOf("Other Series" to null),
+            bookRepository.get(userId, id, libId).series.map { it.title to it.index },
+        )
+    }
+
+    @Test
     fun `an index that disappears from the tags leaves the one they wrote`() {
         trackManager.insert(scan(series = "Tagged Series", seriesIndex = 3f), libId)
         val id = bookId()

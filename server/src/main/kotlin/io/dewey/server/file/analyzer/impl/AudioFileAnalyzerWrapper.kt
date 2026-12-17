@@ -38,8 +38,17 @@ class AudioFileAnalyzerWrapper(
     }
 }
 
-private fun AudioFileAnalysisResult.fillFrom(other: AudioFileAnalysisResult): AudioFileAnalysisResult =
-    AudioFileAnalysisResultImpl(
+// An index only means something in the series it came with, so the two are taken together
+private fun AudioFileAnalysisResult.seriesFrom(other: AudioFileAnalysisResult): Pair<String?, Float?> =
+    when {
+        series == null -> other.series to other.seriesIndex
+        series == other.series -> series to (seriesIndex ?: other.seriesIndex)
+        else -> series to seriesIndex
+    }
+
+private fun AudioFileAnalysisResult.fillFrom(other: AudioFileAnalysisResult): AudioFileAnalysisResult {
+    val (series, seriesIndex) = seriesFrom(other)
+    return AudioFileAnalysisResultImpl(
         title = title.ifBlank { other.title },
         authors = authors.ifEmpty { other.authors },
         book = book.ifBlank { other.book },
@@ -52,10 +61,11 @@ private fun AudioFileAnalysisResult.fillFrom(other: AudioFileAnalysisResult): Au
         language = language ?: other.language,
         trackNr = trackNr ?: other.trackNr,
         narrators = narrators.ifEmpty { other.narrators },
-        series = series ?: other.series,
-        seriesIndex = seriesIndex ?: other.seriesIndex,
+        series = series,
+        seriesIndex = seriesIndex,
         asin = asin ?: other.asin,
         genres = genres.ifEmpty { other.genres },
         cover = cover ?: other.cover,
         chapters = chapters,
     )
+}
