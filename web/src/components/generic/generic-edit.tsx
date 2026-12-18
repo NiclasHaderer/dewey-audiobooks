@@ -71,7 +71,7 @@ export function GenericEdit<T extends Record<string, any>>({
               it documents. */}
           <div
             className={cn(
-              "mt-2",
+              "mt-2 mb-4",
               inPage
                 ? "[&>[data-inert]]:hidden"
                 : "relative [&>[data-inert]]:invisible [&>[data-inert]_*]:transition-none"

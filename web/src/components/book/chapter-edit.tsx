@@ -1,4 +1,3 @@
-import { cn } from "cn"
 import { CrosshairIcon, PlayIcon, PlusIcon, RotateCcwIcon, Trash2Icon } from "lucide-react"
 import { FC, useState } from "react"
 import { BookDetailed, BookUpdate, ChapterMark } from "@dewey/client"
@@ -154,7 +153,7 @@ export const ChapterEdit: FC<{ form: FormContext<BookUpdate>; book: BookDetailed
           </li>
         ))}
       </ol>
-      <p className={cn("text-destructive min-h-[1lh] text-xs", !error && "invisible")}>{error}</p>
+      {error ? <p className="text-destructive text-xs">{error}</p> : null}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <Button variant="outline" onPress={add}>
           <PlusIcon /> {isPlayingBook ? "Add at playback position" : "Add chapter"}
