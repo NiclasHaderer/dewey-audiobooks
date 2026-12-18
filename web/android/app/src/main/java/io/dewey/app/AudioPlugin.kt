@@ -22,24 +22,32 @@ class AudioPlugin : Plugin() {
 
     private val player get() = BookPlayer.get(context)
 
+    private val onChange: (JSObject) -> Unit = { change -> notifyListeners("change", change) }
+
+    private val onAction: (String, Double?) -> Unit = { action, seekTime ->
+        notifyListeners("action", JSObject().put("action", action).put("seekTime", seekTime))
+    }
+
+    // A new page starts its book from the resume point it stored, so whatever the page before it left playing stops.
     override fun load() {
         main.post {
-            player.onChange = { change -> notifyListeners("change", change) }
-            player.session.onAction = { action, seekTime ->
-                notifyListeners("action", JSObject().put("action", action).put("seekTime", seekTime))
-            }
+            if (player.onChange != null) player.unload()
+            player.onChange = onChange
+            player.session.onAction = onAction
         }
     }
 
     // Only the page moves on to the next file, keeps the progress and handles the notification's skips, so without it
-    // the player stops instead of running out the current file.
+    // the player stops instead of running out the current file. A reopened app can start its new activity before the
+    // old one is destroyed, and then the player already belongs to the new page.
     override fun handleOnDestroy() {
         main.post {
+            controller?.let(MediaController::releaseFuture)
+            controller = null
+            if (player.onChange !== onChange) return@post
             player.unload()
             player.onChange = null
             player.session.onAction = null
-            controller?.let(MediaController::releaseFuture)
-            controller = null
         }
     }
 

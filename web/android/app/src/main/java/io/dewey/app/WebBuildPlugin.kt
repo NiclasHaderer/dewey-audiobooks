@@ -1,6 +1,7 @@
 package io.dewey.app
 
 import android.app.Activity
+import android.content.Context
 import com.getcapacitor.JSObject
 import com.getcapacitor.Plugin
 import com.getcapacitor.PluginCall
@@ -17,6 +18,19 @@ import org.json.JSONObject
 private const val BUILD_MANIFEST = "build.json"
 
 private val VERSION = Regex("[0-9a-f]+")
+
+private const val TIMEOUT_MS = 30_000
+
+private const val INSTALLED_AT = "installedAt"
+
+// Capacitor only drops the downloaded pages when the version code or name changes, but every install brings pages of
+// its own that the native code it comes with may depend on. Runs before the bridge reads the folder to start on.
+fun forgetBuildsOfEarlierInstalls(context: Context) {
+    val installedAt = context.packageManager.getPackageInfo(context.packageName, 0).lastUpdateTime
+    val prefs = context.getSharedPreferences(WebView.WEBVIEW_PREFS_NAME, Activity.MODE_PRIVATE)
+    if (prefs.getLong(INSTALLED_AT, 0) == installedAt) return
+    prefs.edit().remove(WebView.CAP_SERVER_PATH).putLong(INSTALLED_AT, installedAt).apply()
+}
 
 @CapacitorPlugin(name = "WebBuild")
 class WebBuildPlugin : Plugin() {
@@ -66,7 +80,11 @@ class WebBuildPlugin : Plugin() {
                 throw IOException("$name is not inside the build")
             }
             target.parentFile!!.mkdirs()
-            URL("$origin/$name").openStream().use { input -> target.outputStream().use { input.copyTo(it) } }
+            val connection = URL("$origin/$name").openConnection().apply {
+                connectTimeout = TIMEOUT_MS
+                readTimeout = TIMEOUT_MS
+            }
+            connection.getInputStream().use { input -> target.outputStream().use { input.copyTo(it) } }
         }
         // The manifest lists every file but itself, and the pages read it to know which build they are.
         File(partial, BUILD_MANIFEST).writeText(JSONObject().put("version", version).put("files", JSONArray(files)).toString())

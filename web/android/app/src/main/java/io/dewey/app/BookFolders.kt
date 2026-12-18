@@ -4,6 +4,7 @@ import android.content.Context
 import com.getcapacitor.JSObject
 import org.json.JSONObject
 import java.io.File
+import java.io.IOException
 
 // Each downloaded book is a folder of its own. The record is written once every file is in, so a folder without one
 // is a download that never finished. While a download runs, its job file holds what the worker needs.
@@ -67,6 +68,15 @@ object BookFolders {
     }
 
     fun readJob(dir: File) = Job(JSONObject(File(dir, JOB).readText()))
+
+    // A worker run can start while the job is being rewritten, so it only ever sees the whole old or the whole new one.
+    fun writeJob(
+        dir: File,
+        job: JSONObject,
+    ) {
+        val partial = File(dir, "$JOB.partial").apply { writeText(job.toString()) }
+        if (!partial.renameTo(File(dir, JOB))) throw IOException("Could not write the job of ${dir.name}")
+    }
 
     // Written twice, copy first, so a write cut off halfway always leaves one whole version to load.
     fun writeRecord(

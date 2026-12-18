@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Downloaded books can be gigabytes, which also stops the cloud backup of everything else, and both they and the
+     server's pages come back from the server. -->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="file" path="books/" />
+        <exclude domain="file" path="web-builds/" />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="file" path="books/" />
+        <exclude domain="file" path="web-builds/" />
+    </device-transfer>
+</data-extraction-rules>
