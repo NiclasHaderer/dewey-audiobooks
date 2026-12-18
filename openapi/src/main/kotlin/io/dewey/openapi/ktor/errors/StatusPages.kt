@@ -18,6 +18,7 @@ import io.ktor.server.request.httpMethod
 import io.ktor.server.request.path
 import io.ktor.server.response.respond
 import io.ktor.util.cio.ChannelWriteException
+import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonElement
 
@@ -55,8 +56,8 @@ internal fun <T : Throwable> formatException(
                 statusCode,
                 ErrorBody(cause.message ?: statusCode.description, statusCode.value),
             )
+            cb?.invoke(cause)
         }
-        cb?.invoke(cause)
     }
 
 class ErrorStatuses
@@ -89,9 +90,12 @@ fun Application.configureStatusPages(errorStatuses: ErrorStatuses.() -> Unit = {
         val serverError =
             formatException<Throwable>(logger, HttpStatusCode.InternalServerError) { logger.error(it) { it.message } }
         exception<Throwable> { call, cause ->
-            // The client hung up while the response was written, which a player does on every seek and skip.
-            // Nothing failed on the server, and nobody is left to send an error to.
-            if (generateSequence(cause) { it.cause }.any { it is ChannelWriteException }) {
+            // The client hung up, which a player does on every seek and skip. Netty reports that as a
+            // ChannelWriteException mid-body and as a CancellationException before the body starts.
+            val clientGone = generateSequence(cause) { it.cause }.any {
+                it is ChannelWriteException || it is CancellationException
+            }
+            if (clientGone) {
                 logger.debug {
                     "Client closed the connection during ${call.request.httpMethod.value} ${call.request.path()}"
                 }
