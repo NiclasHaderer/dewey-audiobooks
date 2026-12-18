@@ -77,7 +77,7 @@ export const ScrollRow: FC<PropsWithChildren<{ title: string; href?: string }>> 
       </div>
       <div
         ref={scroller}
-        className="-mx-5 -my-2 [scrollbar-width:none] overflow-auto px-5 py-2 whitespace-nowrap [&::-webkit-scrollbar]:hidden"
+        className="-mx-5 -my-2 [scrollbar-width:none] overflow-auto overscroll-x-contain px-5 py-2 whitespace-nowrap [&::-webkit-scrollbar]:hidden"
       >
         <div ref={content} className="w-max">
           {children}

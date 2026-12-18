@@ -15,6 +15,16 @@ const SETTLE = { type: "spring", stiffness: 700, damping: 53 } as const
 // The clip parent spans the screen edge to edge, while the page sits inside its padding.
 const travel = (element: HTMLElement) => (element.parentElement ?? element).offsetWidth
 
+// A swipe that starts in a horizontal scroller scrolls it instead of changing pages. scrollWidth and clientWidth are
+// rounded separately, so a row that fits exactly can still report one pixel of overflow.
+const isInsideHorizontalScroller = (target: EventTarget | null, boundary: HTMLElement) => {
+  for (let node = target instanceof Element ? target : null; node && node !== boundary; node = node.parentElement) {
+    const { overflowX } = getComputedStyle(node)
+    if ((overflowX === "auto" || overflowX === "scroll") && node.scrollWidth > node.clientWidth + 1) return true
+  }
+  return false
+}
+
 export const useSwipeNavigation = (pages: string[]) => {
   const [element, setElement] = useState<HTMLElement | null>(null)
   const [pathname, navigate] = useLocation()
@@ -65,8 +75,9 @@ export const useSwipeNavigation = (pages: string[]) => {
     let horizontal: boolean | null = null
 
     const down = (event: PointerEvent) => {
-      if (event.pointerType !== "touch") return
+      if (!event.isPrimary || event.pointerType !== "touch") return
       if (event.clientX < EDGE || event.clientX > window.innerWidth - EDGE) return
+      if (isInsideHorizontalScroller(event.target, element)) return
       start = { x: event.clientX, y: event.clientY }
       last = { x: event.clientX, time: event.timeStamp }
       velocity = 0
@@ -74,7 +85,7 @@ export const useSwipeNavigation = (pages: string[]) => {
     }
 
     const move = (event: PointerEvent) => {
-      if (!start) return
+      if (!start || !event.isPrimary) return
       const dx = event.clientX - start.x
       const dy = event.clientY - start.y
       if (horizontal === null) {
@@ -101,6 +112,7 @@ export const useSwipeNavigation = (pages: string[]) => {
     }
 
     const up = (event: PointerEvent) => {
+      if (!event.isPrimary) return
       if (!start || !horizontal) {
         start = null
         return
@@ -125,14 +137,15 @@ export const useSwipeNavigation = (pages: string[]) => {
       )
     }
 
-    const cancel = () => {
+    const cancel = (event: PointerEvent) => {
+      if (!event.isPrimary) return
       if (start && horizontal) void animate(x, 0, SETTLE)
       start = null
     }
 
     // Taking the capture makes the touched descendant lose its implicit one, and that event bubbles up here.
     const lostCapture = (event: PointerEvent) => {
-      if (event.target === element) cancel()
+      if (event.target === element) cancel(event)
     }
 
     element.addEventListener("pointerdown", down)
@@ -151,7 +164,8 @@ export const useSwipeNavigation = (pages: string[]) => {
 
   return {
     setElement,
-    // pan-y leaves vertical scrolling to the browser and hands horizontal movement to the handlers above.
+    // pan-y leaves vertical scrolling to the browser and hands horizontal movement to the handlers above. ScrollRow
+    // still pans natively because touch-action stops at the nearest scroll container.
     style: { x, touchAction: enabled ? "pan-y pinch-zoom" : undefined },
     // For the parent: clips the page while it slides, and only then, so real horizontal overflow stays visible.
     clipStyle: { overflowX: offset ? ("clip" as const) : undefined },
