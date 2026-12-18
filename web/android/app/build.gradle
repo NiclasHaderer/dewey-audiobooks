@@ -26,6 +26,7 @@ dependencies {
     implementation libs.androidx.appcompat
     implementation libs.androidx.core.splashscreen
     implementation project(':capacitor-android')
+    implementation libs.androidx.work.runtime
 }
 
 apply from: 'capacitor.build.gradle'
