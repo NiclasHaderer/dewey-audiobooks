@@ -7,6 +7,7 @@ import androidx.work.Constraints
 import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import androidx.work.workDataOf
 import com.getcapacitor.JSArray
@@ -34,12 +35,16 @@ class BookFilesPlugin : Plugin() {
 
     private val work get() = WorkManager.getInstance(context)
 
+    private val listener: (String, JSObject, Boolean) -> Unit = { event, data, retain -> notifyListeners(event, data, retain) }
+
     override fun load() {
-        BookFolders.listener = { event, data, retain -> notifyListeners(event, data, retain) }
+        BookFolders.listener = listener
     }
 
+    // A reopened app can start its new activity before the old one is destroyed, so only the plugin that is still
+    // listening lets go.
     override fun handleOnDestroy() {
-        BookFolders.listener = null
+        if (BookFolders.listener === listener) BookFolders.listener = null
     }
 
     private fun onDisk(
@@ -75,23 +80,26 @@ class BookFilesPlugin : Plugin() {
                     .put("authorization", call.getString("authorization"))
             // Parsed once here, so a job the worker could not read fails this call instead of the download.
             BookFolders.Job(job)
-            File(dir, BookFolders.JOB).writeText(job.toString())
-            val request =
-                OneTimeWorkRequestBuilder<BookDownloadWorker>()
-                    .setInputData(workDataOf(BookDownloadWorker.DIR to dir.name))
-                    .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
-                    .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS)
-                    .addTag(BookDownloadWorker.TAG)
-                    .addTag(DIR_TAG + dir.name)
-                    .build()
-            work.enqueueUniqueWork(dir.name, ExistingWorkPolicy.KEEP, request)
+            BookFolders.writeJob(dir, job)
+            work.enqueueUniqueWork(dir.name, ExistingWorkPolicy.KEEP, request(dir.name))
             null
         }
 
-    private fun runningDownloads(): List<String> =
+    private fun request(name: String) =
+        OneTimeWorkRequestBuilder<BookDownloadWorker>()
+            .setInputData(workDataOf(BookDownloadWorker.DIR to name))
+            .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+            .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS)
+            .addTag(BookDownloadWorker.TAG)
+            .addTag(DIR_TAG + name)
+            .build()
+
+    private fun runningWork(): List<Pair<String, WorkInfo>> =
         work.getWorkInfosByTag(BookDownloadWorker.TAG).get().filter { !it.state.isFinished }.mapNotNull { info ->
-            info.tags.firstOrNull { it.startsWith(DIR_TAG) }?.removePrefix(DIR_TAG)
+            info.tags.firstOrNull { it.startsWith(DIR_TAG) }?.removePrefix(DIR_TAG)?.let { it to info }
         }
+
+    private fun runningDownloads(): List<String> = runningWork().map { it.first }
 
     // Progress comes from the files on disk, because a download waiting for the network or a retry has none of its own.
     @PluginMethod
@@ -109,6 +117,23 @@ class BookFilesPlugin : Plugin() {
                 )
             }
             JSObject().put("downloads", downloads)
+        }
+
+    @PluginMethod
+    fun authorize(call: PluginCall) =
+        onDisk(call) {
+            val authorization = call.getString("authorization")!!
+            for ((name, info) in runningWork()) {
+                val dir = BookFolders.folder(context, name)
+                val job = runCatching { JSONObject(File(dir, BookFolders.JOB).readText()) }.getOrNull() ?: continue
+                BookFolders.writeJob(dir, job.put("authorization", authorization))
+                // A run that failed, for example on the expired token, waits out its backoff, which can be hours,
+                // although it would get through now.
+                if (info.state == WorkInfo.State.ENQUEUED && info.runAttemptCount > 0) {
+                    work.enqueueUniqueWork(name, ExistingWorkPolicy.REPLACE, request(name))
+                }
+            }
+            null
         }
 
     @PluginMethod

@@ -33,6 +33,7 @@ public class MainActivity extends BridgeActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         SplashScreen.installSplashScreen(this);
+        WebBuildPluginKt.forgetBuildsOfEarlierInstalls(this);
         registerPlugin(WebBuildPlugin.class);
         registerPlugin(LocalNetworkPlugin.class);
         registerPlugin(BookFilesPlugin.class);
@@ -49,16 +50,18 @@ public class MainActivity extends BridgeActivity {
         ) {
             askForLocalNetwork.launch(Manifest.permission.ACCESS_LOCAL_NETWORK);
         }
-        // Before Android 12, back finishes the activity, which takes the page and with it the playing book. Sending
-        // the app to the background instead is what later versions do.
-        getOnBackPressedDispatcher().addCallback(
-            this,
-            new OnBackPressedCallback(true) {
-                @Override
-                public void handleOnBackPressed() {
-                    moveTaskToBack(true);
+        // Before Android 12, back finishes the activity, which takes the page and with it the playing book. Later
+        // versions send the app to the background themselves.
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
+            getOnBackPressedDispatcher().addCallback(
+                this,
+                new OnBackPressedCallback(true) {
+                    @Override
+                    public void handleOnBackPressed() {
+                        moveTaskToBack(true);
+                    }
                 }
-            }
-        );
+            );
+        }
     }
 }
