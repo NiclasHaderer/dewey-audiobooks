@@ -38,6 +38,14 @@ class NarratorFirstTest {
     }
 
     @Test
+    fun `a narrator nobody read for does not promote a loose match`() {
+        assertEquals(
+            listOf("dale", "cast", "fry"),
+            order("Nobody At All", "dale" to "Jim Dale", "cast" to "Nina Barker-Francis", "fry" to "Stephen Fry"),
+        )
+    }
+
+    @Test
     fun `without a narrator the order is left alone`() {
         assertEquals(listOf("dale", "fry"), order(null, "dale" to "Jim Dale", "fry" to "Stephen Fry"))
     }

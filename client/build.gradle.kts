@@ -5,8 +5,7 @@ plugins {
 
 dependencies {
     api(project(":openapi-models"))
-    api(libs.arrow.core)
     api(libs.ktor.client.core)
-    implementation(libs.ktor.client.cio)
+    implementation(libs.ktor.client.java)
     implementation(libs.kotlin.reflect)
 }

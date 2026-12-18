@@ -38,6 +38,7 @@ import io.dewey.server.plugins.configureRouting
 import io.dewey.server.plugins.configureSecurityHeaders
 import io.dewey.server.plugins.configureSerialization
 import io.dewey.server.plugins.configureSockets
+import io.github.oshai.kotlinlogging.KotlinLoggingConfiguration
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.Application
 import io.ktor.server.application.ApplicationStopping
@@ -46,13 +47,11 @@ import io.ktor.server.netty.Netty
 import io.ktor.server.routing.routing
 import kotlinx.coroutines.CoroutineScope
 import org.koin.ktor.ext.get
-import org.slf4j.bridge.SLF4JBridgeHandler
 import java.util.logging.LogManager
 
 fun main() {
-    // Force every library using the standard java logger to use SLF4J
-    LogManager.getLogManager().reset()
-    SLF4JBridgeHandler.install()
+    ClassLoader.getSystemResourceAsStream("logging.properties").use { LogManager.getLogManager().readConfiguration(it) }
+    KotlinLoggingConfiguration.logStartupMessage = false
 
     // Loaded before the server starts so a broken config fails immediately instead of on first injection
     val config = DeweyConfig.load()
