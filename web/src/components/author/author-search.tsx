@@ -1,18 +1,20 @@
-import { FC, useState } from "react"
+import { FC, ReactNode, useState } from "react"
 import { MetadataAuthor, UUID } from "@dewey/client"
 import { MetadataResults } from "@dewey/components/generic/metadata-results"
 import { MetadataSearchBar } from "@dewey/components/generic/metadata-search-bar"
 import { LabeledInput } from "@dewey/components/input/labeled-input"
-import { ResponsiveImage } from "@dewey/components/responsive-image"
 import { useAuthorMetadataSearch } from "@dewey/queries/metadata-queries"
 
 export const AuthorSearch: FC<{
   authorSearch?: string | null | undefined
   libraryId: UUID
-  onSelect: (result: MetadataAuthor) => void
-}> = ({ onSelect, authorSearch, libraryId }) => {
+  searchNow?: boolean
+  show: (results: MetadataAuthor[] | undefined, loading: boolean) => ReactNode
+}> = ({ show, authorSearch, libraryId, searchNow }) => {
   const [author, setAuthor] = useState(authorSearch)
-  const [submitted, setSubmitted] = useState<{ query: string } | null>(null)
+  const [submitted, setSubmitted] = useState<{ query: string } | null>(
+    searchNow && authorSearch ? { query: authorSearch } : null
+  )
 
   const { data: result, isFetching: loading } = useAuthorMetadataSearch(libraryId, submitted)
 
@@ -23,7 +25,7 @@ export const AuthorSearch: FC<{
 
   return (
     <>
-      <MetadataSearchBar onSearch={search}>
+      <MetadataSearchBar onSearch={search} loading={loading}>
         <div className="grow">
           <LabeledInput
             label="Author"
@@ -35,22 +37,23 @@ export const AuthorSearch: FC<{
           />
         </div>
       </MetadataSearchBar>
-      <MetadataResults
-        results={result}
-        loading={loading}
-        onSelect={onSelect}
-        title={author => author.name}
-        description={author => author.biography}
-        image={author =>
-          author.imageURL ? (
-            <ResponsiveImage
-              className="h-28 w-28 min-w-28 rounded-full bg-cover"
-              alt={author.name ?? "Cover"}
-              src={author.imageURL}
-            />
-          ) : null
-        }
-      />
+      {show(result, loading)}
     </>
   )
 }
+
+export const AuthorResults: FC<{
+  results: MetadataAuthor[] | undefined
+  loading: boolean
+  onSelect: (result: MetadataAuthor | null) => void
+}> = ({ results, loading, onSelect }) => (
+  <MetadataResults
+    results={results}
+    loading={loading}
+    onSelect={onSelect}
+    kind="person"
+    title={author => author.name}
+    subtitle={author => author.bornIn}
+    image={author => author.imageURL}
+  />
+)

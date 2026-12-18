@@ -38,8 +38,9 @@ export const EditBody: FC<{
   title: string
   description?: ReactNode
   submit?: { label?: string; isPending: boolean }
+  footer?: ReactNode
   children: ReactNode
-}> = ({ title, description, submit, children }) => {
+}> = ({ title, description, submit, footer, children }) => {
   const { back, done } = useFrame()
   const actionClass = back ? "w-full sm:w-auto sm:self-end" : undefined
   const action = submit ? (
@@ -54,26 +55,33 @@ export const EditBody: FC<{
 
   if (!back)
     return (
-      <>
+      // The height cap sits here rather than on the dialog because a <form> usually comes between the two,
+      // and only a capped column lets the body scroll while the header and footer keep the rounded corners.
+      // 4rem is the 1rem margin around the dialog plus its own 1rem padding, top and bottom.
+      <div className="flex max-h-[calc(100dvh-4rem)] min-w-0 flex-col gap-4">
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
         </DialogHeader>
-        <div className="min-w-0">
+        <div className="-mx-4 flex min-h-0 min-w-0 flex-1 flex-col overflow-x-hidden overflow-y-auto px-4">
           {description && <DialogDescription className="mb-4">{description}</DialogDescription>}
           {children}
-          <DialogFooter>
-            {submit && <DialogClose>Cancel</DialogClose>}
-            {action}
-          </DialogFooter>
         </div>
-      </>
+        <DialogFooter>
+          {footer ?? (
+            <>
+              {submit && <DialogClose>Cancel</DialogClose>}
+              {action}
+            </>
+          )}
+        </DialogFooter>
+      </div>
     )
 
   return (
     <SettingsSection title={title} back={back} description={description}>
       <div className="mx-auto flex w-full max-w-3xl grow flex-col">
         {children}
-        <div className="mt-auto flex flex-col max-md:pt-6">{action}</div>
+        <div className="mt-auto flex flex-col gap-2 max-md:pt-6">{footer ?? action}</div>
       </div>
     </SettingsSection>
   )
@@ -85,11 +93,7 @@ export const EditDialog: FC<{
   className?: string
   children: ReactNode
 }> = ({ isOpen = true, onClose, className, children }) => (
-  <Dialog
-    isOpen={isOpen}
-    onOpenChange={open => !open && onClose()}
-    className={cn("max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-lg", className)}
-  >
+  <Dialog isOpen={isOpen} onOpenChange={open => !open && onClose()} className={cn("sm:max-w-lg", className)}>
     <FrameContext.Provider value={{ done: onClose }}>{children}</FrameContext.Provider>
   </Dialog>
 )

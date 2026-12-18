@@ -1,4 +1,4 @@
-import { FC, useState } from "react"
+import { FC, ReactNode, useState } from "react"
 import { MetadataBook, UUID } from "@dewey/client"
 import { MetadataResults } from "@dewey/components/generic/metadata-results"
 import { MetadataSearchBar } from "@dewey/components/generic/metadata-search-bar"
@@ -9,11 +9,14 @@ export const BookSearch: FC<{
   authors?: string[] | null | undefined
   book?: string | null | undefined
   libraryId: UUID
-  onSelect: (result: MetadataBook) => void
-}> = ({ book: _book, authors: _authors, libraryId, onSelect }) => {
+  searchNow?: boolean
+  show: (results: MetadataBook[] | undefined, loading: boolean) => ReactNode
+}> = ({ book: _book, authors: _authors, libraryId, show, searchNow }) => {
   const [authors, setAuthors] = useState(_authors?.join(", "))
   const [book, setBook] = useState(_book)
-  const [submitted, setSubmitted] = useState<{ query: string; authorName: string | undefined } | null>(null)
+  const [submitted, setSubmitted] = useState<{ query: string; authorName: string | undefined } | null>(
+    searchNow && _book ? { query: _book, authorName: _authors?.join(", ") } : null
+  )
 
   const { data: result, isFetching: loading } = useBookMetadataSearch(libraryId, submitted)
 
@@ -24,7 +27,7 @@ export const BookSearch: FC<{
 
   return (
     <>
-      <MetadataSearchBar onSearch={search}>
+      <MetadataSearchBar onSearch={search} loading={loading}>
         <div className="grow">
           <LabeledInput
             label="Author"
@@ -39,16 +42,25 @@ export const BookSearch: FC<{
           <LabeledInput label="Book" onValue={setBook} defaultValue={book} onEnter={search} preventSubmit hideError />
         </div>
       </MetadataSearchBar>
-      <MetadataResults
-        results={result}
-        loading={loading}
-        onSelect={onSelect}
-        title={book => book.title}
-        description={book => book.description}
-        image={book =>
-          book.coverURL ? <img className="h-28 w-28" alt={book.title ?? "Cover"} src={book.coverURL} /> : null
-        }
-      />
+      {show(result, loading)}
     </>
   )
 }
+
+export const BookResults: FC<{
+  results: MetadataBook[] | undefined
+  loading: boolean
+  onSelect: (result: MetadataBook | null) => void
+}> = ({ results, loading, onSelect }) => (
+  <MetadataResults
+    results={results}
+    loading={loading}
+    onSelect={onSelect}
+    kind="cover"
+    title={book => book.title}
+    subtitle={book =>
+      [book.authors?.map(author => author.name).join(", "), book.releaseDate?.slice(0, 4)].filter(Boolean).join(" - ")
+    }
+    image={book => book.coverURL}
+  />
+)

@@ -1,4 +1,4 @@
-import { FC, useState } from "react"
+import { FC, ReactNode, useState } from "react"
 import { MetadataSeries, UUID } from "@dewey/client"
 import { MetadataResults } from "@dewey/components/generic/metadata-results"
 import { MetadataSearchBar } from "@dewey/components/generic/metadata-search-bar"
@@ -9,11 +9,14 @@ export const SeriesSearch: FC<{
   series?: string | null | undefined
   authors?: string[] | null | undefined
   libraryId: UUID
-  onSelect: (result: MetadataSeries) => void
-}> = ({ series: _series, authors: _authors, libraryId, onSelect }) => {
+  searchNow?: boolean
+  show: (results: MetadataSeries[] | undefined, loading: boolean) => ReactNode
+}> = ({ series: _series, authors: _authors, libraryId, show, searchNow }) => {
   const [authors, setAuthors] = useState(_authors?.join(", "))
   const [series, setSeries] = useState(_series)
-  const [submitted, setSubmitted] = useState<{ query: string; authorName: string | undefined } | null>(null)
+  const [submitted, setSubmitted] = useState<{ query: string; authorName: string | undefined } | null>(
+    searchNow && _series ? { query: _series, authorName: _authors?.join(", ") } : null
+  )
 
   const { data: result, isFetching: loading } = useSeriesMetadataSearch(libraryId, submitted)
 
@@ -24,7 +27,7 @@ export const SeriesSearch: FC<{
 
   return (
     <>
-      <MetadataSearchBar onSearch={search}>
+      <MetadataSearchBar onSearch={search} loading={loading}>
         <div className="grow">
           <LabeledInput
             label="Series"
@@ -46,13 +49,23 @@ export const SeriesSearch: FC<{
           />
         </div>
       </MetadataSearchBar>
-      <MetadataResults
-        results={result}
-        loading={loading}
-        onSelect={onSelect}
-        title={series => series.title}
-        description={series => series.description}
-      />
+      {show(result, loading)}
     </>
   )
 }
+
+export const SeriesResults: FC<{
+  results: MetadataSeries[] | undefined
+  loading: boolean
+  onSelect: (result: MetadataSeries | null) => void
+}> = ({ results, loading, onSelect }) => (
+  <MetadataResults
+    results={results}
+    loading={loading}
+    onSelect={onSelect}
+    kind="series"
+    title={series => series.title}
+    subtitle={series => series.authors?.join(", ") ?? null}
+    image={series => series.coverURL}
+  />
+)

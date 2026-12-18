@@ -1,4 +1,4 @@
-import { CrosshairIcon, PlayIcon, PlusIcon, RotateCcwIcon, Trash2Icon } from "lucide-react"
+import { CircleAlertIcon, CrosshairIcon, PlayIcon, PlusIcon, Trash2Icon } from "lucide-react"
 import { FC, useState } from "react"
 import { BookDetailed, BookUpdate, ChapterMark } from "@dewey/client"
 import { Button } from "@dewey/components/ui/button"
@@ -12,6 +12,14 @@ const formatStart = (ms: number) => {
   const totalSeconds = Math.floor(ms / 1000)
   const time = `${Math.floor(totalSeconds / 3600)}:${pad(Math.floor(totalSeconds / 60) % 60)}:${pad(totalSeconds % 60)}`
   return ms % 1000 ? `${time}.${(ms % 1000).toString().padStart(3, "0")}` : time
+}
+
+export const formatShort = (ms: number) => {
+  const totalSeconds = Math.round(ms / 1000)
+  const hours = Math.floor(totalSeconds / 3600)
+  const minutes = Math.floor(totalSeconds / 60) % 60
+  const seconds = pad(totalSeconds % 60)
+  return hours ? `${hours}:${pad(minutes)}:${seconds}` : `${minutes}:${seconds}`
 }
 
 const parseStart = (text: string) => {
@@ -31,7 +39,7 @@ export const validateChapters = (durationMs: number) => (chapters: ChapterMark[]
   const unordered = chapters.findIndex((chapter, index) => index > 0 && chapter.startMs <= chapters[index - 1].startMs)
   if (unordered >= 0) return `Chapter ${unordered + 1} has to start after chapter ${unordered}`
   if (chapters[chapters.length - 1].startMs >= durationMs)
-    return `Chapter ${chapters.length} starts after the book ends at ${formatStart(durationMs)}`
+    return `Chapter ${chapters.length} starts at ${formatShort(chapters[chapters.length - 1].startMs)}, but the book ends at ${formatShort(durationMs)}`
 }
 
 // Keeps what is typed while it does not parse, and follows the value when a row moves or gets the playback position.
@@ -65,7 +73,6 @@ const StartInput: FC<{ value: number; isDisabled: boolean; onChange: (ms: number
 export const ChapterEdit: FC<{ form: FormContext<BookUpdate>; book: BookDetailed }> = ({ form, book }) => {
   const isPlayingBook = usePlayback(s => s.book?.id === book.id)
   const chapters = form.fields.chapters
-  const unlocking = form.fields.unlock?.includes("CHAPTERS") ?? false
   const error = form.errors.chapters?.[0]
 
   const setChapters = (next: ChapterMark[]) => form.setFields({ chapters: next })
@@ -83,23 +90,7 @@ export const ChapterEdit: FC<{ form: FormContext<BookUpdate>; book: BookDetailed
     setChapters([...chapters.slice(0, at), { title: null, startMs }, ...chapters.slice(at)])
   }
 
-  if (unlocking || !chapters)
-    return (
-      <div className="text-muted-foreground flex flex-col items-center gap-3 py-10 text-center text-sm">
-        The chapters will be read from the files again when you save.
-        <Button
-          variant="outline"
-          onPress={() =>
-            form.setFields({
-              chapters: chapterMarks(book),
-              unlock: form.fields.unlock?.filter(field => field !== "CHAPTERS"),
-            })
-          }
-        >
-          Keep the current chapters
-        </Button>
-      </div>
-    )
+  if (!chapters) return null
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3">
@@ -153,19 +144,16 @@ export const ChapterEdit: FC<{ form: FormContext<BookUpdate>; book: BookDetailed
           </li>
         ))}
       </ol>
-      {error ? <p className="text-destructive text-xs">{error}</p> : null}
-      <div className="flex flex-wrap items-center justify-between gap-2">
+      {error ? (
+        <p className="text-destructive bg-destructive/10 flex items-center gap-2 rounded-md px-3 py-2 text-sm">
+          <CircleAlertIcon className="size-4 shrink-0" />
+          {error}
+        </p>
+      ) : null}
+      <div>
         <Button variant="outline" onPress={add}>
           <PlusIcon /> {isPlayingBook ? "Add at playback position" : "Add chapter"}
         </Button>
-        {book.locked.includes("CHAPTERS") ? (
-          <Button
-            variant="ghost"
-            onPress={() => form.setFields({ chapters: undefined, unlock: [...(form.fields.unlock ?? []), "CHAPTERS"] })}
-          >
-            <RotateCcwIcon /> Use the files' chapters
-          </Button>
-        ) : null}
       </div>
     </div>
   )
