@@ -39,7 +39,7 @@ func Register(root *cobra.Command, api API) {
 	librariesGroup.AddCommand(createLibraryCommand(api), deleteLibraryCommand(api), getLibraryCommand(api), listLibrariesCommand(api), searchInAllLibrariesCommand(api), updateLibraryCommand(api))
 	root.AddCommand(librariesGroup)
 	meGroup := &cobra.Command{Use: "me", Short: "Your account and listening", GroupID: "account", RunE: Group}
-	meGroup.AddCommand(getAppSettingsCommand(api), getContinueListeningCommand(api), getCurrentUserCommand(api), getListeningHistoryCommand(api), updateAppSettingsCommand(api))
+	meGroup.AddCommand(getAppSettingsCommand(api), getContinueListeningCommand(api), getCurrentUserCommand(api), getHomeCommand(api), getListeningHistoryCommand(api), updateAppSettingsCommand(api))
 	root.AddCommand(meGroup)
 	metadataGroup := &cobra.Command{Use: "metadata", Short: "Look up books, authors and series at the metadata agents", GroupID: "library", RunE: Group}
 	metadataGroup.AddCommand(getAuthorMetadataCommand(api), getBookChapterMetadataCommand(api), getBookMetadataCommand(api), getSeriesMetadataCommand(api), searchAuthorMetadataCommand(api), searchBookMetadataCommand(api), searchSeriesMetadataCommand(api))
@@ -723,6 +723,37 @@ func getGenreCommand(api API) *cobra.Command {
 			return err
 		}
 		out, err := c.GetGenre(cmd.Context(), libraryID, name)
+		if err != nil {
+			return err
+		}
+		return printResult(cmd, out, *jsonFlag, *jqFlag)
+	}
+	return cmd
+}
+
+func getHomeCommand(api API) *cobra.Command {
+	cmd := &cobra.Command{
+		Use:   "home",
+		Short: "List the next books in the series you are listening to and the books, series and authors added most recently, across every library you can read",
+		Args:  Args(),
+		Annotations: map[string]string{
+			"JSON FIELDS": "nextInSeries   list of Book\nrecentBooks    list of Book\nrecentSeries   list of Series\nrecentAuthors  list of Author",
+			"TYPES":       "Book\n  id              uuid\n  libraryId       uuid\n  authors         list of NamedId\n  series          list of BookSeries\n  title           string\n  provider        string or null\n  providerID      string or null\n  providerRating  number or null\n  userRating      number or null\n  releaseDate     date (YYYY-MM-DD) or null\n  publisher       string or null\n  language        one of Spanish, English, German, French, Italian, Danish, Finnish, Norwegian, Swedish, Russian or null\n  description     string or null\n  narrators       list of string\n  isbn            string or null\n  asin            string or null\n  coverID         uuid or null\n  genres          list of string\n  durationMs      integer\n  positionMs      integer\n  status          one of UNPLAYED, IN_PROGRESS, FINISHED\nSeries\n  id            uuid\n  libraryId     uuid\n  authors       list of NamedId\n  title         string\n  provider      string or null\n  providerID    string or null\n  totalBooks    integer or null\n  primaryWorks  integer or null\n  coverID       uuid or null\n  description   string or null\n  genres        list of string\n  bookCoverIDs  list of uuid\nAuthor\n  id          uuid\n  libraryId   uuid\n  name        string\n  provider    string or null\n  providerID  string or null\n  biography   string or null\n  imageID     uuid or null\n  website     string or null\n  bornIn      string or null\n  birthDate   date (YYYY-MM-DD) or null\n  deathDate   date (YYYY-MM-DD) or null\nNamedId\n  id    uuid\n  name  string\nBookSeries\n  id     uuid\n  title  string\n  index  number or null",
+		},
+	}
+	flags := cmd.Flags()
+	jsonFlag, jqFlag := outputFlags(flags, "nextInSeries,recentBooks", ".nextInSeries", "nextInSeries", "recentBooks", "recentSeries", "recentAuthors")
+	limitFlag := flag(flags, "limit", intKind[int32](), "The most entries in each list")
+	cmd.RunE = func(cmd *cobra.Command, args []string) error {
+		var opts client.GetHomeOptions
+		if flags.Changed("limit") {
+			opts.Limit = limitFlag
+		}
+		c, err := api()
+		if err != nil {
+			return err
+		}
+		out, err := c.GetHome(cmd.Context(), &opts)
 		if err != nil {
 			return err
 		}

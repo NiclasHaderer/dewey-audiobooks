@@ -264,6 +264,21 @@ class Api {
         )
 
         @Summary(
+            "Get home",
+            method = "GET",
+            command = "home",
+            description =
+                "List the next books in the series you are listening to and the books, series and authors added " +
+                    "most recently, across every library you can read",
+        )
+        @Resource("home")
+        data class Home(
+            @Description("The most entries in each list")
+            val limit: Int = 20,
+            private val parent: Me,
+        )
+
+        @Summary(
             "Get listening history",
             method = "GET",
             command = "history",

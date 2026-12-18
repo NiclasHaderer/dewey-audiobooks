@@ -265,7 +265,7 @@ class MetadataWriteTest : DeweyTest() {
 
         assertEquals("My Better Title", bookRepository.raw(id, libId).title)
         assertEquals(2L, trackCount(id), "the files still name the old title, which the book remembers")
-        assertEquals(1, bookRepository.getAll(userId, libId, SortOrder.ASC).size)
+        assertEquals(1, bookRepository.getAll(userId, listOf(libId), SortOrder.ASC).size)
     }
 
     @Test

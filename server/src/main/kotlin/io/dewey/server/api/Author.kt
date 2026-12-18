@@ -22,7 +22,7 @@ fun Routing.authorRouting() {
             items =
                 authorService.getAll(
                     deweyPrincipal().userId,
-                    it.libraryId,
+                    listOf(it.libraryId),
                     it.order.toSortOrder(),
                     it.limit,
                     it.offset,

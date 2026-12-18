@@ -40,6 +40,7 @@ import type {
   FileSystemItem,
   Genre,
   GenreDetailed,
+  HomeFeed,
   JobChanges,
   Library,
   LibrarySearchResult,
@@ -434,6 +435,22 @@ export const createApi = (
     ): Promise<ApiResponse<GenreDetailed>> => {
       return _request(
         `/api/libraries/${libraryId}/genres/${name}`,
+        "GET",
+        "json",
+        _mergeHeaders(defaultHeadersImpl, headers),
+        undefined,
+        [...defaultInterceptors, ...interceptors],
+        executor,
+        true
+      )
+    },
+    getHome: (
+      { limit }: { limit?: number },
+      headers: HeadersInit = {},
+      interceptors: ApiInterceptor[] = []
+    ): Promise<ApiResponse<HomeFeed>> => {
+      return _request(
+        _createUrl(`/api/me/home`, { limit }),
         "GET",
         "json",
         _mergeHeaders(defaultHeadersImpl, headers),

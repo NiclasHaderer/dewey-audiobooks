@@ -130,6 +130,12 @@ export const queries = {
     queryFn: () => Api.getContinueListening({}),
     meta: { action: "load continue listening" },
   }),
+  // Under the library content, so whatever changes a book or the progress on one refreshes it too
+  home: queryOptions({
+    queryKey: [...libraryContent, "home"] as const,
+    queryFn: () => orOffline(() => Api.getHome({}), offlineLibrary.home),
+    meta: { action: "load the home page" },
+  }),
 
   metadataAgents: queryOptions({
     queryKey: ["metadata-agents"] as const,

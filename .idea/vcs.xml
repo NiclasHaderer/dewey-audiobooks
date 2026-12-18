@@ -2,6 +2,7 @@
 <project version="4">
   <component name="VcsDirectoryMappings">
     <mapping directory="" vcs="Git" />
+    <mapping directory="$PROJECT_DIR$/argon2/native/argon2" vcs="Git" />
     <mapping directory="$PROJECT_DIR$/taglib/native/taglib" vcs="Git" />
     <mapping directory="$PROJECT_DIR$/taglib/native/taglib/3rdparty/utfcpp" vcs="Git" />
   </component>

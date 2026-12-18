@@ -44,6 +44,7 @@ export const SeriesDetails: FC<{ seriesId: UUID; libraryId: UUID }> = ({ seriesI
     <DetailLayout
       title={series.title}
       image={cover(series.coverID)}
+      placeholder="series"
       subtitle={
         series.authors.length > 0 ? (
           <DetailList

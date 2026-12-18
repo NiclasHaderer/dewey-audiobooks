@@ -4,18 +4,12 @@ import { Api, Book, Order, UUID } from "@dewey/client"
 import { bookDownloads } from "@dewey/downloads"
 import { playback, usePlayback } from "@dewey/playback"
 import { usePagedList } from "./paged-list-query"
-import { invalidates, NameResource, PagedQueries, queries } from "./query-definitions"
+import { invalidates, NameResource, queries } from "./query-definitions"
 
 type Named = { singular: string }
 type UpdateFn<U> = (params: { libraryId: UUID; id: UUID }, body: U) => Promise<unknown>
 type AutoMatchFn = (params: { libraryId: UUID; id: UUID }) => Promise<unknown>
 type CreateFn<C, R> = (params: { libraryId: UUID }, body: C) => Promise<R>
-
-// Shares page zero with the full list, so opening a library warms the list the reader lands on next.
-const useResourcePreview = <T>(group: PagedQueries<T>, libraryId: UUID) => {
-  const query = useQuery(group.page(libraryId, "ASC", 0))
-  return { ...query, items: query.data?.items ?? [] }
-}
 
 const useResourceUpdate = <U>({ singular }: Named, updateFn: UpdateFn<U>) =>
   useMutation({
@@ -39,10 +33,6 @@ export const useAllAuthors = (libraryId: UUID) => useQuery(queries.authors.all(l
 export const useAllSeries = (libraryId: UUID) => useQuery(queries.series.all(libraryId))
 export const useAllGenres = (libraryId: UUID) => useQuery(queries.genres.all(libraryId))
 export const useAllNarrators = (libraryId: UUID) => useQuery(queries.narrators.all(libraryId))
-
-export const useBooksPreview = (libraryId: UUID) => useResourcePreview(queries.books, libraryId)
-export const useSeriesPreview = (libraryId: UUID) => useResourcePreview(queries.series, libraryId)
-export const useAuthorsPreview = (libraryId: UUID) => useResourcePreview(queries.authors, libraryId)
 
 export const useSetBookFinished = () =>
   useMutation({
@@ -90,6 +80,8 @@ export const useContinueListening = (): Book[] => {
     return [playing, ...list.filter(book => book.id !== current.id)]
   }, [data, current, queryClient])
 }
+
+export const useHome = () => useQuery(queries.home)
 
 export const useBooks = (libraryId: UUID, order: Order = "ASC") => usePagedList(queries.books, libraryId, order)
 export const useBook = (libraryId: UUID, id: UUID) => useQuery(queries.books.detail(libraryId, id))

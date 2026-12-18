@@ -2,6 +2,7 @@ package io.dewey.server.repositories
 
 import io.dewey.models.Book
 import io.dewey.models.ListeningHistoryEntry
+import io.dewey.models.PlayStatus
 import io.dewey.openapi.ktor.errors.ErrorResponse
 import io.dewey.server.config.DeweyConfig
 import io.dewey.server.database.rows.booksToModels
@@ -9,6 +10,7 @@ import io.dewey.server.database.rows.toBookRow
 import io.dewey.server.database.tables.BookTable
 import io.dewey.server.database.tables.ProgressLogRow
 import io.dewey.server.database.tables.ProgressLogTable
+import io.dewey.server.database.tables.SeriesBookTable
 import io.dewey.server.database.tables.TrackTable
 import io.dewey.server.database.tables.UserBookProgressRow
 import io.dewey.server.database.tables.UserBookProgressTable
@@ -24,6 +26,7 @@ import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.core.greater
 import org.jetbrains.exposed.v1.core.greaterEq
 import org.jetbrains.exposed.v1.core.inList
+import org.jetbrains.exposed.v1.core.innerJoin
 import org.jetbrains.exposed.v1.core.isNull
 import org.jetbrains.exposed.v1.core.sum
 import org.jetbrains.exposed.v1.jdbc.select
@@ -41,6 +44,15 @@ import kotlin.uuid.Uuid
 private const val FINISHED_THRESHOLD_MS = 30_000L
 
 private val WEEK: Duration = 7.days
+
+/** Series whose last finished book lies further back than this many finished books are not followed up. */
+private const val FINISHED_SERIES_LOOKBACK = 200
+
+private data class SeriesLink(
+    val series: Uuid,
+    val book: Uuid,
+    val index: Float,
+)
 
 interface ProgressRepository {
     fun upsert(
@@ -65,6 +77,12 @@ interface ProgressRepository {
     )
 
     fun continueListening(
+        principal: DeweyPrincipalImpl,
+        limit: Int,
+    ): List<Book>
+
+    /** For each series the user finished a book of, the book after it, if they have not touched that one yet. */
+    fun nextInSeries(
         principal: DeweyPrincipalImpl,
         limit: Int,
     ): List<Book>
@@ -179,6 +197,66 @@ class ProgressRepositoryImpl :
 
             val books = booksById(rows.map { it.book }, userId, readable)
             rows.mapNotNull { books[it.book] }
+        }
+
+    override fun nextInSeries(
+        principal: DeweyPrincipalImpl,
+        limit: Int,
+    ): List<Book> =
+        transaction {
+            val userId = principal.userId
+            val readable = principal.readableLibraries
+            val progress =
+                UserBookProgressTable
+                    .selectAll()
+                    .where {
+                        (UserBookProgressTable.user eq userId) and (UserBookProgressTable.library inList readable)
+                    }.map { it.toUserBookProgressRow() }
+            val touched =
+                progress.filter { it.status != PlayStatus.UNPLAYED || it.dismissedAt != null }.map { it.book }.toSet()
+            val finished =
+                progress
+                    .filter { it.finishedAt != null }
+                    .sortedByDescending { it.finishedAt }
+                    .take(FINISHED_SERIES_LOOKBACK)
+            if (finished.isEmpty()) return@transaction emptyList()
+
+            val finishedIds = finished.map { it.book }
+            val seriesIds =
+                SeriesBookTable
+                    .select(SeriesBookTable.series)
+                    .where { SeriesBookTable.book inList finishedIds }
+                    .map { it[SeriesBookTable.series].value }
+                    .distinct()
+            // Books without a number in the series have no place in its order, so they are never "next"
+            val links =
+                (SeriesBookTable innerJoin BookTable)
+                    .select(SeriesBookTable.series, SeriesBookTable.book, SeriesBookTable.seriesIndex)
+                    .where { (SeriesBookTable.series inList seriesIds) and BookTable.visible }
+                    .mapNotNull { row ->
+                        val index = row[SeriesBookTable.seriesIndex] ?: return@mapNotNull null
+                        SeriesLink(row[SeriesBookTable.series].value, row[SeriesBookTable.book].value, index)
+                    }
+            val linksBySeries = links.groupBy { it.series }.mapValues { (_, entries) -> entries.sortedBy { it.index } }
+            val seriesOfBook = links.groupBy({ it.book }, { it.series })
+
+            val finishedSet = finishedIds.toSet()
+            // Walking the finished books newest first puts the series listened to most recently in front
+            val next =
+                finished
+                    .asSequence()
+                    .flatMap { seriesOfBook[it.book].orEmpty() }
+                    .distinct()
+                    .mapNotNull { series ->
+                        val entries = linksBySeries.getValue(series)
+                        val lastFinished = entries.filter { it.book in finishedSet }.maxOf { it.index }
+                        entries.firstOrNull { it.index > lastFinished }?.book?.takeUnless { it in touched }
+                    }.distinct()
+                    .take(limit)
+                    .toList()
+
+            val books = booksById(next, userId, readable)
+            next.mapNotNull { books[it] }
         }
 
     override fun history(

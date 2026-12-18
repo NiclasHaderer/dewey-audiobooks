@@ -10,7 +10,7 @@ import {
   YouTabIcon,
 } from "@dewey/components/icons/tab-icons"
 import { Link } from "@dewey/components/link.tsx"
-import { downloadsDestination } from "@dewey/components/menu/library-nav"
+import { downloadsDestination, homeDestination, libraryDestinations } from "@dewey/components/menu/library-nav"
 import { useActiveLibraryId } from "@dewey/hooks/use-current-library"
 
 const focusSearchInput = () => {
@@ -37,15 +37,13 @@ export const MobileTabBar: FC = () => {
   const libraryId = useActiveLibraryId()
   const [retapCount, setRetapCount] = useState(0)
 
-  const home = libraryId ? `/libraries/${libraryId}` : "/libraries"
-
   const tabs: Tab[] = [
-    { href: home, Icon: HomeTabIcon, label: "Home", active: pathname === home },
+    { href: homeDestination.href, Icon: HomeTabIcon, label: "Home", active: pathname === homeDestination.href },
     {
-      href: libraryId ? `${home}/books` : "/libraries",
+      href: libraryDestinations(libraryId)[0].href,
       Icon: BrowseTabIcon,
       label: "Browse",
-      active: pathname.startsWith("/libraries/") && pathname !== home,
+      active: pathname.startsWith("/libraries"),
     },
     {
       href: "/search",

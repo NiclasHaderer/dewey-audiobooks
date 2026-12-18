@@ -1,4 +1,4 @@
-import type { Book, LibrarySearchResult, UUID } from "@dewey/client"
+import type { Book, HomeFeed, LibrarySearchResult, UUID } from "@dewey/client"
 import { bookDownloads } from "./book-downloads-actions"
 
 // What a library looks like offline: only its downloaded books, and the authors, series, narrators and genres they
@@ -101,6 +101,11 @@ export const offlineLibrary = {
         books: books.filter(book => book.series.some(entry => entry.id === id)).sort((a, b) => indexIn(a) - indexIn(b)),
       }
     },
+  },
+  // Downloads keep no date they were added on, and finishing a book offline does not reach the server's series order
+  home: async (): Promise<HomeFeed> => {
+    const { books, authors, series } = await content()
+    return { nextInSeries: [], recentBooks: books, recentSeries: series, recentAuthors: authors }
   },
   narrators: byName(book => book.narrators),
   genres: byName(book => book.genres),

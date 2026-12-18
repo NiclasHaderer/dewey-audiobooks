@@ -21,7 +21,7 @@ fun Routing.bookRouting() {
         val books =
             bookRepository.getAll(
                 userId = deweyPrincipal().userId,
-                libraryId = route.libraryId,
+                libraryIds = listOf(route.libraryId),
                 order = route.order.toSortOrder(),
                 limit = route.limit,
                 offset = route.offset,
