@@ -10,12 +10,6 @@ import io.ktor.server.application.Application
 import java.io.File
 import java.nio.file.Path
 
-enum class KtErrorHandling {
-    Result,
-    Exception,
-    Either,
-}
-
 class KotlinClientGenerator(
     // TODO  UserPermissionsModel (to many imports)
     override val routes: List<OpenApiRoute>,
@@ -24,7 +18,6 @@ class KotlinClientGenerator(
     private val apiClientName: String,
     private val apiVersion: String,
     private val abstract: Boolean,
-    private val errorHandling: KtErrorHandling,
     dist: Path,
     fileWriter: ((File, String) -> Unit)?,
     cleanDistPackage: Boolean,
@@ -53,7 +46,6 @@ class KotlinClientGenerator(
                             route = route,
                             clientImports = clientImports,
                             model = model,
-                            errorHandling = errorHandling,
                             webSocket = webSocket,
                         )
                     }
@@ -74,12 +66,6 @@ class KotlinClientGenerator(
                     // Client imports
                     append(clientImports.joinToString("\n"))
                     append("\n")
-
-                    // Optional error handling imports
-                    if (errorHandling == KtErrorHandling.Either) {
-                        append("import arrow.core.Either\n")
-                        append("import java.io.IOException\n")
-                    }
 
                     // Model imports
                     append("import $packageName.models.*\n")
@@ -118,11 +104,6 @@ class KotlinClientGenerator(
                             append("    baseUrl: Url\n")
                             append(") : RequestRunner(baseUrl), $apiClientName {\n")
                             append("${clientFunctions.map { it.contentImpl }.joinToString("\n\n")}\n")
-                            if (errorHandling == KtErrorHandling.Either) {
-                                val eitherFun = getResourceContent("/kotlin/Either.kt")
-                                // Replace everything up to // -- Start and after // -- End
-                                append(eitherFun.substringAfter("// -- Start").substringBefore("// -- End"))
-                            }
                             append("}")
                         },
                 ),
@@ -155,7 +136,6 @@ fun Application.generateKotlinClient(
     fileWriter: ((File, String) -> Unit)? = null,
     abstract: Boolean = true,
     cleanDistPackage: Boolean = true,
-    errorHandling: KtErrorHandling = KtErrorHandling.Either,
 ) {
     val config = this.attributes[OpenAPIConfigurationKey]
     KotlinClientGenerator(
@@ -168,7 +148,6 @@ fun Application.generateKotlinClient(
         fileWriter = fileWriter,
         abstract = abstract,
         cleanDistPackage = cleanDistPackage,
-        errorHandling = errorHandling,
     ).safeClient()
 }
 
@@ -180,7 +159,6 @@ fun Application.generateKotlinClient(
     fileWriter: ((File, String) -> Unit)? = null,
     abstract: Boolean = true,
     cleanDistPackage: Boolean = true,
-    errorHandling: KtErrorHandling = KtErrorHandling.Either,
 ) = generateKotlinClient(
     apiClientPackageName = apiClientPackageName,
     savePath = Path.of(savePath),
@@ -189,5 +167,4 @@ fun Application.generateKotlinClient(
     fileWriter = fileWriter,
     abstract = abstract,
     cleanDistPackage = cleanDistPackage,
-    errorHandling = errorHandling,
 )

@@ -38,7 +38,6 @@ import io.dewey.server.repositories.SettingsRepositoryImpl
 import io.dewey.server.schedules.AutoMatcher
 import org.koin.core.context.startKoin
 import org.koin.dsl.module
-import org.koin.logger.slf4jLogger
 import kotlin.time.Duration.Companion.milliseconds
 
 fun deweyModule(config: DeweyConfig) =
@@ -73,6 +72,5 @@ fun deweyModule(config: DeweyConfig) =
 fun setupDependencyInjection(config: DeweyConfig) {
     startKoin {
         modules(deweyModule(config))
-        slf4jLogger()
     }
 }

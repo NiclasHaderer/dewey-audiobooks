@@ -1,6 +1,10 @@
 package io.dewey.server.database.migrations
 
-import io.github.classgraph.ClassGraph
+import io.dewey.server.database.migrations.history.`01_SCHEMA`
+import io.dewey.server.database.migrations.history.`02_ADD_USER_SETTINGS`
+import io.dewey.server.database.migrations.history.`03_ADD_TRACK_SIZE`
+import io.dewey.server.database.migrations.history.`04_ADD_USER_RATING`
+import io.dewey.server.database.migrations.history.`05_ADD_CREATED_AT`
 import io.github.oshai.kotlinlogging.KotlinLogging.logger
 import org.jetbrains.exposed.v1.core.SortOrder
 import org.jetbrains.exposed.v1.jdbc.SchemaUtils
@@ -39,29 +43,25 @@ private data class DatabaseVersion(
 class DatabaseMigrator {
     private val log = logger {}
     private val classNameMatcher = "(\\d+)_(.*)".toRegex()
-    private val packageName: String = "io.dewey.server.database.migrations.history"
 
     private val databaseVersions: List<DatabaseVersion> by lazy {
         val versions =
-            ClassGraph()
-                .enableClasspath()
-                .acceptPackages(packageName)
-                .enableClassInfo()
-                .scan()
-                .use { scan ->
-                    scan
-                        .getAllSubclasses(Migration::class.java)
-                        .filter { !it.isAbstract }
-                        .map { it.name }
-                }.map { Class.forName(it).asSubclass(Migration::class.java) }
-                .map {
-                    val versionMatch =
-                        classNameMatcher.matchEntire(it.simpleName)
-                            ?: error("Migration class ${it.name} does not match the '<version>_<name>' pattern")
-                    val version = versionMatch.groupValues[1].toInt()
-                    val name = versionMatch.groupValues[2]
-                    DatabaseVersion(version, name, it.getDeclaredConstructor().newInstance())
-                }.sortedBy { it.version }
+            listOf(
+                `01_SCHEMA`(),
+                `02_ADD_USER_SETTINGS`(),
+                `03_ADD_TRACK_SIZE`(),
+                `04_ADD_USER_RATING`(),
+                `05_ADD_CREATED_AT`(),
+            ).map {
+                val versionMatch =
+                    classNameMatcher.matchEntire(it.javaClass.simpleName)
+                        ?: error(
+                            "Migration class ${it.javaClass.name} does not match the '<version>_<name>' pattern",
+                        )
+                val version = versionMatch.groupValues[1].toInt()
+                val name = versionMatch.groupValues[2]
+                DatabaseVersion(version, name, it)
+            }.sortedBy { it.version }
 
         val duplicates = versions.groupBy { it.version }.filterValues { it.size > 1 }.keys
         check(duplicates.isEmpty()) { "Duplicate migration versions: $duplicates" }
@@ -82,7 +82,6 @@ class DatabaseMigrator {
     }
 
     fun migrateDatabase() {
-        check(databaseVersions.isNotEmpty()) { "No migrations found in package $packageName" }
         transaction { SchemaUtils.create(SchemaTrackerTable) }
         migrateTo(latestAppliedVersion)
     }

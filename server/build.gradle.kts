@@ -36,15 +36,12 @@ dependencies {
 
     // Metadata
     implementation(libs.jsoup)
-    implementation(libs.caffeine)
 
     // Database
     implementation(libs.bundles.exposed)
     // Drivers
     implementation(libs.sqlite.jdbc)
     implementation(libs.hikaricp)
-    // Migration
-    implementation(libs.classgraph)
 
     // JWT
     implementation(libs.java.jwt)
@@ -56,7 +53,7 @@ dependencies {
     implementation(libs.kotlinx.serialization.json)
 
     // Dependency Injection
-    implementation(libs.bundles.koin)
+    implementation(libs.koin.ktor)
 
     // Audio file processing
     implementation(project(":taglib"))
@@ -65,14 +62,12 @@ dependencies {
     // Search
     implementation(libs.fuzzywuzzy)
     // Logging
-    implementation(libs.logback.classic)
     implementation(libs.kotlin.logging)
-    implementation(libs.slf4j.jul.to.slf4j)
+    implementation(libs.slf4j.jdk14)
     // Scheduler
     implementation(libs.cron.utils)
 
     // Ktor
-    implementation(libs.ktor.server.cors)
     implementation(libs.ktor.server.partial.content)
     implementation(libs.ktor.server.data.conversion)
     implementation(libs.ktor.server.call.logging)
@@ -82,19 +77,22 @@ dependencies {
     implementation(libs.ktor.server.core.jvm)
     implementation(libs.ktor.server.auth.jvm)
     implementation(libs.ktor.server.auth.jwt)
-    implementation(libs.ktor.server.sessions.jvm)
     implementation(libs.ktor.server.host.common.jvm)
     implementation(libs.ktor.server.resources)
     implementation(libs.ktor.server.websockets.jvm)
     implementation(libs.ktor.server.netty.jvm)
     implementation(libs.ktor.client.core.jvm)
-    implementation(libs.ktor.client.cio.jvm)
+    implementation(libs.ktor.client.java)
 
     // Openapi
     implementation(libs.swagger.models)
     // Tests
     testImplementation(libs.ktor.server.test.host)
     testImplementation(project(":client"))
+}
+
+tasks.test {
+    systemProperty("java.util.logging.config.file", file("src/main/resources/logging.properties").absolutePath)
 }
 
 tasks.register<JavaExec>("generateClients") {

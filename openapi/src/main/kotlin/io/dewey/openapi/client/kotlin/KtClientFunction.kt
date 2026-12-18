@@ -11,7 +11,6 @@ class KtClientFunction(
     private val route: OpenApiRoute,
     private val clientImports: MutableSet<String>,
     private val model: WireModel,
-    private val errorHandling: KtErrorHandling,
     private val webSocket: Boolean = false,
 ) {
     companion object {
@@ -84,23 +83,10 @@ class KtClientFunction(
             // A direction nothing travels in is Nothing, so that a client cannot send what the server does not read
             fun message(type: String) = if (type == "Unit") "Nothing" else type
             val functionRunner =
-                when {
-                    webSocket -> {
-                        "= run" to "ApiSocket<${message(request)}, ${message(response)}>"
-                    }
-
-                    errorHandling == KtErrorHandling.Result -> {
-                        "= runCatching" to
-                            "Result<OpenApiHttpResponse<$response>>"
-                    }
-
-                    errorHandling == KtErrorHandling.Exception -> {
-                        "= run" to "OpenApiHttpResponse<$response>"
-                    }
-
-                    else -> {
-                        "= wrapInEither" to "Either<OpenApiHttpResponse<$response>, ApiError>"
-                    }
+                if (webSocket) {
+                    "= run" to "ApiSocket<${message(request)}, ${message(response)}>"
+                } else {
+                    "= run" to "OpenApiHttpResponse<$response>"
                 }
             append("    ): ${functionRunner.second}")
             if (!impl) {
