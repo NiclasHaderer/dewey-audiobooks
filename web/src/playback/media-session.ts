@@ -6,8 +6,15 @@ import { PlaybackState, PlayingBook, playingPositionMs, usePlayback } from "./pl
 import { chapterTitle, locateChapter } from "./sections"
 import { seekTimeline, timeline, wholeBookSetting } from "./timeline"
 
-// No previoustrack/nexttrack handlers: iOS shows track buttons instead of the skip buttons once those exist, and
-// skipping by seconds is what an audiobook needs from the lock screen.
+// Chapter buttons only on Android, whose notification shows them beside the skip buttons. iOS replaces the skip
+// buttons with them, and skipping by seconds is what an audiobook needs from the lock screen.
+const chapterHandlers: [MediaSessionAction, MediaSessionActionHandler][] = /Android/.test(navigator.userAgent)
+  ? [
+      ["previoustrack", () => playback.previous()],
+      ["nexttrack", () => playback.next()],
+    ]
+  : []
+
 const handlers: [MediaSessionAction, MediaSessionActionHandler][] = [
   ["play", () => playback.setPlaying(true)],
   ["pause", () => playback.setPlaying(false)],
@@ -15,6 +22,7 @@ const handlers: [MediaSessionAction, MediaSessionActionHandler][] = [
   ["seekbackward", details => playback.skip(-(details.seekOffset ?? SKIP_BACK))],
   ["seekforward", details => playback.skip(details.seekOffset ?? SKIP_FORWARD)],
   ["seekto", details => details.seekTime !== undefined && seekTimeline(wholeBookSetting(), details.seekTime)],
+  ...chapterHandlers,
 ]
 
 const setHandler = (action: MediaSessionAction, handler: MediaSessionActionHandler | null) => {

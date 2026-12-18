@@ -30,4 +30,5 @@ data class BookDetailed(
     val status: PlayStatus,
     val title: String,
     val tracks: List<Track>,
+    val userRating: Float? = null,
 )

@@ -32,4 +32,5 @@ export interface BookDetailed {
   status: PlayStatus
   title: string
   tracks: Array<Track>
+  userRating: number | null
 }

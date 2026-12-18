@@ -15,13 +15,14 @@ import {
   MicIcon,
   StarIcon,
   TagsIcon,
-  UserIcon,
+  UsersIcon,
 } from "lucide-react"
 import { FC, ReactNode, useState } from "react"
 import { Radio, RadioGroup } from "react-aria-components"
 import { Book, BookDetailed, UUID } from "@dewey/client"
 import { BookPageActions, useBookActions } from "@dewey/components/book/book-actions"
 import { DownloadBadge } from "@dewey/components/book/book-download"
+import { UserRating } from "@dewey/components/book/book-rating"
 import { MobileDetailHeader } from "@dewey/components/detail/detail-layout"
 import { DetailSkeleton } from "@dewey/components/detail/detail-skeleton"
 import { CoverPlaceholder } from "@dewey/components/generic/cover-placeholder"
@@ -49,31 +50,6 @@ import { useCurrentUser } from "@dewey/queries/current-user-queries"
 import { useBook, useBookFiles } from "@dewey/queries/resource-queries"
 import { SectionList, SectionListSkeleton } from "../track/section-list"
 import { toReadableTime, toRuntime } from "../track/track-time-format"
-
-const RATING_MAX = 5
-
-const Rating: FC<{ value: number }> = ({ value }) => {
-  const stars = Array.from({ length: RATING_MAX }, (_, index) => index)
-  const filled = (Math.min(Math.max(value, 0), RATING_MAX) / RATING_MAX) * 100
-
-  return (
-    <div className="flex items-center gap-2">
-      <div aria-hidden className="relative">
-        <div className="text-muted-foreground/35 flex">
-          {stars.map(index => (
-            <StarIcon key={index} className="size-4" />
-          ))}
-        </div>
-        <div className="absolute inset-y-0 left-0 flex overflow-hidden text-amber-400" style={{ width: `${filled}%` }}>
-          {stars.map(index => (
-            <StarIcon key={index} className="size-4 shrink-0 fill-current" />
-          ))}
-        </div>
-      </div>
-      <span className="text-sm tabular-nums">{value.toFixed(1)}</span>
-    </div>
-  )
-}
 
 const BookProgress: FC<{ book: Book; className?: string }> = ({ book, className }) => {
   const { inProgress, remainingMs } = useBookProgress(book)
@@ -152,7 +128,7 @@ interface MetaProps {
 const Meta: FC<MetaProps> = ({ book, libraryId, runtime }) => (
   <>
     {book.authors.length > 0 ? (
-      <MetaRow icon={UserIcon}>
+      <MetaRow icon={UsersIcon}>
         <DetailList
           items={book.authors.map(author => ({
             key: author.id,
@@ -218,6 +194,13 @@ const Meta: FC<MetaProps> = ({ book, libraryId, runtime }) => (
           <span className="tabular-nums">{book.asin}</span>
         </MetaItem>
       ) : null}
+      {book.providerRating ? (
+        <MetaItem icon={StarIcon}>
+          <span className="tabular-nums" title="Rating from the metadata provider">
+            {book.providerRating.toFixed(1)}
+          </span>
+        </MetaItem>
+      ) : null}
     </div>
   </>
 )
@@ -237,7 +220,7 @@ const DesktopHeader: FC<HeaderProps> = ({ book, libraryId, runtime, actions }) =
     <div className="flex min-w-0 flex-col gap-2">
       <h1 className="min-w-0 text-4xl font-bold tracking-tight text-balance">{book.title}</h1>
 
-      {book.providerRating ? <Rating value={book.providerRating} /> : null}
+      <UserRating book={book} />
 
       <div className="border-border/60 mt-1 flex flex-col gap-1.5 border-t pt-3">
         <Meta book={book} libraryId={libraryId} runtime={runtime} />
@@ -268,7 +251,7 @@ const MobileHeader: FC<HeaderProps> = ({ book, libraryId, runtime, chaptersLabel
       }
       stats={
         <>
-          {book.providerRating ? <Rating value={book.providerRating} /> : null}
+          <UserRating book={book} className="mb-1.5 w-full justify-center" />
           {runtime ? <span>{toRuntime(runtime)}</span> : null}
           {chaptersLabel ? <span>{chaptersLabel}</span> : null}
           <BookProgress book={book} />

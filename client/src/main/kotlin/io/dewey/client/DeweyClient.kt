@@ -13,7 +13,7 @@ import kotlin.uuid.Uuid
 
 interface DeweyClient {
     val apiVersion: String
-        get() = "0.0.5"
+        get() = "0.0.6"
 
     suspend fun autoMatchAuthor(
         id: Uuid,
@@ -473,6 +473,15 @@ interface DeweyClient {
         headers: Headers = Headers.Empty,
         onBeforeRequest: OnBeforeRequest<ProgressUpdate> = { _, _ -> },
         onAfterRequest: OnAfterRequest<ProgressUpdate, Unit> = { _, _ -> },
+    ): OpenApiHttpResponse<Unit>
+
+    suspend fun setBookRating(
+        id: Uuid,
+        libraryId: Uuid,
+        body: SetRating,
+        headers: Headers = Headers.Empty,
+        onBeforeRequest: OnBeforeRequest<SetRating> = { _, _ -> },
+        onAfterRequest: OnAfterRequest<SetRating, Unit> = { _, _ -> },
     ): OpenApiHttpResponse<Unit>
 
     suspend fun startJobs(

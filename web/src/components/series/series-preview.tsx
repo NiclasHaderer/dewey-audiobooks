@@ -1,7 +1,6 @@
 import { forwardRef } from "react"
 import { Series } from "@dewey/client"
 import { GenericPreview } from "@dewey/components/generic/generic-preview.tsx"
-import { notNullIsh, unique } from "@dewey/utils/utils"
 
 interface SeriesPreviewProps extends Series {
   size?: "small" | "normal"
@@ -16,7 +15,7 @@ export const SeriesPreview = forwardRef<HTMLDivElement, SeriesPreviewProps>(
         libraryId={series.libraryId}
         id={series.id}
         size={size}
-        stackImageIds={unique([series.coverID, ...series.bookCoverIDs].filter(notNullIsh))}
+        stackImageIds={series.bookCoverIDs}
         type="series"
         ref={ref}
         className={className}

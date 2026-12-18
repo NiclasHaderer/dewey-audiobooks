@@ -9,7 +9,7 @@ import (
 	"net/url"
 )
 
-const APIVersion = "0.0.5"
+const APIVersion = "0.0.6"
 
 func (c *Client) AutoMatchAuthor(ctx context.Context, libraryID models.UUID, id models.UUID) (models.Author, error) {
 	r := request{
@@ -876,6 +876,17 @@ func (c *Client) SetBookProgress(ctx context.Context, libraryID models.UUID, id 
 	r := request{
 		method:  "PUT",
 		path:    "/api/libraries/" + pathValue(libraryID) + "/books/" + pathValue(id) + "/progress",
+		body:    body,
+		hasBody: true,
+		secured: true,
+	}
+	return c.json(ctx, r, nil)
+}
+
+func (c *Client) SetBookRating(ctx context.Context, libraryID models.UUID, id models.UUID, body models.SetRating) error {
+	r := request{
+		method:  "PUT",
+		path:    "/api/libraries/" + pathValue(libraryID) + "/books/" + pathValue(id) + "/rating",
 		body:    body,
 		hasBody: true,
 		secured: true,

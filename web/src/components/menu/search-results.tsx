@@ -126,7 +126,7 @@ export const SearchResults: FC<{ search: LibrarySearchResult; query: string; onC
               href={entityHref("series", series.libraryId, series.id, series.title)}
               label={series.title}
               query={query}
-              imageId={series.coverID ?? series.bookCoverIDs[0] ?? null}
+              imageId={series.bookCoverIDs[0] ?? null}
               subtitle={names(series.authors)}
               onClose={onClose}
             />

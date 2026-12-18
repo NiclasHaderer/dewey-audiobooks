@@ -35,6 +35,7 @@ import io.dewey.server.database.tables.BookField
 import io.dewey.server.database.tables.BookTable
 import io.dewey.server.database.tables.TrackRow
 import io.dewey.server.database.tables.TrackTable
+import io.dewey.server.database.tables.UserBookRatingTable
 import io.dewey.server.database.tables.authorIdsLinkedToBook
 import io.dewey.server.database.tables.create
 import io.dewey.server.database.tables.replaceBookAuthors
@@ -50,10 +51,12 @@ import kotlinx.coroutines.runBlocking
 import org.jetbrains.exposed.v1.core.*
 import org.jetbrains.exposed.v1.core.SortOrder
 import org.jetbrains.exposed.v1.core.and
+import org.jetbrains.exposed.v1.jdbc.deleteWhere
 import org.jetbrains.exposed.v1.jdbc.select
 import org.jetbrains.exposed.v1.jdbc.selectAll
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
 import org.jetbrains.exposed.v1.jdbc.update
+import org.jetbrains.exposed.v1.jdbc.upsert
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
 import java.nio.file.Path
@@ -86,6 +89,14 @@ interface BookRepository : Repository<BookRow, Book, BookDetailed, BookUpdate> {
         id: Uuid,
         libraryId: Uuid,
     ): List<BookFile>
+
+    /** A null [rating] removes the user's rating. */
+    fun setRating(
+        userId: Uuid,
+        libraryId: Uuid,
+        bookId: Uuid,
+        rating: Float?,
+    )
 }
 
 class BookRepositoryImpl :
@@ -183,6 +194,29 @@ class BookRepositoryImpl :
             raw(id, libraryId)
             orderedTracks(id).map { (row, _) -> BookFile(trackId = row.id, path = row.path) }
         }
+
+    override fun setRating(
+        userId: Uuid,
+        libraryId: Uuid,
+        bookId: Uuid,
+        rating: Float?,
+    ) {
+        if (rating != null && (rating !in 0.5f..5f || rating * 2 != (rating * 2).toInt().toFloat())) {
+            throw ErrorResponse.userError("rating must be between 0.5 and 5 in steps of 0.5, or null to remove it")
+        }
+        transaction {
+            raw(bookId, libraryId)
+            if (rating == null) {
+                UserBookRatingTable.deleteWhere { (user eq userId) and (book eq bookId) }
+            } else {
+                UserBookRatingTable.upsert {
+                    it[user] = userId
+                    it[book] = bookId
+                    it[this.rating] = rating
+                }
+            }
+        }
+    }
 
     context(_: Transaction)
     private fun orderedTracks(bookId: Uuid): List<Pair<TrackRow, Int>> {

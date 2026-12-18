@@ -16,6 +16,7 @@ import io.dewey.server.database.tables.SeriesTable
 import io.dewey.server.database.tables.TrackTable
 import io.dewey.server.database.tables.UserBookProgressRow
 import io.dewey.server.database.tables.UserBookProgressTable
+import io.dewey.server.database.tables.UserBookRatingTable
 import io.dewey.server.database.tables.toUserBookProgressRow
 import kotlinx.datetime.LocalDate
 import org.jetbrains.exposed.v1.core.JoinType
@@ -131,6 +132,7 @@ fun booksToModels(
     val series = bookSeries(ids)
     val durations = bookDurations(ids)
     val progress = bookProgress(userId, ids)
+    val ratings = bookRatings(userId, ids)
     return rows.map { row ->
         val bookProgress = progress[row.id]
         Book(
@@ -141,6 +143,7 @@ fun booksToModels(
             providerID = row.providerID,
             provider = row.provider,
             providerRating = row.providerRating,
+            userRating = ratings[row.id],
             coverID = row.coverID,
             releaseDate = row.releaseDate,
             narrators = row.narrators.orEmpty(),
@@ -183,6 +186,16 @@ fun bookProgress(
         .selectAll()
         .where { (UserBookProgressTable.user eq userId) and (UserBookProgressTable.book inList bookIds) }
         .associate { it[UserBookProgressTable.book].value to it.toUserBookProgressRow() }
+
+context(_: Transaction)
+fun bookRatings(
+    userId: Uuid,
+    bookIds: List<Uuid>,
+): Map<Uuid, Float> =
+    UserBookRatingTable
+        .select(UserBookRatingTable.book, UserBookRatingTable.rating)
+        .where { (UserBookRatingTable.user eq userId) and (UserBookRatingTable.book inList bookIds) }
+        .associate { it[UserBookRatingTable.book].value to it[UserBookRatingTable.rating] }
 
 context(_: Transaction)
 fun bookAuthors(bookIds: List<Uuid>): Map<Uuid, List<NamedId>> =

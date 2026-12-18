@@ -38,6 +38,7 @@ const useResourceCreate = <C, R>({ singular }: Named, createFn: CreateFn<C, R>) 
 export const useAllAuthors = (libraryId: UUID) => useQuery(queries.authors.all(libraryId))
 export const useAllSeries = (libraryId: UUID) => useQuery(queries.series.all(libraryId))
 export const useAllGenres = (libraryId: UUID) => useQuery(queries.genres.all(libraryId))
+export const useAllNarrators = (libraryId: UUID) => useQuery(queries.narrators.all(libraryId))
 
 export const useBooksPreview = (libraryId: UUID) => useResourcePreview(queries.books, libraryId)
 export const useSeriesPreview = (libraryId: UUID) => useResourcePreview(queries.series, libraryId)
@@ -52,6 +53,13 @@ export const useSetBookFinished = () =>
       if (finished && usePlayback.getState().book?.id === id) playback.stop({ sync: false })
       await bookDownloads.changePlayState({ libraryId, id }, { finished })
     },
+  })
+
+export const useSetBookRating = () =>
+  useMutation({
+    meta: { action: "save your rating", invalidates: invalidates.playState },
+    mutationFn: ({ libraryId, id, rating }: { libraryId: UUID; id: UUID; rating: number | null }) =>
+      Api.setBookRating({ libraryId, id }, { rating }),
   })
 
 export const useResetBookProgress = () =>

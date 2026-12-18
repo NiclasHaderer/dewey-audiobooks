@@ -1,4 +1,5 @@
 import { ReactNode, useState } from "react"
+import { useFilter } from "react-aria-components"
 import { FieldRow } from "@dewey/components/input/field-line"
 import {
   Combobox,
@@ -39,6 +40,7 @@ export const MultiCombobox = <K extends string>({
   chipExtra?: ((id: K) => ReactNode) | undefined
 }) => {
   const [query, setQuery] = useState("")
+  const { contains } = useFilter({ sensitivity: "base" })
   const trimmed = query.trim()
   const trimmedLower = trimmed.toLowerCase()
   const showCreate =
@@ -46,9 +48,9 @@ export const MultiCombobox = <K extends string>({
 
   const handleChange = async (keys: (string | number)[]) => {
     const ids = keys.map(String)
+    setQuery("")
     if (!ids.includes(CREATE_KEY)) return onChange(ids as K[])
     const rest = ids.filter(id => id !== CREATE_KEY) as K[]
-    setQuery("")
     const created = await onCreate!(trimmed)
     onChange([...rest, created])
   }
@@ -62,6 +64,7 @@ export const MultiCombobox = <K extends string>({
         onChange={keys => void handleChange(keys)}
         inputValue={query}
         onInputChange={setQuery}
+        defaultFilter={(text, input) => contains(text, input.trim())}
         allowsEmptyCollection
       >
         <ComboboxChips>
@@ -74,7 +77,7 @@ export const MultiCombobox = <K extends string>({
               </ComboboxChip>
             )}
           </ComboboxChipList>
-          <ComboboxChipsInput placeholder={label} className="max-md:placeholder:opacity-0" />
+          <ComboboxChipsInput placeholder={value.length ? undefined : label} className="max-md:placeholder:opacity-0" />
         </ComboboxChips>
         <ComboboxContent>
           <ComboboxList renderEmptyState={() => <ComboboxEmpty>Nothing found</ComboboxEmpty>}>

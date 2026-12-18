@@ -1,6 +1,6 @@
 import {
-  BookMarkedIcon,
   KeyRoundIcon,
+  LibraryIcon,
   ListChecksIcon,
   LucideIcon,
   ScaleIcon,
@@ -21,7 +21,7 @@ export const userItems: NavEntry[] = [
 export const licensesItem: NavEntry = { href: "/settings/licenses", Icon: ScaleIcon, label: "Open source licenses" }
 export const librariesItem: NavEntry = {
   href: "/settings/libraries",
-  Icon: BookMarkedIcon,
+  Icon: LibraryIcon,
   label: "Libraries",
   needsServer: true,
 }

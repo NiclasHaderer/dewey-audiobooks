@@ -58,7 +58,7 @@ export const HtmlEditorImpl: FC<{
   }, [editor])
 
   return (
-    <div className="bg-card focus-within:bg-muted mb-4 flex grow flex-col overflow-hidden rounded-lg transition-colors max-md:mt-4 max-md:rounded-xl max-md:px-2">
+    <div className="bg-card focus-within:bg-muted flex grow flex-col overflow-hidden rounded-lg transition-colors max-md:mt-4 max-md:rounded-xl max-md:px-2">
       <button type="button" className="hidden" />
       <EditorContent
         editor={editor}

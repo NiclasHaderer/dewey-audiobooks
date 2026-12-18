@@ -66,6 +66,7 @@ import type {
   SeriesUpdate,
   SetDismissed,
   SetFinished,
+  SetRating,
   StartJobs,
   ThirdPartyLicense,
   TitledId,
@@ -90,7 +91,7 @@ export const createApi = (
 ) => {
   const defaultHeadersImpl = new Headers(defaultHeaders)
   return {
-    apiVersion: "0.0.5",
+    apiVersion: "0.0.6",
     autoMatchAuthor: (
       { id, libraryId }: { id: UUID; libraryId: UUID },
       headers: HeadersInit = {},
@@ -1044,6 +1045,23 @@ export const createApi = (
     ): Promise<ApiResponse<Empty>> => {
       return _request(
         `/api/libraries/${libraryId}/books/${id}/progress`,
+        "PUT",
+        "text",
+        _mergeHeaders(defaultHeadersImpl, headers),
+        body,
+        [...defaultInterceptors, ...interceptors],
+        executor,
+        true
+      )
+    },
+    setBookRating: (
+      { id, libraryId }: { id: UUID; libraryId: UUID },
+      body: SetRating,
+      headers: HeadersInit = {},
+      interceptors: ApiInterceptor[] = []
+    ): Promise<ApiResponse<Empty>> => {
+      return _request(
+        `/api/libraries/${libraryId}/books/${id}/rating`,
         "PUT",
         "text",
         _mergeHeaders(defaultHeadersImpl, headers),

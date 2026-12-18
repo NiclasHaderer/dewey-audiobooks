@@ -16,3 +16,8 @@ data class SetFinished(
 data class SetDismissed(
     val dismissed: Boolean,
 )
+
+@Serializable
+data class SetRating(
+    val rating: Float?,
+)

@@ -15,6 +15,7 @@ open class Book(
     val provider: String?,
     val providerID: String?,
     val providerRating: Float?,
+    val userRating: Float?,
     val releaseDate: LocalDate?,
     val publisher: String?,
     val language: MetadataLanguage?,

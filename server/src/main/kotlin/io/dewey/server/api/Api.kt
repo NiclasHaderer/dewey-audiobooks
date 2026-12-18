@@ -548,6 +548,24 @@ class Api {
                                 get() = parent.id
                         }
                     }
+
+                    @Summary(
+                        "Set book rating",
+                        method = "PUT",
+                        status = 204,
+                        command = "set-rating",
+                        description = "Rate a book from 0.5 to 5 stars in half steps, or clear your rating with null",
+                    )
+                    @Resource("rating")
+                    data class Rating(
+                        private val parent: Id,
+                    ) : UserScoped {
+                        val libraryId
+                            get() = parent.libraryId
+
+                        val id
+                            get() = parent.id
+                    }
                 }
             }
 
