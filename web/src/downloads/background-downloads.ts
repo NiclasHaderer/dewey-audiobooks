@@ -1,6 +1,6 @@
 import { renewedAuthorizationHeader, unwrap } from "@dewey/client"
-import { isNativeApp } from "@dewey/client/server"
 import { DOWNLOADS, DownloadJob, DownloadOutcome, jobKey, JOBS } from "./background-download-protocol"
+import { downloadOutcomes } from "./download-outcomes"
 import type { BookDownloader, RunningDownload, StoredBook } from "./offline-book-files"
 import { planDownload, writing } from "./opfs-book-storage"
 
@@ -9,23 +9,8 @@ type Outcome = DownloadOutcome<StoredBook>
 
 const jobs = () => caches.open(DOWNLOADS)
 
-// Chrome collects a registration nothing holds, and its progress listener with it, so the waiter keeps it until the
-// download settles.
-const waiting = new Map<
-  string,
-  { resolve: (record: StoredBook) => void; reject: (error: Error) => void; fetch?: BackgroundFetchRegistration }
->()
-
-// A download can settle between the worker listing it and its waiter being set, so the outcome waits for it.
-const unclaimed = new Map<string, Outcome>()
-
-const deliver = (outcome: Outcome) => {
-  const waiter = waiting.get(outcome.dir)
-  if (!waiter) return void unclaimed.set(outcome.dir, outcome)
-  waiting.delete(outcome.dir)
-  if (outcome.type === "ready") waiter.resolve(outcome.record)
-  else waiter.reject(new Error(outcome.type === "failed" ? outcome.error : "The download was cancelled"))
-}
+const outcomes = downloadOutcomes()
+const { deliver } = outcomes
 
 let channel: BroadcastChannel | undefined
 
@@ -36,29 +21,23 @@ const listen = () =>
 
 const settled = (dir: string) => {
   listen()
-  return new Promise<StoredBook>((resolve, reject) => {
-    waiting.set(dir, { resolve, reject })
-    const outcome = unclaimed.get(dir)
-    unclaimed.delete(dir)
-    if (outcome) deliver(outcome)
-  })
+  return outcomes.settled(dir)
 }
 
 const fraction = (fetch: BackgroundFetchRegistration) =>
   fetch.downloadTotal > 0 ? fetch.downloaded / fetch.downloadTotal : 0
 
+// Chrome collects a registration nothing holds, and its progress listener with it, so it is held until the download
+// settles.
 const follow = (fetch: BackgroundFetchRegistration, onProgress: (fraction: number) => void) => {
-  const waiter = waiting.get(fetch.id)
-  if (!waiter) return
-  waiter.fetch = fetch
+  if (!outcomes.hold(fetch.id, fetch)) return
   fetch.addEventListener("progress", () => onProgress(fraction(fetch)))
 }
 
 export const backgroundDownloader: BookDownloader = {
-  // The service worker is only registered in production web builds, so the dev server and the app download in the page.
+  // The service worker is only registered in production builds, so the dev server downloads in the page.
   supported:
     import.meta.env.PROD &&
-    !isNativeApp &&
     typeof navigator !== "undefined" &&
     "serviceWorker" in navigator &&
     "BackgroundFetchManager" in globalThis,

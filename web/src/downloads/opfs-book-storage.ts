@@ -1,19 +1,7 @@
-import { Track, UUID } from "@dewey/client"
-import { coverStreamUrl, trackStreamUrl } from "@dewey/client/media-urls"
-import { slug } from "@dewey/utils/utils"
+import { UUID } from "@dewey/client"
 import { BOOKS_DIR as ROOT, booksDir, RECORD, RECORD_COPY, writeRecord } from "./book-folder"
-import type {
-  BookRecord,
-  BookStorage,
-  FileToFetch,
-  OpenedFiles,
-  PlannedDownload,
-  StoredBook,
-} from "./offline-book-files"
-
-const nameFor = (label: string, id: UUID) => `${slug(label)}--${id}`
-
-const trackFileName = (track: Track) => nameFor(`${String(track.trackNr).padStart(2, "0")} ${track.title}`, track.id)
+import { planFiles } from "./download-plan"
+import type { BookRecord, BookStorage, OpenedFiles, PlannedDownload, StoredBook } from "./offline-book-files"
 
 const supported =
   typeof navigator !== "undefined" &&
@@ -44,34 +32,7 @@ export const planDownload = async (record: BookRecord): Promise<PlannedDownload>
   if (!supported) throw new Error("Downloads are not supported in this browser")
   // Otherwise the browser may evict downloads when storage runs low. Asking again once decided is a no-op.
   await navigator.storage.persist().catch(() => false)
-  const { book, authors } = record
-  const image = (label: string, id: UUID, size: number) => ({
-    id,
-    name: nameFor(label, id),
-    url: coverStreamUrl(id),
-    size,
-  })
-  // The server sends an image's size whenever it sends its id.
-  const files: FileToFetch[] = [
-    ...(book.coverID ? [image("cover", book.coverID, book.coverSizeBytes!)] : []),
-    ...authors.flatMap(({ name, imageID, imageSizeBytes }) => (imageID ? [image(name, imageID, imageSizeBytes!)] : [])),
-    ...book.tracks.map(track => ({
-      id: track.id,
-      name: trackFileName(track),
-      url: trackStreamUrl(track.id),
-      size: track.sizeBytes,
-    })),
-  ]
-  // A cancelled background download clears its folder only once the worker gets to it, which can be after the book
-  // was downloaded again, so each attempt writes a folder of its own, which also names its background fetch.
-  const stored: StoredBook = {
-    ...record,
-    files: {
-      dir: `${nameFor(book.title, book.id)}--${crypto.randomUUID()}`,
-      names: Object.fromEntries(files.map(({ id, name }) => [id, name])),
-    },
-  }
-  return { stored, files, total: files.reduce((sum, { size }) => sum + size, 0) }
+  return planFiles(record)
 }
 
 // Writes of one record queue, so an older one cannot land after a newer one.
