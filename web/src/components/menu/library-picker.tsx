@@ -2,16 +2,20 @@ import { cn } from "cn"
 import { CheckIcon, LibraryIcon, SettingsIcon } from "lucide-react"
 import { FC, useState } from "react"
 import { Button } from "react-aria-components"
+import { useLocation } from "wouter"
 import { UUID } from "@dewey/client"
 import { BottomSheet } from "@dewey/components/bottom-sheet"
 import { useOnlineOnlyNav } from "@dewey/components/generic/online-only"
 import { LibraryAvatar } from "@dewey/components/library/library-avatar"
 import { Link } from "@dewey/components/link.tsx"
+import { switchLibraryHref } from "@dewey/components/menu/library-nav"
 import { librariesItem } from "@dewey/components/menu/settings-nav"
 import { SheetTrigger } from "@dewey/components/ui/sheet"
+import { useCurrentLibraryId } from "@dewey/hooks/use-current-library"
 import { rowInteraction } from "@dewey/lib/interaction-styles"
 import { useCurrentUser } from "@dewey/queries/current-user-queries"
 import { useLibraries } from "@dewey/queries/library-queries"
+import { setLastLibraryId } from "@dewey/state/last-library"
 import { pluralize } from "@dewey/utils/utils"
 
 export const LibraryPicker: FC<{ libraryId: UUID; name: string; className?: string }> = ({
@@ -22,6 +26,8 @@ export const LibraryPicker: FC<{ libraryId: UUID; name: string; className?: stri
   const libraries = useLibraries().data ?? []
   const isAdmin = useCurrentUser().data?.permissions.isAdmin ?? false
   const [isOpen, setIsOpen] = useState(false)
+  const [pathname] = useLocation()
+  const inLibrary = useCurrentLibraryId() !== undefined
   const manage = useOnlineOnlyNav(librariesItem)
 
   if (libraries.length <= 1) {
@@ -50,8 +56,15 @@ export const LibraryPicker: FC<{ libraryId: UUID; name: string; className?: stri
             return (
               <Link
                 key={entry.id}
-                href={`/libraries/${entry.id}`}
-                onClick={() => setIsOpen(false)}
+                href={switchLibraryHref(entry.id, pathname)}
+                onClick={event => {
+                  // Outside a library the picker only decides where the library pages and swipes lead
+                  if (!inLibrary) {
+                    event.preventDefault()
+                    setLastLibraryId(entry.id)
+                  }
+                  setIsOpen(false)
+                }}
                 aria-current={current ? "true" : undefined}
                 className={cn(rowInteraction, "mx-2 flex h-16 items-center gap-4 rounded-lg px-2")}
               >

@@ -123,21 +123,17 @@ class BookRepositoryImpl :
 
     override fun getAll(
         userId: Uuid,
-        libraryId: Uuid,
+        libraryIds: Collection<Uuid>,
         order: SortOrder,
         limit: Int,
         offset: Long,
         showInvisible: Boolean,
+        sort: EntitySort,
     ): List<Book> =
         transaction {
             val rows =
                 BookTable
-                    .selectAll()
-                    .where {
-                        (BookTable.library eq libraryId) and BookTable.visible.unless(showInvisible)
-                    }.orderBy(BookTable.title to order)
-                    .offset(offset)
-                    .limit(limit)
+                    .list(libraryIds, sort, order, limit, offset, showInvisible)
                     .map { it.toBookRow() }
             booksToModels(rows, userId)
         }

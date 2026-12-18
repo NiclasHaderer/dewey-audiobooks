@@ -182,6 +182,13 @@ interface DeweyClient {
         onAfterRequest: OnAfterRequest<Unit, GenreDetailed> = { _, _ -> },
     ): OpenApiHttpResponse<GenreDetailed>
 
+    suspend fun getHome(
+        limit: Int? = null,
+        headers: Headers = Headers.Empty,
+        onBeforeRequest: OnBeforeRequest<Unit> = { _, _ -> },
+        onAfterRequest: OnAfterRequest<Unit, HomeFeed> = { _, _ -> },
+    ): OpenApiHttpResponse<HomeFeed>
+
     suspend fun getImageFile(
         id: Uuid,
         headers: Headers = Headers.Empty,

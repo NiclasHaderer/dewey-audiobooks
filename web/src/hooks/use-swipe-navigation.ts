@@ -25,6 +25,10 @@ const isInsideHorizontalScroller = (target: EventTarget | null, boundary: HTMLEl
   return false
 }
 
+// Home and the library pages are swiped between but render in different layouts, so a swipe across that line mounts a
+// new instance of this hook. The swipe leaves its direction and speed here for that instance to slide in with.
+let handoff: { pathname: string; direction: 1 | -1; speed: number } | undefined
+
 export const useSwipeNavigation = (pages: string[]) => {
   const [element, setElement] = useState<HTMLElement | null>(null)
   const [pathname, navigate] = useLocation()
@@ -37,7 +41,6 @@ export const useSwipeNavigation = (pages: string[]) => {
 
   const reducedMotion = useReducedMotion()
   const shownIndex = useRef(index)
-  const entrySpeed = useRef(0)
   const browserAnimated = useRef(false)
 
   useMotionValueEvent(x, "change", value => setOffset(value !== 0))
@@ -53,15 +56,18 @@ export const useSwipeNavigation = (pages: string[]) => {
   // Every move between pages slides the new one in from its side, whether it came from a swipe, a chip or Back. A
   // layout effect, so the new page never paints in place first.
   useLayoutEffect(() => {
+    if (!element) return
     const from = shownIndex.current
     shownIndex.current = index
-    const speed = entrySpeed.current
-    entrySpeed.current = 0
+    const swiped = handoff?.pathname === pathname ? handoff : undefined
+    handoff = undefined
     const instant = reducedMotion || browserAnimated.current
     browserAnimated.current = false
-    if (!element || from === -1 || index === -1 || from === index) return
+    if (index === -1) return
+    const direction = from !== -1 && from !== index ? (index > from ? 1 : -1) : swiped?.direction
+    if (!direction) return
     if (instant) return x.jump(0)
-    const direction = index > from ? 1 : -1
+    const speed = swiped?.speed ?? 0
     x.jump(direction * travel(element))
     void animate(x, 0, { ...SETTLE, velocity: -direction * speed * 1000 })
   }, [element, pathname, index, reducedMotion, x])
@@ -131,7 +137,7 @@ export const useSwipeNavigation = (pages: string[]) => {
       const duration = Math.min(EXIT_DURATION, speed > 0 ? (width - Math.abs(dx)) / speed / 1000 : EXIT_DURATION)
       void animate(x, direction * width, { duration, ease: duration < EXIT_DURATION ? "linear" : "easeIn" }).then(
         () => {
-          entrySpeed.current = speed
+          handoff = { pathname: target, direction: direction > 0 ? -1 : 1, speed }
           navigate(target)
         }
       )

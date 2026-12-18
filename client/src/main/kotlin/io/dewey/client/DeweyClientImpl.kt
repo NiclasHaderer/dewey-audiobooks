@@ -541,6 +541,30 @@ abstract class DeweyClientImpl(
             )
         }
 
+    override suspend fun getHome(
+        limit: Int?,
+        headers: Headers,
+        onBeforeRequest: OnBeforeRequest<Unit>,
+        onAfterRequest: OnAfterRequest<Unit, HomeFeed>,
+    ): OpenApiHttpResponse<HomeFeed> =
+        run {
+            makeRequest(
+                RequestMetadata(
+                    path = "/api/me/home",
+                    method = HttpMethod("GET"),
+                    headers = headers,
+                    body = Unit,
+                    shouldLogin = true,
+                    securitySchema = "normal",
+                    queryParameters = mapOf("limit" to limit),
+                ),
+                typeInfo<Unit>(),
+                typeInfo<HomeFeed>(),
+                onBeforeRequest = onBeforeRequest,
+                onAfterRequest = onAfterRequest,
+            )
+        }
+
     override suspend fun getImageFile(
         id: Uuid,
         headers: Headers,

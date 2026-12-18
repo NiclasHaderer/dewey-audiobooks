@@ -20,7 +20,7 @@ fun Routing.seriesRouting() {
         PaginatedResponse(
             seriesRepository.getAll(
                 userId = deweyPrincipal().userId,
-                libraryId = it.libraryId,
+                libraryIds = listOf(it.libraryId),
                 order = it.order.toSortOrder(),
                 limit = it.limit,
                 offset = it.offset,

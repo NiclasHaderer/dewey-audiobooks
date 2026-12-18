@@ -132,21 +132,17 @@ class SeriesRepositoryImpl :
 
     override fun getAll(
         userId: Uuid,
-        libraryId: Uuid,
+        libraryIds: Collection<Uuid>,
         order: SortOrder,
         limit: Int,
         offset: Long,
         showInvisible: Boolean,
+        sort: EntitySort,
     ): List<Series> =
         transaction {
             val rows =
                 SeriesTable
-                    .selectAll()
-                    .where {
-                        (SeriesTable.library eq libraryId) and SeriesTable.visible.unless(showInvisible)
-                    }.orderBy(SeriesTable.title to order)
-                    .offset(offset)
-                    .limit(limit)
+                    .list(libraryIds, sort, order, limit, offset, showInvisible)
                     .map { it.toSeriesRow() }
             seriesToModels(rows)
         }

@@ -1,10 +1,10 @@
 import { cn } from "cn"
-import { ImageOffIcon, UserIcon } from "lucide-react"
+import { ImageOffIcon, LayersIcon, UserIcon } from "lucide-react"
 import { FC } from "react"
 
-export type PlaceholderKind = "cover" | "person"
+export type PlaceholderKind = "cover" | "person" | "series"
 
-const ICONS = { cover: ImageOffIcon, person: UserIcon }
+const ICONS = { cover: ImageOffIcon, person: UserIcon, series: LayersIcon }
 
 export const CoverPlaceholder: FC<{ kind?: PlaceholderKind; className?: string; iconClassName?: string }> = ({
   kind = "cover",

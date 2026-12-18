@@ -1,6 +1,6 @@
 import { UUID } from "@/client"
-import { LibraryPreview } from "@/components/library/library-preview"
+import { Redirect } from "wouter"
 
-export const LibraryHomeOutlet = ({ libraryId }: { libraryId: UUID }) => {
-  return <LibraryPreview libraryId={libraryId} />
-}
+export const LibraryHomeOutlet = ({ libraryId }: { libraryId: UUID }) => (
+  <Redirect to={`/libraries/${libraryId}/books`} replace={true} />
+)

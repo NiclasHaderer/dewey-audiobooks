@@ -2,7 +2,6 @@ import { cn } from "cn"
 import { ChevronDownIcon, LogOutIcon, UserIcon, SettingsIcon } from "lucide-react"
 import { FC } from "react"
 import { Button, MenuTrigger } from "react-aria-components"
-import { UUID } from "@dewey/client"
 import { menuItem } from "@dewey/components/generic/resource-actions"
 import { Logo } from "@dewey/components/icons/logo"
 import { Link } from "@dewey/components/link.tsx"
@@ -10,24 +9,21 @@ import { LibrarySearch } from "@dewey/components/menu/library-search"
 import { accountItem, appItem } from "@dewey/components/menu/settings-nav"
 import { Avatar, AvatarFallback } from "@dewey/components/ui/avatar"
 import { DropdownMenu, DropdownMenuItem, DropdownMenuSeparator } from "@dewey/components/ui/dropdown-menu"
-import { useCurrentLibraryId } from "@dewey/hooks/use-current-library"
 import { useCurrentUser } from "@dewey/queries/current-user-queries"
 
 export const AppBar: FC = () => {
-  const libraryId = useCurrentLibraryId()
-
   return (
     <div className="bg-card mx-3 mt-3 hidden h-16 min-h-16 shrink-0 items-center rounded-xl pr-3 md:flex">
-      <LogoLink libraryId={libraryId} className="h-16" />
+      <LogoLink className="h-16" />
       <LibrarySearch />
       <AccountMenu />
     </div>
   )
 }
 
-const LogoLink: FC<{ libraryId: UUID | undefined; className?: string }> = ({ libraryId, className }) => (
+const LogoLink: FC<{ className?: string }> = ({ className }) => (
   <Link
-    href={libraryId ? `/libraries/${libraryId}` : "/libraries"}
+    href="/"
     className={cn(
       "focus-visible:bg-accent flex w-16 shrink-0 items-center justify-center rounded-l-xl px-1 transition-colors outline-none",
       className

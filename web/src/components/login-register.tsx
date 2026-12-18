@@ -51,7 +51,7 @@ export const LoginRegister: FC<{ type: "register" | "login"; redirectPath?: stri
     setSubmitting(true)
     try {
       await (isRegister ? session.register : session.login)(credentials)
-      navigate(redirectPath || "/libraries", { replace: true })
+      navigate(redirectPath || "/", { replace: true })
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Something went wrong")
     } finally {

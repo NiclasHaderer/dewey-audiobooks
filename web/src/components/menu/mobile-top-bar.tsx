@@ -15,7 +15,7 @@ export const MobileTopBar: FC<{
     {/* Fixed height, fitting the search input, so the logo stays put when switching tabs. */}
     <div className="relative flex h-12 items-center gap-3.5">
       {logo && (
-        <Link href="/libraries" aria-label="Dewey home" className="shrink-0 outline-none md:hidden">
+        <Link href="/" aria-label="Dewey home" className="shrink-0 outline-none md:hidden">
           <Logo className="h-8 w-auto" />
         </Link>
       )}

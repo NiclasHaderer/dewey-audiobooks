@@ -206,20 +206,16 @@ class AuthorServiceImpl :
 
     override fun getAll(
         userId: Uuid,
-        libraryId: Uuid,
+        libraryIds: Collection<Uuid>,
         order: SortOrder,
         limit: Int,
         offset: Long,
         showInvisible: Boolean,
+        sort: EntitySort,
     ): List<Author> =
         transaction {
             AuthorTable
-                .selectAll()
-                .where {
-                    (AuthorTable.library eq libraryId) and AuthorTable.visible.unless(showInvisible)
-                }.orderBy(AuthorTable.name to order)
-                .offset(offset)
-                .limit(limit)
+                .list(libraryIds, sort, order, limit, offset, showInvisible)
                 .map { it.toAuthorRow().toModel() }
         }
 

@@ -281,6 +281,28 @@ func (c *Client) GetGenre(ctx context.Context, libraryID models.UUID, name strin
 	return out, err
 }
 
+type GetHomeOptions struct {
+	Limit *int32
+}
+
+func (c *Client) GetHome(ctx context.Context, opts *GetHomeOptions) (models.HomeFeed, error) {
+	query := url.Values{}
+	if opts != nil {
+		if opts.Limit != nil {
+			query.Set("limit", queryValue(*opts.Limit))
+		}
+	}
+	r := request{
+		method:  "GET",
+		path:    "/api/me/home",
+		query:   query,
+		secured: true,
+	}
+	var out models.HomeFeed
+	err := c.json(ctx, r, &out)
+	return out, err
+}
+
 func (c *Client) GetImageFile(ctx context.Context, id models.UUID) (io.ReadCloser, error) {
 	r := request{
 		method:  "GET",

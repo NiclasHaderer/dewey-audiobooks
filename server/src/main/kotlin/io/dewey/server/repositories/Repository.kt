@@ -1,6 +1,7 @@
 package io.dewey.server.repositories
 
 import io.dewey.openapi.ktor.errors.ErrorResponse
+import io.dewey.server.common.exposed.unless
 import io.dewey.server.database.tables.AuthorBookTable
 import io.dewey.server.database.tables.AuthorTable
 import io.dewey.server.database.tables.BookTable
@@ -23,7 +24,9 @@ import org.jetbrains.exposed.v1.core.inList
 import org.jetbrains.exposed.v1.core.isNull
 import org.jetbrains.exposed.v1.core.not
 import org.jetbrains.exposed.v1.core.notInSubQuery
+import org.jetbrains.exposed.v1.jdbc.Query
 import org.jetbrains.exposed.v1.jdbc.select
+import org.jetbrains.exposed.v1.jdbc.selectAll
 import kotlin.time.Clock
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.hours
@@ -88,6 +91,27 @@ fun refreshSeriesDeferral(seriesIds: Collection<Uuid>) =
         now = Clock.System.now(),
     )
 
+enum class EntitySort { NAME, ADDED }
+
+context(_: Transaction)
+fun LibraryEntityTable.list(
+    libraryIds: Collection<Uuid>,
+    sort: EntitySort,
+    order: SortOrder,
+    limit: Int,
+    offset: Long,
+    showInvisible: Boolean,
+): Query =
+    selectAll()
+        .where { (library inList libraryIds) and visible.unless(showInvisible) }
+        .orderBy(
+            *when (sort) {
+                EntitySort.NAME -> arrayOf(name to order)
+                EntitySort.ADDED -> arrayOf(createdAt to order, name to SortOrder.ASC)
+            },
+        ).offset(offset)
+        .limit(limit)
+
 fun noMatch(searchedFor: String): ErrorResponse =
     ErrorResponse.missing("No metadata agent of the library had a match for '$searchedFor'")
 
@@ -109,11 +133,12 @@ interface Repository<RAW, NORMAL, DETAILED, PARTIAL_API> {
 
     fun getAll(
         userId: Uuid,
-        libraryId: Uuid,
+        libraryIds: Collection<Uuid>,
         order: SortOrder,
         limit: Int = 20,
         offset: Long = 0L,
         showInvisible: Boolean = false,
+        sort: EntitySort = EntitySort.NAME,
     ): List<NORMAL>
 
     fun search(
