@@ -10,7 +10,7 @@ import {
   CirclePlayIcon,
   ClockIcon,
   LanguagesIcon,
-  LayersIcon,
+  BookMarkedIcon,
   LucideIcon,
   MicIcon,
   StarIcon,
@@ -164,7 +164,7 @@ const Meta: FC<MetaProps> = ({ book, libraryId, runtime }) => (
     ) : null}
 
     {book.series.length > 0 ? (
-      <MetaRow icon={LayersIcon}>
+      <MetaRow icon={BookMarkedIcon}>
         <DetailList
           items={book.series.map(series => ({
             key: series.id,
