@@ -1,4 +1,5 @@
 import { renewedAuthorizationHeader, unwrap } from "@dewey/client"
+import { isNativeApp } from "@dewey/client/server"
 import { DOWNLOADS, DownloadJob, DownloadOutcome, jobKey, JOBS } from "./background-download-protocol"
 import type { BookDownloader, RunningDownload, StoredBook } from "./offline-book-files"
 import { planDownload, writing } from "./opfs-book-storage"
@@ -54,9 +55,10 @@ const follow = (fetch: BackgroundFetchRegistration, onProgress: (fraction: numbe
 }
 
 export const backgroundDownloader: BookDownloader = {
-  // The service worker is only registered in production builds, so the dev server downloads in the page.
+  // The service worker is only registered in production web builds, so the dev server and the app download in the page.
   supported:
     import.meta.env.PROD &&
+    !isNativeApp &&
     typeof navigator !== "undefined" &&
     "serviceWorker" in navigator &&
     "BackgroundFetchManager" in globalThis,

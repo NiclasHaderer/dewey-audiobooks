@@ -1,5 +1,6 @@
 package io.dewey.server.api
 
+import io.dewey.auth.BEARER_SUBPROTOCOL
 import io.dewey.client.ApiSocket
 import io.dewey.client.models.AccessTokenPermissions
 import io.dewey.client.models.ChangeEvent
@@ -31,10 +32,16 @@ import io.dewey.server.repositories.BookRepository
 import io.dewey.server.revoke
 import io.dewey.server.scanToEnd
 import io.ktor.client.plugins.websocket.WebSockets
+import io.ktor.client.plugins.websocket.webSocketSession
+import io.ktor.client.request.header
 import io.ktor.http.Headers
+import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.serialization.kotlinx.KotlinxWebsocketSerializationConverter
 import io.ktor.server.testing.ApplicationTestBuilder
+import io.ktor.websocket.Frame
+import io.ktor.websocket.close
+import io.ktor.websocket.readText
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.toList
@@ -228,6 +235,32 @@ class EventSocketTest : DeweyTest() {
                     changeEvent(ChangedEntity.BOOK, ChangeType.CREATED, book, libId),
                     changeEvent(ChangedEntity.AUTHOR, ChangeType.CREATED, author, libId),
                 )
+            }
+        }
+
+    @Test
+    fun `a page that cannot send headers or cookies hands the token over as a subprotocol`() =
+        deweyServer {
+            val libId = newLibrary("lib")
+            val token = login("admin")
+            val http = createClient { install(WebSockets) }
+            val session =
+                http.webSocketSession("/api/events") {
+                    header(HttpHeaders.SecWebSocketProtocol, "$BEARER_SUBPROTOCOL, $token")
+                }
+            val nextBatch = suspend {
+                val frame = withTimeout(5.seconds) { session.incoming.receive() as Frame.Text }
+                OpenApiJson.decodeFromString<ChangeEventBatch>(frame.readText()).events
+            }
+            try {
+                assertEquals(BEARER_SUBPROTOCOL, session.call.response.headers[HttpHeaders.SecWebSocketProtocol])
+                assertEquals(emptyList(), nextBatch())
+
+                val bookId = newBook("Dune", libId)
+
+                assertEquals(newBookIn(libId, bookId), nextBatch())
+            } finally {
+                session.close()
             }
         }
 
