@@ -1,13 +1,13 @@
 import { fromFormDate, unique } from "@/utils/utils.ts"
 import {
-  BookMarkedIcon,
+  LayersIcon,
   BuildingIcon,
   CalendarIcon,
   ListOrderedIcon,
   LanguagesIcon,
   MicIcon,
   TagsIcon,
-  UserIcon,
+  UsersIcon,
   SearchIcon,
 } from "lucide-react"
 import { FC, useMemo, useState } from "react"
@@ -184,7 +184,7 @@ const BookForm: FC<{ form: FormContext<BookUpdate>; libraryId: UUID }> = ({ form
             <ManagedInput name="title" label="Title" leftIcon={<SearchIcon />} />
             <MultiCombobox
               label="Authors"
-              leftIcon={<UserIcon />}
+              leftIcon={<UsersIcon />}
               options={authorOptions}
               value={form.fields.authors ?? []}
               onChange={authors => form.setFields({ authors })}
@@ -192,7 +192,7 @@ const BookForm: FC<{ form: FormContext<BookUpdate>; libraryId: UUID }> = ({ form
             />
             <MultiCombobox
               label="Series"
-              leftIcon={<BookMarkedIcon />}
+              leftIcon={<LayersIcon />}
               options={seriesOptions}
               value={links.map(link => link.id)}
               onChange={ids =>

@@ -1,12 +1,12 @@
 import {
   ArrowDownToLineIcon,
   BookIcon,
-  BookMarkedIcon,
+  LayersIcon,
   HomeIcon,
   LucideIcon,
   MicIcon,
   TagsIcon,
-  UserIcon,
+  UsersIcon,
 } from "lucide-react"
 import { UUID } from "@dewey/client"
 
@@ -24,8 +24,8 @@ export const libraryDestinations = (libraryId: UUID | undefined): LibraryDestina
   return [
     { href: href(""), Icon: HomeIcon, label: "Home", exact: true },
     { href: href("/books"), Icon: BookIcon, label: "Books" },
-    { href: href("/series"), Icon: BookMarkedIcon, label: "Series" },
-    { href: href("/authors"), Icon: UserIcon, label: "Authors" },
+    { href: href("/series"), Icon: LayersIcon, label: "Series" },
+    { href: href("/authors"), Icon: UsersIcon, label: "Authors" },
     { href: href("/narrators"), Icon: MicIcon, label: "Narrators" },
     { href: href("/genres"), Icon: TagsIcon, label: "Genres" },
   ]

@@ -10,12 +10,12 @@ import {
   CirclePlayIcon,
   ClockIcon,
   LanguagesIcon,
-  BookMarkedIcon,
+  LayersIcon,
   LucideIcon,
   MicIcon,
   StarIcon,
   TagsIcon,
-  UserIcon,
+  UsersIcon,
 } from "lucide-react"
 import { FC, ReactNode, useState } from "react"
 import { Radio, RadioGroup } from "react-aria-components"
@@ -152,7 +152,7 @@ interface MetaProps {
 const Meta: FC<MetaProps> = ({ book, libraryId, runtime }) => (
   <>
     {book.authors.length > 0 ? (
-      <MetaRow icon={UserIcon}>
+      <MetaRow icon={UsersIcon}>
         <DetailList
           items={book.authors.map(author => ({
             key: author.id,
@@ -164,7 +164,7 @@ const Meta: FC<MetaProps> = ({ book, libraryId, runtime }) => (
     ) : null}
 
     {book.series.length > 0 ? (
-      <MetaRow icon={BookMarkedIcon}>
+      <MetaRow icon={LayersIcon}>
         <DetailList
           items={book.series.map(series => ({
             key: series.id,
