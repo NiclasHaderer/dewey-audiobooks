@@ -9,6 +9,7 @@ import io.dewey.models.TitledId
 import io.dewey.openapi.ktor.get
 import io.dewey.openapi.ktor.patch
 import io.dewey.openapi.ktor.post
+import io.dewey.openapi.ktor.put
 import io.dewey.server.plugins.auth.deweyPrincipal
 import io.dewey.server.repositories.BookRepository
 import io.ktor.server.routing.Routing
@@ -40,6 +41,10 @@ fun Routing.bookRouting() {
 
     get<Api.Libraries.Id.Books.Id.Files, List<BookFile>> { route ->
         bookRepository.files(id = route.id, libraryId = route.libraryId)
+    }
+
+    put<Api.Libraries.Id.Books.Id.Rating, SetRating, Unit> { route, body ->
+        bookRepository.setRating(deweyPrincipal().userId, route.libraryId, route.id, body.rating)
     }
 
     get<Api.Libraries.Id.Books.Autocomplete, List<TitledId>> { route ->

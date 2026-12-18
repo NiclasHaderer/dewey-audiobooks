@@ -11,6 +11,7 @@ type Book struct {
 	Provider       *string           `json:"provider"`
 	ProviderID     *string           `json:"providerID"`
 	ProviderRating *float32          `json:"providerRating"`
+	UserRating     *float32          `json:"userRating"`
 	ReleaseDate    *Date             `json:"releaseDate"`
 	Publisher      *string           `json:"publisher"`
 	Language       *MetadataLanguage `json:"language"`

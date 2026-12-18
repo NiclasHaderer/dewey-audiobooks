@@ -25,4 +25,5 @@ export interface Book {
   series: Array<BookSeries>
   status: PlayStatus
   title: string
+  userRating: number | null
 }

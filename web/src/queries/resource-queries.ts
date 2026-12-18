@@ -55,6 +55,13 @@ export const useSetBookFinished = () =>
     },
   })
 
+export const useSetBookRating = () =>
+  useMutation({
+    meta: { action: "save your rating", invalidates: invalidates.playState },
+    mutationFn: ({ libraryId, id, rating }: { libraryId: UUID; id: UUID; rating: number | null }) =>
+      Api.setBookRating({ libraryId, id }, { rating }),
+  })
+
 export const useResetBookProgress = () =>
   useMutation({
     meta: { action: "reset the progress", invalidates: invalidates.playState },

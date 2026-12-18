@@ -26,4 +26,5 @@ data class Book(
     val series: List<BookSeries>,
     val status: PlayStatus,
     val title: String,
+    val userRating: Float? = null,
 )

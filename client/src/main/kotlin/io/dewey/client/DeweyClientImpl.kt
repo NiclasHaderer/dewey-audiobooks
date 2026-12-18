@@ -1460,6 +1460,31 @@ abstract class DeweyClientImpl(
             )
         }
 
+    override suspend fun setBookRating(
+        id: Uuid,
+        libraryId: Uuid,
+        body: SetRating,
+        headers: Headers,
+        onBeforeRequest: OnBeforeRequest<SetRating>,
+        onAfterRequest: OnAfterRequest<SetRating, Unit>,
+    ): OpenApiHttpResponse<Unit> =
+        run {
+            makeRequest(
+                RequestMetadata(
+                    path = "/api/libraries/$libraryId/books/$id/rating",
+                    method = HttpMethod("PUT"),
+                    headers = headers,
+                    body = body,
+                    shouldLogin = true,
+                    securitySchema = "normal",
+                ),
+                typeInfo<SetRating>(),
+                typeInfo<Unit>(),
+                onBeforeRequest = onBeforeRequest,
+                onAfterRequest = onAfterRequest,
+            )
+        }
+
     override suspend fun startJobs(
         body: StartJobs,
         headers: Headers,
