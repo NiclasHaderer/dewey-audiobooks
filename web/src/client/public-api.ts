@@ -1,6 +1,7 @@
 import { DeweyApiError } from "./api-error"
 import { createApi } from "./generated/api-client"
 import { ApiResponse } from "./generated/client"
+import { serverFetch } from "./server"
 import { noteServerReached } from "./server-reachability"
 
 export type Throwing<A> = {
@@ -33,4 +34,4 @@ export const throwing = <A extends object>(api: A): Throwing<A> =>
     ])
   ) as Throwing<A>
 
-export const PublicApi = throwing(createApi())
+export const PublicApi = throwing(createApi({}, [], serverFetch))

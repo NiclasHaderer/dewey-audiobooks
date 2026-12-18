@@ -1,6 +1,7 @@
 // The server is self-hosted, so having internet does not mean it answers: the phone may have left its home network.
 // API calls report whether they got an answer, and while none does, a probe keeps asking, so the app notices the server
 // coming back even when nothing else sends requests.
+import { serverUrl } from "./server"
 
 const PROBE_INTERVAL = 15_000
 
@@ -9,7 +10,7 @@ let probing: ReturnType<typeof setInterval> | undefined
 const listeners = new Set<() => void>()
 
 const probe = () =>
-  fetch("/api/version", { cache: "no-store" }).then(
+  fetch(serverUrl("/api/version"), { cache: "no-store" }).then(
     () => noteServerReached(true),
     () => noteServerReached(false)
   )

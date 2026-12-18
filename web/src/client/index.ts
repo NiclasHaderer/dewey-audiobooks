@@ -2,7 +2,8 @@ import { createApi } from "./generated/api-client"
 import { ApiCallData, ApiInterceptor, ApiResponse } from "./generated/client"
 import { httpInterceptor } from "./http-interceptor.ts"
 import { throwing } from "./public-api"
-import { authorizationHeader, renewedAuthorizationHeader } from "./session"
+import { serverFetch, serverSocket } from "./server"
+import { authorizationHeader, renewedAuthorizationHeader, useSession } from "./session"
 
 export * from "./generated/models"
 export * from "./api-error"
@@ -28,4 +29,12 @@ const authInterceptor: ApiInterceptor = (data: ApiCallData): ApiCallData => {
   return { ...data, executor }
 }
 
-export const Api = throwing(createApi({}, import.meta.env.DEV ? [authInterceptor, httpInterceptor] : [authInterceptor]))
+export const Api = throwing(
+  createApi(
+    {},
+    import.meta.env.DEV ? [authInterceptor, httpInterceptor] : [authInterceptor],
+    serverFetch,
+    [],
+    serverSocket(() => useSession.getState().accessTokenStr)
+  )
+)

@@ -23,6 +23,11 @@ build-server *gradle_args:
 build-web:
     cd web && npm run build-routes && npm run build
 
+# Builds the Android app's debug APK with the current web build as the pages it starts on
+build-android: build-web
+    cd web && npx cap sync android
+    cd web/android && ./gradlew assembleDebug
+
 build-native *gradle_args:
     ./gradlew collectNatives {{ gradle_args }}
 
