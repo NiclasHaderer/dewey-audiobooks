@@ -5,7 +5,6 @@ import io.dewey.server.common.extensions.grandGrandParentName
 import io.dewey.server.common.extensions.grandParentName
 import io.dewey.server.common.extensions.parentName
 import io.dewey.server.common.extensions.relativeToBase
-import io.dewey.server.common.extensions.replaceAll
 import io.dewey.server.file.analyzer.AudioFileAnalysisResult
 import io.dewey.server.file.analyzer.AudioFileAnalysisResultImpl
 import io.dewey.server.file.analyzer.AudioFileAnalyzer
@@ -15,7 +14,7 @@ import java.nio.file.attribute.BasicFileAttributes
 
 class AudioFolderScanner : AudioFileAnalyzer {
     override val name = "AudioFolderScanner"
-    private val bookPrefixes = listOf("^((Book|Volume|Vol) ?)?\\d\\d? ?[.\\-: ]+ ?".toRegex(), "^\\d\\d? - ".toRegex())
+    private val bookPrefix = "^(?:(?:Book|Volume|Vol) ?)?(\\d\\d?) ?[.\\-: ]+ ?".toRegex()
 
     override fun analyze(
         filePath: Path,
@@ -35,21 +34,30 @@ class AudioFolderScanner : AudioFileAnalyzer {
         parentCount: Int,
         tags: ReadonlyFileTagger,
     ): AudioFileAnalysisResult {
-        val book = path.parentName().replaceAll(bookPrefixes, "")
+        val folder = path.parentName()
+        val prefix = bookPrefix.find(folder)
+        val book = prefix?.let { folder.substring(it.range.last + 1) } ?: folder
         val author = if (parentCount == 2) path.grandParentName() else path.grandGrandParentName()
-        val series = if (parentCount == 2) null else path.grandParentName()
+        val folderSeries = if (parentCount == 2) null else path.grandParentName()
+        // The number in front of a book folder is its place in the series folder around it, not in a tagged one
+        val (series, seriesIndex) =
+            if (tags.series != null) {
+                tags.series to tags.seriesIndex
+            } else {
+                folderSeries to (tags.seriesIndex ?: prefix?.takeIf { folderSeries != null }?.groupValues[1]?.toFloat())
+            }
         return AudioFileAnalysisResultImpl(
             // Uses the filename as fallback
             title = tags.title,
             authors = tags.authors ?: listOf(author),
             book = tags.book ?: book,
-            series = tags.series ?: series,
+            series = series,
             description = tags.description,
             date = tags.date,
             language = tags.language,
             trackNr = tags.trackNr,
             narrators = tags.narrators,
-            seriesIndex = tags.seriesIndex,
+            seriesIndex = seriesIndex,
             asin = tags.asin,
             genres = tags.genres,
             cover = tags.cover,

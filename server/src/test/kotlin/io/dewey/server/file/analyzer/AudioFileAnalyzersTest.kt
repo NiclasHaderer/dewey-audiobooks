@@ -1,5 +1,6 @@
 package io.dewey.server.file.analyzer
 
+import io.dewey.server.file.analyzer.impl.AudioFolderScanner
 import io.dewey.server.file.tagger.ReadonlyFileTagger
 import java.nio.file.Path
 import java.nio.file.attribute.BasicFileAttributes
@@ -47,6 +48,7 @@ class AudioFileAnalyzersTest {
         series: String? = null,
         narrators: List<String> = emptyList(),
         description: String? = null,
+        seriesIndex: Float? = null,
     ) = AudioFileAnalysisResultImpl(
         title = "title",
         authors = listOf("author"),
@@ -56,9 +58,15 @@ class AudioFileAnalyzersTest {
         lastModified = Instant.fromEpochMilliseconds(0),
         sizeBytes = 0,
         series = series,
+        seriesIndex = seriesIndex,
         narrators = narrators,
         description = description,
     )
+
+    private fun combined(vararg items: AudioFileAnalyzer) =
+        analyzers(*items)
+            .forNames(items.map { it.name }, combineFields = true)
+            .analyze(file, attrs, testResources)
 
     private fun analyzers(vararg items: AudioFileAnalyzer) = AudioFileAnalyzers(items.toList())
 
@@ -131,6 +139,36 @@ class AudioFileAnalyzersTest {
 
         assertEquals("from folders", analyzed?.book)
         assertEquals("Discworld", analyzed?.series)
+    }
+
+    @Test
+    fun `combining takes a series index only along with its series`() {
+        val tags = StubAnalyzer("tags", result("b", series = "Discworld"))
+        val folders = StubAnalyzer("folders", result("b", series = "Wrong", seriesIndex = 3f))
+        val sameSeries = StubAnalyzer("same", result("b", series = "Discworld", seriesIndex = 4f))
+
+        val mixed = combined(tags, folders)
+        assertEquals("Discworld" to null, mixed?.series to mixed?.seriesIndex)
+        val filled = combined(tags, sameSeries)
+        assertEquals("Discworld" to 4f, filled?.series to filled?.seriesIndex)
+    }
+
+    @Test
+    fun `the folder scanner takes the series index from the book folder's number`() {
+        val track =
+            testResources
+                .resolve("Dan Brown")
+                .resolve("Robert Langdon")
+                .resolve("02 - Da Vinci Code")
+                .resolve("01 - Da Vinci Code.mp3")
+
+        val analyzed =
+            AudioFolderScanner().analyze(track, track.readAttributes(), ReadonlyFileTagger(track), testResources)
+
+        assertEquals(
+            Triple("Da Vinci Code", "Robert Langdon", 2f),
+            Triple(analyzed?.book, analyzed?.series, analyzed?.seriesIndex),
+        )
     }
 
     @Test
