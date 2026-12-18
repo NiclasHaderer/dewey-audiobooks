@@ -1,7 +1,9 @@
 import { Api, AuthorDetailed, BookDetailed, isNetworkError, isNotFoundError, UUID } from "@dewey/client"
+import { isNativeApp } from "@dewey/client/server"
 import { backgroundDownloader } from "./background-downloads"
 import { BookDownload, ReadyDownload, useBookDownloads } from "./book-downloads-store"
 import { inPageDownloader } from "./in-page-downloader"
+import { nativeBookFiles } from "./native-book-files"
 import type {
   BookPeople,
   BookRecord,
@@ -13,19 +15,22 @@ import type {
 } from "./offline-book-files"
 import { opfsBookStorage } from "./opfs-book-storage"
 
-// In order of preference. The in-page downloader is always supported, so one is always found.
-const downloader = [backgroundDownloader, inPageDownloader].find(({ supported }) => supported)!
-
-// Whether downloads work at all is the storage's call, so its supported wins.
-const offlineBookFiles: OfflineBookFiles = {
-  ...downloader,
-  ...opfsBookStorage,
-  // A background fetch still running would write its book back into the cleared folder.
-  clearAll: async () => {
-    await downloader.cancelAll()
-    await opfsBookStorage.clearAll()
-  },
+const webBookFiles = (): OfflineBookFiles => {
+  // In order of preference. The in-page downloader is always supported, so one is always found.
+  const downloader = [backgroundDownloader, inPageDownloader].find(({ supported }) => supported)!
+  // Whether downloads work at all is the storage's call, so its supported wins.
+  return {
+    ...downloader,
+    ...opfsBookStorage,
+    // A background fetch still running would write its book back into the cleared folder.
+    clearAll: async () => {
+      await downloader.cancelAll()
+      await opfsBookStorage.clearAll()
+    },
+  }
 }
+
+const offlineBookFiles = isNativeApp ? nativeBookFiles : webBookFiles()
 
 type BookRef = { libraryId: UUID; id: UUID }
 
