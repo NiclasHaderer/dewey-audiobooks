@@ -11,7 +11,6 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.flow
-import me.xdrop.fuzzywuzzy.FuzzySearch
 
 private val log = logger {}
 
@@ -162,13 +161,11 @@ class MetadataAgentWrapper(
     }
 }
 
-private const val AUTHOR_MATCH_THRESHOLD = 80
-
 // Not every agent can search by author: AudiobookDB only searches titles, so its best hit for a common title is
 // whichever book it ranks first. A candidate that names no author is rejected as well, it cannot be told apart.
 private fun MetadataBook.isWrittenBy(authorName: String?): Boolean =
     authorName.isNullOrBlank() ||
-        authors.orEmpty().any { FuzzySearch.tokenSetRatio(authorName, it.name ?: "") >= AUTHOR_MATCH_THRESHOLD }
+        authors.orEmpty().any { isSameName(authorName, it.name ?: "") }
 
 private fun MetadataAuthor.fillFrom(other: MetadataAuthor): MetadataAuthor =
     MetadataAuthor(

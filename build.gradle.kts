@@ -12,7 +12,18 @@ plugins {
     base
     alias(libs.plugins.kotlin.jvm) apply false
     alias(libs.plugins.kotlin.serialization) apply false
-    alias(libs.plugins.ktlint)
+    alias(libs.plugins.ktlint) apply false
+}
+
+allprojects {
+    apply<KtlintPlugin>()
+    configure<KtlintExtension> {
+        version.set(ktlintVersion)
+    }
+    // Regenerated code repeats the unformatted input of the last run, which Gradle would take as up to date
+    tasks.withType<KtLintFormatTask>().configureEach {
+        outputs.upToDateWhen { false }
+    }
 }
 
 // One native/<os>-<arch>/ tree with every module's library, which the Docker image puts on the classpath next to the jar
@@ -34,15 +45,6 @@ subprojects {
     group = "io.dewey"
     version = "0.0.1"
 
-    apply<KtlintPlugin>()
-    configure<KtlintExtension> {
-        version.set(ktlintVersion)
-    }
-    // Regenerated code repeats the unformatted input of the last run, which Gradle would take as up to date
-    tasks.withType<KtLintFormatTask>().configureEach {
-        outputs.upToDateWhen { false }
-    }
-
     plugins.withType<JavaPlugin> {
         configure<JavaPluginExtension> {
             toolchain { languageVersion.set(JavaLanguageVersion.of(25)) }
@@ -59,6 +61,7 @@ subprojects {
     // run side by side in separate JVMs
     tasks.withType<Test>().configureEach {
         maxParallelForks = (Runtime.getRuntime().availableProcessors() / 2).coerceAtLeast(1)
+        environment("KOTLIN_LOGGING_STARTUP_MESSAGE", "false")
         // Tests tagged "live" call third-party services, which rate limit or block CI runners
         useJUnitPlatform {
             if (providers.gradleProperty("skipLiveTests").isPresent) excludeTags("live")

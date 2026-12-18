@@ -2,7 +2,6 @@ package io.dewey.server
 
 import io.dewey.openapi.client.go.generateGoCli
 import io.dewey.openapi.client.go.generateGoClient
-import io.dewey.openapi.client.kotlin.KtErrorHandling
 import io.dewey.openapi.client.kotlin.generateKotlinClient
 import io.dewey.openapi.client.typescript.generateTsClient
 import io.dewey.openapi.ktor.plugins.generateOpenApiSpec
@@ -27,7 +26,6 @@ fun main() {
                 apiClientPackageName = "io.dewey.client",
                 savePath = "client/src/main/kotlin/io/dewey/client",
                 apiClientName = "DeweyClient",
-                errorHandling = KtErrorHandling.Exception,
             )
             generateGoClient(
                 packageName = "client",

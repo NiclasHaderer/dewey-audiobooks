@@ -1,51 +1,75 @@
 package io.dewey.metadata
 
-import com.github.benmanes.caffeine.cache.AsyncCache
-import com.github.benmanes.caffeine.cache.Caffeine
 import io.dewey.server.common.backgroundScope
-import kotlinx.coroutines.async
-import kotlinx.coroutines.future.asCompletableFuture
-import kotlinx.coroutines.future.await
-import java.time.Duration
-import kotlin.coroutines.cancellation.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.completeWith
+import kotlinx.coroutines.launch
+import kotlin.time.Duration.Companion.hours
+import kotlin.time.TimeMark
+import kotlin.time.TimeSource
 
 private const val MAX_CACHED_BYTES = 32L * 1024 * 1024
-private val ENTRY_LIFETIME = Duration.ofHours(1)
+private val ENTRY_LIFETIME = 1.hours
 
-internal class ResponseCache {
+internal class ResponseCache(
+    private val maxBytes: Long = MAX_CACHED_BYTES,
+    private val timeSource: TimeSource = TimeSource.Monotonic,
+) {
     private val scope = backgroundScope()
 
-    private val cache: AsyncCache<String, CachedBody> =
-        Caffeine
-            .newBuilder()
-            .maximumWeight(MAX_CACHED_BYTES)
-            .weigher<String, CachedBody> { _, cached -> cached.body?.length ?: 0 }
-            .expireAfterWrite(ENTRY_LIFETIME)
-            .buildAsync()
+    // In access order, so the eldest entry is the least recently used one
+    private val entries = LinkedHashMap<String, Entry>(16, 0.75f, true)
+    private var cachedBytes = 0L
 
     suspend fun getOrLoad(
         key: String,
         load: suspend () -> String?,
     ): String? {
-        val shared = cache.get(key) { _, _ -> scope.async { CachedBody(load()) }.asCompletableFuture() }
-        // A copy is awaited because awaiting cancels the future it waits on, and the shared one belongs to every other
-        // caller of this entry as well
-        val result =
-            try {
-                shared.copy().await()
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Throwable) {
-                // Caffeine drops these entries by itself, but only once its own completion callback got around to it,
-                // which can be after this caller already retried
-                cache.asMap().remove(key, shared)
-                throw e
+        val entry =
+            synchronized(entries) {
+                entries[key]?.takeUnless { it.created.elapsedNow() > ENTRY_LIFETIME }
+                    ?: Entry(timeSource.markNow()).also { entry ->
+                        entries.put(key, entry)?.let { cachedBytes -= it.bytes }
+                        scope.launch { settle(key, entry, runCatching { load() }) }
+                    }
             }
-        if (result.body == null) cache.asMap().remove(key, shared)
-        return result.body
+        return entry.body.await()
     }
 
-    private class CachedBody(
-        val body: String?,
-    )
+    // The cache is updated before the callers waiting on the entry resume, so a caller that retries right after a
+    // failure or an empty answer starts a new request instead of finding the old entry
+    private fun settle(
+        key: String,
+        entry: Entry,
+        result: Result<String?>,
+    ) {
+        val body = result.getOrNull()
+        synchronized(entries) {
+            if (entries[key] === entry) {
+                if (body == null) {
+                    entries.remove(key)
+                } else {
+                    entry.bytes = body.length.toLong()
+                    cachedBytes += entry.bytes
+                    evict()
+                }
+            }
+        }
+        entry.body.completeWith(result)
+    }
+
+    private fun evict() {
+        val eldest = entries.values.iterator()
+        while (cachedBytes > maxBytes && eldest.hasNext()) {
+            cachedBytes -= eldest.next().bytes
+            eldest.remove()
+        }
+    }
+
+    private class Entry(
+        val created: TimeMark,
+    ) {
+        val body = CompletableDeferred<String?>()
+        var bytes = 0L
+    }
 }

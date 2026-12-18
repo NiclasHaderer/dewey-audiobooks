@@ -111,5 +111,12 @@ internal fun <T> resolveInWindows(
 
 internal fun List<MetadataSearchBook>.narratorFirst(narrator: String?): List<MetadataSearchBook> {
     if (narrator.isNullOrBlank()) return this
-    return sortedByDescending { hit -> hit.narrators.maxOfOrNull { FuzzySearch.tokenSetRatio(narrator, it) } ?: 0 }
+    return sortedByDescending { hit -> hit.narrators.any { isSameName(narrator, it) } }
 }
+
+private const val NAME_MATCH_THRESHOLD = 80
+
+internal fun isSameName(
+    a: String,
+    b: String,
+): Boolean = FuzzySearch.tokenSetRatio(a, b) >= NAME_MATCH_THRESHOLD

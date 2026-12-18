@@ -13,6 +13,8 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.TestTimeSource
 
 class ResponseCacheTest {
     private val cache = ResponseCache()
@@ -103,6 +105,30 @@ class ResponseCacheTest {
 
             assertEquals("provider is down", failure.message)
             assertEquals("book-1", load("book-1", failing))
+        }
+
+    @Test
+    fun `an entry is loaded again once its lifetime is over`() =
+        runBlocking {
+            val time = TestTimeSource()
+            val cache = ResponseCache(timeSource = time)
+            var version = 0
+
+            repeat(2) { cache.getOrLoad("book-1") { "${++version}" } }
+            time += 61.minutes
+
+            assertEquals("2", cache.getOrLoad("book-1") { "${++version}" })
+        }
+
+    @Test
+    fun `the least recently used entry makes room for a new one`() =
+        runBlocking {
+            val cache = ResponseCache(maxBytes = 2)
+            val loaded = mutableListOf<String>()
+
+            for (key in listOf("a", "b", "a", "c", "a", "b")) cache.getOrLoad(key) { key.also { loaded += it } }
+
+            assertEquals(listOf("a", "b", "c", "b"), loaded)
         }
 
     @Test

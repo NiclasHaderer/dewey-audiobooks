@@ -26,5 +26,5 @@ dependencies {
     // Tests
     testImplementation(libs.ktor.server.test.host)
     testImplementation(libs.ktor.server.netty.jvm)
-    testImplementation(libs.logback.classic)
+    testImplementation(libs.slf4j.jdk14)
 }

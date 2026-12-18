@@ -1,21 +1,38 @@
 package io.dewey.server.database
 
-import io.github.classgraph.ClassGraph
+import io.dewey.server.database.tables.AccessTokenTable
+import io.dewey.server.database.tables.AuthorBookTable
+import io.dewey.server.database.tables.AuthorTable
+import io.dewey.server.database.tables.BookTable
+import io.dewey.server.database.tables.ImageTable
+import io.dewey.server.database.tables.LibraryTable
+import io.dewey.server.database.tables.LibraryUserTable
+import io.dewey.server.database.tables.ProgressLogTable
+import io.dewey.server.database.tables.SeriesBookTable
+import io.dewey.server.database.tables.SeriesTable
+import io.dewey.server.database.tables.TrackTable
+import io.dewey.server.database.tables.UserBookProgressTable
+import io.dewey.server.database.tables.UserBookRatingTable
+import io.dewey.server.database.tables.UserSettingsTable
+import io.dewey.server.database.tables.UserTable
 import org.jetbrains.exposed.v1.core.Table
 
-private const val TABLES_PACKAGE = "io.dewey.server.database.tables"
-
-val DEWEY_TABLES: Array<Table> by lazy {
-    val tables =
-        ClassGraph()
-            .enableClasspath()
-            .acceptPackages(TABLES_PACKAGE)
-            .enableClassInfo()
-            .scan()
-            .use { scan -> scan.allClasses.map { it.name } }
-            .mapNotNull { Class.forName(it).kotlin.objectInstance as? Table }
-            .sortedBy { it.tableName }
-
-    check(tables.isNotEmpty()) { "No Exposed tables found in $TABLES_PACKAGE" }
-    tables.toTypedArray()
-}
+// The schema check at startup only compares the tables listed here against the database file
+val DEWEY_TABLES: Array<Table> =
+    arrayOf(
+        AccessTokenTable,
+        AuthorTable,
+        AuthorBookTable,
+        BookTable,
+        ImageTable,
+        LibraryTable,
+        LibraryUserTable,
+        ProgressLogTable,
+        SeriesTable,
+        SeriesBookTable,
+        TrackTable,
+        UserTable,
+        UserBookProgressTable,
+        UserBookRatingTable,
+        UserSettingsTable,
+    )
