@@ -6,6 +6,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.widget.Toast;
 import androidx.activity.EdgeToEdge;
+import androidx.activity.OnBackPressedCallback;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.core.splashscreen.SplashScreen;
@@ -35,6 +36,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(WebBuildPlugin.class);
         registerPlugin(LocalNetworkPlugin.class);
         registerPlugin(BookFilesPlugin.class);
+        registerPlugin(AudioPlugin.class);
         super.onCreate(savedInstanceState);
         bridge.setWebViewClient(new MediaWebViewClient(bridge));
         // Until the page paints, the WebView shows its own background, which is not the page's.
@@ -47,5 +49,16 @@ public class MainActivity extends BridgeActivity {
         ) {
             askForLocalNetwork.launch(Manifest.permission.ACCESS_LOCAL_NETWORK);
         }
+        // Before Android 12, back finishes the activity, which takes the page and with it the playing book. Sending
+        // the app to the background instead is what later versions do.
+        getOnBackPressedDispatcher().addCallback(
+            this,
+            new OnBackPressedCallback(true) {
+                @Override
+                public void handleOnBackPressed() {
+                    moveTaskToBack(true);
+                }
+            }
+        );
     }
 }

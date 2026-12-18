@@ -23,10 +23,23 @@ export const setServerOrigin = (origin: string) => localStorage.setItem(SERVER_K
 // SameSite=Strict auth cookies that a cross-site request from the WebView would drop.
 export const serverUrl = (path: string): string => serverOrigin() + path
 
-// <img> and <audio> load without fetch, so the patch never sees them. The app's media route (MediaWebViewClient.kt)
-// fetches them natively, caches what the server allows, and passes Range headers on for seeking.
+const MEDIA_PREFIX = "/_dewey_media_?u="
+const FILE_PREFIX = "/_capacitor_file_"
+
+// An <img> loads without fetch, so the patch never sees it. The app's media route (MediaWebViewClient.kt) fetches it
+// natively and caches what the server allows.
 export const mediaUrl = (path: string): string =>
-  isNativeApp ? `/_dewey_media_?u=${encodeURIComponent(serverUrl(path))}` : path
+  isNativeApp ? `${MEDIA_PREFIX}${encodeURIComponent(serverUrl(path))}` : path
+
+// The native player loads outside the WebView, so it needs the address behind a media URL or behind Capacitor's route
+// to a downloaded file.
+export const nativeMediaUri = (src: string): string => {
+  const { pathname, search } = new URL(src, location.href)
+  const path = pathname + search
+  if (path.startsWith(MEDIA_PREFIX)) return decodeURIComponent(path.slice(MEDIA_PREFIX.length))
+  if (path.startsWith(FILE_PREFIX)) return `file://${decodeURI(path.slice(FILE_PREFIX.length))}`
+  return src
+}
 
 export const serverFetch = (callData: ApiCallData) =>
   fetch(serverUrl(callData.route), {

@@ -27,6 +27,8 @@ dependencies {
     implementation libs.androidx.core.splashscreen
     implementation project(':capacitor-android')
     implementation libs.androidx.work.runtime
+    implementation libs.androidx.media3.exoplayer
+    implementation libs.androidx.media3.session
 }
 
 apply from: 'capacitor.build.gradle'
