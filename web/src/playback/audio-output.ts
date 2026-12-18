@@ -9,6 +9,14 @@ export interface PlaybackSnapshot {
 
 export type PlaybackEvent = "timeupdate" | "play" | "pause" | "seeked" | "ended"
 
+// What the notification and lock screen show of the playing book, and the actions they offer.
+export interface MediaControls {
+  setActionHandler: (action: MediaSessionAction, handler: MediaSessionActionHandler | null) => void
+  setMetadata: (metadata: MediaMetadataInit | null) => void
+  setPlaybackState: (state: MediaSessionPlaybackState) => void
+  setPositionState: (state: MediaPositionState) => void
+}
+
 export interface AudioOutput {
   currentTime: () => number
   duration: () => number
