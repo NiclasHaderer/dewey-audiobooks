@@ -1,6 +1,6 @@
 import { queryOptions } from "@tanstack/react-query"
 import webLicensesUrl from "@dewey/assets/third-party-licenses.json?url"
-import { Api, Order, PaginatedResponse, Sort, ThirdPartyLicense, UUID } from "@dewey/client"
+import { Api, MetadataAgentID, Order, PaginatedResponse, Sort, ThirdPartyLicense, UUID } from "@dewey/client"
 import { lastKnown, orOffline } from "@dewey/client/offline"
 import { bookDownloads, offlineLibrary } from "@dewey/downloads"
 import { appSettings } from "@dewey/state/app-settings"
@@ -228,6 +228,12 @@ export const queries = {
         meta: { action: "search for series metadata" },
       }),
   },
+  metadataChapters: (libraryId: UUID, id: MetadataAgentID) =>
+    queryOptions({
+      queryKey: ["metadata-chapters", libraryId, id.provider, id.itemID] as const,
+      queryFn: () => Api.getBookChapterMetadata({ libraryId, provider: id.provider, id: id.itemID }),
+      meta: { action: "load the chapters of the match" },
+    }),
 
   // A book's own detail already answers from its download in fetchBook.
   books: libraryResource(
