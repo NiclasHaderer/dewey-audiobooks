@@ -1,5 +1,6 @@
 import { Capacitor, registerPlugin } from "@capacitor/core"
 import { renewedAuthorizationHeader, unwrap, UUID } from "@dewey/client"
+import { bearerHeader, useSession } from "@dewey/client/session"
 import type { DownloadOutcome } from "./background-download-protocol"
 import { downloadOutcomes } from "./download-outcomes"
 import { planFiles } from "./download-plan"
@@ -25,6 +26,7 @@ interface BookFilesPlugin {
   }) => Promise<{ paths: Record<UUID, string>; bytes: number }>
   remove: (options: { dir: string }) => Promise<void>
   clearAll: () => Promise<void>
+  authorize: (options: { authorization: string }) => Promise<void>
   addListener(event: "progress", listener: (event: { dir: string; progress: number }) => void): Promise<unknown>
   addListener(event: "outcome", listener: (event: Outcome) => void): Promise<unknown>
 }
@@ -37,11 +39,20 @@ const outcomes = downloadOutcomes()
 
 let listening: Promise<unknown> | undefined
 
-const listen = () =>
-  (listening ??= Promise.all([
+// A download can wait for the network longer than a token lives, so running downloads get every renewed one.
+const authorizeRunning = () =>
+  useSession.subscribe(({ accessTokenStr }) => {
+    if (accessTokenStr) void BookFiles.authorize({ authorization: bearerHeader(accessTokenStr) })
+  })
+
+const listen = () => {
+  if (listening) return listening
+  authorizeRunning()
+  return (listening = Promise.all([
     BookFiles.addListener("progress", ({ dir, progress }) => progressListeners.get(dir)?.(progress)),
     BookFiles.addListener("outcome", outcomes.deliver),
   ]))
+}
 
 const settled = (dir: string) => outcomes.settled(dir).finally(() => progressListeners.delete(dir))
 

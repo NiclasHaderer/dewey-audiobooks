@@ -70,7 +70,9 @@ const renew = async (): Promise<RefreshResult> => {
 
 export const session = { login, register, end, renew }
 
-const bearer = (): ApiSuccess<string> => ({ success: true, body: `Bearer ${useSession.getState().accessTokenStr}` })
+export const bearerHeader = (accessToken: string) => `Bearer ${accessToken}`
+
+const bearer = (): ApiSuccess<string> => ({ success: true, body: bearerHeader(useSession.getState().accessTokenStr!) })
 
 export const renewedAuthorizationHeader = async (): Promise<ApiResponse<string>> => {
   const refreshed = await renew()

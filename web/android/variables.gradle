@@ -15,4 +15,5 @@ ext {
     androidxEspressoCoreVersion = '3.7.0'
     cordovaAndroidVersion = '15.1.0'
     androidxWorkVersion = '2.12.0'
+    androidxMedia3Version = '1.11.1'
 }

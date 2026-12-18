@@ -22,7 +22,8 @@ import java.net.URL
 
 // Runs one book's download in WorkManager, so it carries on when the app is closed and resumes after the process was
 // killed or the network dropped. What is already on disk is kept, so a retry only fetches the rest. Only network and
-// disk errors are retried. Anything else, such as a track the server no longer has, fails the download for good.
+// disk errors and an expired session are retried. Anything else, such as a track the server no longer has, fails the
+// download for good.
 class BookDownloadWorker(
     context: Context,
     params: WorkerParameters,
@@ -109,7 +110,9 @@ class BookDownloadWorker(
         try {
             val status = connection.responseCode
             when (status) {
-                HttpURLConnection.HTTP_UNAUTHORIZED -> throw DownloadFailed("Session expired, log in again to download")
+                // A download can wait for the network longer than a token lives. The page hands every running
+                // download the renewed token, so a later run gets through, and logging out removes the download.
+                HttpURLConnection.HTTP_UNAUTHORIZED -> throw IOException("The session expired")
                 in 400..499 -> throw DownloadFailed("The server answered with $status")
                 !in 200..299 -> throw IOException("The server answered with $status")
             }
