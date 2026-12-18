@@ -1,13 +1,13 @@
 import { fromFormDate, unique } from "@/utils/utils.ts"
 import {
   BookMarkedIcon,
+  BuildingIcon,
   CalendarIcon,
-  LayersIcon,
   ListOrderedIcon,
   LanguagesIcon,
+  MicIcon,
   TagsIcon,
   UserIcon,
-  UsersIcon,
   SearchIcon,
 } from "lucide-react"
 import { FC, useMemo, useState } from "react"
@@ -22,6 +22,7 @@ import { MultiCombobox } from "@dewey/components/input/multi-combobox"
 import {
   useAllAuthors,
   useAllGenres,
+  useAllNarrators,
   useAllSeries,
   useBook,
   useCreateAuthor,
@@ -78,16 +79,8 @@ export const BookEdit: FC<{ book: BookDetailed }> = ({ book }) => {
       title="Edit Book"
       initial={bookToUpdate(book)}
       options={{
-        toForm: {
-          narrators: value => value?.join(", "),
-        },
         fromForm: {
           releaseDate: fromFormDate,
-          narrators: value =>
-            value
-              ?.split(",")
-              .map(narrator => narrator.trim())
-              .filter(Boolean) ?? [],
         },
         validate: {
           title: title => !!title || "Title is required",
@@ -150,24 +143,37 @@ const SeriesNumberInput: FC<{ initial: number | null; onChange: (index: number |
   )
 }
 
+// Narrators and genres are plain names, so a created one only has to show up as an option until the book is saved.
+const useNameOptions = (known: { name: string }[] | undefined, selected: string[] | null | undefined) => {
+  const [created, setCreated] = useState<string[]>([])
+  const options = useMemo(
+    () =>
+      unique([...(known ?? []).map(entry => entry.name), ...created, ...(selected ?? [])]).map(name => ({
+        id: name,
+        label: name,
+      })),
+    [known, created, selected]
+  )
+  const create = (name: string) => {
+    setCreated(names => [...names, name])
+    return Promise.resolve(name)
+  }
+  return { options, create }
+}
+
 const BookForm: FC<{ form: FormContext<BookUpdate>; libraryId: UUID }> = ({ form, libraryId }) => {
   const { data: authors } = useAllAuthors(libraryId)
   const { data: series } = useAllSeries(libraryId)
   const { data: genres } = useAllGenres(libraryId)
+  const { data: narrators } = useAllNarrators(libraryId)
   const createAuthor = useCreateAuthor()
   const createSeries = useCreateSeries()
 
   const authorOptions = useMemo(() => (authors ?? []).map(author => ({ id: author.id, label: author.name })), [authors])
   const seriesOptions = useMemo(() => (series ?? []).map(entry => ({ id: entry.id, label: entry.title })), [series])
   const links = form.fields.series ?? []
-  const [createdGenres, setCreatedGenres] = useState<string[]>([])
-  const genreOptions = useMemo(
-    () =>
-      unique([...(genres ?? []).map(genre => genre.name), ...createdGenres, ...(form.fields.genres ?? [])]).map(
-        genre => ({ id: genre, label: genre })
-      ),
-    [genres, createdGenres, form.fields.genres]
-  )
+  const genreNames = useNameOptions(genres, form.fields.genres)
+  const narratorNames = useNameOptions(narrators, form.fields.narrators)
 
   return (
     <>
@@ -178,7 +184,7 @@ const BookForm: FC<{ form: FormContext<BookUpdate>; libraryId: UUID }> = ({ form
             <ManagedInput name="title" label="Title" leftIcon={<SearchIcon />} />
             <MultiCombobox
               label="Authors"
-              leftIcon={<UsersIcon />}
+              leftIcon={<UserIcon />}
               options={authorOptions}
               value={form.fields.authors ?? []}
               onChange={authors => form.setFields({ authors })}
@@ -186,7 +192,7 @@ const BookForm: FC<{ form: FormContext<BookUpdate>; libraryId: UUID }> = ({ form
             />
             <MultiCombobox
               label="Series"
-              leftIcon={<LayersIcon />}
+              leftIcon={<BookMarkedIcon />}
               options={seriesOptions}
               value={links.map(link => link.id)}
               onChange={ids =>
@@ -204,23 +210,27 @@ const BookForm: FC<{ form: FormContext<BookUpdate>; libraryId: UUID }> = ({ form
                 />
               )}
             />
-            <ManagedInput name="narrators" label="Narrators" leftIcon={<UserIcon />} />
+            <MultiCombobox
+              label="Narrators"
+              leftIcon={<MicIcon />}
+              options={narratorNames.options}
+              value={form.fields.narrators ?? []}
+              onChange={narrators => form.setFields({ narrators })}
+              onCreate={narratorNames.create}
+            />
             <MultiCombobox
               label="Genres"
               leftIcon={<TagsIcon />}
-              options={genreOptions}
+              options={genreNames.options}
               value={form.fields.genres ?? []}
               onChange={genres => form.setFields({ genres })}
-              onCreate={genre => {
-                setCreatedGenres(created => [...created, genre])
-                return Promise.resolve(genre)
-              }}
+              onCreate={genreNames.create}
             />
             <ManagedInput name="language" label="Language" leftIcon={<LanguagesIcon />} />
             <ManagedInput name="releaseDate" type="date" label="Release Date" leftIcon={<CalendarIcon />} />
             <ManagedInput name="isbn" label="ISBN" leftIcon={<ListOrderedIcon />} />
             <ManagedInput name="asin" label="ASIN" leftIcon={<AudibleIcon />} />
-            <ManagedInput name="publisher" label="Publisher" leftIcon={<BookMarkedIcon />} />
+            <ManagedInput name="publisher" label="Publisher" leftIcon={<BuildingIcon />} />
           </FieldGroup>
         </div>
       </div>
