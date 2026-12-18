@@ -32,6 +32,7 @@ export const usePlayback = create<PlaybackState>(() => ({
   book: null,
   trackIndex: 0,
   paused: true,
+  loading: false,
   currentTime: 0,
   duration: NaN,
   volume: 1,

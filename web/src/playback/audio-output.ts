@@ -1,5 +1,6 @@
 export interface PlaybackSnapshot {
   paused: boolean
+  loading: boolean
   currentTime: number
   duration: number
   volume: number

@@ -7,15 +7,8 @@ import { queryClient } from "@dewey/client/query-client"
 import { DialogProps, openDialog } from "@dewey/components/dialogs"
 import { useOnlineOnly } from "@dewey/components/generic/online-only"
 import { menuItem } from "@dewey/components/generic/resource-actions"
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@dewey/components/ui/alert-dialog"
+import { TitledDialog } from "@dewey/components/titled-dialog"
+import { DialogClose, DialogDescription, DialogFooter } from "@dewey/components/ui/dialog"
 import { DropdownMenuItem } from "@dewey/components/ui/dropdown-menu"
 import { bookDownloads, useBookDownload } from "@dewey/downloads"
 import { queries } from "@dewey/queries/query-definitions"
@@ -43,20 +36,17 @@ export const startDownload = async (book: Book) => {
 }
 
 const RemoveDownloadDialog: FC<{ book: Book } & DialogProps> = ({ book, isOpen, onOpenChange }) => (
-  <AlertDialog isOpen={isOpen} onOpenChange={onOpenChange}>
-    <AlertDialogHeader>
-      <AlertDialogTitle>Remove download?</AlertDialogTitle>
-      <AlertDialogDescription>
-        <span className="text-foreground font-medium">{book.title}</span> will be deleted from this device.
-      </AlertDialogDescription>
-    </AlertDialogHeader>
-    <AlertDialogFooter>
-      <AlertDialogCancel>Cancel</AlertDialogCancel>
-      <AlertDialogAction variant="destructive" onPress={() => void bookDownloads.remove(book.id)}>
+  <TitledDialog isOpen={isOpen} onOpenChange={onOpenChange} title="Remove download?" className="sm:max-w-sm">
+    <DialogDescription>
+      <span className="text-foreground font-medium">{book.title}</span> will be deleted from this device.
+    </DialogDescription>
+    <DialogFooter className="mt-4">
+      <DialogClose>Cancel</DialogClose>
+      <DialogClose variant="destructive" onPress={() => void bookDownloads.remove(book.id)}>
         Remove download
-      </AlertDialogAction>
-    </AlertDialogFooter>
-  </AlertDialog>
+      </DialogClose>
+    </DialogFooter>
+  </TitledDialog>
 )
 
 const loadRemoveDownload = () => Promise.resolve(RemoveDownloadDialog)

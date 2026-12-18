@@ -5,7 +5,7 @@ package models
 type BookUpdate struct {
 	Title          Patch[string]            `json:"title,omitzero"`
 	Authors        Patch[List[UUID]]        `json:"authors,omitzero"`
-	Series         Patch[[]UUID]            `json:"series,omitzero"`
+	Series         Patch[[]SeriesLink]      `json:"series,omitzero"`
 	Provider       Patch[*string]           `json:"provider,omitzero"`
 	ProviderID     Patch[*string]           `json:"providerID,omitzero"`
 	ProviderRating Patch[*float32]          `json:"providerRating,omitzero"`

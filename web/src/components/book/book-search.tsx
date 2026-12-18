@@ -3,7 +3,6 @@ import { MetadataBook, UUID } from "@dewey/client"
 import { MetadataResults } from "@dewey/components/generic/metadata-results"
 import { MetadataSearchBar } from "@dewey/components/generic/metadata-search-bar"
 import { LabeledInput } from "@dewey/components/input/labeled-input"
-import { LoadingCards } from "@dewey/components/loading-card"
 import { useBookMetadataSearch } from "@dewey/queries/metadata-queries"
 
 export const BookSearch: FC<{
@@ -40,20 +39,16 @@ export const BookSearch: FC<{
           <LabeledInput label="Book" onValue={setBook} defaultValue={book} onEnter={search} preventSubmit hideError />
         </div>
       </MetadataSearchBar>
-      <div className="h-0 min-h-48 grow overflow-y-auto">
-        {result ? (
-          <MetadataResults
-            results={result}
-            onSelect={onSelect}
-            title={book => book.title}
-            description={book => book.description}
-            image={book =>
-              book.coverURL ? <img className="h-28 w-28" alt={book.title ?? "Cover"} src={book.coverURL} /> : null
-            }
-          />
-        ) : null}
-        {loading ? <LoadingCards /> : null}
-      </div>
+      <MetadataResults
+        results={result}
+        loading={loading}
+        onSelect={onSelect}
+        title={book => book.title}
+        description={book => book.description}
+        image={book =>
+          book.coverURL ? <img className="h-28 w-28" alt={book.title ?? "Cover"} src={book.coverURL} /> : null
+        }
+      />
     </>
   )
 }

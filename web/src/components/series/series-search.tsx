@@ -3,7 +3,6 @@ import { MetadataSeries, UUID } from "@dewey/client"
 import { MetadataResults } from "@dewey/components/generic/metadata-results"
 import { MetadataSearchBar } from "@dewey/components/generic/metadata-search-bar"
 import { LabeledInput } from "@dewey/components/input/labeled-input"
-import { LoadingCards } from "@dewey/components/loading-card"
 import { useSeriesMetadataSearch } from "@dewey/queries/metadata-queries"
 
 export const SeriesSearch: FC<{
@@ -47,17 +46,13 @@ export const SeriesSearch: FC<{
           />
         </div>
       </MetadataSearchBar>
-      <div className="h-0 min-h-48 grow overflow-y-auto">
-        {result ? (
-          <MetadataResults
-            results={result}
-            onSelect={onSelect}
-            title={series => series.title}
-            description={series => series.description}
-          />
-        ) : null}
-        {loading ? <LoadingCards /> : null}
-      </div>
+      <MetadataResults
+        results={result}
+        loading={loading}
+        onSelect={onSelect}
+        title={series => series.title}
+        description={series => series.description}
+      />
     </>
   )
 }

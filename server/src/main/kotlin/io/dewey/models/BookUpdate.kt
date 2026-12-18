@@ -16,7 +16,7 @@ import kotlin.uuid.Uuid
 data class BookUpdate(
     val title: Patch<String> = Patch.Absent,
     val authors: Patch<List<Uuid>> = Patch.Absent,
-    val series: Patch<List<Uuid>?> = Patch.Absent,
+    val series: Patch<List<SeriesLink>?> = Patch.Absent,
     val provider: Patch<String?> = Patch.Absent,
     val providerID: Patch<String?> = Patch.Absent,
     val providerRating: Patch<Float?> = Patch.Absent,

@@ -1,3 +1,4 @@
+import { cn } from "cn"
 import { motion, useSpring, useTransform } from "motion/react"
 import { FC, createContext, useContext, useEffect } from "react"
 
@@ -137,6 +138,27 @@ export const RotateCwIcon: FC<IconProps & { seconds?: number }> = ({ seconds, ..
   <DrawnIcon paths={ROTATE_CW} fromRotate={-100} label={seconds} {...props} />
 )
 export const SquareIcon: FC<IconProps> = props => <DrawnIcon paths={SQUARE} {...props} />
+
+// Fades in late so a quick buffer after a seek does not flash.
+export const LoadingRing: FC<{ loading: boolean; className?: string }> = ({ loading, className }) =>
+  loading ? (
+    <motion.span
+      aria-hidden
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1, transition: { delay: 0.3, duration: 0.2 } }}
+      className={cn("pointer-events-none absolute -inset-1", className)}
+    >
+      <svg
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeLinecap="round"
+        className="size-full animate-spin"
+      >
+        <circle cx={12} cy={12} r={11} pathLength={100} strokeDasharray="25 75" />
+      </svg>
+    </motion.span>
+  ) : null
 
 export const PlayPauseIcon: FC<IconProps & { playing: boolean }> = ({ playing, className }) => {
   const progress = useSpring(playing ? 1 : 0, morphSpring)

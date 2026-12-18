@@ -1,6 +1,7 @@
 package io.dewey.server.database.tables
 
 import io.dewey.models.ChangeType
+import io.dewey.models.SeriesLink
 import org.jetbrains.exposed.v1.core.JoinType
 import org.jetbrains.exposed.v1.core.Transaction
 import org.jetbrains.exposed.v1.core.and
@@ -61,8 +62,13 @@ fun replaceBookAuthors(
     BookTable.record(ChangeType.UPDATED, listOf(bookId))
 }
 
-// A null index leaves the one a series already has alone: a user moving a book between series says nothing
-// about its position, and dropping the position the tags gave it would be a loss nobody asked for.
+context(_: Transaction)
+fun seriesLinksOfBook(bookId: Uuid): List<SeriesLink> =
+    SeriesBookTable
+        .select(SeriesBookTable.series, SeriesBookTable.seriesIndex)
+        .where { SeriesBookTable.book eq bookId }
+        .map { SeriesLink(it[SeriesBookTable.series].value, it[SeriesBookTable.seriesIndex]) }
+
 context(_: Transaction)
 fun replaceBookSeries(
     bookId: Uuid,
@@ -72,7 +78,7 @@ fun replaceBookSeries(
     deleteWhere { (book eq bookId) and (series notInList targets.keys) }
     targets.forEach { (seriesId, index) ->
         if (seriesId in existing) {
-            if (index != null) update({ (book eq bookId) and (series eq seriesId) }) { it[seriesIndex] = index }
+            update({ (book eq bookId) and (series eq seriesId) }) { it[seriesIndex] = index }
         } else {
             insert {
                 it[book] = bookId

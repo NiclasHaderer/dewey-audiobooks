@@ -24,7 +24,7 @@ data class BookUpdate(
     @EncodeDefault(EncodeDefault.Mode.NEVER) val providerRating: Patch<Float?> = Patch.Absent,
     @EncodeDefault(EncodeDefault.Mode.NEVER) val publisher: Patch<String?> = Patch.Absent,
     @EncodeDefault(EncodeDefault.Mode.NEVER) val releaseDate: Patch<LocalDate?> = Patch.Absent,
-    @EncodeDefault(EncodeDefault.Mode.NEVER) val series: Patch<List<Uuid>?> = Patch.Absent,
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val series: Patch<List<SeriesLink>?> = Patch.Absent,
     @EncodeDefault(EncodeDefault.Mode.NEVER) val title: Patch<String> = Patch.Absent,
     @EncodeDefault(EncodeDefault.Mode.NEVER) val unlock: Patch<List<BookField>> = Patch.Absent,
 )

@@ -6,6 +6,10 @@ const EVENTS = [
   "loadedmetadata",
   "play",
   "pause",
+  "waiting",
+  "playing",
+  "seeking",
+  "seeked",
   "ended",
   "emptied",
   "ratechange",
@@ -56,6 +60,7 @@ export const htmlAudioOutput: AudioOutput = {
     const target = media()
     return {
       paused: target.paused,
+      loading: !target.paused && (target.seeking || target.readyState < HTMLMediaElement.HAVE_FUTURE_DATA),
       currentTime: target.currentTime,
       duration: target.duration,
       volume: target.volume,

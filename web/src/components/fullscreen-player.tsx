@@ -7,6 +7,7 @@ import { CoverPlaceholder } from "@dewey/components/generic/cover-placeholder"
 import { Link } from "@dewey/components/link.tsx"
 import { PlayerButton } from "@dewey/components/player-button"
 import {
+  LoadingRing,
   PlayPauseIcon,
   RotateCcwIcon,
   RotateCwIcon,
@@ -88,6 +89,7 @@ const FullscreenPlayerBody: FC<{ player: FullscreenPlayerController; book: Playi
   const hasNext = useHasNextChapter()
   const { progress, elapsed, duration, scrub, scrubEnd } = useSeekBar()
   const playing = usePlayback(s => !s.paused)
+  const loading = usePlayback(s => s.loading)
   const canGoPrevious = useCanGoPrevious()
   const [pane, setPane] = useState(0)
   const [queueAtTop, setQueueAtTop] = useState(true)
@@ -232,9 +234,10 @@ const FullscreenPlayerBody: FC<{ player: FullscreenPlayerController; book: Playi
                 <Button
                   aria-label={playing ? "Pause" : "Play"}
                   onPress={playback.toggle}
-                  className="size-16 rounded-full [&_svg]:stroke-[1.5]"
+                  className="relative size-16 rounded-full [&_svg]:stroke-[1.5]"
                 >
                   <PlayPauseIcon playing={playing} className="size-8" />
+                  <LoadingRing loading={loading} className="text-primary -inset-2" />
                 </Button>
                 <PlayerButton
                   label={`Skip forward ${SKIP_FORWARD} seconds`}

@@ -1,8 +1,9 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import { cn } from "cn"
 import { FC, ReactNode, useState } from "react"
 import { Key } from "react-aria-components"
 import { DialogProps } from "@dewey/components/dialogs"
-import { EditBody, EditDialog, useEditDone } from "@dewey/components/settings/settings-edit"
+import { EditBody, EditDialog, useEditDone, useEditInPage } from "@dewey/components/settings/settings-edit"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@dewey/components/ui/tabs"
 import { Form, FormContext, FormOptions, useForm } from "@dewey/hooks/use-form.tsx"
 
@@ -33,17 +34,13 @@ export function GenericEdit<T extends Record<string, any>>({
 }) {
   const form = useForm(initial, options)
   const done = useEditDone()
+  const inPage = useEditInPage()
   const [selectedTab, setSelectedTab] = useState<Key>("information")
   const [submitting, setSubmitting] = useState(false)
   const tabs = [
-    { id: "information", label: "Information", content: information(form), className: undefined },
-    ...extraTabs.map(tab => ({ ...tab, content: tab.content(form), className: undefined })),
-    {
-      id: "lookup",
-      label: "Find match",
-      content: search(form, () => setSelectedTab("information")),
-      className: "flex flex-col",
-    },
+    { id: "information", label: "Information", content: information(form) },
+    ...extraTabs.map(tab => ({ ...tab, content: tab.content(form) })),
+    { id: "lookup", label: "Find match", content: search(form, () => setSelectedTab("information")) },
   ]
 
   return (
@@ -68,9 +65,25 @@ export function GenericEdit<T extends Record<string, any>>({
               </TabsTrigger>
             ))}
           </TabsList>
-          <div className="mt-2 grid [&>*]:col-start-1 [&>*]:row-start-1 [&>[inert]]:invisible [&>[inert]_*]:transition-none">
+          {/* A dialog keeps the Information tab's height for every tab so switching does not resize it, while a
+              page scrolls its body and lets each tab take its own height. Not [inert]: react-aria clears that
+              attribute on every element around a combobox popover when it closes. [data-inert] is the selector
+              it documents. */}
+          <div
+            className={cn(
+              "mt-2",
+              inPage
+                ? "[&>[data-inert]]:hidden"
+                : "relative [&>[data-inert]]:invisible [&>[data-inert]_*]:transition-none"
+            )}
+          >
             {tabs.map(tab => (
-              <TabsContent key={tab.id} id={tab.id} shouldForceMount className={tab.className}>
+              <TabsContent
+                key={tab.id}
+                id={tab.id}
+                shouldForceMount
+                className={tab.id === "information" ? undefined : cn("flex flex-col", !inPage && "absolute inset-0")}
+              >
                 {tab.content}
               </TabsContent>
             ))}
