@@ -4,7 +4,14 @@
     "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.app.tsbuildinfo",
     "types": ["./src/global.d.ts"]
   },
-  "include": ["src", "build-routes.ts", "gen-licenses.ts", "build-manifest.ts", "capacitor.config.ts"],
+  "include": [
+    "src",
+    "build-routes.ts",
+    "gen-licenses.ts",
+    "gen-android-resources.ts",
+    "build-manifest.ts",
+    "capacitor.config.ts"
+  ],
   "exclude": [
     "src/sw.ts",
     "src/downloads/background-downloads.sw.ts",

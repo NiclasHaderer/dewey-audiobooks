@@ -73,7 +73,7 @@ export const LoginRegister: FC<{ type: "register" | "login"; redirectPath?: stri
   }
 
   return (
-    <div className="flex min-h-dvh w-full flex-col items-center justify-center gap-4 p-6">
+    <div className="flex w-full grow flex-col items-center justify-center gap-4 px-6 pt-6 pb-[20dvh]">
       <div className="relative flex w-full max-w-sm">
         <h1 className="mb-4 font-serif text-3xl font-extrabold">{isRegister ? "Register" : "Login"}</h1>
         <div>

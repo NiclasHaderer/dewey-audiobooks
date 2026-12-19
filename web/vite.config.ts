@@ -6,9 +6,8 @@ import { defineConfig } from "vite"
 import { VitePWA } from "vite-plugin-pwa"
 import { buildManifestPlugin } from "./build-manifest.ts"
 import { buildRoutesPlugin } from "./build-routes.ts"
-import { APP_NAME } from "./src/app-name.ts"
+import { APP_BACKGROUND, APP_NAME } from "./src/app-name.ts"
 
-const APP_BACKGROUND = "#29323e"
 const onAppBackground = { resizeOptions: { background: APP_BACKGROUND, fit: "contain" as const } }
 
 // https://vite.dev/config/

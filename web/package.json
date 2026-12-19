@@ -11,7 +11,8 @@
     "format": "prettier --write .",
     "preview": "vite preview",
     "build-routes": "tsx build-routes.ts --write-routes",
-    "gen-licenses": "tsx gen-licenses.ts"
+    "gen-licenses": "tsx gen-licenses.ts",
+    "gen-android-resources": "tsx gen-android-resources.ts"
   },
   "dependencies": {
     "@capacitor/android": "9.2.0",
