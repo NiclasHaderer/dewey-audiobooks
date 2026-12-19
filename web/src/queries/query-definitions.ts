@@ -1,6 +1,6 @@
 import { queryOptions } from "@tanstack/react-query"
 import webLicensesUrl from "@dewey/assets/third-party-licenses.json?url"
-import { Api, Order, PaginatedResponse, ThirdPartyLicense, UUID } from "@dewey/client"
+import { Api, Order, PaginatedResponse, Sort, ThirdPartyLicense, UUID } from "@dewey/client"
 import { lastKnown, orOffline } from "@dewey/client/offline"
 import { bookDownloads, offlineLibrary } from "@dewey/downloads"
 import { appSettings } from "@dewey/state/app-settings"
@@ -90,6 +90,22 @@ export type PagedQueries<T> = Pick<
   "resource" | "singular" | "pageSize" | "page" | "all"
 >
 
+// Under the library content, so whatever changes a book or the progress on one refreshes it too
+const recentlyAdded = <T>(
+  resource: Resource,
+  listFn: (params: { sort: Sort; order: Order }) => Promise<PaginatedResponse<T>>,
+  pick: (offline: Awaited<ReturnType<typeof offlineLibrary.recentlyAdded>>) => T[]
+) =>
+  queryOptions({
+    queryKey: [...libraryContent, "recently-added", resource] as const,
+    queryFn: () =>
+      orOffline(
+        async () => (await listFn({ sort: "ADDED", order: "DESC" })).items,
+        async () => pick(await offlineLibrary.recentlyAdded())
+      ),
+    meta: { action: `load the recently added ${resource}` },
+  })
+
 const metadataSearchKey = (resource: Resource, libraryId: UUID, params: object) =>
   ["metadata-search", resource, libraryId, params] as const
 
@@ -130,6 +146,21 @@ export const queries = {
     queryFn: () => Api.getContinueListening({}),
     meta: { action: "load continue listening" },
   }),
+  // Finishing a book offline does not reach the server's series order, so offline there is no next book.
+  nextInSeries: queryOptions({
+    queryKey: [...libraryContent, "next-in-series"] as const,
+    queryFn: () =>
+      orOffline(
+        () => Api.getNextInSeries({}),
+        () => []
+      ),
+    meta: { action: "load the next books in your series" },
+  }),
+  recentlyAdded: {
+    books: recentlyAdded("books", Api.listBooksInAllLibraries, offline => offline.books),
+    series: recentlyAdded("series", Api.listSeriesInAllLibraries, offline => offline.series),
+    authors: recentlyAdded("authors", Api.listAuthorsInAllLibraries, offline => offline.authors),
+  },
 
   metadataAgents: queryOptions({
     queryKey: ["metadata-agents"] as const,

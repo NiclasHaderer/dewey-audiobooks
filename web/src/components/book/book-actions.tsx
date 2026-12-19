@@ -16,7 +16,12 @@ import { DropdownMenuItem } from "@dewey/components/ui/dropdown-menu"
 import { useBookDownload, useCanPlay } from "@dewey/downloads"
 import { entityEditHref } from "@dewey/lib/entity-href"
 import { playback, usePlayback } from "@dewey/playback"
-import { useAutoMatchBook, useResetBookProgress, useSetBookFinished } from "@dewey/queries/resource-queries"
+import {
+  useAutoMatchBook,
+  useDismissBook,
+  useResetBookProgress,
+  useSetBookFinished,
+} from "@dewey/queries/resource-queries"
 
 export const useBookActions = (book: Book) => {
   const isCurrentBook = usePlayback(s => s.book?.id === book.id)
@@ -24,6 +29,7 @@ export const useBookActions = (book: Book) => {
   const canPlay = useCanPlay(book.id)
   const setFinished = useSetBookFinished()
   const resetProgress = useResetBookProgress()
+  const dismissBook = useDismissBook()
   const target = { libraryId: book.libraryId, bookId: book.id }
   const isFinished = book.status === "FINISHED"
   const inProgress = book.status === "IN_PROGRESS" && book.durationMs > 0
@@ -37,6 +43,7 @@ export const useBookActions = (book: Book) => {
     // Otherwise the running playback keeps its position and syncs it straight back.
     if (isCurrentBook) void playback.play(target, { at: 0, autoplay: isPlaying })
   }, worksOffline)
+  const dismiss = useOnlineOnly(() => dismissBook.mutate({ libraryId: book.libraryId, id: book.id }))
 
   return {
     play: {
@@ -55,6 +62,11 @@ export const useBookActions = (book: Book) => {
       isDisabled: resetProgress.isPending || (book.positionMs === 0 && book.status === "UNPLAYED"),
       ...reset,
     },
+    dismiss: {
+      label: "Remove from continue listening",
+      isDisabled: dismissBook.isPending,
+      ...dismiss,
+    },
   }
 }
 
@@ -63,7 +75,10 @@ export const useBookActions = (book: Book) => {
 const loadBookEdit = () => import("./book-edit").then(module => module.BookEditDialog)
 
 // The book page shows play and played as buttons next to the menu, so only tiles and rows put them in the menu.
-const useBookMenu = (book: Book): { menu: ResourceMenuProps & { onEdit: () => void }; playback: ReactNode } => {
+const useBookMenu = (
+  book: Book,
+  dismissable: boolean
+): { menu: ResourceMenuProps & { onEdit: () => void }; playback: ReactNode } => {
   const actions = useBookActions(book)
   const autoMatch = useAutoMatchBook()
   const openEdit = useEditOpener()
@@ -100,18 +115,31 @@ const useBookMenu = (book: Book): { menu: ResourceMenuProps & { onEdit: () => vo
         >
           {actions.finished.label}
         </DropdownMenuItem>
+        {dismissable ? (
+          <DropdownMenuItem
+            className={cn(menuItem, actions.dismiss.offlineClass)}
+            isDisabled={actions.dismiss.isDisabled}
+            onAction={actions.dismiss.run}
+          >
+            {actions.dismiss.label}
+          </DropdownMenuItem>
+        ) : null}
       </>
     ),
   }
 }
 
 export const BookPageActions: FC<{ book: Book; primary: ReactNode }> = ({ book, primary }) => (
-  <ResourceActions {...useBookMenu(book).menu} primary={primary} />
+  <ResourceActions {...useBookMenu(book, false).menu} primary={primary} />
 )
 
 // Shown on hover, because on touch the book's context menu (long press) replaces it.
-export const BookActionsMenu: FC<{ book: Book; className: string }> = ({ book, className }) => {
-  const { menu, playback } = useBookMenu(book)
+export const BookActionsMenu: FC<{ book: Book; dismissable?: boolean; className: string }> = ({
+  book,
+  dismissable = false,
+  className,
+}) => {
+  const { menu, playback } = useBookMenu(book, dismissable)
   return (
     <ResourceMenu
       {...menu}
@@ -124,7 +152,11 @@ export const BookActionsMenu: FC<{ book: Book; className: string }> = ({ book, c
   )
 }
 
-export const BookContextMenu: FC<{ book: Book; target: ContextMenuTarget }> = ({ book, target }) => {
-  const { menu, playback } = useBookMenu(book)
+export const BookContextMenu: FC<{ book: Book; dismissable?: boolean; target: ContextMenuTarget }> = ({
+  book,
+  dismissable = false,
+  target,
+}) => {
+  const { menu, playback } = useBookMenu(book, dismissable)
   return <ResourceContextMenu {...menu} leading={playback} target={target} />
 }

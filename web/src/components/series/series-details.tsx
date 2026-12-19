@@ -14,6 +14,7 @@ import { useEditOpener } from "@dewey/components/settings/settings-edit"
 import { QueryError } from "@dewey/components/status-page.tsx"
 import { useCoverSrc } from "@dewey/downloads"
 import { useEntityPage } from "@dewey/hooks/use-entity-page"
+import { href } from "@dewey/hrefs"
 import { entityEditHref, entityHref } from "@dewey/lib/entity-href"
 
 const loadSeriesEdit = () => import("./series-edit").then(module => module.SeriesEditDialog)
@@ -44,6 +45,7 @@ export const SeriesDetails: FC<{ seriesId: UUID; libraryId: UUID }> = ({ seriesI
     <DetailLayout
       title={series.title}
       image={cover(series.coverID)}
+      placeholder="series"
       subtitle={
         series.authors.length > 0 ? (
           <DetailList
@@ -64,7 +66,7 @@ export const SeriesDetails: FC<{ seriesId: UUID; libraryId: UUID }> = ({ seriesI
               items={series.narrators.map(narrator => ({
                 key: narrator,
                 label: narrator,
-                href: `/libraries/${libraryId}/narrators/${encodeURIComponent(narrator)}`,
+                href: href("/libraries/:libraryId/narrators/:narratorName", { libraryId, narratorName: narrator }),
               }))}
             />
           ) : null}

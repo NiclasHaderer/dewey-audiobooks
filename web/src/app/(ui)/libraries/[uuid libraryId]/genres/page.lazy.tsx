@@ -1,5 +1,6 @@
 import { UUID } from "@/client"
 import { NameList } from "@/components/name-list.tsx"
+import { href } from "@dewey/hrefs"
 
 export const GenreListOutlet = ({ libraryId }: { libraryId: UUID }) => {
   return (
@@ -8,7 +9,7 @@ export const GenreListOutlet = ({ libraryId }: { libraryId: UUID }) => {
       resource="genres"
       title="Genres"
       unit="genre"
-      basePath={`/libraries/${libraryId}/genres`}
+      itemHref={genreName => href("/libraries/:libraryId/genres/:genreName", { libraryId, genreName })}
     />
   )
 }

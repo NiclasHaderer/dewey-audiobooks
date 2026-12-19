@@ -2,6 +2,7 @@ import { cn } from "cn"
 import { FC, ReactNode } from "react"
 import { Logo } from "@dewey/components/icons/logo"
 import { Link } from "@dewey/components/link.tsx"
+import { href } from "@dewey/hrefs"
 
 export const MobileTopBar: FC<{
   children?: ReactNode
@@ -15,7 +16,7 @@ export const MobileTopBar: FC<{
     {/* Fixed height, fitting the search input, so the logo stays put when switching tabs. */}
     <div className="relative flex h-12 items-center gap-3.5">
       {logo && (
-        <Link href="/libraries" aria-label="Dewey home" className="shrink-0 outline-none md:hidden">
+        <Link href={href("/")} aria-label="Dewey home" className="shrink-0 outline-none md:hidden">
           <Logo className="h-8 w-auto" />
         </Link>
       )}

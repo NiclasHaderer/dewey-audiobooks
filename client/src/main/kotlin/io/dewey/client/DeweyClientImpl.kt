@@ -636,6 +636,30 @@ abstract class DeweyClientImpl(
             )
         }
 
+    override suspend fun getNextInSeries(
+        limit: Int?,
+        headers: Headers,
+        onBeforeRequest: OnBeforeRequest<Unit>,
+        onAfterRequest: OnAfterRequest<Unit, List<Book>>,
+    ): OpenApiHttpResponse<List<Book>> =
+        run {
+            makeRequest(
+                RequestMetadata(
+                    path = "/api/me/next-in-series",
+                    method = HttpMethod("GET"),
+                    headers = headers,
+                    body = Unit,
+                    shouldLogin = true,
+                    securitySchema = "normal",
+                    queryParameters = mapOf("limit" to limit),
+                ),
+                typeInfo<Unit>(),
+                typeInfo<List<Book>>(),
+                onBeforeRequest = onBeforeRequest,
+                onAfterRequest = onAfterRequest,
+            )
+        }
+
     override suspend fun getSeries(
         id: Uuid,
         libraryId: Uuid,
@@ -762,6 +786,7 @@ abstract class DeweyClientImpl(
         offset: Long?,
         order: Order?,
         showInvisible: Boolean?,
+        sort: Sort?,
         headers: Headers,
         onBeforeRequest: OnBeforeRequest<Unit>,
         onAfterRequest: OnAfterRequest<Unit, PaginatedResponse<Author>>,
@@ -780,6 +805,41 @@ abstract class DeweyClientImpl(
                         "offset" to offset,
                         "order" to order,
                         "showInvisible" to showInvisible,
+                        "sort" to sort,
+                    ),
+                ),
+                typeInfo<Unit>(),
+                typeInfo<PaginatedResponse<Author>>(),
+                onBeforeRequest = onBeforeRequest,
+                onAfterRequest = onAfterRequest,
+            )
+        }
+
+    override suspend fun listAuthorsInAllLibraries(
+        limit: Int?,
+        offset: Long?,
+        order: Order?,
+        showInvisible: Boolean?,
+        sort: Sort?,
+        headers: Headers,
+        onBeforeRequest: OnBeforeRequest<Unit>,
+        onAfterRequest: OnAfterRequest<Unit, PaginatedResponse<Author>>,
+    ): OpenApiHttpResponse<PaginatedResponse<Author>> =
+        run {
+            makeRequest(
+                RequestMetadata(
+                    path = "/api/libraries/authors",
+                    method = HttpMethod("GET"),
+                    headers = headers,
+                    body = Unit,
+                    shouldLogin = true,
+                    securitySchema = "normal",
+                    queryParameters = mapOf(
+                        "limit" to limit,
+                        "offset" to offset,
+                        "order" to order,
+                        "showInvisible" to showInvisible,
+                        "sort" to sort,
                     ),
                 ),
                 typeInfo<Unit>(),
@@ -819,6 +879,7 @@ abstract class DeweyClientImpl(
         offset: Long?,
         order: Order?,
         showInvisible: Boolean?,
+        sort: Sort?,
         headers: Headers,
         onBeforeRequest: OnBeforeRequest<Unit>,
         onAfterRequest: OnAfterRequest<Unit, PaginatedResponse<Book>>,
@@ -837,6 +898,41 @@ abstract class DeweyClientImpl(
                         "offset" to offset,
                         "order" to order,
                         "showInvisible" to showInvisible,
+                        "sort" to sort,
+                    ),
+                ),
+                typeInfo<Unit>(),
+                typeInfo<PaginatedResponse<Book>>(),
+                onBeforeRequest = onBeforeRequest,
+                onAfterRequest = onAfterRequest,
+            )
+        }
+
+    override suspend fun listBooksInAllLibraries(
+        limit: Int?,
+        offset: Long?,
+        order: Order?,
+        showInvisible: Boolean?,
+        sort: Sort?,
+        headers: Headers,
+        onBeforeRequest: OnBeforeRequest<Unit>,
+        onAfterRequest: OnAfterRequest<Unit, PaginatedResponse<Book>>,
+    ): OpenApiHttpResponse<PaginatedResponse<Book>> =
+        run {
+            makeRequest(
+                RequestMetadata(
+                    path = "/api/libraries/books",
+                    method = HttpMethod("GET"),
+                    headers = headers,
+                    body = Unit,
+                    shouldLogin = true,
+                    securitySchema = "normal",
+                    queryParameters = mapOf(
+                        "limit" to limit,
+                        "offset" to offset,
+                        "order" to order,
+                        "showInvisible" to showInvisible,
+                        "sort" to sort,
                     ),
                 ),
                 typeInfo<Unit>(),
@@ -997,6 +1093,7 @@ abstract class DeweyClientImpl(
         offset: Long?,
         order: Order?,
         showInvisible: Boolean?,
+        sort: Sort?,
         headers: Headers,
         onBeforeRequest: OnBeforeRequest<Unit>,
         onAfterRequest: OnAfterRequest<Unit, PaginatedResponse<Series>>,
@@ -1015,6 +1112,41 @@ abstract class DeweyClientImpl(
                         "offset" to offset,
                         "order" to order,
                         "showInvisible" to showInvisible,
+                        "sort" to sort,
+                    ),
+                ),
+                typeInfo<Unit>(),
+                typeInfo<PaginatedResponse<Series>>(),
+                onBeforeRequest = onBeforeRequest,
+                onAfterRequest = onAfterRequest,
+            )
+        }
+
+    override suspend fun listSeriesInAllLibraries(
+        limit: Int?,
+        offset: Long?,
+        order: Order?,
+        showInvisible: Boolean?,
+        sort: Sort?,
+        headers: Headers,
+        onBeforeRequest: OnBeforeRequest<Unit>,
+        onAfterRequest: OnAfterRequest<Unit, PaginatedResponse<Series>>,
+    ): OpenApiHttpResponse<PaginatedResponse<Series>> =
+        run {
+            makeRequest(
+                RequestMetadata(
+                    path = "/api/libraries/series",
+                    method = HttpMethod("GET"),
+                    headers = headers,
+                    body = Unit,
+                    shouldLogin = true,
+                    securitySchema = "normal",
+                    queryParameters = mapOf(
+                        "limit" to limit,
+                        "offset" to offset,
+                        "order" to order,
+                        "showInvisible" to showInvisible,
+                        "sort" to sort,
                     ),
                 ),
                 typeInfo<Unit>(),

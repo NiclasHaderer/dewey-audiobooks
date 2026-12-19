@@ -9,6 +9,7 @@ import org.jetbrains.exposed.v1.core.ResultRow
 import org.jetbrains.exposed.v1.core.Transaction
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.jdbc.update
+import kotlin.time.Instant
 import kotlin.uuid.Uuid
 
 data class AuthorRow(
@@ -25,6 +26,7 @@ data class AuthorRow(
     val providerID: String?,
     val imageID: Uuid?,
     val locked: Set<AuthorField>,
+    val addedAt: Instant,
 ) {
     fun toModel(): Author =
         Author(
@@ -39,6 +41,7 @@ data class AuthorRow(
             imageID = imageID,
             website = website,
             providerID = providerID,
+            addedAt = addedAt,
         )
 }
 
@@ -57,6 +60,7 @@ fun ResultRow.toAuthorRow(): AuthorRow =
         providerID = this[AuthorTable.providerId],
         imageID = this[AuthorTable.imageId]?.value,
         locked = this[AuthorTable.locked],
+        addedAt = this[AuthorTable.createdAt],
     )
 
 context(_: Transaction)

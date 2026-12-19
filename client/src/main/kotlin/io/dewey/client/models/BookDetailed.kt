@@ -2,10 +2,12 @@ package io.dewey.client.models
 
 import kotlinx.datetime.LocalDate
 import kotlinx.serialization.Serializable
+import kotlin.time.Instant
 import kotlin.uuid.Uuid
 
 @Serializable
 data class BookDetailed(
+    val addedAt: Instant,
     val asin: String? = null,
     val authors: List<NamedId>,
     val chapters: List<Chapter>,

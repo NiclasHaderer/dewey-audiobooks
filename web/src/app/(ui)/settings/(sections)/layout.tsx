@@ -8,6 +8,7 @@ import { SideMenu } from "@dewey/components/menu/side-menu"
 import { SectionLayout, SettingsUserContext } from "@dewey/components/settings/settings-section"
 import { QueryView } from "@dewey/components/status-page"
 import { useBreakpoint } from "@dewey/hooks/use-media-query"
+import { href } from "@dewey/hrefs"
 import { useCurrentUser } from "@dewey/queries/current-user-queries"
 
 export const SettingsLayout: FC<{ children: ReactNode }> = ({ children }) => (
@@ -27,7 +28,7 @@ const UserSettingsLayout: FC<{ isAdmin: boolean; children: ReactNode }> = ({ isA
   // Account is available to everyone; the admin sections are not. Bounce a
   // non-admin who lands on an admin-only path back to their account page.
   useEffect(() => {
-    if (!isAdmin && adminPaths.some(p => pathname.startsWith(p))) navigate("/settings/account")
+    if (!isAdmin && adminPaths.some(p => pathname.startsWith(p))) navigate(href("/settings/account"))
   }, [isAdmin, pathname, navigate])
 
   const navItems = isAdmin ? [...userItems, ...adminItems] : userItems

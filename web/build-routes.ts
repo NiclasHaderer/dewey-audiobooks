@@ -11,7 +11,30 @@ const routesDir = `${rootDir}/src/app`
 type Layout = { export: string; importPath: string; lazy: false }
 type Page = { export: string; importPath: string; lazy: boolean }
 
-type SegmentType = "path" | "uuid" | "string" | "literal"
+type Expression = (expression: string) => string
+
+const PARAM_TYPES = {
+  uuid: {
+    regex: "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}",
+    type: "UUID",
+    write: value => value,
+    read: value => value,
+  },
+  string: { regex: "(?:\\w|-)+", type: "string", write: value => value, read: value => value },
+  // Holds any character, slashes included. wouter runs decodeURI over the path before it matches, which would already
+  // turn an encoded "%" back into a bare one, so the link encodes twice: decodeURI undoes exactly the outer layer and
+  // decodeURIComponent the inner one, for every string.
+  path: {
+    regex: ".*",
+    type: "string",
+    write: value => `encodeURI(encodeURIComponent(${value}))`,
+    read: value => `decodeURIComponent(${value})`,
+  },
+} satisfies Record<string, { regex: string; type: string; write: Expression; read: Expression }>
+
+type ParamType = keyof typeof PARAM_TYPES
+
+type SegmentType = ParamType | "literal"
 
 type Segment = {
   ignored: false
@@ -140,30 +163,49 @@ const resolvePaths = async (root: string, paths: Path) => {
   }
 }
 
-const resolveParamTypes = (path: Path | null) => {
-  const parts: string[] = []
+type Param = { name: string; type: ParamType; optional: boolean }
 
-  while (path) {
-    if (!path.ignored && path.segmentType !== "literal") {
-      let part: string
-      if (path.segmentType === "uuid") {
-        part = `${path.variableName}: UUID`
-      } else if (path.segmentType === "string") {
-        part = `${path.variableName}: string`
-      } else if (path.segmentType === "path") {
-        part = `${path.variableName}: string`
-      } else {
-        throw new Error(`Unknown segment type "${String(path.segmentType)}" for variable "${path.variableName}"`)
-      }
-      if (path.optional) {
-        part += ` | undefined`
-      }
-      parts.push(part)
-    }
-    path = path.parent
+const segmentsOf = (path: Path | null): Segment[] => {
+  const segments: Segment[] = []
+  for (let node = path; node; node = node.parent) {
+    if (!node.ignored) segments.unshift(node)
   }
-  if (parts.length === 0) return `Record<string, never>`
-  return `{ ${parts.join(", ")} }`
+  return segments
+}
+
+const paramsOf = (path: Path | null): Param[] =>
+  segmentsOf(path).flatMap(({ segmentType, variableName, optional }) =>
+    segmentType === "literal" ? [] : [{ name: variableName, type: segmentType, optional }]
+  )
+
+const resolveParamTypes = (path: Path | null) => {
+  const params = paramsOf(path)
+  if (params.length === 0) return `Record<string, never>`
+  return `{ ${params.map(({ name, type, optional }) => `${name}${optional ? "?" : ""}: ${PARAM_TYPES[type].type}`).join(", ")} }`
+}
+
+const routeKey = (path: Path) =>
+  "/" +
+  segmentsOf(path)
+    .map(({ segmentType, variableName, optional }) =>
+      segmentType === "literal" ? variableName : `:${variableName}${optional ? "?" : ""}`
+    )
+    .join("/")
+
+const hrefBuilder = (path: Path) => {
+  const url = segmentsOf(path)
+    .map(({ segmentType, variableName, optional }) => {
+      if (segmentType === "literal") return `/${variableName}`
+      const value = PARAM_TYPES[segmentType].write(`params.${variableName}`)
+      return optional ? `\${params.${variableName} === undefined ? "" : "/" + ${value}}` : `/\${${value}}`
+    })
+    .join("")
+  const params = paramsOf(path)
+  const argument =
+    params.length === 0
+      ? ""
+      : `params: ${resolveParamTypes(path)}${params.every(param => param.optional) ? " = {}" : ""}`
+  return `(${argument}) => \`${url || "/"}\``
 }
 
 const segmentToPath = (segment: string): Segment | IgnoredSegment => {
@@ -198,18 +240,10 @@ const segmentToPath = (segment: string): Segment | IgnoredSegment => {
     throw new Error(`Invalid segment name "${segmentName}" in path "${segment}". Segment names must be alphanumeric.`)
   }
 
-  let segmentRegex: string
-  if (segmentType == "uuid") {
-    segmentRegex = `(?<${segmentName}>[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})`
-  } else if (segmentType == "path") {
-    segmentRegex = `(?<${segmentName}>.*)`
-  } else if (segmentType == "string") {
-    segmentRegex = `(?<${segmentName}>(?:\\w|-)+)`
-  } else if (segmentType == "literal") {
-    segmentRegex = segmentName
-  } else {
+  if (segmentType !== "literal" && !(segmentType in PARAM_TYPES)) {
     throw new Error(`Unknown segment type "${String(segmentType)}" in path "${segment}"`)
   }
+  const segmentRegex = segmentType === "literal" ? segmentName : `(?<${segmentName}>${PARAM_TYPES[segmentType].regex})`
 
   return {
     ignored: false,
@@ -222,7 +256,14 @@ const segmentToPath = (segment: string): Segment | IgnoredSegment => {
 
 const loaderName = (page: Page) => `load${page.export}`
 
-const getComponent = (page: Page) => `<${page.export} {...params}/>`
+const getComponent = (page: Page, path: Path) => {
+  const decoded = paramsOf(path).flatMap(({ name, type, optional }) => {
+    const read = PARAM_TYPES[type].read(`params.${name}`)
+    if (read === `params.${name}`) return []
+    return [`${name}={${optional ? `params.${name} === undefined ? undefined : ${read}` : read}}`]
+  })
+  return `<${page.export} {...params} ${decoded.join(" ")}/>`
+}
 
 const buildRoutes = (paths: Path) => {
   const writeImports = (path: Path, imports: string[] = []): string[] => {
@@ -291,6 +332,7 @@ const buildRoutes = (paths: Path) => {
   }
 
   const lazyRoutes: string[] = []
+  const hrefRoutes: string[] = []
 
   const writeRoutes = (path: Path, baseUrl: string): string[] => {
     const content = []
@@ -305,10 +347,11 @@ const buildRoutes = (paths: Path) => {
     }
 
     if (path.page) {
+      hrefRoutes.push(`"${routeKey(path)}": ${hrefBuilder(path)}`)
       if (path.page.lazy) {
         lazyRoutes.push(`{ pattern: /^${cleanupPath(baseUrl)}$/, load: ${loaderName(path.page)} }`)
       }
-      const contentStr = getComponent(path.page)
+      const contentStr = getComponent(path.page, path)
       const out = `
           <Route path={/^${cleanupPath(baseUrl)}$/}>
             { (params: ${resolveParamTypes(path)}) => {
@@ -363,16 +406,39 @@ const buildRoutes = (paths: Path) => {
   }
   `
 
-  return imports.join("\n") + "\n" + prefetch + "\n" + router
+  const hrefs = `
+  import type { UUID } from "@dewey/client/generated/models/uuid"
+
+  const routes = {
+    ${hrefRoutes.join(",\n")}
+  }
+
+  export type RoutePath = keyof typeof routes
+
+  export const isUuid = (value: string): value is UUID => /^${PARAM_TYPES.uuid.regex}$/.test(value)
+
+  export const href = <P extends RoutePath>(path: P, ...params: Parameters<(typeof routes)[P]>): string =>
+    (routes[path] as (...args: typeof params) => string)(...params)
+  `
+
+  return { routes: imports.join("\n") + "\n" + prefetch + "\n" + router, hrefs }
 }
 
-const writeFile = async (content: string) => {
-  const destinationFile = `${rootDir}/src/routes.tsx`
-
-  await nodeFs.promises.writeFile(destinationFile, content)
+const format = async (content: string, filepath: string) => {
+  const prettier = await import("prettier")
+  const config = await prettier.resolveConfig(filepath)
+  return await prettier.format(content, { ...config!, filepath })
 }
 
-const getContent = async (makePretty: boolean) => {
+const writeIfChanged = async (file: string, content: string) => {
+  const destinationFile = `${rootDir}/${file}`
+  const currentContent = await nodeFs.promises.readFile(destinationFile, "utf-8").catch(() => "")
+  if (currentContent.trim() !== content.trim()) {
+    await nodeFs.promises.writeFile(destinationFile, content)
+  }
+}
+
+const writeRoutesFile = async (makePretty: boolean) => {
   const paths: Path = {
     layout: null,
     page: null,
@@ -381,28 +447,9 @@ const getContent = async (makePretty: boolean) => {
     ignored: true,
   }
   await resolvePaths(routesDir, paths)
-  const content = buildRoutes(paths)
-  if (makePretty) {
-    const prettier = await import("prettier")
-    const config = await prettier.resolveConfig("src/000.tsx")
-    return await prettier.format(content, {
-      ...config!,
-      filepath: "src/000.tsx",
-    })
-  } else {
-    return content
-  }
-}
-
-const writeRoutesFile = async (makePretty: boolean) => {
-  const destinationFile = `${rootDir}/src/routes.tsx`
-
-  const currentContent = await nodeFs.promises.readFile(destinationFile, "utf-8").catch(() => "")
-  const newContent = await getContent(makePretty)
-
-  if (currentContent.trim() !== newContent.trim()) {
-    await writeFile(newContent)
-  }
+  const { routes, hrefs } = buildRoutes(paths)
+  await writeIfChanged("src/routes.tsx", makePretty ? await format(routes, "src/000.tsx") : routes)
+  await writeIfChanged("src/hrefs.ts", makePretty ? await format(hrefs, "src/000.ts") : hrefs)
 }
 
 if (process.argv && process.argv.includes("--write-routes")) {

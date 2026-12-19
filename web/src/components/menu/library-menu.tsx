@@ -6,7 +6,7 @@ import { UUID } from "@dewey/client"
 import { useOnlineOnlyNav } from "@dewey/components/generic/online-only"
 import { LibraryAvatar } from "@dewey/components/library/library-avatar"
 import { CollapsibleLabel } from "@dewey/components/menu/collapsible-label"
-import { downloadsDestination, libraryDestinations } from "@dewey/components/menu/library-nav"
+import { downloadsDestination, homeDestination, libraryDestinations } from "@dewey/components/menu/library-nav"
 import { librariesItem } from "@dewey/components/menu/settings-nav"
 import { SideMenu } from "@dewey/components/menu/side-menu"
 import {
@@ -15,8 +15,10 @@ import {
   DropdownMenuLabel,
   DropdownMenuSeparator,
 } from "@dewey/components/ui/dropdown-menu"
+import { useSwitchLibraryHref } from "@dewey/hooks/use-current-library"
 import { useCurrentUser } from "@dewey/queries/current-user-queries"
 import { useLibraries } from "@dewey/queries/library-queries"
+import { setLastLibraryId } from "@dewey/state/last-library"
 import { pluralize } from "@dewey/utils/utils"
 
 export const LibraryMenu: FC<{ libraryId: UUID | undefined }> = ({ libraryId }) => {
@@ -24,7 +26,8 @@ export const LibraryMenu: FC<{ libraryId: UUID | undefined }> = ({ libraryId }) 
   const library = libraries.find(entry => entry.id === libraryId)
   const isAdmin = useCurrentUser().data?.permissions.isAdmin ?? false
   const manage = useOnlineOnlyNav(librariesItem)
-  const destinations = [...libraryDestinations(libraryId), downloadsDestination]
+  const switchHref = useSwitchLibraryHref()
+  const destinations = [homeDestination, ...libraryDestinations(libraryId), downloadsDestination]
 
   const libraryName = library?.name ?? ""
 
@@ -51,10 +54,12 @@ export const LibraryMenu: FC<{ libraryId: UUID | undefined }> = ({ libraryId }) 
               <DropdownMenuLabel>Libraries</DropdownMenuLabel>
               {libraries.map(entry => {
                 const current = entry.id === libraryId
+                const href = switchHref(entry.id)
                 return (
                   <DropdownMenuItem
                     key={entry.id}
-                    href={`/libraries/${entry.id}`}
+                    href={href}
+                    onAction={href ? undefined : () => setLastLibraryId(entry.id)}
                     textValue={entry.name}
                     className="gap-2.5 rounded-lg px-2 py-1.5"
                   >

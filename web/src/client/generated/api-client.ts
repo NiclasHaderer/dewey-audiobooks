@@ -67,6 +67,7 @@ import type {
   SetDismissed,
   SetFinished,
   SetRating,
+  Sort,
   StartJobs,
   ThirdPartyLicense,
   TitledId,
@@ -91,7 +92,7 @@ export const createApi = (
 ) => {
   const defaultHeadersImpl = new Headers(defaultHeaders)
   return {
-    apiVersion: "0.0.6",
+    apiVersion: "0.0.7",
     autoMatchAuthor: (
       { id, libraryId }: { id: UUID; libraryId: UUID },
       headers: HeadersInit = {},
@@ -507,6 +508,22 @@ export const createApi = (
         true
       )
     },
+    getNextInSeries: (
+      { limit }: { limit?: number },
+      headers: HeadersInit = {},
+      interceptors: ApiInterceptor[] = []
+    ): Promise<ApiResponse<Array<Book>>> => {
+      return _request(
+        _createUrl(`/api/me/next-in-series`, { limit }),
+        "GET",
+        "json",
+        _mergeHeaders(defaultHeadersImpl, headers),
+        undefined,
+        [...defaultInterceptors, ...interceptors],
+        executor,
+        true
+      )
+    },
     getSeries: (
       { id, libraryId }: { id: UUID; libraryId: UUID },
       headers: HeadersInit = {},
@@ -592,13 +609,36 @@ export const createApi = (
         offset,
         order,
         showInvisible,
+        sort,
         libraryId,
-      }: { limit?: number; offset?: number; order?: Order; showInvisible?: boolean; libraryId: UUID },
+      }: { limit?: number; offset?: number; order?: Order; showInvisible?: boolean; sort?: Sort; libraryId: UUID },
       headers: HeadersInit = {},
       interceptors: ApiInterceptor[] = []
     ): Promise<ApiResponse<PaginatedResponse<Author>>> => {
       return _request(
-        _createUrl(`/api/libraries/${libraryId}/authors`, { limit, offset, order, showInvisible }),
+        _createUrl(`/api/libraries/${libraryId}/authors`, { limit, offset, order, showInvisible, sort }),
+        "GET",
+        "json",
+        _mergeHeaders(defaultHeadersImpl, headers),
+        undefined,
+        [...defaultInterceptors, ...interceptors],
+        executor,
+        true
+      )
+    },
+    listAuthorsInAllLibraries: (
+      {
+        limit,
+        offset,
+        order,
+        showInvisible,
+        sort,
+      }: { limit?: number; offset?: number; order?: Order; showInvisible?: boolean; sort?: Sort },
+      headers: HeadersInit = {},
+      interceptors: ApiInterceptor[] = []
+    ): Promise<ApiResponse<PaginatedResponse<Author>>> => {
+      return _request(
+        _createUrl(`/api/libraries/authors`, { limit, offset, order, showInvisible, sort }),
         "GET",
         "json",
         _mergeHeaders(defaultHeadersImpl, headers),
@@ -630,13 +670,36 @@ export const createApi = (
         offset,
         order,
         showInvisible,
+        sort,
         libraryId,
-      }: { limit?: number; offset?: number; order?: Order; showInvisible?: boolean; libraryId: UUID },
+      }: { limit?: number; offset?: number; order?: Order; showInvisible?: boolean; sort?: Sort; libraryId: UUID },
       headers: HeadersInit = {},
       interceptors: ApiInterceptor[] = []
     ): Promise<ApiResponse<PaginatedResponse<Book>>> => {
       return _request(
-        _createUrl(`/api/libraries/${libraryId}/books`, { limit, offset, order, showInvisible }),
+        _createUrl(`/api/libraries/${libraryId}/books`, { limit, offset, order, showInvisible, sort }),
+        "GET",
+        "json",
+        _mergeHeaders(defaultHeadersImpl, headers),
+        undefined,
+        [...defaultInterceptors, ...interceptors],
+        executor,
+        true
+      )
+    },
+    listBooksInAllLibraries: (
+      {
+        limit,
+        offset,
+        order,
+        showInvisible,
+        sort,
+      }: { limit?: number; offset?: number; order?: Order; showInvisible?: boolean; sort?: Sort },
+      headers: HeadersInit = {},
+      interceptors: ApiInterceptor[] = []
+    ): Promise<ApiResponse<PaginatedResponse<Book>>> => {
+      return _request(
+        _createUrl(`/api/libraries/books`, { limit, offset, order, showInvisible, sort }),
         "GET",
         "json",
         _mergeHeaders(defaultHeadersImpl, headers),
@@ -745,13 +808,36 @@ export const createApi = (
         offset,
         order,
         showInvisible,
+        sort,
         libraryId,
-      }: { limit?: number; offset?: number; order?: Order; showInvisible?: boolean; libraryId: UUID },
+      }: { limit?: number; offset?: number; order?: Order; showInvisible?: boolean; sort?: Sort; libraryId: UUID },
       headers: HeadersInit = {},
       interceptors: ApiInterceptor[] = []
     ): Promise<ApiResponse<PaginatedResponse<Series>>> => {
       return _request(
-        _createUrl(`/api/libraries/${libraryId}/series`, { limit, offset, order, showInvisible }),
+        _createUrl(`/api/libraries/${libraryId}/series`, { limit, offset, order, showInvisible, sort }),
+        "GET",
+        "json",
+        _mergeHeaders(defaultHeadersImpl, headers),
+        undefined,
+        [...defaultInterceptors, ...interceptors],
+        executor,
+        true
+      )
+    },
+    listSeriesInAllLibraries: (
+      {
+        limit,
+        offset,
+        order,
+        showInvisible,
+        sort,
+      }: { limit?: number; offset?: number; order?: Order; showInvisible?: boolean; sort?: Sort },
+      headers: HeadersInit = {},
+      interceptors: ApiInterceptor[] = []
+    ): Promise<ApiResponse<PaginatedResponse<Series>>> => {
+      return _request(
+        _createUrl(`/api/libraries/series`, { limit, offset, order, showInvisible, sort }),
         "GET",
         "json",
         _mergeHeaders(defaultHeadersImpl, headers),

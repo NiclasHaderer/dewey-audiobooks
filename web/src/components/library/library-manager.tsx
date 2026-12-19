@@ -10,10 +10,13 @@ import { TitledDialog } from "@dewey/components/titled-dialog"
 import { Button } from "@dewey/components/ui/button"
 import { DialogClose, DialogDescription, DialogFooter } from "@dewey/components/ui/dialog"
 import { useDialog } from "@dewey/hooks/use-dialog"
+import { href } from "@dewey/hrefs"
 import { useDeleteLibrary, useLibraries } from "@dewey/queries/library-queries"
 
 const libraryHref = (library: Library | "new") =>
-  library === "new" ? "/settings/libraries/new" : `/settings/libraries/${library.id}`
+  library === "new"
+    ? href("/settings/libraries/new")
+    : href("/settings/libraries/:libraryId", { libraryId: library.id })
 
 export const LibraryManager = () => {
   const { data: libraries } = useLibraries()

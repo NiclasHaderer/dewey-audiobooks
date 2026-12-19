@@ -5,9 +5,10 @@ import { DataTableToolbar } from "@dewey/components/data-table/data-table-toolba
 import { EditDialog, useEdit } from "@dewey/components/settings/settings-edit"
 import { UserRow, userColumns } from "@dewey/components/user-columns"
 import { UserForm } from "@dewey/components/user-form"
+import { href } from "@dewey/hrefs"
 import { useDeleteUser, useUsers } from "@dewey/queries/user-queries"
 
-const userHref = (user: UserRow) => `/settings/users/${user.id}`
+const userHref = (user: UserRow) => href("/settings/users/:userId", { userId: user.id })
 
 export const UserManager = () => {
   const loggedInUserId = useSession(s => s.accessToken?.payload.sub)

@@ -18,20 +18,12 @@ fun Routing.authorRouting() {
     val authorService by inject<AuthorRepository>()
 
     get<Api.Libraries.Id.Authors.All, PaginatedResponse<Author>> {
-        PaginatedResponse(
-            items =
-                authorService.getAll(
-                    deweyPrincipal().userId,
-                    it.libraryId,
-                    it.order.toSortOrder(),
-                    it.limit,
-                    it.offset,
-                    it.showInvisible,
-                ),
-            limit = it.limit,
-            offset = it.offset,
-            total = authorService.total(it.libraryId, it.showInvisible),
-        )
+        authorService.page(deweyPrincipal().userId, listOf(it.libraryId), it)
+    }
+
+    get<Api.Libraries.AllAuthors, PaginatedResponse<Author>> {
+        val principal = deweyPrincipal()
+        authorService.page(principal.userId, principal.readableLibraries, it)
     }
     get<Api.Libraries.Id.Authors.Id, AuthorDetailed> { authorService.get(deweyPrincipal().userId, it.id, it.libraryId) }
 

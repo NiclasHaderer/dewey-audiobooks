@@ -5,6 +5,7 @@ import type { UUID } from "./uuid"
 import type { YearRange } from "./year-range"
 
 export interface SeriesDetailed {
+  addedAt: string
   authors: Array<NamedId>
   bookCoverIDs: Array<UUID>
   books: Array<Book>

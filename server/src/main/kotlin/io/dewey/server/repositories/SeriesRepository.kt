@@ -8,12 +8,12 @@ import io.dewey.models.ChangeType
 import io.dewey.models.Series
 import io.dewey.models.SeriesDetailed
 import io.dewey.models.SeriesUpdate
+import io.dewey.models.Sort
 import io.dewey.openapi.common.ifSet
 import io.dewey.openapi.common.map
 import io.dewey.openapi.common.orElse
 import io.dewey.openapi.ktor.errors.ErrorResponse
 import io.dewey.server.common.ImageDownloader
-import io.dewey.server.common.exposed.unless
 import io.dewey.server.common.extensions.escape
 import io.dewey.server.common.extensions.ilike
 import io.dewey.server.database.access.getOrCreateImage
@@ -132,21 +132,17 @@ class SeriesRepositoryImpl :
 
     override fun getAll(
         userId: Uuid,
-        libraryId: Uuid,
+        libraryIds: Collection<Uuid>,
         order: SortOrder,
         limit: Int,
         offset: Long,
         showInvisible: Boolean,
+        sort: Sort,
     ): List<Series> =
         transaction {
             val rows =
                 SeriesTable
-                    .selectAll()
-                    .where {
-                        (SeriesTable.library eq libraryId) and SeriesTable.visible.unless(showInvisible)
-                    }.orderBy(SeriesTable.title to order)
-                    .offset(offset)
-                    .limit(limit)
+                    .list(libraryIds, sort, order, limit, offset, showInvisible)
                     .map { it.toSeriesRow() }
             seriesToModels(rows)
         }
@@ -333,16 +329,9 @@ class SeriesRepositoryImpl :
     )
 
     override fun total(
-        libraryId: Uuid,
+        libraryIds: Collection<Uuid>,
         showInvisible: Boolean,
-    ): Long =
-        transaction {
-            SeriesTable
-                .selectAll()
-                .where {
-                    (SeriesTable.library eq libraryId) and SeriesTable.deferDeletionUntil.isNull().unless(showInvisible)
-                }.count()
-        }
+    ): Long = transaction { SeriesTable.total(libraryIds, showInvisible) }
 }
 
 context(_: Transaction)

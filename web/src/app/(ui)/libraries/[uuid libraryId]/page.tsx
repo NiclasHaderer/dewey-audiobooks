@@ -1,6 +1,7 @@
 import { UUID } from "@/client"
-import { LibraryPreview } from "@/components/library/library-preview"
+import { Redirect } from "wouter"
+import { sectionHref } from "@dewey/components/menu/library-nav"
 
-export const LibraryHomeOutlet = ({ libraryId }: { libraryId: UUID }) => {
-  return <LibraryPreview libraryId={libraryId} />
-}
+export const LibraryHomeOutlet = ({ libraryId }: { libraryId: UUID }) => (
+  <Redirect to={sectionHref(libraryId)} replace={true} />
+)

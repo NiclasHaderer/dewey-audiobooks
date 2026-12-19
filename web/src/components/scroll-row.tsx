@@ -1,3 +1,4 @@
+import { cn } from "cn"
 import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react"
 import { FC, PropsWithChildren, useEffect, useRef, useState } from "react"
 import { Link } from "@dewey/components/link.tsx"
@@ -50,30 +51,26 @@ export const ScrollRow: FC<PropsWithChildren<{ title: string; href?: string }>> 
         ) : (
           <span className="block w-fit text-xl font-bold">{title}</span>
         )}
-        {scrollable ? (
-          <>
-            <Button
-              variant="ghost"
-              size="icon"
-              aria-label={`Scroll ${title} left`}
-              isDisabled={atStart}
-              onPress={() => scrollByPage(-1)}
-              className="ml-auto rounded-full disabled:opacity-30"
-            >
-              <ChevronLeftIcon />
-            </Button>
-            <Button
-              variant="ghost"
-              size="icon"
-              aria-label={`Scroll ${title} right`}
-              isDisabled={atEnd}
-              onPress={() => scrollByPage(1)}
-              className="rounded-full disabled:opacity-30"
-            >
-              <ChevronRightIcon />
-            </Button>
-          </>
-        ) : null}
+        <Button
+          variant="ghost"
+          size="icon"
+          aria-label={`Scroll ${title} left`}
+          isDisabled={atStart}
+          onPress={() => scrollByPage(-1)}
+          className={cn("ml-auto rounded-full disabled:opacity-30", !scrollable && "invisible")}
+        >
+          <ChevronLeftIcon />
+        </Button>
+        <Button
+          variant="ghost"
+          size="icon"
+          aria-label={`Scroll ${title} right`}
+          isDisabled={atEnd}
+          onPress={() => scrollByPage(1)}
+          className={cn("rounded-full disabled:opacity-30", !scrollable && "invisible")}
+        >
+          <ChevronRightIcon />
+        </Button>
       </div>
       <div
         ref={scroller}

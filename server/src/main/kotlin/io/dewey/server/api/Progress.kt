@@ -30,6 +30,10 @@ fun Routing.progressRouting() {
         progressRepository.continueListening(deweyPrincipal(), route.limit)
     }
 
+    get<Api.Me.NextInSeries, List<Book>> { route ->
+        progressRepository.nextInSeries(deweyPrincipal(), route.limit)
+    }
+
     get<Api.Me.History, PaginatedResponse<ListeningHistoryEntry>> { route ->
         val principal = deweyPrincipal()
         PaginatedResponse(

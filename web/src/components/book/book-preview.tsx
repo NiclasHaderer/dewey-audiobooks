@@ -12,10 +12,11 @@ interface BookPreviewProps extends Book {
   size?: "small" | "normal"
   className?: string
   inSeries?: UUID
+  dismissable?: boolean
 }
 
 export const BookPreview = forwardRef<HTMLDivElement, BookPreviewProps>(
-  ({ size = "normal", className = "", inSeries, ...book }, ref) => {
+  ({ size = "normal", className = "", inSeries, dismissable, ...book }, ref) => {
     const { finished, inProgress, fraction } = useBookProgress(book)
     const canPlay = useCanPlay(book.id)
     const seriesIndex = book.series.find(series => series.id === inSeries)?.index ?? null
@@ -56,10 +57,11 @@ export const BookPreview = forwardRef<HTMLDivElement, BookPreviewProps>(
         menu={
           <BookActionsMenu
             book={book}
+            dismissable={dismissable}
             className="no-touch:group-hover:opacity-100 absolute right-1 bottom-2 bg-transparent! text-white/80 hover:text-white focus-visible:border-transparent focus-visible:text-white focus-visible:ring-0"
           />
         }
-        contextMenu={target => <BookContextMenu book={book} target={target} />}
+        contextMenu={target => <BookContextMenu book={book} dismissable={dismissable} target={target} />}
       />
     )
   }

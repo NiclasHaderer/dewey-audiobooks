@@ -1,10 +1,12 @@
 package io.dewey.client.models
 
 import kotlinx.serialization.Serializable
+import kotlin.time.Instant
 import kotlin.uuid.Uuid
 
 @Serializable
 data class Series(
+    val addedAt: Instant,
     val authors: List<NamedId>,
     val bookCoverIDs: List<Uuid>,
     val coverID: Uuid? = null,

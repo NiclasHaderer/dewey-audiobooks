@@ -2,6 +2,7 @@ import type { NamedId } from "./named-id"
 import type { UUID } from "./uuid"
 
 export interface Series {
+  addedAt: string
   authors: Array<NamedId>
   bookCoverIDs: Array<UUID>
   coverID: UUID | null

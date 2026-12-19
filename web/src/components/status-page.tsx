@@ -4,6 +4,7 @@ import { FC, ReactNode } from "react"
 import { isNetworkError, isNotFoundError } from "@dewey/client/api-error"
 import { Link } from "@dewey/components/link.tsx"
 import { Button, buttonVariants } from "@dewey/components/ui/button"
+import { href } from "@dewey/hrefs"
 
 const StatusPage: FC<{ display: ReactNode; title: string; message: string; action?: ReactNode }> = ({
   display,
@@ -29,7 +30,7 @@ const StatusIcon: FC<{ icon: LucideIcon }> = ({ icon: Icon }) => (
 )
 
 const HomeLink = () => (
-  <Link href="/" className={buttonVariants({ className: "font-bold shadow-lg" })}>
+  <Link href={href("/")} className={buttonVariants({ className: "font-bold shadow-lg" })}>
     Go Back Home
   </Link>
 )

@@ -17,22 +17,13 @@ import org.koin.ktor.ext.inject
 
 fun Routing.bookRouting() {
     val bookRepository by inject<BookRepository>()
-    get<Api.Libraries.Id.Books.All, PaginatedResponse<Book>> { route ->
-        val books =
-            bookRepository.getAll(
-                userId = deweyPrincipal().userId,
-                libraryId = route.libraryId,
-                order = route.order.toSortOrder(),
-                limit = route.limit,
-                offset = route.offset,
-                showInvisible = route.showInvisible,
-            )
-        PaginatedResponse(
-            items = books,
-            total = bookRepository.total(libraryId = route.libraryId, showInvisible = route.showInvisible),
-            limit = route.limit,
-            offset = route.offset,
-        )
+    get<Api.Libraries.Id.Books.All, PaginatedResponse<Book>> {
+        bookRepository.page(deweyPrincipal().userId, listOf(it.libraryId), it)
+    }
+
+    get<Api.Libraries.AllBooks, PaginatedResponse<Book>> {
+        val principal = deweyPrincipal()
+        bookRepository.page(principal.userId, principal.readableLibraries, it)
     }
 
     get<Api.Libraries.Id.Books.Id, BookDetailed> { route ->

@@ -6,6 +6,7 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.Application
 import io.ktor.server.application.ApplicationCall
 import io.ktor.server.application.install
+import io.ktor.server.http.HttpRequestLifecycle
 import io.ktor.server.plugins.BadRequestException
 import io.ktor.server.plugins.CannotTransformContentToTypeException
 import io.ktor.server.plugins.ContentTransformationException
@@ -18,7 +19,7 @@ import io.ktor.server.request.httpMethod
 import io.ktor.server.request.path
 import io.ktor.server.response.respond
 import io.ktor.util.cio.ChannelWriteException
-import kotlinx.coroutines.CancellationException
+import io.ktor.utils.io.ConnectionClosedException
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonElement
 
@@ -72,6 +73,7 @@ class ErrorStatuses
 
 fun Application.configureStatusPages(errorStatuses: ErrorStatuses.() -> Unit = {}) {
     val logger = KotlinLogging.logger {}
+    install(HttpRequestLifecycle) { cancelCallOnClose = true }
     install(StatusPages) {
         ErrorStatuses(this, logger).apply(errorStatuses)
 
@@ -91,9 +93,11 @@ fun Application.configureStatusPages(errorStatuses: ErrorStatuses.() -> Unit = {
             formatException<Throwable>(logger, HttpStatusCode.InternalServerError) { logger.error(it) { it.message } }
         exception<Throwable> { call, cause ->
             // The client hung up, which a player does on every seek and skip. Netty reports that as a
-            // ChannelWriteException mid-body and as a CancellationException before the body starts.
+            // ChannelWriteException mid-body, and HttpRequestLifecycle cancels the call with a
+            // ConnectionClosedException before the body starts. Any other cancellation, such as a timeout, is a
+            // real failure.
             val clientGone = generateSequence(cause) { it.cause }.any {
-                it is ChannelWriteException || it is CancellationException
+                it is ChannelWriteException || it is ConnectionClosedException
             }
             if (clientGone) {
                 logger.debug {

@@ -1,6 +1,6 @@
 import { UUID } from "@/client"
 import { LibraryResourceView } from "@/components/library-resource-view.tsx"
-import { libraryDestinations } from "@/components/menu/library-nav"
+import { swipePages } from "@/components/menu/library-nav"
 import { LibraryScreenHeader } from "@/components/menu/library-screen-header.tsx"
 import { useBreakpoint } from "@/hooks/use-media-query"
 import { useSwipeNavigation } from "@/hooks/use-swipe-navigation"
@@ -10,9 +10,7 @@ import { FC, ReactNode, useEffect } from "react"
 
 export const LibraryLayout: FC<{ children: ReactNode; libraryId: UUID }> = ({ children, libraryId }) => {
   const isDesktop = useBreakpoint("md")
-  const { setElement, style, clipStyle } = useSwipeNavigation(
-    isDesktop ? [] : libraryDestinations(libraryId).map(destination => destination.href)
-  )
+  const { setElement, style, clipStyle } = useSwipeNavigation(isDesktop ? [] : swipePages(libraryId))
 
   useEffect(() => {
     setLastLibraryId(libraryId)

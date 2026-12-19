@@ -5,6 +5,7 @@ import { useLocation } from "wouter"
 import { DeweyUserWithPermissions, UserPermissions } from "@dewey/client"
 import { Link } from "@dewey/components/link"
 import { usePageTitle } from "@dewey/hooks/use-page-title"
+import { href } from "@dewey/hrefs"
 
 export const SettingsUserContext = createContext<DeweyUserWithPermissions<UserPermissions> | null>(null)
 
@@ -66,7 +67,7 @@ export const SettingsSection: FC<{
         {back ? (
           <BackLink back={back} className="rounded-md p-2" />
         ) : (
-          <Link href="/you" aria-label="Back to all settings" className="rounded-md p-2">
+          <Link href={href("/you")} aria-label="Back to all settings" className="rounded-md p-2">
             <ArrowLeftIcon className="size-5" />
           </Link>
         )}
