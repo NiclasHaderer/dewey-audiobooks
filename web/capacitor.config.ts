@@ -1,5 +1,5 @@
 import type { CapacitorConfig } from "@capacitor/cli"
-import { APP_NAME } from "./src/app-name.ts"
+import { APP_NAME } from "./src/const.ts"
 
 const config: CapacitorConfig = {
   appId: "io.dewey.app",

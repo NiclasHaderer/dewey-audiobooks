@@ -7,7 +7,7 @@ import { VitePWA } from "vite-plugin-pwa"
 import { APP_BACKGROUND } from "./app-background.ts"
 import { buildManifestPlugin } from "./build-manifest.ts"
 import { buildRoutesPlugin } from "./build-routes.ts"
-import { APP_NAME } from "./src/app-name.ts"
+import { APP_NAME } from "./src/const.ts"
 
 const onAppBackground = { resizeOptions: { background: APP_BACKGROUND.dark, fit: "contain" as const } }
 

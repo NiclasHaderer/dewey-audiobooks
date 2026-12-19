@@ -1,5 +1,5 @@
 import { registerPlugin, WebView } from "@capacitor/core"
-import { BUILD_MANIFEST, BuildManifest } from "./build-version"
+import { BUILD_MANIFEST, BuildManifest } from "@dewey/const"
 import { serverOrigin, serverUrl } from "./server"
 import { useSession } from "./session"
 

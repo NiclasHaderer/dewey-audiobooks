@@ -2,7 +2,7 @@ import * as fs from "node:fs"
 import * as path from "node:path"
 import { fileURLToPath } from "node:url"
 import { APP_BACKGROUND } from "./app-background.ts"
-import { APP_NAME } from "./src/app-name.ts"
+import { APP_NAME } from "./src/const.ts"
 
 const rootDir = path.dirname(fileURLToPath(import.meta.url))
 const logoFile = path.join(rootDir, "public/favicon.svg")
@@ -85,7 +85,7 @@ ${paths.join("\n")}
 }
 
 const values = (entries: string) => `<?xml version="1.0" encoding="utf-8"?>
-<!-- Generated from src/app-name.ts and src/styles/globals.css by gen-android-resources.ts -->
+<!-- Generated from src/const.ts and src/styles/globals.css by gen-android-resources.ts -->
 <resources>
 ${entries}
 </resources>

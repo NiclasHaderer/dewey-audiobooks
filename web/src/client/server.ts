@@ -12,9 +12,10 @@ const BEARER_SUBPROTOCOL = "dewey.bearer"
 // the web the pages come from the server itself and every path stays relative.
 export const serverOrigin = (): string => (isNativeApp ? (localStorage.getItem(SERVER_KEY) ?? "") : "")
 
-// Accepts what people type, such as 192.168.1.10:8080, as well as full URLs.
+// Accepts full URLs as well as bare addresses, which get https so a password is never sent in plain text unless the
+// user typed http:// themselves.
 export const parseServerAddress = (address: string): string | undefined =>
-  URL.parse(/^https?:\/\//.test(address) ? address : `http://${address}`)?.origin
+  URL.parse(/^https?:\/\//.test(address) ? address : `https://${address}`)?.origin
 
 export const setServerOrigin = (origin: string) => localStorage.setItem(SERVER_KEY, origin)
 

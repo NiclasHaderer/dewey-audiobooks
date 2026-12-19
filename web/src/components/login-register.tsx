@@ -90,7 +90,7 @@ export const LoginRegister: FC<{ type: "register" | "login"; redirectPath?: stri
                 name="server"
                 label="Server"
                 labelClassName={WIDE_LABEL}
-                placeholder="192.168.1.10:8080"
+                placeholder="http://192.168.1.10:8080"
                 leftIcon={<ServerIcon />}
                 inputMode="url"
                 autoComplete="url"
