@@ -1,17 +1,17 @@
 import { FC } from "react"
 import { Author, AuthorUpdate, MetadataAuthor } from "@dewey/client"
 import { GenericEdit, genericEditDialog } from "@dewey/components/generic/generic-edit.tsx"
+import { coverCandidates } from "@dewey/components/input/cover-picker"
 import { useUpdateAuthor } from "@dewey/queries/resource-queries"
 import { fromFormDate } from "../../utils/utils"
 import { AuthorForm } from "./author-form"
-import { AuthorSearch } from "./author-search"
+import { AuthorResults, AuthorSearch } from "./author-search"
 
 const mergeMetaIntoAuthor = ({ ...author }: AuthorUpdate, meta: MetadataAuthor): AuthorUpdate => {
   author.biography = meta.biography || author.biography
   author.birthDate = meta.birthDate || author.birthDate
   author.deathDate = meta.deathDate || author.deathDate
   author.bornIn = meta.bornIn || author.bornIn
-  author.image = meta.imageURL || author.image
   author.name = meta.name || author.name
   author.provider = meta.id.provider
   author.providerID = meta.id.itemID
@@ -38,7 +38,7 @@ export const AuthorEdit: FC<{ author: Author }> = ({ author }) => {
 
   return (
     <GenericEdit
-      title="Edit Author"
+      title={`Edit ${author.name}`}
       initial={authorToUpdateModel(author)}
       options={{
         fromForm: {
@@ -48,17 +48,57 @@ export const AuthorEdit: FC<{ author: Author }> = ({ author }) => {
         validate: { name: name => !!name || "Name is required" },
       }}
       onSubmit={changes => updateAuthor.mutateAsync({ libraryId: author.libraryId, id: author.id, data: changes })}
-      information={form => <AuthorForm form={form} />}
-      search={(form, onSelect) => (
-        <AuthorSearch
-          libraryId={author.libraryId}
-          authorSearch={form.fields.name}
-          onSelect={authorMeta => {
-            form.setAllFields(mergeMetaIntoAuthor(form.fields, authorMeta))
-            onSelect()
-          }}
-        />
-      )}
+      details={(form, cover) => <AuthorForm form={form} cover={cover} />}
+      cover={{
+        field: "image",
+        kind: "person",
+        alt: "author",
+        search: (show, searchNow) => (
+          <AuthorSearch
+            searchNow={searchNow}
+            libraryId={author.libraryId}
+            authorSearch={author.name}
+            show={(results, loading) =>
+              show(
+                coverCandidates(results, result => result.imageURL),
+                loading
+              )
+            }
+          />
+        ),
+      }}
+      match={{
+        labels: {
+          name: "Name",
+          biography: "Biography",
+          birthDate: "Born",
+          deathDate: "Died",
+          bornIn: "Born in",
+          website: "Website",
+        },
+        search: (form, onSelect) => (
+          <AuthorSearch
+            searchNow
+            libraryId={author.libraryId}
+            authorSearch={form.fields.name}
+            show={(results, loading) => (
+              <AuthorResults
+                results={results}
+                loading={loading}
+                onSelect={authorMeta =>
+                  onSelect(
+                    authorMeta && {
+                      id: authorMeta.id,
+                      merge: fields => mergeMetaIntoAuthor(fields, authorMeta),
+                      cover: authorMeta.imageURL,
+                    }
+                  )
+                }
+              />
+            )}
+          />
+        ),
+      }}
     />
   )
 }

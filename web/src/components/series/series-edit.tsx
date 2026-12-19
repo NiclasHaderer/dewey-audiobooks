@@ -1,20 +1,19 @@
 import { BookIcon, HashIcon, SearchIcon } from "lucide-react"
-import { FC } from "react"
+import { FC, ReactNode } from "react"
 import { MetadataSeries, Series, SeriesUpdate } from "@dewey/client"
 import { GenericEdit, genericEditDialog } from "@dewey/components/generic/generic-edit.tsx"
-import { CoverPicker } from "@dewey/components/input/cover-picker"
+import { coverCandidates } from "@dewey/components/input/cover-picker"
 import { FieldGroup } from "@dewey/components/input/field-line"
 import { ManagedInput } from "@dewey/components/input/managed-input"
 import { useUpdateSeries } from "@dewey/queries/resource-queries"
 import { FormContext } from "../../hooks/use-form"
 import { fromFormNumber } from "../../utils/utils"
 import { HtmlEditor } from "../html-editor"
-import { SeriesSearch } from "./series-search"
+import { SeriesResults, SeriesSearch } from "./series-search"
 
 const mergeMetaIntoSeries = ({ ...series }: SeriesUpdate, seriesMetadata: MetadataSeries): SeriesUpdate => {
   series.description = seriesMetadata.description ?? series.description
   series.title = seriesMetadata.title ?? series.title
-  series.cover = seriesMetadata.coverURL ?? series.cover
   series.primaryWorks = seriesMetadata.primaryWorks ?? series.primaryWorks
   series.totalBooks = seriesMetadata.totalBooks ?? series.totalBooks
   series.provider = seriesMetadata.id.provider ?? series.provider
@@ -48,30 +47,69 @@ export const SeriesEdit: FC<{ series: Series }> = ({ series }) => {
         validate: { title: title => !!title || "Title is required" },
       }}
       onSubmit={changes => updateSeries.mutateAsync({ libraryId: series.libraryId, id: series.id, data: changes })}
-      title="Edit Series"
-      information={form => <SeriesForm form={form} />}
-      search={(form, onSelect) => (
-        <SeriesSearch
-          libraryId={series.libraryId}
-          series={form.fields.title}
-          authors={series.authors.map(a => a.name)}
-          onSelect={seriesMeta => {
-            form.setAllFields(mergeMetaIntoSeries(form.fields, seriesMeta))
-            onSelect()
-          }}
-        />
-      )}
+      title={`Edit ${series.title}`}
+      details={(form, cover) => <SeriesForm form={form} cover={cover} />}
+      cover={{
+        field: "cover",
+        kind: "series",
+        alt: "series",
+        search: (show, searchNow) => (
+          <SeriesSearch
+            searchNow={searchNow}
+            libraryId={series.libraryId}
+            series={series.title}
+            authors={series.authors.map(a => a.name)}
+            show={(results, loading) =>
+              show(
+                coverCandidates(results, result => result.coverURL),
+                loading
+              )
+            }
+          />
+        ),
+      }}
+      match={{
+        labels: {
+          title: "Title",
+          description: "Description",
+          primaryWorks: "Primary works",
+          totalBooks: "Total books",
+        },
+        search: (form, onSelect) => (
+          <SeriesSearch
+            searchNow
+            libraryId={series.libraryId}
+            series={form.fields.title}
+            authors={series.authors.map(a => a.name)}
+            show={(results, loading) => (
+              <SeriesResults
+                results={results}
+                loading={loading}
+                onSelect={seriesMeta =>
+                  onSelect(
+                    seriesMeta && {
+                      id: seriesMeta.id,
+                      merge: fields => mergeMetaIntoSeries(fields, seriesMeta),
+                      cover: seriesMeta.coverURL,
+                    }
+                  )
+                }
+              />
+            )}
+          />
+        ),
+      }}
     />
   )
 }
 
 export const SeriesEditDialog = genericEditDialog(SeriesEdit)
 
-const SeriesForm: FC<{ form: FormContext<SeriesUpdate> }> = ({ form }) => {
+const SeriesForm: FC<{ form: FormContext<SeriesUpdate>; cover: ReactNode }> = ({ form, cover }) => {
   return (
     <>
-      <div className="flex flex-col md:flex-row">
-        <CoverPicker alt="series" value={form.fields.cover} onChange={cover => form.setFields({ cover })} />
+      <div className="mb-4 flex flex-col md:flex-row">
+        {cover}
         <div className="min-w-0 grow">
           <FieldGroup className="max-md:mt-4">
             <ManagedInput name="title" label="Title" leftIcon={<SearchIcon />} />
