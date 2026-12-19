@@ -1,8 +1,9 @@
-import { RefreshCwIcon, LockIcon, ServerIcon, UserIcon } from "lucide-react"
+import { RefreshCwIcon, LockIcon, ServerIcon, UserIcon, WifiIcon } from "lucide-react"
 import { FC, useEffect, useRef, useState } from "react"
 import { toast } from "sonner"
 import { useLocation, useSearch } from "wouter"
 import { session } from "@dewey/client"
+import { useLocalNetworkAccess } from "@dewey/client/local-network"
 import { isNativeApp, parseServerAddress, serverOrigin, setServerOrigin } from "@dewey/client/server"
 import { Logo } from "@dewey/components/icons/logo"
 import { FieldGroup, WIDE_LABEL } from "@dewey/components/input/field-line"
@@ -53,6 +54,7 @@ export const LoginRegister: FC<{ type: "register" | "login"; redirectPath?: stri
   }, [form.fields.password])
 
   const password = usePasswordToggle()
+  const localNetwork = useLocalNetworkAccess()
   const [submitting, setSubmitting] = useState(false)
 
   const loginOrRegister = async ({
@@ -73,15 +75,15 @@ export const LoginRegister: FC<{ type: "register" | "login"; redirectPath?: stri
   }
 
   return (
-    <div className="flex w-full grow flex-col items-center justify-center gap-4 px-6 pt-6 pb-[20dvh]">
-      <div className="relative flex w-full max-w-sm">
+    <div className="flex w-full grow flex-col items-center justify-center gap-4 px-5 py-6">
+      <div className="relative flex w-full md:max-w-sm">
         <h1 className="mb-4 font-serif text-3xl font-extrabold">{isRegister ? "Register" : "Login"}</h1>
         <div>
           <Logo className="absolute right-0 bottom-0 h-auto w-1/6" />
         </div>
       </div>
       <Form form={form} onSubmit={loginOrRegister}>
-        <div className="md:bg-card flex w-full max-w-sm flex-col gap-3 md:rounded-xl md:p-6">
+        <div className="md:bg-card flex w-full flex-col gap-3 md:max-w-sm md:rounded-xl md:p-6">
           <FieldGroup>
             {isNativeApp ? (
               <ManagedInput
@@ -91,11 +93,18 @@ export const LoginRegister: FC<{ type: "register" | "login"; redirectPath?: stri
                 placeholder="192.168.1.10:8080"
                 leftIcon={<ServerIcon />}
                 inputMode="url"
+                autoComplete="url"
                 autoCapitalize="none"
                 autoCorrect="off"
                 spellCheck={false}
               />
             ) : null}
+            {localNetwork.granted ? null : (
+              <Button type="button" variant="outline" onPress={localNetwork.request}>
+                <WifiIcon />
+                Allow access to the local network
+              </Button>
+            )}
             <ManagedInput
               name="username"
               label="Username"

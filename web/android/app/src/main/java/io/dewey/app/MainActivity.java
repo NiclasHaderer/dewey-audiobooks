@@ -22,7 +22,7 @@ public class MainActivity extends BridgeActivity {
             } else {
                 Toast.makeText(
                     this,
-                    "Without access to the local network the app cannot reach a server at home. Allow it in the app's settings.",
+                    "Without access to the local network the app cannot reach a server at home.",
                     Toast.LENGTH_LONG
                 ).show();
             }
@@ -33,6 +33,7 @@ public class MainActivity extends BridgeActivity {
     protected void onCreate(Bundle savedInstanceState) {
         SplashScreen.installSplashScreen(this);
         registerPlugin(WebBuildPlugin.class);
+        registerPlugin(LocalNetworkPlugin.class);
         super.onCreate(savedInstanceState);
         // Until the page paints, the WebView shows its own background, which is not the page's.
         bridge.getWebView().setBackgroundColor(getColor(R.color.app_background));
