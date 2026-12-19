@@ -45,6 +45,16 @@ export const useSetBookFinished = () =>
     },
   })
 
+export const useDismissBook = () =>
+  useMutation({
+    meta: { action: "remove the book from continue listening", invalidates: invalidates.continueListening },
+    mutationFn: async ({ libraryId, id }: { libraryId: UUID; id: UUID }) => {
+      // Every position the player writes would clear the dismissal again.
+      if (usePlayback.getState().book?.id === id) playback.stop({ sync: false })
+      await Api.setBookDismissed({ libraryId, id }, { dismissed: true })
+    },
+  })
+
 export const useSetBookRating = () =>
   useMutation({
     meta: { action: "save your rating", invalidates: invalidates.playState },

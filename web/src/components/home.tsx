@@ -79,7 +79,9 @@ export const Home: FC = () => {
             items={continueListening}
             count={count}
             placeholder={null}
-            render={book => <BookPreview size="small" {...book} className={PREVIEW_SPACING} key={book.id} />}
+            render={book => (
+              <BookPreview size="small" {...book} dismissable={true} className={PREVIEW_SPACING} key={book.id} />
+            )}
           />
           <Row
             title="Next in series"
