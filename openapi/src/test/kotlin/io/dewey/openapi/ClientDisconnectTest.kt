@@ -1,9 +1,5 @@
 package io.dewey.openapi
 
-import ch.qos.logback.classic.Level
-import ch.qos.logback.classic.Logger
-import ch.qos.logback.classic.spi.ILoggingEvent
-import ch.qos.logback.core.read.ListAppender
 import io.dewey.openapi.ktor.errors.configureStatusPages
 import io.dewey.openapi.serializion.kotlin.OpenApiJson
 import io.ktor.serialization.kotlinx.json.json
@@ -17,8 +13,11 @@ import io.ktor.server.routing.routing
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
-import org.slf4j.LoggerFactory
 import java.net.Socket
+import java.util.logging.Handler
+import java.util.logging.Level
+import java.util.logging.LogRecord
+import java.util.logging.Logger
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -41,15 +40,24 @@ class ClientDisconnectTest {
                 get("/timeout") { withTimeout(10.milliseconds) { delay(10.seconds) } }
             }
         }
-    private val logger = LoggerFactory.getLogger("io.dewey.openapi.ktor.errors") as Logger
-    private val logs = ListAppender<ILoggingEvent>()
+    private val logger = Logger.getLogger("io.dewey.openapi.ktor.errors")
+    private val records = mutableListOf<LogRecord>()
+    private val logs =
+        object : Handler() {
+            override fun publish(record: LogRecord) {
+                synchronized(records) { records += record }
+            }
+
+            override fun flush() {}
+
+            override fun close() {}
+        }
     private var port = 0
 
     @BeforeTest
     fun start() {
-        logger.level = Level.DEBUG
-        logger.addAppender(logs)
-        logs.start()
+        logger.level = Level.FINE
+        logger.addHandler(logs)
         server.start(wait = false)
         port = runBlocking {
             server.engine
@@ -62,7 +70,7 @@ class ClientDisconnectTest {
     @AfterTest
     fun stop() {
         server.stop(0, 1000)
-        logger.detachAppender(logs)
+        logger.removeHandler(logs)
     }
 
     private fun Socket.get(path: String) =
@@ -71,12 +79,12 @@ class ClientDisconnectTest {
             flush()
         }
 
-    private fun awaitLog(predicate: (ILoggingEvent) -> Boolean): ILoggingEvent {
+    private fun awaitLog(predicate: (LogRecord) -> Boolean): LogRecord {
         repeat(100) {
-            synchronized(logs.list) { logs.list.firstOrNull(predicate) }?.let { return it }
+            synchronized(records) { records.firstOrNull(predicate) }?.let { return it }
             Thread.sleep(50)
         }
-        fail("No such log event, got ${logs.list.map { "${it.level} ${it.formattedMessage}" }}")
+        fail("No such log event, got ${synchronized(records) { records.map { "${it.level} ${it.message}" } }}")
     }
 
     @Test
@@ -86,8 +94,11 @@ class ClientDisconnectTest {
             Thread.sleep(200)
         }
 
-        awaitLog { it.level == Level.DEBUG && it.formattedMessage.startsWith("Client closed the connection") }
-        assertEquals(emptyList(), logs.list.filter { it.level == Level.ERROR }.map { it.formattedMessage })
+        awaitLog { it.level == Level.FINE && it.message.startsWith("Client closed the connection") }
+        assertEquals(
+            emptyList(),
+            synchronized(records) { records.filter { it.level == Level.SEVERE }.map { it.message } },
+        )
     }
 
     @Test
@@ -98,6 +109,6 @@ class ClientDisconnectTest {
         }
 
         assertTrue(response.startsWith("HTTP/1.1 500"), response)
-        awaitLog { it.level == Level.ERROR }
+        awaitLog { it.level == Level.SEVERE }
     }
 }

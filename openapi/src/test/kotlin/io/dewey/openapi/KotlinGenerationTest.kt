@@ -1,6 +1,5 @@
 package io.dewey.openapi
 
-import io.dewey.openapi.client.kotlin.KtErrorHandling
 import io.dewey.openapi.client.kotlin.generateKotlinClient
 import kotlin.test.Test
 import kotlin.test.assertContains
@@ -16,7 +15,6 @@ class KotlinGenerationTest {
                 savePath = "",
                 fileWriter = fileWriter,
                 cleanDistPackage = false,
-                errorHandling = KtErrorHandling.Exception,
             )
         }
 
@@ -102,7 +100,6 @@ class KotlinGenerationTest {
                     savePath = "",
                     fileWriter = fileWriter,
                     cleanDistPackage = false,
-                    errorHandling = KtErrorHandling.Exception,
                 )
             }
         assertContains(

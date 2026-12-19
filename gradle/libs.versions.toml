@@ -3,7 +3,6 @@ kotlin = "2.4.21"
 ktor = "3.6.2"
 kotlinxSerialization = "1.13.0"
 kotlinxDatetime = "0.8.0"
-arrow = "2.3.0.1"
 exposed = "1.6.1"
 sqlite = "3.55.0.0"
 hikari = "7.1.0"
@@ -13,14 +12,10 @@ jwt = "4.6.2"
 openApi = "3.0.0"
 swaggerUi = "5.36.0"
 jsoup = "1.24.1"
-json = "20260814"
-caffeine = "3.3.1"
-classgraph = "6.0.3"
 fileWatcher = "0.19.1"
 fuzzyWuzzy = "1.4.0"
 cronUtils = "9.2.1"
 kotlinLogging = "8.0.7"
-logback = "1.6.8"
 slf4j = "2.0.20"
 shadow = "9.6.1"
 junit = "6.1.3"
@@ -45,12 +40,10 @@ ktor-server-data-conversion = { module = "io.ktor:ktor-server-data-conversion", 
 ktor-server-auth = { module = "io.ktor:ktor-server-auth", version.ref = "ktor" }
 ktor-server-auth-jvm = { module = "io.ktor:ktor-server-auth-jvm", version.ref = "ktor" }
 ktor-server-auth-jwt = { module = "io.ktor:ktor-server-auth-jwt", version.ref = "ktor" }
-ktor-server-cors = { module = "io.ktor:ktor-server-cors", version.ref = "ktor" }
 ktor-server-partial-content = { module = "io.ktor:ktor-server-partial-content", version.ref = "ktor" }
 ktor-server-call-logging = { module = "io.ktor:ktor-server-call-logging", version.ref = "ktor" }
 ktor-server-content-negotiation = { module = "io.ktor:ktor-server-content-negotiation", version.ref = "ktor" }
 ktor-server-content-negotiation-jvm = { module = "io.ktor:ktor-server-content-negotiation-jvm", version.ref = "ktor" }
-ktor-server-sessions-jvm = { module = "io.ktor:ktor-server-sessions-jvm", version.ref = "ktor" }
 ktor-server-host-common-jvm = { module = "io.ktor:ktor-server-host-common-jvm", version.ref = "ktor" }
 ktor-server-websockets-jvm = { module = "io.ktor:ktor-server-websockets-jvm", version.ref = "ktor" }
 ktor-server-netty-jvm = { module = "io.ktor:ktor-server-netty-jvm", version.ref = "ktor" }
@@ -59,14 +52,10 @@ ktor-server-test-host = { module = "io.ktor:ktor-server-test-host", version.ref 
 # Ktor - client
 ktor-client-core = { module = "io.ktor:ktor-client-core", version.ref = "ktor" }
 ktor-client-core-jvm = { module = "io.ktor:ktor-client-core-jvm", version.ref = "ktor" }
-ktor-client-cio = { module = "io.ktor:ktor-client-cio", version.ref = "ktor" }
-ktor-client-cio-jvm = { module = "io.ktor:ktor-client-cio-jvm", version.ref = "ktor" }
+ktor-client-java = { module = "io.ktor:ktor-client-java", version.ref = "ktor" }
 
 # Ktor - serialization
 ktor-serialization-kotlinx-json = { module = "io.ktor:ktor-serialization-kotlinx-json", version.ref = "ktor" }
-
-# Arrow
-arrow-core = { module = "io.arrow-kt:arrow-core", version.ref = "arrow" }
 
 # Exposed
 exposed-core = { module = "org.jetbrains.exposed:exposed-core", version.ref = "exposed" }
@@ -83,12 +72,9 @@ hikaricp = { module = "com.zaxxer:HikariCP", version.ref = "hikari" }
 hoplite-core = { module = "com.sksamuel.hoplite:hoplite-core", version.ref = "hoplite" }
 hoplite-json = { module = "com.sksamuel.hoplite:hoplite-json", version.ref = "hoplite" }
 hoplite-yaml = { module = "com.sksamuel.hoplite:hoplite-yaml", version.ref = "hoplite" }
-hoplite-toml = { module = "com.sksamuel.hoplite:hoplite-toml", version.ref = "hoplite" }
-hoplite-hocon = { module = "com.sksamuel.hoplite:hoplite-hocon", version.ref = "hoplite" }
 
 # Dependency injection (Koin)
 koin-ktor = { module = "io.insert-koin:koin-ktor", version.ref = "koin" }
-koin-logger-slf4j = { module = "io.insert-koin:koin-logger-slf4j", version.ref = "koin" }
 
 # JWT
 java-jwt = { module = "com.auth0:java-jwt", version.ref = "jwt" }
@@ -100,22 +86,17 @@ swagger-ui = { module = "org.webjars:swagger-ui", version.ref = "swaggerUi" }
 
 # Metadata / misc
 jsoup = { module = "org.jsoup:jsoup", version.ref = "jsoup" }
-json = { module = "org.json:json", version.ref = "json" }
-caffeine = { module = "com.github.ben-manes.caffeine:caffeine", version.ref = "caffeine" }
-classgraph = { module = "io.github.classgraph:classgraph", version.ref = "classgraph" }
 directory-watcher ={ module = "io.methvin:directory-watcher", version.ref = "fileWatcher" }
 fuzzywuzzy = { module = "me.xdrop:fuzzywuzzy", version.ref = "fuzzyWuzzy" }
 cron-utils = { module = "com.cronutils:cron-utils", version.ref = "cronUtils" }
 
 # Logging
 kotlin-logging = { module = "io.github.oshai:kotlin-logging-jvm", version.ref = "kotlinLogging" }
-logback-classic = { module = "ch.qos.logback:logback-classic", version.ref = "logback" }
-slf4j-jul-to-slf4j = { module = "org.slf4j:jul-to-slf4j", version.ref = "slf4j" }
+slf4j-jdk14 = { module = "org.slf4j:slf4j-jdk14", version.ref = "slf4j" }
 
 [bundles]
 exposed = ["exposed-core", "exposed-json", "exposed-jdbc", "exposed-kotlin-datetime", "exposed-migration-jdbc"]
-hoplite = ["hoplite-core", "hoplite-json", "hoplite-yaml", "hoplite-toml", "hoplite-hocon"]
-koin = ["koin-ktor", "koin-logger-slf4j"]
+hoplite = ["hoplite-core", "hoplite-json", "hoplite-yaml"]
 
 [plugins]
 kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }

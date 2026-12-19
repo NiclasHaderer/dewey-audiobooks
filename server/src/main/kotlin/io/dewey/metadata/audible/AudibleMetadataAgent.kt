@@ -259,7 +259,9 @@ class AudibleMetadataAgent(
     // Audible serves two layouts of the series page interchangeably, each marks the summary up differently
     private fun seriesSummary(document: Document): Element? =
         document.selectFirst(".series-summary-content")
-            ?: document.selectFirst("#series-about adbl-text-block")?.also { it.select("[slot=title]").remove() }
+            ?: document.selectFirst("#series-about adbl-text-block")?.also { summary: Element ->
+                summary.select("[slot=title]").remove()
+            }
 
     companion object {
         private const val AUDIBLE_API_VERSION = "1.0"
