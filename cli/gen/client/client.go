@@ -9,7 +9,7 @@ import (
 	"net/url"
 )
 
-const APIVersion = "0.0.6"
+const APIVersion = "0.0.7"
 
 func (c *Client) AutoMatchAuthor(ctx context.Context, libraryID models.UUID, id models.UUID) (models.Author, error) {
 	r := request{
@@ -281,28 +281,6 @@ func (c *Client) GetGenre(ctx context.Context, libraryID models.UUID, name strin
 	return out, err
 }
 
-type GetHomeOptions struct {
-	Limit *int32
-}
-
-func (c *Client) GetHome(ctx context.Context, opts *GetHomeOptions) (models.HomeFeed, error) {
-	query := url.Values{}
-	if opts != nil {
-		if opts.Limit != nil {
-			query.Set("limit", queryValue(*opts.Limit))
-		}
-	}
-	r := request{
-		method:  "GET",
-		path:    "/api/me/home",
-		query:   query,
-		secured: true,
-	}
-	var out models.HomeFeed
-	err := c.json(ctx, r, &out)
-	return out, err
-}
-
 func (c *Client) GetImageFile(ctx context.Context, id models.UUID) (io.ReadCloser, error) {
 	r := request{
 		method:  "GET",
@@ -356,6 +334,28 @@ func (c *Client) GetNarrator(ctx context.Context, libraryID models.UUID, name st
 		secured: true,
 	}
 	var out models.NarratorDetailed
+	err := c.json(ctx, r, &out)
+	return out, err
+}
+
+type GetNextInSeriesOptions struct {
+	Limit *int32
+}
+
+func (c *Client) GetNextInSeries(ctx context.Context, opts *GetNextInSeriesOptions) (models.List[models.Book], error) {
+	query := url.Values{}
+	if opts != nil {
+		if opts.Limit != nil {
+			query.Set("limit", queryValue(*opts.Limit))
+		}
+	}
+	r := request{
+		method:  "GET",
+		path:    "/api/me/next-in-series",
+		query:   query,
+		secured: true,
+	}
+	var out models.List[models.Book]
 	err := c.json(ctx, r, &out)
 	return out, err
 }
@@ -426,6 +426,7 @@ type ListAuthorsOptions struct {
 	Offset        *int64
 	Order         *models.Order
 	ShowInvisible *bool
+	Sort          *models.Sort
 }
 
 func (c *Client) ListAuthors(ctx context.Context, libraryID models.UUID, opts *ListAuthorsOptions) (models.PaginatedResponse[models.Author], error) {
@@ -443,10 +444,51 @@ func (c *Client) ListAuthors(ctx context.Context, libraryID models.UUID, opts *L
 		if opts.ShowInvisible != nil {
 			query.Set("showInvisible", queryValue(*opts.ShowInvisible))
 		}
+		if opts.Sort != nil {
+			query.Set("sort", queryValue(*opts.Sort))
+		}
 	}
 	r := request{
 		method:  "GET",
 		path:    "/api/libraries/" + pathValue(libraryID) + "/authors",
+		query:   query,
+		secured: true,
+	}
+	var out models.PaginatedResponse[models.Author]
+	err := c.json(ctx, r, &out)
+	return out, err
+}
+
+type ListAuthorsInAllLibrariesOptions struct {
+	Limit         *int32
+	Offset        *int64
+	Order         *models.Order
+	ShowInvisible *bool
+	Sort          *models.Sort
+}
+
+func (c *Client) ListAuthorsInAllLibraries(ctx context.Context, opts *ListAuthorsInAllLibrariesOptions) (models.PaginatedResponse[models.Author], error) {
+	query := url.Values{}
+	if opts != nil {
+		if opts.Limit != nil {
+			query.Set("limit", queryValue(*opts.Limit))
+		}
+		if opts.Offset != nil {
+			query.Set("offset", queryValue(*opts.Offset))
+		}
+		if opts.Order != nil {
+			query.Set("order", queryValue(*opts.Order))
+		}
+		if opts.ShowInvisible != nil {
+			query.Set("showInvisible", queryValue(*opts.ShowInvisible))
+		}
+		if opts.Sort != nil {
+			query.Set("sort", queryValue(*opts.Sort))
+		}
+	}
+	r := request{
+		method:  "GET",
+		path:    "/api/libraries/authors",
 		query:   query,
 		secured: true,
 	}
@@ -471,6 +513,7 @@ type ListBooksOptions struct {
 	Offset        *int64
 	Order         *models.Order
 	ShowInvisible *bool
+	Sort          *models.Sort
 }
 
 func (c *Client) ListBooks(ctx context.Context, libraryID models.UUID, opts *ListBooksOptions) (models.PaginatedResponse[models.Book], error) {
@@ -488,10 +531,51 @@ func (c *Client) ListBooks(ctx context.Context, libraryID models.UUID, opts *Lis
 		if opts.ShowInvisible != nil {
 			query.Set("showInvisible", queryValue(*opts.ShowInvisible))
 		}
+		if opts.Sort != nil {
+			query.Set("sort", queryValue(*opts.Sort))
+		}
 	}
 	r := request{
 		method:  "GET",
 		path:    "/api/libraries/" + pathValue(libraryID) + "/books",
+		query:   query,
+		secured: true,
+	}
+	var out models.PaginatedResponse[models.Book]
+	err := c.json(ctx, r, &out)
+	return out, err
+}
+
+type ListBooksInAllLibrariesOptions struct {
+	Limit         *int32
+	Offset        *int64
+	Order         *models.Order
+	ShowInvisible *bool
+	Sort          *models.Sort
+}
+
+func (c *Client) ListBooksInAllLibraries(ctx context.Context, opts *ListBooksInAllLibrariesOptions) (models.PaginatedResponse[models.Book], error) {
+	query := url.Values{}
+	if opts != nil {
+		if opts.Limit != nil {
+			query.Set("limit", queryValue(*opts.Limit))
+		}
+		if opts.Offset != nil {
+			query.Set("offset", queryValue(*opts.Offset))
+		}
+		if opts.Order != nil {
+			query.Set("order", queryValue(*opts.Order))
+		}
+		if opts.ShowInvisible != nil {
+			query.Set("showInvisible", queryValue(*opts.ShowInvisible))
+		}
+		if opts.Sort != nil {
+			query.Set("sort", queryValue(*opts.Sort))
+		}
+	}
+	r := request{
+		method:  "GET",
+		path:    "/api/libraries/books",
 		query:   query,
 		secured: true,
 	}
@@ -621,6 +705,7 @@ type ListSeriesOptions struct {
 	Offset        *int64
 	Order         *models.Order
 	ShowInvisible *bool
+	Sort          *models.Sort
 }
 
 func (c *Client) ListSeries(ctx context.Context, libraryID models.UUID, opts *ListSeriesOptions) (models.PaginatedResponse[models.Series], error) {
@@ -638,10 +723,51 @@ func (c *Client) ListSeries(ctx context.Context, libraryID models.UUID, opts *Li
 		if opts.ShowInvisible != nil {
 			query.Set("showInvisible", queryValue(*opts.ShowInvisible))
 		}
+		if opts.Sort != nil {
+			query.Set("sort", queryValue(*opts.Sort))
+		}
 	}
 	r := request{
 		method:  "GET",
 		path:    "/api/libraries/" + pathValue(libraryID) + "/series",
+		query:   query,
+		secured: true,
+	}
+	var out models.PaginatedResponse[models.Series]
+	err := c.json(ctx, r, &out)
+	return out, err
+}
+
+type ListSeriesInAllLibrariesOptions struct {
+	Limit         *int32
+	Offset        *int64
+	Order         *models.Order
+	ShowInvisible *bool
+	Sort          *models.Sort
+}
+
+func (c *Client) ListSeriesInAllLibraries(ctx context.Context, opts *ListSeriesInAllLibrariesOptions) (models.PaginatedResponse[models.Series], error) {
+	query := url.Values{}
+	if opts != nil {
+		if opts.Limit != nil {
+			query.Set("limit", queryValue(*opts.Limit))
+		}
+		if opts.Offset != nil {
+			query.Set("offset", queryValue(*opts.Offset))
+		}
+		if opts.Order != nil {
+			query.Set("order", queryValue(*opts.Order))
+		}
+		if opts.ShowInvisible != nil {
+			query.Set("showInvisible", queryValue(*opts.ShowInvisible))
+		}
+		if opts.Sort != nil {
+			query.Set("sort", queryValue(*opts.Sort))
+		}
+	}
+	r := request{
+		method:  "GET",
+		path:    "/api/libraries/series",
 		query:   query,
 		secured: true,
 	}

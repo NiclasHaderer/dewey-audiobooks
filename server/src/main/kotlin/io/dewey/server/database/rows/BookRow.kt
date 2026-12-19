@@ -30,6 +30,7 @@ import org.jetbrains.exposed.v1.core.sum
 import org.jetbrains.exposed.v1.jdbc.select
 import org.jetbrains.exposed.v1.jdbc.selectAll
 import org.jetbrains.exposed.v1.jdbc.update
+import kotlin.time.Instant
 import kotlin.uuid.Uuid
 
 data class BookRow(
@@ -51,6 +52,7 @@ data class BookRow(
     val genres: List<String>?,
     val chapters: List<ChapterMark>?,
     val locked: Set<BookField>,
+    val addedAt: Instant,
 )
 
 fun ResultRow.toBookRow(): BookRow =
@@ -73,6 +75,7 @@ fun ResultRow.toBookRow(): BookRow =
         genres = this[BookTable.genres],
         chapters = this[BookTable.chapters],
         locked = this[BookTable.locked],
+        addedAt = this[BookTable.createdAt],
     )
 
 context(_: Transaction)
@@ -163,6 +166,7 @@ fun booksToModels(
             durationMs = durations[row.id] ?: 0,
             positionMs = bookProgress?.positionMs ?: 0,
             status = bookProgress?.status ?: PlayStatus.UNPLAYED,
+            addedAt = row.addedAt,
         )
     }
 }

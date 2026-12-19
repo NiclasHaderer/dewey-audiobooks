@@ -81,7 +81,10 @@ export const useContinueListening = (): Book[] => {
   }, [data, current, queryClient])
 }
 
-export const useHome = () => useQuery(queries.home)
+export const useNextInSeries = () => useQuery(queries.nextInSeries)
+export const useRecentBooks = () => useQuery(queries.recentlyAdded.books)
+export const useRecentSeries = () => useQuery(queries.recentlyAdded.series)
+export const useRecentAuthors = () => useQuery(queries.recentlyAdded.authors)
 
 export const useBooks = (libraryId: UUID, order: Order = "ASC") => usePagedList(queries.books, libraryId, order)
 export const useBook = (libraryId: UUID, id: UUID) => useQuery(queries.books.detail(libraryId, id))

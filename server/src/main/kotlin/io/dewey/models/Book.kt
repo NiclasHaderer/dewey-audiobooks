@@ -3,6 +3,7 @@ package io.dewey.models
 import io.dewey.metadata.responses.MetadataLanguage
 import kotlinx.datetime.LocalDate
 import kotlinx.serialization.Serializable
+import kotlin.time.Instant
 import kotlin.uuid.Uuid
 
 @Serializable
@@ -28,4 +29,5 @@ open class Book(
     val durationMs: Long,
     val positionMs: Long,
     val status: PlayStatus,
+    val addedAt: Instant,
 )

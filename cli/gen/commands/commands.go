@@ -18,10 +18,10 @@ func Register(root *cobra.Command, api API) {
 	accessTokensGroup.AddCommand(listAccessTokensCommand(api))
 	root.AddCommand(accessTokensGroup)
 	authorsGroup := &cobra.Command{Use: "authors", Short: "Authors in a library", GroupID: "library", RunE: Group}
-	authorsGroup.AddCommand(autoMatchAuthorCommand(api), createAuthorCommand(api), getAuthorCommand(api), getAuthorAutocompleteCommand(api), listAuthorsCommand(api), updateAuthorCommand(api))
+	authorsGroup.AddCommand(autoMatchAuthorCommand(api), createAuthorCommand(api), getAuthorCommand(api), getAuthorAutocompleteCommand(api), listAuthorsCommand(api), listAuthorsInAllLibrariesCommand(api), updateAuthorCommand(api))
 	root.AddCommand(authorsGroup)
 	booksGroup := &cobra.Command{Use: "books", Short: "Books and your progress in them", GroupID: "library", RunE: Group}
-	booksGroup.AddCommand(autoMatchBookCommand(api), getBookCommand(api), getBookAutocompleteCommand(api), listBookFilesCommand(api), listBooksCommand(api), setBookDismissedCommand(api), setBookFinishedCommand(api), setBookProgressCommand(api), setBookRatingCommand(api), updateBookCommand(api))
+	booksGroup.AddCommand(autoMatchBookCommand(api), getBookCommand(api), getBookAutocompleteCommand(api), listBookFilesCommand(api), listBooksCommand(api), listBooksInAllLibrariesCommand(api), setBookDismissedCommand(api), setBookFinishedCommand(api), setBookProgressCommand(api), setBookRatingCommand(api), updateBookCommand(api))
 	root.AddCommand(booksGroup)
 	filesGroup := &cobra.Command{Use: "files", Short: "Download audio and images", GroupID: "library", RunE: Group}
 	filesGroup.AddCommand(getAudioFileCommand(api), getImageFileCommand(api))
@@ -39,7 +39,7 @@ func Register(root *cobra.Command, api API) {
 	librariesGroup.AddCommand(createLibraryCommand(api), deleteLibraryCommand(api), getLibraryCommand(api), listLibrariesCommand(api), searchInAllLibrariesCommand(api), updateLibraryCommand(api))
 	root.AddCommand(librariesGroup)
 	meGroup := &cobra.Command{Use: "me", Short: "Your account and listening", GroupID: "account", RunE: Group}
-	meGroup.AddCommand(getAppSettingsCommand(api), getContinueListeningCommand(api), getCurrentUserCommand(api), getHomeCommand(api), getListeningHistoryCommand(api), updateAppSettingsCommand(api))
+	meGroup.AddCommand(getAppSettingsCommand(api), getContinueListeningCommand(api), getCurrentUserCommand(api), getListeningHistoryCommand(api), getNextInSeriesCommand(api), updateAppSettingsCommand(api))
 	root.AddCommand(meGroup)
 	metadataGroup := &cobra.Command{Use: "metadata", Short: "Look up books, authors and series at the metadata agents", GroupID: "library", RunE: Group}
 	metadataGroup.AddCommand(getAuthorMetadataCommand(api), getBookChapterMetadataCommand(api), getBookMetadataCommand(api), getSeriesMetadataCommand(api), searchAuthorMetadataCommand(api), searchBookMetadataCommand(api), searchSeriesMetadataCommand(api))
@@ -51,7 +51,7 @@ func Register(root *cobra.Command, api API) {
 	scannersGroup.AddCommand(listFileScannersCommand(api), listMetadataAgentsCommand(api))
 	root.AddCommand(scannersGroup)
 	seriesGroup := &cobra.Command{Use: "series", Short: "Series in a library", GroupID: "library", RunE: Group}
-	seriesGroup.AddCommand(autoMatchSeriesCommand(api), createSeriesCommand(api), getSeriesCommand(api), getSeriesAutocompleteCommand(api), listSeriesCommand(api), updateSeriesCommand(api))
+	seriesGroup.AddCommand(autoMatchSeriesCommand(api), createSeriesCommand(api), getSeriesCommand(api), getSeriesAutocompleteCommand(api), listSeriesCommand(api), listSeriesInAllLibrariesCommand(api), updateSeriesCommand(api))
 	root.AddCommand(seriesGroup)
 	serverGroup := &cobra.Command{Use: "server", Short: "Server status, version and licenses", GroupID: "server", RunE: Group}
 	serverGroup.AddCommand(getApiVersionCommand(api), listThirdPartyLicensesCommand(api), pingServerCommand(api))
@@ -71,11 +71,11 @@ func autoMatchAuthorCommand(api API) *cobra.Command {
 		Args:  Args("library-id", "id"),
 		Annotations: map[string]string{
 			"ARGUMENTS":   "<library-id>  uuid\n<id>          uuid",
-			"JSON FIELDS": "id          uuid\nlibraryId   uuid\nname        string\nprovider    string or null\nproviderID  string or null\nbiography   string or null\nimageID     uuid or null\nwebsite     string or null\nbornIn      string or null\nbirthDate   date (YYYY-MM-DD) or null\ndeathDate   date (YYYY-MM-DD) or null",
+			"JSON FIELDS": "id          uuid\nlibraryId   uuid\nname        string\nprovider    string or null\nproviderID  string or null\nbiography   string or null\nimageID     uuid or null\nwebsite     string or null\nbornIn      string or null\nbirthDate   date (YYYY-MM-DD) or null\ndeathDate   date (YYYY-MM-DD) or null\naddedAt     date-time (RFC 3339)",
 		},
 	}
 	flags := cmd.Flags()
-	jsonFlag, jqFlag := outputFlags(flags, "id,libraryId", ".id", "id", "libraryId", "name", "provider", "providerID", "biography", "imageID", "website", "bornIn", "birthDate", "deathDate")
+	jsonFlag, jqFlag := outputFlags(flags, "id,libraryId", ".id", "id", "libraryId", "name", "provider", "providerID", "biography", "imageID", "website", "bornIn", "birthDate", "deathDate", "addedAt")
 	cmd.RunE = func(cmd *cobra.Command, args []string) error {
 		libraryID, err := arg(args[0], "library-id", uuidKind)
 		if err != nil {
@@ -105,12 +105,12 @@ func autoMatchBookCommand(api API) *cobra.Command {
 		Args:  Args("library-id", "id"),
 		Annotations: map[string]string{
 			"ARGUMENTS":   "<library-id>  uuid\n<id>          uuid",
-			"JSON FIELDS": "id              uuid\nlibraryId       uuid\nauthors         list of NamedId\nseries          list of BookSeries\ntitle           string\nprovider        string or null\nproviderID      string or null\nproviderRating  number or null\nuserRating      number or null\nreleaseDate     date (YYYY-MM-DD) or null\npublisher       string or null\nlanguage        one of Spanish, English, German, French, Italian, Danish, Finnish, Norwegian, Swedish, Russian or null\ndescription     string or null\nnarrators       list of string\nisbn            string or null\nasin            string or null\ncoverID         uuid or null\ngenres          list of string\ndurationMs      integer\npositionMs      integer\nstatus          one of UNPLAYED, IN_PROGRESS, FINISHED",
+			"JSON FIELDS": "id              uuid\nlibraryId       uuid\nauthors         list of NamedId\nseries          list of BookSeries\ntitle           string\nprovider        string or null\nproviderID      string or null\nproviderRating  number or null\nuserRating      number or null\nreleaseDate     date (YYYY-MM-DD) or null\npublisher       string or null\nlanguage        one of Spanish, English, German, French, Italian, Danish, Finnish, Norwegian, Swedish, Russian or null\ndescription     string or null\nnarrators       list of string\nisbn            string or null\nasin            string or null\ncoverID         uuid or null\ngenres          list of string\ndurationMs      integer\npositionMs      integer\nstatus          one of UNPLAYED, IN_PROGRESS, FINISHED\naddedAt         date-time (RFC 3339)",
 			"TYPES":       "NamedId\n  id    uuid\n  name  string\nBookSeries\n  id     uuid\n  title  string\n  index  number or null",
 		},
 	}
 	flags := cmd.Flags()
-	jsonFlag, jqFlag := outputFlags(flags, "id,libraryId", ".id", "id", "libraryId", "authors", "series", "title", "provider", "providerID", "providerRating", "userRating", "releaseDate", "publisher", "language", "description", "narrators", "isbn", "asin", "coverID", "genres", "durationMs", "positionMs", "status")
+	jsonFlag, jqFlag := outputFlags(flags, "id,libraryId", ".id", "id", "libraryId", "authors", "series", "title", "provider", "providerID", "providerRating", "userRating", "releaseDate", "publisher", "language", "description", "narrators", "isbn", "asin", "coverID", "genres", "durationMs", "positionMs", "status", "addedAt")
 	cmd.RunE = func(cmd *cobra.Command, args []string) error {
 		libraryID, err := arg(args[0], "library-id", uuidKind)
 		if err != nil {
@@ -140,12 +140,12 @@ func autoMatchSeriesCommand(api API) *cobra.Command {
 		Args:  Args("library-id", "id"),
 		Annotations: map[string]string{
 			"ARGUMENTS":   "<library-id>  uuid\n<id>          uuid",
-			"JSON FIELDS": "id            uuid\nlibraryId     uuid\nauthors       list of NamedId\ntitle         string\nprovider      string or null\nproviderID    string or null\ntotalBooks    integer or null\nprimaryWorks  integer or null\ncoverID       uuid or null\ndescription   string or null\ngenres        list of string\nbookCoverIDs  list of uuid",
+			"JSON FIELDS": "id            uuid\nlibraryId     uuid\nauthors       list of NamedId\ntitle         string\nprovider      string or null\nproviderID    string or null\ntotalBooks    integer or null\nprimaryWorks  integer or null\ncoverID       uuid or null\ndescription   string or null\ngenres        list of string\nbookCoverIDs  list of uuid\naddedAt       date-time (RFC 3339)",
 			"TYPES":       "NamedId\n  id    uuid\n  name  string",
 		},
 	}
 	flags := cmd.Flags()
-	jsonFlag, jqFlag := outputFlags(flags, "id,libraryId", ".id", "id", "libraryId", "authors", "title", "provider", "providerID", "totalBooks", "primaryWorks", "coverID", "description", "genres", "bookCoverIDs")
+	jsonFlag, jqFlag := outputFlags(flags, "id,libraryId", ".id", "id", "libraryId", "authors", "title", "provider", "providerID", "totalBooks", "primaryWorks", "coverID", "description", "genres", "bookCoverIDs", "addedAt")
 	cmd.RunE = func(cmd *cobra.Command, args []string) error {
 		libraryID, err := arg(args[0], "library-id", uuidKind)
 		if err != nil {
@@ -177,12 +177,12 @@ func createAuthorCommand(api API) *cobra.Command {
 		Annotations: map[string]string{
 			"ARGUMENTS":   "<library-id>  uuid",
 			"BODY":        "name  string",
-			"JSON FIELDS": "id              uuid\nlibraryId       uuid\nname            string\nprovider        string or null\nproviderID      string or null\nbiography       string or null\nimageID         uuid or null\nimageSizeBytes  integer or null\nwebsite         string or null\nbornIn          string or null\nbirthDate       date (YYYY-MM-DD) or null\ndeathDate       date (YYYY-MM-DD) or null\nbooks           list of Book\nseries          list of Series\nlocked          list of any of NAME, PROVIDER, PROVIDER_ID, BIOGRAPHY, IMAGE_ID, WEBSITE, BORN_IN, BIRTH_DATE, DEATH_DATE",
-			"TYPES":       "Book\n  id              uuid\n  libraryId       uuid\n  authors         list of NamedId\n  series          list of BookSeries\n  title           string\n  provider        string or null\n  providerID      string or null\n  providerRating  number or null\n  userRating      number or null\n  releaseDate     date (YYYY-MM-DD) or null\n  publisher       string or null\n  language        one of Spanish, English, German, French, Italian, Danish, Finnish, Norwegian, Swedish, Russian or null\n  description     string or null\n  narrators       list of string\n  isbn            string or null\n  asin            string or null\n  coverID         uuid or null\n  genres          list of string\n  durationMs      integer\n  positionMs      integer\n  status          one of UNPLAYED, IN_PROGRESS, FINISHED\nSeries\n  id            uuid\n  libraryId     uuid\n  authors       list of NamedId\n  title         string\n  provider      string or null\n  providerID    string or null\n  totalBooks    integer or null\n  primaryWorks  integer or null\n  coverID       uuid or null\n  description   string or null\n  genres        list of string\n  bookCoverIDs  list of uuid\nNamedId\n  id    uuid\n  name  string\nBookSeries\n  id     uuid\n  title  string\n  index  number or null",
+			"JSON FIELDS": "id              uuid\nlibraryId       uuid\nname            string\nprovider        string or null\nproviderID      string or null\nbiography       string or null\nimageID         uuid or null\nimageSizeBytes  integer or null\nwebsite         string or null\nbornIn          string or null\nbirthDate       date (YYYY-MM-DD) or null\ndeathDate       date (YYYY-MM-DD) or null\naddedAt         date-time (RFC 3339)\nbooks           list of Book\nseries          list of Series\nlocked          list of any of NAME, PROVIDER, PROVIDER_ID, BIOGRAPHY, IMAGE_ID, WEBSITE, BORN_IN, BIRTH_DATE, DEATH_DATE",
+			"TYPES":       "Book\n  id              uuid\n  libraryId       uuid\n  authors         list of NamedId\n  series          list of BookSeries\n  title           string\n  provider        string or null\n  providerID      string or null\n  providerRating  number or null\n  userRating      number or null\n  releaseDate     date (YYYY-MM-DD) or null\n  publisher       string or null\n  language        one of Spanish, English, German, French, Italian, Danish, Finnish, Norwegian, Swedish, Russian or null\n  description     string or null\n  narrators       list of string\n  isbn            string or null\n  asin            string or null\n  coverID         uuid or null\n  genres          list of string\n  durationMs      integer\n  positionMs      integer\n  status          one of UNPLAYED, IN_PROGRESS, FINISHED\n  addedAt         date-time (RFC 3339)\nSeries\n  id            uuid\n  libraryId     uuid\n  authors       list of NamedId\n  title         string\n  provider      string or null\n  providerID    string or null\n  totalBooks    integer or null\n  primaryWorks  integer or null\n  coverID       uuid or null\n  description   string or null\n  genres        list of string\n  bookCoverIDs  list of uuid\n  addedAt       date-time (RFC 3339)\nNamedId\n  id    uuid\n  name  string\nBookSeries\n  id     uuid\n  title  string\n  index  number or null",
 		},
 	}
 	flags := cmd.Flags()
-	jsonFlag, jqFlag := outputFlags(flags, "id,libraryId", ".id", "id", "libraryId", "name", "provider", "providerID", "biography", "imageID", "imageSizeBytes", "website", "bornIn", "birthDate", "deathDate", "books", "series", "locked")
+	jsonFlag, jqFlag := outputFlags(flags, "id,libraryId", ".id", "id", "libraryId", "name", "provider", "providerID", "biography", "imageID", "imageSizeBytes", "website", "bornIn", "birthDate", "deathDate", "addedAt", "books", "series", "locked")
 	bodyFlag := flags.String("body", "", bodyUsage)
 	_ = cmd.MarkFlagRequired("body")
 	cmd.RunE = func(cmd *cobra.Command, args []string) error {
@@ -250,12 +250,12 @@ func createSeriesCommand(api API) *cobra.Command {
 		Annotations: map[string]string{
 			"ARGUMENTS":   "<library-id>  uuid",
 			"BODY":        "title  string",
-			"JSON FIELDS": "id            uuid\nlibraryId     uuid\nauthors       list of NamedId\ntitle         string\nprovider      string or null\nproviderID    string or null\ntotalBooks    integer or null\nprimaryWorks  integer or null\ncoverID       uuid or null\ndescription   string or null\ngenres        list of string\nbookCoverIDs  list of uuid\nyearRange     YearRange or null\nnarrators     list of string\nbooks         list of Book\nlocked        list of any of TITLE, PROVIDER, PROVIDER_ID, TOTAL_BOOKS, PRIMARY_WORKS, COVER_ID, DESCRIPTION",
-			"TYPES":       "NamedId\n  id    uuid\n  name  string\nYearRange\n  start  integer\n  end    integer\nBook\n  id              uuid\n  libraryId       uuid\n  authors         list of NamedId\n  series          list of BookSeries\n  title           string\n  provider        string or null\n  providerID      string or null\n  providerRating  number or null\n  userRating      number or null\n  releaseDate     date (YYYY-MM-DD) or null\n  publisher       string or null\n  language        one of Spanish, English, German, French, Italian, Danish, Finnish, Norwegian, Swedish, Russian or null\n  description     string or null\n  narrators       list of string\n  isbn            string or null\n  asin            string or null\n  coverID         uuid or null\n  genres          list of string\n  durationMs      integer\n  positionMs      integer\n  status          one of UNPLAYED, IN_PROGRESS, FINISHED\nBookSeries\n  id     uuid\n  title  string\n  index  number or null",
+			"JSON FIELDS": "id            uuid\nlibraryId     uuid\nauthors       list of NamedId\ntitle         string\nprovider      string or null\nproviderID    string or null\ntotalBooks    integer or null\nprimaryWorks  integer or null\ncoverID       uuid or null\ndescription   string or null\ngenres        list of string\nbookCoverIDs  list of uuid\naddedAt       date-time (RFC 3339)\nyearRange     YearRange or null\nnarrators     list of string\nbooks         list of Book\nlocked        list of any of TITLE, PROVIDER, PROVIDER_ID, TOTAL_BOOKS, PRIMARY_WORKS, COVER_ID, DESCRIPTION",
+			"TYPES":       "NamedId\n  id    uuid\n  name  string\nYearRange\n  start  integer\n  end    integer\nBook\n  id              uuid\n  libraryId       uuid\n  authors         list of NamedId\n  series          list of BookSeries\n  title           string\n  provider        string or null\n  providerID      string or null\n  providerRating  number or null\n  userRating      number or null\n  releaseDate     date (YYYY-MM-DD) or null\n  publisher       string or null\n  language        one of Spanish, English, German, French, Italian, Danish, Finnish, Norwegian, Swedish, Russian or null\n  description     string or null\n  narrators       list of string\n  isbn            string or null\n  asin            string or null\n  coverID         uuid or null\n  genres          list of string\n  durationMs      integer\n  positionMs      integer\n  status          one of UNPLAYED, IN_PROGRESS, FINISHED\n  addedAt         date-time (RFC 3339)\nBookSeries\n  id     uuid\n  title  string\n  index  number or null",
 		},
 	}
 	flags := cmd.Flags()
-	jsonFlag, jqFlag := outputFlags(flags, "id,libraryId", ".id", "id", "libraryId", "authors", "title", "provider", "providerID", "totalBooks", "primaryWorks", "coverID", "description", "genres", "bookCoverIDs", "yearRange", "narrators", "books", "locked")
+	jsonFlag, jqFlag := outputFlags(flags, "id,libraryId", ".id", "id", "libraryId", "authors", "title", "provider", "providerID", "totalBooks", "primaryWorks", "coverID", "description", "genres", "bookCoverIDs", "addedAt", "yearRange", "narrators", "books", "locked")
 	bodyFlag := flags.String("body", "", bodyUsage)
 	_ = cmd.MarkFlagRequired("body")
 	cmd.RunE = func(cmd *cobra.Command, args []string) error {
@@ -391,12 +391,12 @@ func getAuthorCommand(api API) *cobra.Command {
 		Args:  Args("library-id", "id"),
 		Annotations: map[string]string{
 			"ARGUMENTS":   "<library-id>  uuid\n<id>          uuid",
-			"JSON FIELDS": "id              uuid\nlibraryId       uuid\nname            string\nprovider        string or null\nproviderID      string or null\nbiography       string or null\nimageID         uuid or null\nimageSizeBytes  integer or null\nwebsite         string or null\nbornIn          string or null\nbirthDate       date (YYYY-MM-DD) or null\ndeathDate       date (YYYY-MM-DD) or null\nbooks           list of Book\nseries          list of Series\nlocked          list of any of NAME, PROVIDER, PROVIDER_ID, BIOGRAPHY, IMAGE_ID, WEBSITE, BORN_IN, BIRTH_DATE, DEATH_DATE",
-			"TYPES":       "Book\n  id              uuid\n  libraryId       uuid\n  authors         list of NamedId\n  series          list of BookSeries\n  title           string\n  provider        string or null\n  providerID      string or null\n  providerRating  number or null\n  userRating      number or null\n  releaseDate     date (YYYY-MM-DD) or null\n  publisher       string or null\n  language        one of Spanish, English, German, French, Italian, Danish, Finnish, Norwegian, Swedish, Russian or null\n  description     string or null\n  narrators       list of string\n  isbn            string or null\n  asin            string or null\n  coverID         uuid or null\n  genres          list of string\n  durationMs      integer\n  positionMs      integer\n  status          one of UNPLAYED, IN_PROGRESS, FINISHED\nSeries\n  id            uuid\n  libraryId     uuid\n  authors       list of NamedId\n  title         string\n  provider      string or null\n  providerID    string or null\n  totalBooks    integer or null\n  primaryWorks  integer or null\n  coverID       uuid or null\n  description   string or null\n  genres        list of string\n  bookCoverIDs  list of uuid\nNamedId\n  id    uuid\n  name  string\nBookSeries\n  id     uuid\n  title  string\n  index  number or null",
+			"JSON FIELDS": "id              uuid\nlibraryId       uuid\nname            string\nprovider        string or null\nproviderID      string or null\nbiography       string or null\nimageID         uuid or null\nimageSizeBytes  integer or null\nwebsite         string or null\nbornIn          string or null\nbirthDate       date (YYYY-MM-DD) or null\ndeathDate       date (YYYY-MM-DD) or null\naddedAt         date-time (RFC 3339)\nbooks           list of Book\nseries          list of Series\nlocked          list of any of NAME, PROVIDER, PROVIDER_ID, BIOGRAPHY, IMAGE_ID, WEBSITE, BORN_IN, BIRTH_DATE, DEATH_DATE",
+			"TYPES":       "Book\n  id              uuid\n  libraryId       uuid\n  authors         list of NamedId\n  series          list of BookSeries\n  title           string\n  provider        string or null\n  providerID      string or null\n  providerRating  number or null\n  userRating      number or null\n  releaseDate     date (YYYY-MM-DD) or null\n  publisher       string or null\n  language        one of Spanish, English, German, French, Italian, Danish, Finnish, Norwegian, Swedish, Russian or null\n  description     string or null\n  narrators       list of string\n  isbn            string or null\n  asin            string or null\n  coverID         uuid or null\n  genres          list of string\n  durationMs      integer\n  positionMs      integer\n  status          one of UNPLAYED, IN_PROGRESS, FINISHED\n  addedAt         date-time (RFC 3339)\nSeries\n  id            uuid\n  libraryId     uuid\n  authors       list of NamedId\n  title         string\n  provider      string or null\n  providerID    string or null\n  totalBooks    integer or null\n  primaryWorks  integer or null\n  coverID       uuid or null\n  description   string or null\n  genres        list of string\n  bookCoverIDs  list of uuid\n  addedAt       date-time (RFC 3339)\nNamedId\n  id    uuid\n  name  string\nBookSeries\n  id     uuid\n  title  string\n  index  number or null",
 		},
 	}
 	flags := cmd.Flags()
-	jsonFlag, jqFlag := outputFlags(flags, "id,libraryId", ".id", "id", "libraryId", "name", "provider", "providerID", "biography", "imageID", "imageSizeBytes", "website", "bornIn", "birthDate", "deathDate", "books", "series", "locked")
+	jsonFlag, jqFlag := outputFlags(flags, "id,libraryId", ".id", "id", "libraryId", "name", "provider", "providerID", "biography", "imageID", "imageSizeBytes", "website", "bornIn", "birthDate", "deathDate", "addedAt", "books", "series", "locked")
 	cmd.RunE = func(cmd *cobra.Command, args []string) error {
 		libraryID, err := arg(args[0], "library-id", uuidKind)
 		if err != nil {
@@ -499,12 +499,12 @@ func getBookCommand(api API) *cobra.Command {
 		Args:  Args("library-id", "id"),
 		Annotations: map[string]string{
 			"ARGUMENTS":   "<library-id>  uuid\n<id>          uuid",
-			"JSON FIELDS": "id              uuid\nlibraryId       uuid\nauthors         list of NamedId\nseries          list of BookSeries\ntitle           string\nprovider        string or null\nproviderID      string or null\nproviderRating  number or null\nuserRating      number or null\nreleaseDate     date (YYYY-MM-DD) or null\npublisher       string or null\nlanguage        one of Spanish, English, German, French, Italian, Danish, Finnish, Norwegian, Swedish, Russian or null\ndescription     string or null\nnarrators       list of string\nisbn            string or null\nasin            string or null\ncoverID         uuid or null\ncoverSizeBytes  integer or null\ngenres          list of string\ndurationMs      integer\npositionMs      integer\nstatus          one of UNPLAYED, IN_PROGRESS, FINISHED\ntracks          list of Track\nchapters        list of Chapter\nlocked          list of any of TITLE, AUTHORS, SERIES, PROVIDER, PROVIDER_ID, PROVIDER_RATING, RELEASE_DATE, PUBLISHER, LANGUAGE, DESCRIPTION, NARRATORS, GENRES, ISBN, ASIN, COVER_ID, CHAPTERS",
+			"JSON FIELDS": "id              uuid\nlibraryId       uuid\nauthors         list of NamedId\nseries          list of BookSeries\ntitle           string\nprovider        string or null\nproviderID      string or null\nproviderRating  number or null\nuserRating      number or null\nreleaseDate     date (YYYY-MM-DD) or null\npublisher       string or null\nlanguage        one of Spanish, English, German, French, Italian, Danish, Finnish, Norwegian, Swedish, Russian or null\ndescription     string or null\nnarrators       list of string\nisbn            string or null\nasin            string or null\ncoverID         uuid or null\ncoverSizeBytes  integer or null\ngenres          list of string\ndurationMs      integer\npositionMs      integer\nstatus          one of UNPLAYED, IN_PROGRESS, FINISHED\naddedAt         date-time (RFC 3339)\ntracks          list of Track\nchapters        list of Chapter\nlocked          list of any of TITLE, AUTHORS, SERIES, PROVIDER, PROVIDER_ID, PROVIDER_RATING, RELEASE_DATE, PUBLISHER, LANGUAGE, DESCRIPTION, NARRATORS, GENRES, ISBN, ASIN, COVER_ID, CHAPTERS",
 			"TYPES":       "NamedId\n  id    uuid\n  name  string\nBookSeries\n  id     uuid\n  title  string\n  index  number or null\nTrack\n  id              uuid\n  title           string\n  trackNr         integer\n  durationMs      integer\n  fileModifiedAt  date-time (RFC 3339)\n  sizeBytes       integer\n  book            TitledId\nChapter\n  title    string or null\n  startMs  integer\n  endMs    integer\n  trackId  uuid\nTitledId\n  id     uuid\n  title  string",
 		},
 	}
 	flags := cmd.Flags()
-	jsonFlag, jqFlag := outputFlags(flags, "id,libraryId", ".id", "id", "libraryId", "authors", "series", "title", "provider", "providerID", "providerRating", "userRating", "releaseDate", "publisher", "language", "description", "narrators", "isbn", "asin", "coverID", "coverSizeBytes", "genres", "durationMs", "positionMs", "status", "tracks", "chapters", "locked")
+	jsonFlag, jqFlag := outputFlags(flags, "id,libraryId", ".id", "id", "libraryId", "authors", "series", "title", "provider", "providerID", "providerRating", "userRating", "releaseDate", "publisher", "language", "description", "narrators", "isbn", "asin", "coverID", "coverSizeBytes", "genres", "durationMs", "positionMs", "status", "addedAt", "tracks", "chapters", "locked")
 	cmd.RunE = func(cmd *cobra.Command, args []string) error {
 		libraryID, err := arg(args[0], "library-id", uuidKind)
 		if err != nil {
@@ -645,12 +645,12 @@ func getContinueListeningCommand(api API) *cobra.Command {
 		Short: "List the books you have started but not finished or dismissed, most recent first",
 		Args:  Args(),
 		Annotations: map[string]string{
-			"JSON FIELDS": "A list, each item with:\nid              uuid\nlibraryId       uuid\nauthors         list of NamedId\nseries          list of BookSeries\ntitle           string\nprovider        string or null\nproviderID      string or null\nproviderRating  number or null\nuserRating      number or null\nreleaseDate     date (YYYY-MM-DD) or null\npublisher       string or null\nlanguage        one of Spanish, English, German, French, Italian, Danish, Finnish, Norwegian, Swedish, Russian or null\ndescription     string or null\nnarrators       list of string\nisbn            string or null\nasin            string or null\ncoverID         uuid or null\ngenres          list of string\ndurationMs      integer\npositionMs      integer\nstatus          one of UNPLAYED, IN_PROGRESS, FINISHED",
+			"JSON FIELDS": "A list, each item with:\nid              uuid\nlibraryId       uuid\nauthors         list of NamedId\nseries          list of BookSeries\ntitle           string\nprovider        string or null\nproviderID      string or null\nproviderRating  number or null\nuserRating      number or null\nreleaseDate     date (YYYY-MM-DD) or null\npublisher       string or null\nlanguage        one of Spanish, English, German, French, Italian, Danish, Finnish, Norwegian, Swedish, Russian or null\ndescription     string or null\nnarrators       list of string\nisbn            string or null\nasin            string or null\ncoverID         uuid or null\ngenres          list of string\ndurationMs      integer\npositionMs      integer\nstatus          one of UNPLAYED, IN_PROGRESS, FINISHED\naddedAt         date-time (RFC 3339)",
 			"TYPES":       "NamedId\n  id    uuid\n  name  string\nBookSeries\n  id     uuid\n  title  string\n  index  number or null",
 		},
 	}
 	flags := cmd.Flags()
-	jsonFlag, jqFlag := outputFlags(flags, "id,libraryId", ".[].id", "id", "libraryId", "authors", "series", "title", "provider", "providerID", "providerRating", "userRating", "releaseDate", "publisher", "language", "description", "narrators", "isbn", "asin", "coverID", "genres", "durationMs", "positionMs", "status")
+	jsonFlag, jqFlag := outputFlags(flags, "id,libraryId", ".[].id", "id", "libraryId", "authors", "series", "title", "provider", "providerID", "providerRating", "userRating", "releaseDate", "publisher", "language", "description", "narrators", "isbn", "asin", "coverID", "genres", "durationMs", "positionMs", "status", "addedAt")
 	limitFlag := flag(flags, "limit", intKind[int32](), "How many items to list, 20 by default")
 	cmd.RunE = func(cmd *cobra.Command, args []string) error {
 		var opts client.GetContinueListeningOptions
@@ -704,7 +704,7 @@ func getGenreCommand(api API) *cobra.Command {
 		Annotations: map[string]string{
 			"ARGUMENTS":   "<library-id>  uuid\n<name>        string",
 			"JSON FIELDS": "name   string\nbooks  list of Book",
-			"TYPES":       "Book\n  id              uuid\n  libraryId       uuid\n  authors         list of NamedId\n  series          list of BookSeries\n  title           string\n  provider        string or null\n  providerID      string or null\n  providerRating  number or null\n  userRating      number or null\n  releaseDate     date (YYYY-MM-DD) or null\n  publisher       string or null\n  language        one of Spanish, English, German, French, Italian, Danish, Finnish, Norwegian, Swedish, Russian or null\n  description     string or null\n  narrators       list of string\n  isbn            string or null\n  asin            string or null\n  coverID         uuid or null\n  genres          list of string\n  durationMs      integer\n  positionMs      integer\n  status          one of UNPLAYED, IN_PROGRESS, FINISHED\nNamedId\n  id    uuid\n  name  string\nBookSeries\n  id     uuid\n  title  string\n  index  number or null",
+			"TYPES":       "Book\n  id              uuid\n  libraryId       uuid\n  authors         list of NamedId\n  series          list of BookSeries\n  title           string\n  provider        string or null\n  providerID      string or null\n  providerRating  number or null\n  userRating      number or null\n  releaseDate     date (YYYY-MM-DD) or null\n  publisher       string or null\n  language        one of Spanish, English, German, French, Italian, Danish, Finnish, Norwegian, Swedish, Russian or null\n  description     string or null\n  narrators       list of string\n  isbn            string or null\n  asin            string or null\n  coverID         uuid or null\n  genres          list of string\n  durationMs      integer\n  positionMs      integer\n  status          one of UNPLAYED, IN_PROGRESS, FINISHED\n  addedAt         date-time (RFC 3339)\nNamedId\n  id    uuid\n  name  string\nBookSeries\n  id     uuid\n  title  string\n  index  number or null",
 		},
 	}
 	flags := cmd.Flags()
@@ -723,37 +723,6 @@ func getGenreCommand(api API) *cobra.Command {
 			return err
 		}
 		out, err := c.GetGenre(cmd.Context(), libraryID, name)
-		if err != nil {
-			return err
-		}
-		return printResult(cmd, out, *jsonFlag, *jqFlag)
-	}
-	return cmd
-}
-
-func getHomeCommand(api API) *cobra.Command {
-	cmd := &cobra.Command{
-		Use:   "home",
-		Short: "List the next books in the series you are listening to and the books, series and authors added most recently, across every library you can read",
-		Args:  Args(),
-		Annotations: map[string]string{
-			"JSON FIELDS": "nextInSeries   list of Book\nrecentBooks    list of Book\nrecentSeries   list of Series\nrecentAuthors  list of Author",
-			"TYPES":       "Book\n  id              uuid\n  libraryId       uuid\n  authors         list of NamedId\n  series          list of BookSeries\n  title           string\n  provider        string or null\n  providerID      string or null\n  providerRating  number or null\n  userRating      number or null\n  releaseDate     date (YYYY-MM-DD) or null\n  publisher       string or null\n  language        one of Spanish, English, German, French, Italian, Danish, Finnish, Norwegian, Swedish, Russian or null\n  description     string or null\n  narrators       list of string\n  isbn            string or null\n  asin            string or null\n  coverID         uuid or null\n  genres          list of string\n  durationMs      integer\n  positionMs      integer\n  status          one of UNPLAYED, IN_PROGRESS, FINISHED\nSeries\n  id            uuid\n  libraryId     uuid\n  authors       list of NamedId\n  title         string\n  provider      string or null\n  providerID    string or null\n  totalBooks    integer or null\n  primaryWorks  integer or null\n  coverID       uuid or null\n  description   string or null\n  genres        list of string\n  bookCoverIDs  list of uuid\nAuthor\n  id          uuid\n  libraryId   uuid\n  name        string\n  provider    string or null\n  providerID  string or null\n  biography   string or null\n  imageID     uuid or null\n  website     string or null\n  bornIn      string or null\n  birthDate   date (YYYY-MM-DD) or null\n  deathDate   date (YYYY-MM-DD) or null\nNamedId\n  id    uuid\n  name  string\nBookSeries\n  id     uuid\n  title  string\n  index  number or null",
-		},
-	}
-	flags := cmd.Flags()
-	jsonFlag, jqFlag := outputFlags(flags, "nextInSeries,recentBooks", ".nextInSeries", "nextInSeries", "recentBooks", "recentSeries", "recentAuthors")
-	limitFlag := flag(flags, "limit", intKind[int32](), "The most entries in each list")
-	cmd.RunE = func(cmd *cobra.Command, args []string) error {
-		var opts client.GetHomeOptions
-		if flags.Changed("limit") {
-			opts.Limit = limitFlag
-		}
-		c, err := api()
-		if err != nil {
-			return err
-		}
-		out, err := c.GetHome(cmd.Context(), &opts)
 		if err != nil {
 			return err
 		}
@@ -831,7 +800,7 @@ func getListeningHistoryCommand(api API) *cobra.Command {
 		Args:  Args(),
 		Annotations: map[string]string{
 			"JSON FIELDS": "items   list of ListeningHistoryEntry\ntotal   integer\noffset  integer\nlimit   integer",
-			"TYPES":       "ListeningHistoryEntry\n  id          uuid\n  book        Book\n  positionMs  integer\n  at          date-time (RFC 3339)\nBook\n  id              uuid\n  libraryId       uuid\n  authors         list of NamedId\n  series          list of BookSeries\n  title           string\n  provider        string or null\n  providerID      string or null\n  providerRating  number or null\n  userRating      number or null\n  releaseDate     date (YYYY-MM-DD) or null\n  publisher       string or null\n  language        one of Spanish, English, German, French, Italian, Danish, Finnish, Norwegian, Swedish, Russian or null\n  description     string or null\n  narrators       list of string\n  isbn            string or null\n  asin            string or null\n  coverID         uuid or null\n  genres          list of string\n  durationMs      integer\n  positionMs      integer\n  status          one of UNPLAYED, IN_PROGRESS, FINISHED\nNamedId\n  id    uuid\n  name  string\nBookSeries\n  id     uuid\n  title  string\n  index  number or null",
+			"TYPES":       "ListeningHistoryEntry\n  id          uuid\n  book        Book\n  positionMs  integer\n  at          date-time (RFC 3339)\nBook\n  id              uuid\n  libraryId       uuid\n  authors         list of NamedId\n  series          list of BookSeries\n  title           string\n  provider        string or null\n  providerID      string or null\n  providerRating  number or null\n  userRating      number or null\n  releaseDate     date (YYYY-MM-DD) or null\n  publisher       string or null\n  language        one of Spanish, English, German, French, Italian, Danish, Finnish, Norwegian, Swedish, Russian or null\n  description     string or null\n  narrators       list of string\n  isbn            string or null\n  asin            string or null\n  coverID         uuid or null\n  genres          list of string\n  durationMs      integer\n  positionMs      integer\n  status          one of UNPLAYED, IN_PROGRESS, FINISHED\n  addedAt         date-time (RFC 3339)\nNamedId\n  id    uuid\n  name  string\nBookSeries\n  id     uuid\n  title  string\n  index  number or null",
 		},
 	}
 	flags := cmd.Flags()
@@ -867,7 +836,7 @@ func getNarratorCommand(api API) *cobra.Command {
 		Annotations: map[string]string{
 			"ARGUMENTS":   "<library-id>  uuid\n<name>        string",
 			"JSON FIELDS": "name   string\nbooks  list of Book",
-			"TYPES":       "Book\n  id              uuid\n  libraryId       uuid\n  authors         list of NamedId\n  series          list of BookSeries\n  title           string\n  provider        string or null\n  providerID      string or null\n  providerRating  number or null\n  userRating      number or null\n  releaseDate     date (YYYY-MM-DD) or null\n  publisher       string or null\n  language        one of Spanish, English, German, French, Italian, Danish, Finnish, Norwegian, Swedish, Russian or null\n  description     string or null\n  narrators       list of string\n  isbn            string or null\n  asin            string or null\n  coverID         uuid or null\n  genres          list of string\n  durationMs      integer\n  positionMs      integer\n  status          one of UNPLAYED, IN_PROGRESS, FINISHED\nNamedId\n  id    uuid\n  name  string\nBookSeries\n  id     uuid\n  title  string\n  index  number or null",
+			"TYPES":       "Book\n  id              uuid\n  libraryId       uuid\n  authors         list of NamedId\n  series          list of BookSeries\n  title           string\n  provider        string or null\n  providerID      string or null\n  providerRating  number or null\n  userRating      number or null\n  releaseDate     date (YYYY-MM-DD) or null\n  publisher       string or null\n  language        one of Spanish, English, German, French, Italian, Danish, Finnish, Norwegian, Swedish, Russian or null\n  description     string or null\n  narrators       list of string\n  isbn            string or null\n  asin            string or null\n  coverID         uuid or null\n  genres          list of string\n  durationMs      integer\n  positionMs      integer\n  status          one of UNPLAYED, IN_PROGRESS, FINISHED\n  addedAt         date-time (RFC 3339)\nNamedId\n  id    uuid\n  name  string\nBookSeries\n  id     uuid\n  title  string\n  index  number or null",
 		},
 	}
 	flags := cmd.Flags()
@@ -894,6 +863,37 @@ func getNarratorCommand(api API) *cobra.Command {
 	return cmd
 }
 
+func getNextInSeriesCommand(api API) *cobra.Command {
+	cmd := &cobra.Command{
+		Use:   "next-in-series",
+		Short: "List the next book of each series you finished a book of and have not started the next one of, most recent first",
+		Args:  Args(),
+		Annotations: map[string]string{
+			"JSON FIELDS": "A list, each item with:\nid              uuid\nlibraryId       uuid\nauthors         list of NamedId\nseries          list of BookSeries\ntitle           string\nprovider        string or null\nproviderID      string or null\nproviderRating  number or null\nuserRating      number or null\nreleaseDate     date (YYYY-MM-DD) or null\npublisher       string or null\nlanguage        one of Spanish, English, German, French, Italian, Danish, Finnish, Norwegian, Swedish, Russian or null\ndescription     string or null\nnarrators       list of string\nisbn            string or null\nasin            string or null\ncoverID         uuid or null\ngenres          list of string\ndurationMs      integer\npositionMs      integer\nstatus          one of UNPLAYED, IN_PROGRESS, FINISHED\naddedAt         date-time (RFC 3339)",
+			"TYPES":       "NamedId\n  id    uuid\n  name  string\nBookSeries\n  id     uuid\n  title  string\n  index  number or null",
+		},
+	}
+	flags := cmd.Flags()
+	jsonFlag, jqFlag := outputFlags(flags, "id,libraryId", ".[].id", "id", "libraryId", "authors", "series", "title", "provider", "providerID", "providerRating", "userRating", "releaseDate", "publisher", "language", "description", "narrators", "isbn", "asin", "coverID", "genres", "durationMs", "positionMs", "status", "addedAt")
+	limitFlag := flag(flags, "limit", intKind[int32](), "How many items to list, 20 by default")
+	cmd.RunE = func(cmd *cobra.Command, args []string) error {
+		var opts client.GetNextInSeriesOptions
+		if flags.Changed("limit") {
+			opts.Limit = limitFlag
+		}
+		c, err := api()
+		if err != nil {
+			return err
+		}
+		out, err := c.GetNextInSeries(cmd.Context(), &opts)
+		if err != nil {
+			return err
+		}
+		return printResult(cmd, out, *jsonFlag, *jqFlag)
+	}
+	return cmd
+}
+
 func getSeriesCommand(api API) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "view <library-id> <id>",
@@ -901,12 +901,12 @@ func getSeriesCommand(api API) *cobra.Command {
 		Args:  Args("library-id", "id"),
 		Annotations: map[string]string{
 			"ARGUMENTS":   "<library-id>  uuid\n<id>          uuid",
-			"JSON FIELDS": "id            uuid\nlibraryId     uuid\nauthors       list of NamedId\ntitle         string\nprovider      string or null\nproviderID    string or null\ntotalBooks    integer or null\nprimaryWorks  integer or null\ncoverID       uuid or null\ndescription   string or null\ngenres        list of string\nbookCoverIDs  list of uuid\nyearRange     YearRange or null\nnarrators     list of string\nbooks         list of Book\nlocked        list of any of TITLE, PROVIDER, PROVIDER_ID, TOTAL_BOOKS, PRIMARY_WORKS, COVER_ID, DESCRIPTION",
-			"TYPES":       "NamedId\n  id    uuid\n  name  string\nYearRange\n  start  integer\n  end    integer\nBook\n  id              uuid\n  libraryId       uuid\n  authors         list of NamedId\n  series          list of BookSeries\n  title           string\n  provider        string or null\n  providerID      string or null\n  providerRating  number or null\n  userRating      number or null\n  releaseDate     date (YYYY-MM-DD) or null\n  publisher       string or null\n  language        one of Spanish, English, German, French, Italian, Danish, Finnish, Norwegian, Swedish, Russian or null\n  description     string or null\n  narrators       list of string\n  isbn            string or null\n  asin            string or null\n  coverID         uuid or null\n  genres          list of string\n  durationMs      integer\n  positionMs      integer\n  status          one of UNPLAYED, IN_PROGRESS, FINISHED\nBookSeries\n  id     uuid\n  title  string\n  index  number or null",
+			"JSON FIELDS": "id            uuid\nlibraryId     uuid\nauthors       list of NamedId\ntitle         string\nprovider      string or null\nproviderID    string or null\ntotalBooks    integer or null\nprimaryWorks  integer or null\ncoverID       uuid or null\ndescription   string or null\ngenres        list of string\nbookCoverIDs  list of uuid\naddedAt       date-time (RFC 3339)\nyearRange     YearRange or null\nnarrators     list of string\nbooks         list of Book\nlocked        list of any of TITLE, PROVIDER, PROVIDER_ID, TOTAL_BOOKS, PRIMARY_WORKS, COVER_ID, DESCRIPTION",
+			"TYPES":       "NamedId\n  id    uuid\n  name  string\nYearRange\n  start  integer\n  end    integer\nBook\n  id              uuid\n  libraryId       uuid\n  authors         list of NamedId\n  series          list of BookSeries\n  title           string\n  provider        string or null\n  providerID      string or null\n  providerRating  number or null\n  userRating      number or null\n  releaseDate     date (YYYY-MM-DD) or null\n  publisher       string or null\n  language        one of Spanish, English, German, French, Italian, Danish, Finnish, Norwegian, Swedish, Russian or null\n  description     string or null\n  narrators       list of string\n  isbn            string or null\n  asin            string or null\n  coverID         uuid or null\n  genres          list of string\n  durationMs      integer\n  positionMs      integer\n  status          one of UNPLAYED, IN_PROGRESS, FINISHED\n  addedAt         date-time (RFC 3339)\nBookSeries\n  id     uuid\n  title  string\n  index  number or null",
 		},
 	}
 	flags := cmd.Flags()
-	jsonFlag, jqFlag := outputFlags(flags, "id,libraryId", ".id", "id", "libraryId", "authors", "title", "provider", "providerID", "totalBooks", "primaryWorks", "coverID", "description", "genres", "bookCoverIDs", "yearRange", "narrators", "books", "locked")
+	jsonFlag, jqFlag := outputFlags(flags, "id,libraryId", ".id", "id", "libraryId", "authors", "title", "provider", "providerID", "totalBooks", "primaryWorks", "coverID", "description", "genres", "bookCoverIDs", "addedAt", "yearRange", "narrators", "books", "locked")
 	cmd.RunE = func(cmd *cobra.Command, args []string) error {
 		libraryID, err := arg(args[0], "library-id", uuidKind)
 		if err != nil {
@@ -1068,15 +1068,16 @@ func listAuthorsCommand(api API) *cobra.Command {
 		Annotations: map[string]string{
 			"ARGUMENTS":   "<library-id>  uuid",
 			"JSON FIELDS": "items   list of Author\ntotal   integer\noffset  integer\nlimit   integer",
-			"TYPES":       "Author\n  id          uuid\n  libraryId   uuid\n  name        string\n  provider    string or null\n  providerID  string or null\n  biography   string or null\n  imageID     uuid or null\n  website     string or null\n  bornIn      string or null\n  birthDate   date (YYYY-MM-DD) or null\n  deathDate   date (YYYY-MM-DD) or null",
+			"TYPES":       "Author\n  id          uuid\n  libraryId   uuid\n  name        string\n  provider    string or null\n  providerID  string or null\n  biography   string or null\n  imageID     uuid or null\n  website     string or null\n  bornIn      string or null\n  birthDate   date (YYYY-MM-DD) or null\n  deathDate   date (YYYY-MM-DD) or null\n  addedAt     date-time (RFC 3339)",
 		},
 	}
 	flags := cmd.Flags()
 	jsonFlag, jqFlag := outputFlags(flags, "items,total", ".items", "items", "total", "offset", "limit")
 	limitFlag := flag(flags, "limit", intKind[int32](), "How many items to list, 20 by default")
 	offsetFlag := flag(flags, "offset", intKind[int64](), "How many items to skip, to page through the rest")
-	orderFlag := flag(flags, "order", enumKind[models.Order]("ASC", "DESC"), "Sort by title or name, ascending by default: {ASC|DESC}")
+	orderFlag := flag(flags, "order", enumKind[models.Order]("ASC", "DESC"), "Sort ascending or descending, ascending by default: {ASC|DESC}")
 	showInvisibleFlag := flag(flags, "show-invisible", boolKind, "Also list items whose files are gone and that are about to be deleted")
+	sortFlag := flag(flags, "sort", enumKind[models.Sort]("NAME", "ADDED"), "Sort by title or name, or by when it was added, by title or name by default: {NAME|ADDED}")
 	cmd.RunE = func(cmd *cobra.Command, args []string) error {
 		libraryID, err := arg(args[0], "library-id", uuidKind)
 		if err != nil {
@@ -1095,11 +1096,61 @@ func listAuthorsCommand(api API) *cobra.Command {
 		if flags.Changed("show-invisible") {
 			opts.ShowInvisible = showInvisibleFlag
 		}
+		if flags.Changed("sort") {
+			opts.Sort = sortFlag
+		}
 		c, err := api()
 		if err != nil {
 			return err
 		}
 		out, err := c.ListAuthors(cmd.Context(), libraryID, &opts)
+		if err != nil {
+			return err
+		}
+		return printResult(cmd, out, *jsonFlag, *jqFlag)
+	}
+	return cmd
+}
+
+func listAuthorsInAllLibrariesCommand(api API) *cobra.Command {
+	cmd := &cobra.Command{
+		Use:   "list-all",
+		Short: "List the authors of every library you can read",
+		Args:  Args(),
+		Annotations: map[string]string{
+			"JSON FIELDS": "items   list of Author\ntotal   integer\noffset  integer\nlimit   integer",
+			"TYPES":       "Author\n  id          uuid\n  libraryId   uuid\n  name        string\n  provider    string or null\n  providerID  string or null\n  biography   string or null\n  imageID     uuid or null\n  website     string or null\n  bornIn      string or null\n  birthDate   date (YYYY-MM-DD) or null\n  deathDate   date (YYYY-MM-DD) or null\n  addedAt     date-time (RFC 3339)",
+		},
+	}
+	flags := cmd.Flags()
+	jsonFlag, jqFlag := outputFlags(flags, "items,total", ".items", "items", "total", "offset", "limit")
+	limitFlag := flag(flags, "limit", intKind[int32](), "How many items to list, 20 by default")
+	offsetFlag := flag(flags, "offset", intKind[int64](), "How many items to skip, to page through the rest")
+	orderFlag := flag(flags, "order", enumKind[models.Order]("ASC", "DESC"), "Sort ascending or descending, ascending by default: {ASC|DESC}")
+	showInvisibleFlag := flag(flags, "show-invisible", boolKind, "Also list items whose files are gone and that are about to be deleted")
+	sortFlag := flag(flags, "sort", enumKind[models.Sort]("NAME", "ADDED"), "Sort by title or name, or by when it was added, by title or name by default: {NAME|ADDED}")
+	cmd.RunE = func(cmd *cobra.Command, args []string) error {
+		var opts client.ListAuthorsInAllLibrariesOptions
+		if flags.Changed("limit") {
+			opts.Limit = limitFlag
+		}
+		if flags.Changed("offset") {
+			opts.Offset = offsetFlag
+		}
+		if flags.Changed("order") {
+			opts.Order = orderFlag
+		}
+		if flags.Changed("show-invisible") {
+			opts.ShowInvisible = showInvisibleFlag
+		}
+		if flags.Changed("sort") {
+			opts.Sort = sortFlag
+		}
+		c, err := api()
+		if err != nil {
+			return err
+		}
+		out, err := c.ListAuthorsInAllLibraries(cmd.Context(), &opts)
 		if err != nil {
 			return err
 		}
@@ -1151,15 +1202,16 @@ func listBooksCommand(api API) *cobra.Command {
 		Annotations: map[string]string{
 			"ARGUMENTS":   "<library-id>  uuid",
 			"JSON FIELDS": "items   list of Book\ntotal   integer\noffset  integer\nlimit   integer",
-			"TYPES":       "Book\n  id              uuid\n  libraryId       uuid\n  authors         list of NamedId\n  series          list of BookSeries\n  title           string\n  provider        string or null\n  providerID      string or null\n  providerRating  number or null\n  userRating      number or null\n  releaseDate     date (YYYY-MM-DD) or null\n  publisher       string or null\n  language        one of Spanish, English, German, French, Italian, Danish, Finnish, Norwegian, Swedish, Russian or null\n  description     string or null\n  narrators       list of string\n  isbn            string or null\n  asin            string or null\n  coverID         uuid or null\n  genres          list of string\n  durationMs      integer\n  positionMs      integer\n  status          one of UNPLAYED, IN_PROGRESS, FINISHED\nNamedId\n  id    uuid\n  name  string\nBookSeries\n  id     uuid\n  title  string\n  index  number or null",
+			"TYPES":       "Book\n  id              uuid\n  libraryId       uuid\n  authors         list of NamedId\n  series          list of BookSeries\n  title           string\n  provider        string or null\n  providerID      string or null\n  providerRating  number or null\n  userRating      number or null\n  releaseDate     date (YYYY-MM-DD) or null\n  publisher       string or null\n  language        one of Spanish, English, German, French, Italian, Danish, Finnish, Norwegian, Swedish, Russian or null\n  description     string or null\n  narrators       list of string\n  isbn            string or null\n  asin            string or null\n  coverID         uuid or null\n  genres          list of string\n  durationMs      integer\n  positionMs      integer\n  status          one of UNPLAYED, IN_PROGRESS, FINISHED\n  addedAt         date-time (RFC 3339)\nNamedId\n  id    uuid\n  name  string\nBookSeries\n  id     uuid\n  title  string\n  index  number or null",
 		},
 	}
 	flags := cmd.Flags()
 	jsonFlag, jqFlag := outputFlags(flags, "items,total", ".items", "items", "total", "offset", "limit")
 	limitFlag := flag(flags, "limit", intKind[int32](), "How many items to list, 20 by default")
 	offsetFlag := flag(flags, "offset", intKind[int64](), "How many items to skip, to page through the rest")
-	orderFlag := flag(flags, "order", enumKind[models.Order]("ASC", "DESC"), "Sort by title or name, ascending by default: {ASC|DESC}")
+	orderFlag := flag(flags, "order", enumKind[models.Order]("ASC", "DESC"), "Sort ascending or descending, ascending by default: {ASC|DESC}")
 	showInvisibleFlag := flag(flags, "show-invisible", boolKind, "Also list items whose files are gone and that are about to be deleted")
+	sortFlag := flag(flags, "sort", enumKind[models.Sort]("NAME", "ADDED"), "Sort by title or name, or by when it was added, by title or name by default: {NAME|ADDED}")
 	cmd.RunE = func(cmd *cobra.Command, args []string) error {
 		libraryID, err := arg(args[0], "library-id", uuidKind)
 		if err != nil {
@@ -1178,11 +1230,61 @@ func listBooksCommand(api API) *cobra.Command {
 		if flags.Changed("show-invisible") {
 			opts.ShowInvisible = showInvisibleFlag
 		}
+		if flags.Changed("sort") {
+			opts.Sort = sortFlag
+		}
 		c, err := api()
 		if err != nil {
 			return err
 		}
 		out, err := c.ListBooks(cmd.Context(), libraryID, &opts)
+		if err != nil {
+			return err
+		}
+		return printResult(cmd, out, *jsonFlag, *jqFlag)
+	}
+	return cmd
+}
+
+func listBooksInAllLibrariesCommand(api API) *cobra.Command {
+	cmd := &cobra.Command{
+		Use:   "list-all",
+		Short: "List the books of every library you can read",
+		Args:  Args(),
+		Annotations: map[string]string{
+			"JSON FIELDS": "items   list of Book\ntotal   integer\noffset  integer\nlimit   integer",
+			"TYPES":       "Book\n  id              uuid\n  libraryId       uuid\n  authors         list of NamedId\n  series          list of BookSeries\n  title           string\n  provider        string or null\n  providerID      string or null\n  providerRating  number or null\n  userRating      number or null\n  releaseDate     date (YYYY-MM-DD) or null\n  publisher       string or null\n  language        one of Spanish, English, German, French, Italian, Danish, Finnish, Norwegian, Swedish, Russian or null\n  description     string or null\n  narrators       list of string\n  isbn            string or null\n  asin            string or null\n  coverID         uuid or null\n  genres          list of string\n  durationMs      integer\n  positionMs      integer\n  status          one of UNPLAYED, IN_PROGRESS, FINISHED\n  addedAt         date-time (RFC 3339)\nNamedId\n  id    uuid\n  name  string\nBookSeries\n  id     uuid\n  title  string\n  index  number or null",
+		},
+	}
+	flags := cmd.Flags()
+	jsonFlag, jqFlag := outputFlags(flags, "items,total", ".items", "items", "total", "offset", "limit")
+	limitFlag := flag(flags, "limit", intKind[int32](), "How many items to list, 20 by default")
+	offsetFlag := flag(flags, "offset", intKind[int64](), "How many items to skip, to page through the rest")
+	orderFlag := flag(flags, "order", enumKind[models.Order]("ASC", "DESC"), "Sort ascending or descending, ascending by default: {ASC|DESC}")
+	showInvisibleFlag := flag(flags, "show-invisible", boolKind, "Also list items whose files are gone and that are about to be deleted")
+	sortFlag := flag(flags, "sort", enumKind[models.Sort]("NAME", "ADDED"), "Sort by title or name, or by when it was added, by title or name by default: {NAME|ADDED}")
+	cmd.RunE = func(cmd *cobra.Command, args []string) error {
+		var opts client.ListBooksInAllLibrariesOptions
+		if flags.Changed("limit") {
+			opts.Limit = limitFlag
+		}
+		if flags.Changed("offset") {
+			opts.Offset = offsetFlag
+		}
+		if flags.Changed("order") {
+			opts.Order = orderFlag
+		}
+		if flags.Changed("show-invisible") {
+			opts.ShowInvisible = showInvisibleFlag
+		}
+		if flags.Changed("sort") {
+			opts.Sort = sortFlag
+		}
+		c, err := api()
+		if err != nil {
+			return err
+		}
+		out, err := c.ListBooksInAllLibraries(cmd.Context(), &opts)
 		if err != nil {
 			return err
 		}
@@ -1268,7 +1370,7 @@ func listGenresCommand(api API) *cobra.Command {
 	jsonFlag, jqFlag := outputFlags(flags, "items,total", ".items", "items", "total", "offset", "limit")
 	limitFlag := flag(flags, "limit", intKind[int32](), "How many items to list, 20 by default")
 	offsetFlag := flag(flags, "offset", intKind[int64](), "How many items to skip, to page through the rest")
-	orderFlag := flag(flags, "order", enumKind[models.Order]("ASC", "DESC"), "Sort by title or name, ascending by default: {ASC|DESC}")
+	orderFlag := flag(flags, "order", enumKind[models.Order]("ASC", "DESC"), "Sort ascending or descending, ascending by default: {ASC|DESC}")
 	cmd.RunE = func(cmd *cobra.Command, args []string) error {
 		libraryID, err := arg(args[0], "library-id", uuidKind)
 		if err != nil {
@@ -1365,7 +1467,7 @@ func listNarratorsCommand(api API) *cobra.Command {
 	jsonFlag, jqFlag := outputFlags(flags, "items,total", ".items", "items", "total", "offset", "limit")
 	limitFlag := flag(flags, "limit", intKind[int32](), "How many items to list, 20 by default")
 	offsetFlag := flag(flags, "offset", intKind[int64](), "How many items to skip, to page through the rest")
-	orderFlag := flag(flags, "order", enumKind[models.Order]("ASC", "DESC"), "Sort by title or name, ascending by default: {ASC|DESC}")
+	orderFlag := flag(flags, "order", enumKind[models.Order]("ASC", "DESC"), "Sort ascending or descending, ascending by default: {ASC|DESC}")
 	cmd.RunE = func(cmd *cobra.Command, args []string) error {
 		libraryID, err := arg(args[0], "library-id", uuidKind)
 		if err != nil {
@@ -1403,15 +1505,16 @@ func listSeriesCommand(api API) *cobra.Command {
 		Annotations: map[string]string{
 			"ARGUMENTS":   "<library-id>  uuid",
 			"JSON FIELDS": "items   list of Series\ntotal   integer\noffset  integer\nlimit   integer",
-			"TYPES":       "Series\n  id            uuid\n  libraryId     uuid\n  authors       list of NamedId\n  title         string\n  provider      string or null\n  providerID    string or null\n  totalBooks    integer or null\n  primaryWorks  integer or null\n  coverID       uuid or null\n  description   string or null\n  genres        list of string\n  bookCoverIDs  list of uuid\nNamedId\n  id    uuid\n  name  string",
+			"TYPES":       "Series\n  id            uuid\n  libraryId     uuid\n  authors       list of NamedId\n  title         string\n  provider      string or null\n  providerID    string or null\n  totalBooks    integer or null\n  primaryWorks  integer or null\n  coverID       uuid or null\n  description   string or null\n  genres        list of string\n  bookCoverIDs  list of uuid\n  addedAt       date-time (RFC 3339)\nNamedId\n  id    uuid\n  name  string",
 		},
 	}
 	flags := cmd.Flags()
 	jsonFlag, jqFlag := outputFlags(flags, "items,total", ".items", "items", "total", "offset", "limit")
 	limitFlag := flag(flags, "limit", intKind[int32](), "How many items to list, 20 by default")
 	offsetFlag := flag(flags, "offset", intKind[int64](), "How many items to skip, to page through the rest")
-	orderFlag := flag(flags, "order", enumKind[models.Order]("ASC", "DESC"), "Sort by title or name, ascending by default: {ASC|DESC}")
+	orderFlag := flag(flags, "order", enumKind[models.Order]("ASC", "DESC"), "Sort ascending or descending, ascending by default: {ASC|DESC}")
 	showInvisibleFlag := flag(flags, "show-invisible", boolKind, "Also list items whose files are gone and that are about to be deleted")
+	sortFlag := flag(flags, "sort", enumKind[models.Sort]("NAME", "ADDED"), "Sort by title or name, or by when it was added, by title or name by default: {NAME|ADDED}")
 	cmd.RunE = func(cmd *cobra.Command, args []string) error {
 		libraryID, err := arg(args[0], "library-id", uuidKind)
 		if err != nil {
@@ -1430,11 +1533,61 @@ func listSeriesCommand(api API) *cobra.Command {
 		if flags.Changed("show-invisible") {
 			opts.ShowInvisible = showInvisibleFlag
 		}
+		if flags.Changed("sort") {
+			opts.Sort = sortFlag
+		}
 		c, err := api()
 		if err != nil {
 			return err
 		}
 		out, err := c.ListSeries(cmd.Context(), libraryID, &opts)
+		if err != nil {
+			return err
+		}
+		return printResult(cmd, out, *jsonFlag, *jqFlag)
+	}
+	return cmd
+}
+
+func listSeriesInAllLibrariesCommand(api API) *cobra.Command {
+	cmd := &cobra.Command{
+		Use:   "list-all",
+		Short: "List the series of every library you can read",
+		Args:  Args(),
+		Annotations: map[string]string{
+			"JSON FIELDS": "items   list of Series\ntotal   integer\noffset  integer\nlimit   integer",
+			"TYPES":       "Series\n  id            uuid\n  libraryId     uuid\n  authors       list of NamedId\n  title         string\n  provider      string or null\n  providerID    string or null\n  totalBooks    integer or null\n  primaryWorks  integer or null\n  coverID       uuid or null\n  description   string or null\n  genres        list of string\n  bookCoverIDs  list of uuid\n  addedAt       date-time (RFC 3339)\nNamedId\n  id    uuid\n  name  string",
+		},
+	}
+	flags := cmd.Flags()
+	jsonFlag, jqFlag := outputFlags(flags, "items,total", ".items", "items", "total", "offset", "limit")
+	limitFlag := flag(flags, "limit", intKind[int32](), "How many items to list, 20 by default")
+	offsetFlag := flag(flags, "offset", intKind[int64](), "How many items to skip, to page through the rest")
+	orderFlag := flag(flags, "order", enumKind[models.Order]("ASC", "DESC"), "Sort ascending or descending, ascending by default: {ASC|DESC}")
+	showInvisibleFlag := flag(flags, "show-invisible", boolKind, "Also list items whose files are gone and that are about to be deleted")
+	sortFlag := flag(flags, "sort", enumKind[models.Sort]("NAME", "ADDED"), "Sort by title or name, or by when it was added, by title or name by default: {NAME|ADDED}")
+	cmd.RunE = func(cmd *cobra.Command, args []string) error {
+		var opts client.ListSeriesInAllLibrariesOptions
+		if flags.Changed("limit") {
+			opts.Limit = limitFlag
+		}
+		if flags.Changed("offset") {
+			opts.Offset = offsetFlag
+		}
+		if flags.Changed("order") {
+			opts.Order = orderFlag
+		}
+		if flags.Changed("show-invisible") {
+			opts.ShowInvisible = showInvisibleFlag
+		}
+		if flags.Changed("sort") {
+			opts.Sort = sortFlag
+		}
+		c, err := api()
+		if err != nil {
+			return err
+		}
+		out, err := c.ListSeriesInAllLibraries(cmd.Context(), &opts)
 		if err != nil {
 			return err
 		}
@@ -1702,7 +1855,7 @@ func searchInAllLibrariesCommand(api API) *cobra.Command {
 		Args:  Args(),
 		Annotations: map[string]string{
 			"JSON FIELDS": "books    list of Book\nseries   list of Series\nauthors  list of Author",
-			"TYPES":       "Book\n  id              uuid\n  libraryId       uuid\n  authors         list of NamedId\n  series          list of BookSeries\n  title           string\n  provider        string or null\n  providerID      string or null\n  providerRating  number or null\n  userRating      number or null\n  releaseDate     date (YYYY-MM-DD) or null\n  publisher       string or null\n  language        one of Spanish, English, German, French, Italian, Danish, Finnish, Norwegian, Swedish, Russian or null\n  description     string or null\n  narrators       list of string\n  isbn            string or null\n  asin            string or null\n  coverID         uuid or null\n  genres          list of string\n  durationMs      integer\n  positionMs      integer\n  status          one of UNPLAYED, IN_PROGRESS, FINISHED\nSeries\n  id            uuid\n  libraryId     uuid\n  authors       list of NamedId\n  title         string\n  provider      string or null\n  providerID    string or null\n  totalBooks    integer or null\n  primaryWorks  integer or null\n  coverID       uuid or null\n  description   string or null\n  genres        list of string\n  bookCoverIDs  list of uuid\nAuthor\n  id          uuid\n  libraryId   uuid\n  name        string\n  provider    string or null\n  providerID  string or null\n  biography   string or null\n  imageID     uuid or null\n  website     string or null\n  bornIn      string or null\n  birthDate   date (YYYY-MM-DD) or null\n  deathDate   date (YYYY-MM-DD) or null\nNamedId\n  id    uuid\n  name  string\nBookSeries\n  id     uuid\n  title  string\n  index  number or null",
+			"TYPES":       "Book\n  id              uuid\n  libraryId       uuid\n  authors         list of NamedId\n  series          list of BookSeries\n  title           string\n  provider        string or null\n  providerID      string or null\n  providerRating  number or null\n  userRating      number or null\n  releaseDate     date (YYYY-MM-DD) or null\n  publisher       string or null\n  language        one of Spanish, English, German, French, Italian, Danish, Finnish, Norwegian, Swedish, Russian or null\n  description     string or null\n  narrators       list of string\n  isbn            string or null\n  asin            string or null\n  coverID         uuid or null\n  genres          list of string\n  durationMs      integer\n  positionMs      integer\n  status          one of UNPLAYED, IN_PROGRESS, FINISHED\n  addedAt         date-time (RFC 3339)\nSeries\n  id            uuid\n  libraryId     uuid\n  authors       list of NamedId\n  title         string\n  provider      string or null\n  providerID    string or null\n  totalBooks    integer or null\n  primaryWorks  integer or null\n  coverID       uuid or null\n  description   string or null\n  genres        list of string\n  bookCoverIDs  list of uuid\n  addedAt       date-time (RFC 3339)\nAuthor\n  id          uuid\n  libraryId   uuid\n  name        string\n  provider    string or null\n  providerID  string or null\n  biography   string or null\n  imageID     uuid or null\n  website     string or null\n  bornIn      string or null\n  birthDate   date (YYYY-MM-DD) or null\n  deathDate   date (YYYY-MM-DD) or null\n  addedAt     date-time (RFC 3339)\nNamedId\n  id    uuid\n  name  string\nBookSeries\n  id     uuid\n  title  string\n  index  number or null",
 		},
 	}
 	flags := cmd.Flags()
@@ -1992,11 +2145,11 @@ func updateAuthorCommand(api API) *cobra.Command {
 		Annotations: map[string]string{
 			"ARGUMENTS":   "<library-id>  uuid\n<id>          uuid",
 			"BODY":        "name        string, optional\nprovider    string or null, optional\nproviderID  string or null, optional\nbiography   string or null, optional\nimage       string or null, optional\nwebsite     string or null, optional\nbornIn      string or null, optional\nbirthDate   date (YYYY-MM-DD) or null, optional\ndeathDate   date (YYYY-MM-DD) or null, optional\nbooks       list of uuid, optional\nunlock      list of any of NAME, PROVIDER, PROVIDER_ID, BIOGRAPHY, IMAGE_ID, WEBSITE, BORN_IN, BIRTH_DATE, DEATH_DATE, optional",
-			"JSON FIELDS": "id          uuid\nlibraryId   uuid\nname        string\nprovider    string or null\nproviderID  string or null\nbiography   string or null\nimageID     uuid or null\nwebsite     string or null\nbornIn      string or null\nbirthDate   date (YYYY-MM-DD) or null\ndeathDate   date (YYYY-MM-DD) or null",
+			"JSON FIELDS": "id          uuid\nlibraryId   uuid\nname        string\nprovider    string or null\nproviderID  string or null\nbiography   string or null\nimageID     uuid or null\nwebsite     string or null\nbornIn      string or null\nbirthDate   date (YYYY-MM-DD) or null\ndeathDate   date (YYYY-MM-DD) or null\naddedAt     date-time (RFC 3339)",
 		},
 	}
 	flags := cmd.Flags()
-	jsonFlag, jqFlag := outputFlags(flags, "id,libraryId", ".id", "id", "libraryId", "name", "provider", "providerID", "biography", "imageID", "website", "bornIn", "birthDate", "deathDate")
+	jsonFlag, jqFlag := outputFlags(flags, "id,libraryId", ".id", "id", "libraryId", "name", "provider", "providerID", "biography", "imageID", "website", "bornIn", "birthDate", "deathDate", "addedAt")
 	bodyFlag := flags.String("body", "", bodyUsage)
 	_ = cmd.MarkFlagRequired("body")
 	cmd.RunE = func(cmd *cobra.Command, args []string) error {
@@ -2034,12 +2187,12 @@ func updateBookCommand(api API) *cobra.Command {
 		Annotations: map[string]string{
 			"ARGUMENTS":   "<library-id>  uuid\n<id>          uuid",
 			"BODY":        "title           string, optional\nauthors         list of uuid, optional\nseries          list of SeriesLink or null, optional\nprovider        string or null, optional\nproviderID      string or null, optional\nproviderRating  number or null, optional\nreleaseDate     date (YYYY-MM-DD) or null, optional\npublisher       string or null, optional\nlanguage        one of Spanish, English, German, French, Italian, Danish, Finnish, Norwegian, Swedish, Russian or null, optional\ndescription     string or null, optional\nnarrators       list of string or null, optional\ngenres          list of string or null, optional\nisbn            string or null, optional\nasin            string or null, optional\ncover           string or null, optional\nchapters        list of ChapterMark, optional\nunlock          list of any of TITLE, AUTHORS, SERIES, PROVIDER, PROVIDER_ID, PROVIDER_RATING, RELEASE_DATE, PUBLISHER, LANGUAGE, DESCRIPTION, NARRATORS, GENRES, ISBN, ASIN, COVER_ID, CHAPTERS, optional",
-			"JSON FIELDS": "id              uuid\nlibraryId       uuid\nauthors         list of NamedId\nseries          list of BookSeries\ntitle           string\nprovider        string or null\nproviderID      string or null\nproviderRating  number or null\nuserRating      number or null\nreleaseDate     date (YYYY-MM-DD) or null\npublisher       string or null\nlanguage        one of Spanish, English, German, French, Italian, Danish, Finnish, Norwegian, Swedish, Russian or null\ndescription     string or null\nnarrators       list of string\nisbn            string or null\nasin            string or null\ncoverID         uuid or null\ngenres          list of string\ndurationMs      integer\npositionMs      integer\nstatus          one of UNPLAYED, IN_PROGRESS, FINISHED",
+			"JSON FIELDS": "id              uuid\nlibraryId       uuid\nauthors         list of NamedId\nseries          list of BookSeries\ntitle           string\nprovider        string or null\nproviderID      string or null\nproviderRating  number or null\nuserRating      number or null\nreleaseDate     date (YYYY-MM-DD) or null\npublisher       string or null\nlanguage        one of Spanish, English, German, French, Italian, Danish, Finnish, Norwegian, Swedish, Russian or null\ndescription     string or null\nnarrators       list of string\nisbn            string or null\nasin            string or null\ncoverID         uuid or null\ngenres          list of string\ndurationMs      integer\npositionMs      integer\nstatus          one of UNPLAYED, IN_PROGRESS, FINISHED\naddedAt         date-time (RFC 3339)",
 			"TYPES":       "SeriesLink\n  id     uuid\n  index  number or null\nChapterMark\n  title    string or null\n  startMs  integer\nNamedId\n  id    uuid\n  name  string\nBookSeries\n  id     uuid\n  title  string\n  index  number or null",
 		},
 	}
 	flags := cmd.Flags()
-	jsonFlag, jqFlag := outputFlags(flags, "id,libraryId", ".id", "id", "libraryId", "authors", "series", "title", "provider", "providerID", "providerRating", "userRating", "releaseDate", "publisher", "language", "description", "narrators", "isbn", "asin", "coverID", "genres", "durationMs", "positionMs", "status")
+	jsonFlag, jqFlag := outputFlags(flags, "id,libraryId", ".id", "id", "libraryId", "authors", "series", "title", "provider", "providerID", "providerRating", "userRating", "releaseDate", "publisher", "language", "description", "narrators", "isbn", "asin", "coverID", "genres", "durationMs", "positionMs", "status", "addedAt")
 	bodyFlag := flags.String("body", "", bodyUsage)
 	_ = cmd.MarkFlagRequired("body")
 	cmd.RunE = func(cmd *cobra.Command, args []string) error {
@@ -2116,12 +2269,12 @@ func updateSeriesCommand(api API) *cobra.Command {
 		Annotations: map[string]string{
 			"ARGUMENTS":   "<library-id>  uuid\n<id>          uuid",
 			"BODY":        "title         string, optional\nbooks         list of uuid, optional\nprovider      string or null, optional\nproviderID    string or null, optional\ntotalBooks    integer or null, optional\nprimaryWorks  integer or null, optional\ncover         string or null, optional\ndescription   string or null, optional\nunlock        list of any of TITLE, PROVIDER, PROVIDER_ID, TOTAL_BOOKS, PRIMARY_WORKS, COVER_ID, DESCRIPTION, optional",
-			"JSON FIELDS": "id            uuid\nlibraryId     uuid\nauthors       list of NamedId\ntitle         string\nprovider      string or null\nproviderID    string or null\ntotalBooks    integer or null\nprimaryWorks  integer or null\ncoverID       uuid or null\ndescription   string or null\ngenres        list of string\nbookCoverIDs  list of uuid",
+			"JSON FIELDS": "id            uuid\nlibraryId     uuid\nauthors       list of NamedId\ntitle         string\nprovider      string or null\nproviderID    string or null\ntotalBooks    integer or null\nprimaryWorks  integer or null\ncoverID       uuid or null\ndescription   string or null\ngenres        list of string\nbookCoverIDs  list of uuid\naddedAt       date-time (RFC 3339)",
 			"TYPES":       "NamedId\n  id    uuid\n  name  string",
 		},
 	}
 	flags := cmd.Flags()
-	jsonFlag, jqFlag := outputFlags(flags, "id,libraryId", ".id", "id", "libraryId", "authors", "title", "provider", "providerID", "totalBooks", "primaryWorks", "coverID", "description", "genres", "bookCoverIDs")
+	jsonFlag, jqFlag := outputFlags(flags, "id,libraryId", ".id", "id", "libraryId", "authors", "title", "provider", "providerID", "totalBooks", "primaryWorks", "coverID", "description", "genres", "bookCoverIDs", "addedAt")
 	bodyFlag := flags.String("body", "", bodyUsage)
 	_ = cmd.MarkFlagRequired("body")
 	cmd.RunE = func(cmd *cobra.Command, args []string) error {

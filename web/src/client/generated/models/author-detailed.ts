@@ -4,6 +4,7 @@ import type { Series } from "./series"
 import type { UUID } from "./uuid"
 
 export interface AuthorDetailed {
+  addedAt: string
   biography: string | null
   birthDate: string | null
   books: Array<Book>

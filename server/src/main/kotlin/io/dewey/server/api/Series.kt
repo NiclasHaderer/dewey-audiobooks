@@ -17,19 +17,12 @@ import org.koin.ktor.ext.inject
 fun Routing.seriesRouting() {
     val seriesRepository by inject<SeriesRepository>()
     get<Api.Libraries.Id.Series.All, PaginatedResponse<Series>> {
-        PaginatedResponse(
-            seriesRepository.getAll(
-                userId = deweyPrincipal().userId,
-                libraryIds = listOf(it.libraryId),
-                order = it.order.toSortOrder(),
-                limit = it.limit,
-                offset = it.offset,
-                showInvisible = it.showInvisible,
-            ),
-            offset = it.offset,
-            limit = it.limit,
-            total = seriesRepository.total(libraryId = it.libraryId, showInvisible = it.showInvisible),
-        )
+        seriesRepository.page(deweyPrincipal().userId, listOf(it.libraryId), it)
+    }
+
+    get<Api.Libraries.AllSeries, PaginatedResponse<Series>> {
+        val principal = deweyPrincipal()
+        seriesRepository.page(principal.userId, principal.readableLibraries, it)
     }
 
     get<Api.Libraries.Id.Series.Id, SeriesDetailed> {

@@ -11,13 +11,13 @@ import io.dewey.models.BookFile
 import io.dewey.models.BookUpdate
 import io.dewey.models.Chapter
 import io.dewey.models.ChapterMark
+import io.dewey.models.Sort
 import io.dewey.models.TitledId
 import io.dewey.openapi.common.ifSet
 import io.dewey.openapi.common.map
 import io.dewey.openapi.common.orElse
 import io.dewey.openapi.ktor.errors.ErrorResponse
 import io.dewey.server.common.ImageDownloader
-import io.dewey.server.common.exposed.unless
 import io.dewey.server.common.extensions.escape
 import io.dewey.server.common.extensions.ilike
 import io.dewey.server.common.extensions.naturalOrder
@@ -111,15 +111,9 @@ class BookRepositoryImpl :
     private val pipeline by inject<LibraryImportPipeline>()
 
     override fun total(
-        libraryId: Uuid,
+        libraryIds: Collection<Uuid>,
         showInvisible: Boolean,
-    ) = transaction {
-        BookTable
-            .selectAll()
-            .where {
-                (BookTable.library eq libraryId) and BookTable.deferDeletionUntil.isNull().unless(showInvisible)
-            }.count()
-    }
+    ) = transaction { BookTable.total(libraryIds, showInvisible) }
 
     override fun getAll(
         userId: Uuid,
@@ -128,7 +122,7 @@ class BookRepositoryImpl :
         limit: Int,
         offset: Long,
         showInvisible: Boolean,
-        sort: EntitySort,
+        sort: Sort,
     ): List<Book> =
         transaction {
             val rows =

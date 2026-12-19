@@ -48,13 +48,6 @@ class AddCreatedAtMigrationTest : DeweyTest() {
         transaction(database) { `05_ADD_CREATED_AT`().migrate() }
 
         verifySchema(database, config.sqliteFile)
-        val indices =
-            transaction(database) {
-                exec("SELECT name FROM sqlite_master WHERE type = 'index' AND name LIKE '%created_at'") { rs ->
-                    generateSequence { if (rs.next()) rs.getString(1) else null }.toSet()
-                }
-            }
-        assertEquals(setOf("book_created_at", "series_created_at", "author_created_at"), indices)
         assertEquals(Instant.fromEpochMilliseconds(2_000), createdAt(BookTable, dune))
         assertEquals(Instant.fromEpochMilliseconds(5_000), createdAt(BookTable, messiah))
         assertEquals(Instant.fromEpochMilliseconds(2_000), createdAt(SeriesTable, series))

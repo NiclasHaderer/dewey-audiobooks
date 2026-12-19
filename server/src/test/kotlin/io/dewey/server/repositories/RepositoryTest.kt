@@ -63,7 +63,7 @@ class RepositoryTest : DeweyTest() {
         assertEquals(emptyList(), seriesRepository.getAll(userId, listOf(libId), SortOrder.ASC))
         assertEquals(
             listOf(0L, 0L, 0L),
-            listOf(bookRepository, authorRepository, seriesRepository).map { it.total(libId) },
+            listOf(bookRepository, authorRepository, seriesRepository).map { it.total(listOf(libId)) },
         )
 
         assertEquals(
@@ -81,7 +81,9 @@ class RepositoryTest : DeweyTest() {
         )
         assertEquals(
             listOf(1L, 1L, 1L),
-            listOf(bookRepository, authorRepository, seriesRepository).map { it.total(libId, showInvisible = true) },
+            listOf(bookRepository, authorRepository, seriesRepository).map {
+                it.total(listOf(libId), showInvisible = true)
+            },
         )
         assertEquals(1, bookRepository.getAll(userId, listOf(libId), SortOrder.ASC, showInvisible = true).size)
     }

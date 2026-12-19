@@ -2,6 +2,8 @@
 
 package models
 
+import "time"
+
 type Book struct {
 	ID             UUID              `json:"id"`
 	LibraryID      UUID              `json:"libraryId"`
@@ -24,4 +26,5 @@ type Book struct {
 	DurationMs     int64             `json:"durationMs"`
 	PositionMs     int64             `json:"positionMs"`
 	Status         PlayStatus        `json:"status"`
+	AddedAt        time.Time         `json:"addedAt"`
 }

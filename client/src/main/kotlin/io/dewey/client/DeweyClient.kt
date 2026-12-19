@@ -13,7 +13,7 @@ import kotlin.uuid.Uuid
 
 interface DeweyClient {
     val apiVersion: String
-        get() = "0.0.6"
+        get() = "0.0.7"
 
     suspend fun autoMatchAuthor(
         id: Uuid,
@@ -182,13 +182,6 @@ interface DeweyClient {
         onAfterRequest: OnAfterRequest<Unit, GenreDetailed> = { _, _ -> },
     ): OpenApiHttpResponse<GenreDetailed>
 
-    suspend fun getHome(
-        limit: Int? = null,
-        headers: Headers = Headers.Empty,
-        onBeforeRequest: OnBeforeRequest<Unit> = { _, _ -> },
-        onAfterRequest: OnAfterRequest<Unit, HomeFeed> = { _, _ -> },
-    ): OpenApiHttpResponse<HomeFeed>
-
     suspend fun getImageFile(
         id: Uuid,
         headers: Headers = Headers.Empty,
@@ -218,6 +211,13 @@ interface DeweyClient {
         onBeforeRequest: OnBeforeRequest<Unit> = { _, _ -> },
         onAfterRequest: OnAfterRequest<Unit, NarratorDetailed> = { _, _ -> },
     ): OpenApiHttpResponse<NarratorDetailed>
+
+    suspend fun getNextInSeries(
+        limit: Int? = null,
+        headers: Headers = Headers.Empty,
+        onBeforeRequest: OnBeforeRequest<Unit> = { _, _ -> },
+        onAfterRequest: OnAfterRequest<Unit, List<Book>> = { _, _ -> },
+    ): OpenApiHttpResponse<List<Book>>
 
     suspend fun getSeries(
         id: Uuid,
@@ -263,6 +263,18 @@ interface DeweyClient {
         offset: Long? = null,
         order: Order? = null,
         showInvisible: Boolean? = null,
+        sort: Sort? = null,
+        headers: Headers = Headers.Empty,
+        onBeforeRequest: OnBeforeRequest<Unit> = { _, _ -> },
+        onAfterRequest: OnAfterRequest<Unit, PaginatedResponse<Author>> = { _, _ -> },
+    ): OpenApiHttpResponse<PaginatedResponse<Author>>
+
+    suspend fun listAuthorsInAllLibraries(
+        limit: Int? = null,
+        offset: Long? = null,
+        order: Order? = null,
+        showInvisible: Boolean? = null,
+        sort: Sort? = null,
         headers: Headers = Headers.Empty,
         onBeforeRequest: OnBeforeRequest<Unit> = { _, _ -> },
         onAfterRequest: OnAfterRequest<Unit, PaginatedResponse<Author>> = { _, _ -> },
@@ -282,6 +294,18 @@ interface DeweyClient {
         offset: Long? = null,
         order: Order? = null,
         showInvisible: Boolean? = null,
+        sort: Sort? = null,
+        headers: Headers = Headers.Empty,
+        onBeforeRequest: OnBeforeRequest<Unit> = { _, _ -> },
+        onAfterRequest: OnAfterRequest<Unit, PaginatedResponse<Book>> = { _, _ -> },
+    ): OpenApiHttpResponse<PaginatedResponse<Book>>
+
+    suspend fun listBooksInAllLibraries(
+        limit: Int? = null,
+        offset: Long? = null,
+        order: Order? = null,
+        showInvisible: Boolean? = null,
+        sort: Sort? = null,
         headers: Headers = Headers.Empty,
         onBeforeRequest: OnBeforeRequest<Unit> = { _, _ -> },
         onAfterRequest: OnAfterRequest<Unit, PaginatedResponse<Book>> = { _, _ -> },
@@ -339,6 +363,18 @@ interface DeweyClient {
         offset: Long? = null,
         order: Order? = null,
         showInvisible: Boolean? = null,
+        sort: Sort? = null,
+        headers: Headers = Headers.Empty,
+        onBeforeRequest: OnBeforeRequest<Unit> = { _, _ -> },
+        onAfterRequest: OnAfterRequest<Unit, PaginatedResponse<Series>> = { _, _ -> },
+    ): OpenApiHttpResponse<PaginatedResponse<Series>>
+
+    suspend fun listSeriesInAllLibraries(
+        limit: Int? = null,
+        offset: Long? = null,
+        order: Order? = null,
+        showInvisible: Boolean? = null,
+        sort: Sort? = null,
         headers: Headers = Headers.Empty,
         onBeforeRequest: OnBeforeRequest<Unit> = { _, _ -> },
         onAfterRequest: OnAfterRequest<Unit, PaginatedResponse<Series>> = { _, _ -> },

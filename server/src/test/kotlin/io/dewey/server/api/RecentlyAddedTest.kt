@@ -1,8 +1,10 @@
 package io.dewey.server.api
 
 import io.dewey.client.models.LibraryPermissionLevel
+import io.dewey.client.models.Order
 import io.dewey.client.models.ProgressUpdate
 import io.dewey.client.models.SetFinished
+import io.dewey.client.models.Sort
 import io.dewey.server.DeweyTest
 import io.dewey.server.api
 import io.dewey.server.bearer
@@ -28,9 +30,9 @@ import kotlin.test.assertEquals
 import kotlin.time.Instant
 import kotlin.uuid.Uuid
 
-class HomeTest : DeweyTest() {
+class RecentlyAddedTest : DeweyTest() {
     @Test
-    fun `recently added things come from every readable library, newest first`() =
+    fun `lists across libraries cover every readable library and sort by when things were added`() =
         deweyServer {
             val first = newLibrary("first")
             val second = newLibrary("second")
@@ -45,12 +47,23 @@ class HomeTest : DeweyTest() {
             register("listener")
             grant("listener", first, LibraryPermissionLevel.READONLY)
             grant("listener", second, LibraryPermissionLevel.READONLY)
+            val token = bearer(login("listener"))
 
-            val home = api.getHome(headers = bearer(login("listener"))).body()
+            val books = api.listBooksInAllLibraries(sort = Sort.ADDED, order = Order.DESC, headers = token).body()
+            assertEquals(
+                listOf("New" to 2L, "Old" to 1L),
+                books.items.map { it.title to it.addedAt.toEpochMilliseconds() },
+            )
+            assertEquals(2, books.total)
 
-            assertEquals(listOf("New", "Old"), home.recentBooks.map { it.title })
-            assertEquals(listOf("New Series"), home.recentSeries.map { it.title })
-            assertEquals(listOf("Old Author"), home.recentAuthors.map { it.name })
+            val allSeries = api.listSeriesInAllLibraries(sort = Sort.ADDED, order = Order.DESC, headers = token).body()
+            assertEquals(
+                listOf("New Series" to 3L),
+                allSeries.items.map { it.title to it.addedAt.toEpochMilliseconds() },
+            )
+
+            val authors = api.listAuthorsInAllLibraries(sort = Sort.ADDED, order = Order.DESC, headers = token).body()
+            assertEquals(listOf("Old Author" to 1L), authors.items.map { it.name to it.addedAt.toEpochMilliseconds() })
         }
 
     @Test
@@ -67,13 +80,7 @@ class HomeTest : DeweyTest() {
                 }
             newBook("Unnumbered", libId, series = listOf(series))
             val token = bearer(login("admin"))
-            val next = suspend {
-                api
-                    .getHome(headers = token)
-                    .body()
-                    .nextInSeries
-                    .map { it.title }
-            }
+            val next = suspend { api.getNextInSeries(headers = token).body().map { it.title } }
 
             assertEquals(emptyList(), next())
 

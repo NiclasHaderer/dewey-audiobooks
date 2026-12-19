@@ -1,6 +1,7 @@
 package io.dewey.models
 
 import kotlinx.serialization.Serializable
+import kotlin.time.Instant
 import kotlin.uuid.Uuid
 
 @Serializable
@@ -17,4 +18,5 @@ open class Series(
     val description: String?,
     val genres: List<String>,
     val bookCoverIDs: List<Uuid>,
+    val addedAt: Instant,
 )

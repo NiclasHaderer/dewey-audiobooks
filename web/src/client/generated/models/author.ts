@@ -1,6 +1,7 @@
 import type { UUID } from "./uuid"
 
 export interface Author {
+  addedAt: string
   biography: string | null
   birthDate: string | null
   bornIn: string | null

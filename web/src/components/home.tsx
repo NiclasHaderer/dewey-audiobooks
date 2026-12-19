@@ -14,7 +14,13 @@ import { useBreakpoint } from "@dewey/hooks/use-media-query"
 import { usePageTitle } from "@dewey/hooks/use-page-title"
 import { useSwipeNavigation } from "@dewey/hooks/use-swipe-navigation"
 import { useLibraries } from "@dewey/queries/library-queries"
-import { useContinueListening, useHome } from "@dewey/queries/resource-queries"
+import {
+  useContinueListening,
+  useNextInSeries,
+  useRecentAuthors,
+  useRecentBooks,
+  useRecentSeries,
+} from "@dewey/queries/resource-queries"
 
 const PREVIEW_COUNT = 20
 const ON_SCREEN_COUNT = 3
@@ -47,8 +53,11 @@ const Row = <T,>({
 export const Home: FC = () => {
   const libraryId = useActiveLibraryId()
   const { data: libraries } = useLibraries()
-  const { data: home, isPending } = useHome()
   const continueListening = useContinueListening()
+  const { data: nextInSeries } = useNextInSeries()
+  const recentBooks = useRecentBooks()
+  const recentSeries = useRecentSeries()
+  const recentAuthors = useRecentAuthors()
   const isDesktop = useBreakpoint("md")
   const { setElement, style, clipStyle } = useSwipeNavigation(isDesktop ? [] : swipePages(libraryId))
   usePageTitle("Home")
@@ -73,30 +82,30 @@ export const Home: FC = () => {
           />
           <Row
             title="Next in series"
-            items={home?.nextInSeries}
+            items={nextInSeries}
             count={count}
             placeholder={null}
             render={book => <BookPreview size="small" {...book} className={PREVIEW_SPACING} key={book.id} />}
           />
           <Row
             title="Recently added"
-            items={home?.recentBooks}
+            items={recentBooks.data}
             count={count}
-            placeholder={isPending ? placeholders(false, true) : null}
+            placeholder={recentBooks.isPending ? placeholders(false, true) : null}
             render={book => <BookPreview size="small" {...book} className={PREVIEW_SPACING} key={book.id} />}
           />
           <Row
             title="New series"
-            items={home?.recentSeries}
+            items={recentSeries.data}
             count={count}
-            placeholder={isPending ? placeholders() : null}
+            placeholder={recentSeries.isPending ? placeholders() : null}
             render={series => <SeriesPreview size="small" {...series} className={PREVIEW_SPACING} key={series.id} />}
           />
           <Row
             title="New authors"
-            items={home?.recentAuthors}
+            items={recentAuthors.data}
             count={count}
-            placeholder={isPending ? placeholders(true) : null}
+            placeholder={recentAuthors.isPending ? placeholders(true) : null}
             render={author => <AuthorPreview size="small" {...author} className={PREVIEW_SPACING} key={author.id} />}
           />
         </motion.div>
