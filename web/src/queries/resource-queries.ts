@@ -72,13 +72,14 @@ export const useResetBookProgress = () =>
 
 // The book playing right now is pinned to the front rather than waited for: the server only
 // lists a book once it has stored progress for it, so any refetch during the first moments of
-// playback would otherwise drop it back out of the row.
-export const useContinueListening = (): Book[] => {
+// playback would otherwise drop it back out of the row. Undefined while the first load runs.
+export const useContinueListening = (): Book[] | undefined => {
   const queryClient = useQueryClient()
   const current = usePlayback(state => state.book)
-  const { data } = useQuery(queries.continueListening)
+  const { data, isPending } = useQuery(queries.continueListening)
 
   return useMemo(() => {
+    if (isPending) return undefined
     const list = data ?? []
     if (!current) return list
 
@@ -88,7 +89,7 @@ export const useContinueListening = (): Book[] => {
     if (!playing) return list
 
     return [playing, ...list.filter(book => book.id !== current.id)]
-  }, [data, current, queryClient])
+  }, [isPending, data, current, queryClient])
 }
 
 export const useNextInSeries = () => useQuery(queries.nextInSeries)

@@ -11,6 +11,9 @@ const config: CapacitorConfig = {
   plugins: {
     CapacitorHttp: { enabled: true },
     CapacitorCookies: { enabled: true },
+    // index.html asks for viewport-fit=cover. Capacitor only reads that once the page has painted and until then
+    // keeps the page clear of the system bars, so without the hint the bottom bar jumps when it finds out.
+    SystemBars: { initialViewportFitValueHint: "cover" },
   },
 }
 

@@ -1,7 +1,8 @@
 import * as fs from "node:fs"
 import * as path from "node:path"
 import { fileURLToPath } from "node:url"
-import { APP_BACKGROUND, APP_NAME } from "./src/app-name.ts"
+import { APP_BACKGROUND } from "./app-background.ts"
+import { APP_NAME } from "./src/app-name.ts"
 
 const rootDir = path.dirname(fileURLToPath(import.meta.url))
 const logoFile = path.join(rootDir, "public/favicon.svg")
@@ -83,11 +84,10 @@ ${paths.join("\n")}
 `
 }
 
-const values = `<?xml version="1.0" encoding="utf-8"?>
-<!-- Generated from src/app-name.ts by gen-android-resources.ts -->
+const values = (entries: string) => `<?xml version="1.0" encoding="utf-8"?>
+<!-- Generated from src/app-name.ts and src/styles/globals.css by gen-android-resources.ts -->
 <resources>
-    <string name="app_name">${APP_NAME}</string>
-    <color name="app_background">${APP_BACKGROUND}</color>
+${entries}
 </resources>
 `
 
@@ -96,4 +96,13 @@ const values = `<?xml version="1.0" encoding="utf-8"?>
 fs.writeFileSync(path.join(resDir, "drawable/ic_launcher.xml"), drawable(circle.x, circle.y, 2 * circle.r))
 // The splash screen cuts its icon to a circle two thirds its size, so the smallest circle around the logo fills that.
 fs.writeFileSync(path.join(resDir, "drawable/splash_icon.xml"), drawable(circle.x, circle.y, 3 * circle.r))
-fs.writeFileSync(path.join(resDir, "values/app.xml"), values)
+fs.writeFileSync(
+  path.join(resDir, "values/app.xml"),
+  values(`    <string name="app_name">${APP_NAME}</string>
+    <color name="app_background">${APP_BACKGROUND.light}</color>`)
+)
+fs.mkdirSync(path.join(resDir, "values-night"), { recursive: true })
+fs.writeFileSync(
+  path.join(resDir, "values-night/app.xml"),
+  values(`    <color name="app_background">${APP_BACKGROUND.dark}</color>`)
+)

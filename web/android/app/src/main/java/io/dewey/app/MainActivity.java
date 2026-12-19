@@ -34,6 +34,8 @@ public class MainActivity extends BridgeActivity {
         SplashScreen.installSplashScreen(this);
         registerPlugin(WebBuildPlugin.class);
         super.onCreate(savedInstanceState);
+        // Until the page paints, the WebView shows its own background, which is not the page's.
+        bridge.getWebView().setBackgroundColor(getColor(R.color.app_background));
         EdgeToEdge.enable(this);
         // From Android 17 on, an app needs this to reach anything on the local network, and a server at home usually is.
         if (

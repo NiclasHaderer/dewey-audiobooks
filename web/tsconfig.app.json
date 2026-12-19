@@ -9,6 +9,7 @@
     "build-routes.ts",
     "gen-licenses.ts",
     "gen-android-resources.ts",
+    "app-background.ts",
     "build-manifest.ts",
     "capacitor.config.ts"
   ],
