@@ -225,7 +225,7 @@ class ProgressRepositoryTest : DeweyTest() {
     fun `book duration and status show up wherever a book is returned`() {
         progressRepository.upsert(userId, libId, bookId, 42_000)
 
-        val listed = bookRepository.getAll(userId, libId, SortOrder.ASC, 20, 0).single { it.id == bookId }
+        val listed = bookRepository.getAll(userId, listOf(libId), SortOrder.ASC, 20, 0).single { it.id == bookId }
         assertEquals(durationMs, listed.durationMs)
         assertEquals(42_000, listed.positionMs)
         assertEquals(PlayStatus.IN_PROGRESS, listed.status)

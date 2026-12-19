@@ -3,6 +3,7 @@ package io.dewey.models
 import io.dewey.server.database.tables.AuthorField
 import kotlinx.datetime.LocalDate
 import kotlinx.serialization.Serializable
+import kotlin.time.Instant
 import kotlin.uuid.Uuid
 
 @Serializable
@@ -19,6 +20,7 @@ class AuthorDetailed(
     val bornIn: String?,
     val birthDate: LocalDate?,
     val deathDate: LocalDate?,
+    val addedAt: Instant,
     val books: List<Book>,
     val series: List<Series>,
     val locked: List<AuthorField>,
@@ -41,6 +43,7 @@ class AuthorDetailed(
             bornIn = author.bornIn,
             birthDate = author.birthDate,
             deathDate = author.deathDate,
+            addedAt = author.addedAt,
             books = books,
             series = series,
             provider = author.provider,

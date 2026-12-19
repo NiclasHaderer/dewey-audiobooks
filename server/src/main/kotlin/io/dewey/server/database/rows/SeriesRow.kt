@@ -19,6 +19,7 @@ import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.core.inList
 import org.jetbrains.exposed.v1.jdbc.select
 import org.jetbrains.exposed.v1.jdbc.update
+import kotlin.time.Instant
 import kotlin.uuid.Uuid
 
 data class SeriesRow(
@@ -33,6 +34,7 @@ data class SeriesRow(
     val providerID: String?,
     val coverID: Uuid?,
     val locked: Set<SeriesField>,
+    val addedAt: Instant,
 )
 
 fun ResultRow.toSeriesRow(): SeriesRow =
@@ -48,6 +50,7 @@ fun ResultRow.toSeriesRow(): SeriesRow =
         providerID = this[SeriesTable.providerId],
         coverID = this[SeriesTable.coverId]?.value,
         locked = this[SeriesTable.locked],
+        addedAt = this[SeriesTable.createdAt],
     )
 
 context(_: Transaction)
@@ -101,6 +104,7 @@ fun seriesToModels(
                     .let { if (authorOrder == SortOrder.DESC) it.reversed() else it },
             genres = ownBooks.flatMap { it.genres }.distinctBy { it.lowercase() },
             bookCoverIDs = ownBooks.mapNotNull { it.coverID },
+            addedAt = row.addedAt,
         )
     }
 }

@@ -2,6 +2,7 @@ package io.dewey.models
 
 import io.dewey.server.database.tables.SeriesField
 import kotlinx.serialization.Serializable
+import kotlin.time.Instant
 import kotlin.uuid.Uuid
 
 @Serializable
@@ -18,6 +19,7 @@ class SeriesDetailed(
     val description: String?,
     val genres: List<String>,
     val bookCoverIDs: List<Uuid>,
+    val addedAt: Instant,
     val yearRange: YearRange?,
     val narrators: List<String>,
     val books: List<Book>,
@@ -46,6 +48,7 @@ class SeriesDetailed(
                 providerID = series.providerID,
                 genres = series.genres,
                 bookCoverIDs = series.bookCoverIDs,
+                addedAt = series.addedAt,
                 locked = locked,
             )
         }

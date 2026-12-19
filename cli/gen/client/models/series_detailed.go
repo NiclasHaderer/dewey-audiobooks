@@ -2,6 +2,8 @@
 
 package models
 
+import "time"
+
 type SeriesDetailed struct {
 	ID           UUID              `json:"id"`
 	LibraryID    UUID              `json:"libraryId"`
@@ -15,6 +17,7 @@ type SeriesDetailed struct {
 	Description  *string           `json:"description"`
 	Genres       List[string]      `json:"genres"`
 	BookCoverIDs List[UUID]        `json:"bookCoverIDs"`
+	AddedAt      time.Time         `json:"addedAt"`
 	YearRange    *YearRange        `json:"yearRange"`
 	Narrators    List[string]      `json:"narrators"`
 	Books        List[Book]        `json:"books"`

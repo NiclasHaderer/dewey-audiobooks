@@ -4,6 +4,7 @@ import io.dewey.metadata.responses.MetadataLanguage
 import io.dewey.server.database.tables.BookField
 import kotlinx.datetime.LocalDate
 import kotlinx.serialization.Serializable
+import kotlin.time.Instant
 import kotlin.uuid.Uuid
 
 @Serializable
@@ -30,6 +31,7 @@ class BookDetailed(
     val durationMs: Long,
     val positionMs: Long,
     val status: PlayStatus,
+    val addedAt: Instant,
     val tracks: List<Track>,
     val chapters: List<Chapter>,
     val locked: List<BookField>,
@@ -66,6 +68,7 @@ class BookDetailed(
             durationMs = book.durationMs,
             positionMs = book.positionMs,
             status = book.status,
+            addedAt = book.addedAt,
             locked = locked,
         )
     }

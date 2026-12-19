@@ -20,6 +20,9 @@ const byText =
   (a: T, b: T) =>
     byCodePoint(foldAscii(text(a)), foldAscii(text(b)))
 
+const newestFirst = <T extends { addedAt: string }>(items: T[]): T[] =>
+  [...items].sort((a, b) => Date.parse(b.addedAt) - Date.parse(a.addedAt))
+
 const uniqueById = <T extends { id: UUID }>(items: T[]): T[] => [
   ...new Map(items.map(item => [item.id, item])).values(),
 ]
@@ -101,6 +104,10 @@ export const offlineLibrary = {
         books: books.filter(book => book.series.some(entry => entry.id === id)).sort((a, b) => indexIn(a) - indexIn(b)),
       }
     },
+  },
+  recentlyAdded: async () => {
+    const { books, authors, series } = await content()
+    return { books: newestFirst(books), series: newestFirst(series), authors: newestFirst(authors) }
   },
   narrators: byName(book => book.narrators),
   genres: byName(book => book.genres),

@@ -8,6 +8,7 @@ import type { Track } from "./track"
 import type { UUID } from "./uuid"
 
 export interface BookDetailed {
+  addedAt: string
   asin: string | null
   authors: Array<NamedId>
   chapters: Array<Chapter>

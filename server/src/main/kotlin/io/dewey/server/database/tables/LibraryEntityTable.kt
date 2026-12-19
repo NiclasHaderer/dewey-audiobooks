@@ -15,6 +15,7 @@ import org.jetbrains.exposed.v1.core.isNull
 import org.jetbrains.exposed.v1.jdbc.insertAndGetId
 import org.jetbrains.exposed.v1.jdbc.select
 import org.jetbrains.exposed.v1.jdbc.update
+import kotlin.time.Clock
 import kotlin.time.Instant
 import kotlin.uuid.Uuid
 
@@ -31,6 +32,7 @@ sealed class LibraryEntityTable(
 ) : UuidTable(table) {
     val library = reference("library_id", LibraryTable, onDelete = ReferenceOption.CASCADE).index()
     val deferDeletionUntil = timestampMillis("defer_deletion_until").nullable()
+    val createdAt = timestampMillis("created_at").clientDefault { Clock.System.now() }
     val name = text(nameColumn, collate = "NOCASE")
 
     // What the files called the entity when a scan created it, so one that a user or a metadata agent renamed is
@@ -64,6 +66,7 @@ sealed class LibraryEntityTable(
         // constraints, but then has to sort the whole library whenever showInvisible drops the predicate.
         index(false, library, name, deferDeletionUntil)
         index(false, library, taggedName)
+        index(false, createdAt)
     }
 }
 

@@ -5,6 +5,7 @@ import type { PlayStatus } from "./play-status"
 import type { UUID } from "./uuid"
 
 export interface Book {
+  addedAt: string
   asin: string | null
   authors: Array<NamedId>
   coverID: UUID | null

@@ -8,12 +8,12 @@ import io.dewey.models.Author
 import io.dewey.models.AuthorDetailed
 import io.dewey.models.AuthorUpdate
 import io.dewey.models.ChangeType
+import io.dewey.models.Sort
 import io.dewey.openapi.common.ifSet
 import io.dewey.openapi.common.map
 import io.dewey.openapi.common.orElse
 import io.dewey.openapi.ktor.errors.ErrorResponse
 import io.dewey.server.common.ImageDownloader
-import io.dewey.server.common.exposed.unless
 import io.dewey.server.common.extensions.escape
 import io.dewey.server.common.extensions.ilike
 import io.dewey.server.database.access.getOrCreateImage
@@ -206,20 +206,16 @@ class AuthorServiceImpl :
 
     override fun getAll(
         userId: Uuid,
-        libraryId: Uuid,
+        libraryIds: Collection<Uuid>,
         order: SortOrder,
         limit: Int,
         offset: Long,
         showInvisible: Boolean,
+        sort: Sort,
     ): List<Author> =
         transaction {
             AuthorTable
-                .selectAll()
-                .where {
-                    (AuthorTable.library eq libraryId) and AuthorTable.visible.unless(showInvisible)
-                }.orderBy(AuthorTable.name to order)
-                .offset(offset)
-                .limit(limit)
+                .list(libraryIds, sort, order, limit, offset, showInvisible)
                 .map { it.toAuthorRow().toModel() }
         }
 
@@ -327,16 +323,9 @@ class AuthorServiceImpl :
     }
 
     override fun total(
-        libraryId: Uuid,
+        libraryIds: Collection<Uuid>,
         showInvisible: Boolean,
-    ): Long =
-        transaction {
-            AuthorTable
-                .selectAll()
-                .where {
-                    (AuthorTable.library eq libraryId) and AuthorTable.deferDeletionUntil.isNull().unless(showInvisible)
-                }.count()
-        }
+    ): Long = transaction { AuthorTable.total(libraryIds, showInvisible) }
 }
 
 context(_: Transaction)

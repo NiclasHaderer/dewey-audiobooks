@@ -51,49 +51,55 @@ class RepositoryTest : DeweyTest() {
         getKoin().get<LibraryCleanup>().removeOrphans(libId)
         assertEquals(
             1,
-            bookRepository.getAll(userId, libId, SortOrder.ASC).size,
+            bookRepository.getAll(userId, listOf(libId), SortOrder.ASC).size,
             "sanity: visible while it has a track",
         )
 
         transaction { TrackTable.deleteWhere { TrackTable.book eq book } }
         getKoin().get<LibraryCleanup>().removeOrphans(libId)
 
-        assertEquals(emptyList(), bookRepository.getAll(userId, libId, SortOrder.ASC), "hidden by default")
-        assertEquals(emptyList(), authorRepository.getAll(userId, libId, SortOrder.ASC))
-        assertEquals(emptyList(), seriesRepository.getAll(userId, libId, SortOrder.ASC))
+        assertEquals(emptyList(), bookRepository.getAll(userId, listOf(libId), SortOrder.ASC), "hidden by default")
+        assertEquals(emptyList(), authorRepository.getAll(userId, listOf(libId), SortOrder.ASC))
+        assertEquals(emptyList(), seriesRepository.getAll(userId, listOf(libId), SortOrder.ASC))
         assertEquals(
             listOf(0L, 0L, 0L),
-            listOf(bookRepository, authorRepository, seriesRepository).map { it.total(libId) },
+            listOf(bookRepository, authorRepository, seriesRepository).map { it.total(listOf(libId)) },
         )
 
         assertEquals(
             listOf(book),
-            bookRepository.getAll(userId, libId, SortOrder.ASC, showInvisible = true).map { it.id },
+            bookRepository.getAll(userId, listOf(libId), SortOrder.ASC, showInvisible = true).map { it.id },
             "listed on request",
         )
         assertEquals(
             listOf(author),
-            authorRepository.getAll(userId, libId, SortOrder.ASC, showInvisible = true).map { it.id },
+            authorRepository.getAll(userId, listOf(libId), SortOrder.ASC, showInvisible = true).map { it.id },
         )
         assertEquals(
             listOf(series),
-            seriesRepository.getAll(userId, libId, SortOrder.ASC, showInvisible = true).map { it.id },
+            seriesRepository.getAll(userId, listOf(libId), SortOrder.ASC, showInvisible = true).map { it.id },
         )
         assertEquals(
             listOf(1L, 1L, 1L),
-            listOf(bookRepository, authorRepository, seriesRepository).map { it.total(libId, showInvisible = true) },
+            listOf(bookRepository, authorRepository, seriesRepository).map {
+                it.total(listOf(libId), showInvisible = true)
+            },
         )
-        assertEquals(1, bookRepository.getAll(userId, libId, SortOrder.ASC, showInvisible = true).size)
+        assertEquals(1, bookRepository.getAll(userId, listOf(libId), SortOrder.ASC, showInvisible = true).size)
     }
 
     @Test
     fun `a manually created series is hidden until a book joins it`() {
         val series = seriesRepository.createManual("Discworld", libId).id
 
-        assertEquals(emptyList(), seriesRepository.getAll(userId, libId, SortOrder.ASC), "no book hangs off it yet")
+        assertEquals(
+            emptyList(),
+            seriesRepository.getAll(userId, listOf(libId), SortOrder.ASC),
+            "no book hangs off it yet",
+        )
         assertEquals(
             listOf(series),
-            seriesRepository.getAll(userId, libId, SortOrder.ASC, showInvisible = true).map { it.id },
+            seriesRepository.getAll(userId, listOf(libId), SortOrder.ASC, showInvisible = true).map { it.id },
         )
 
         val book = newBook("Mort", libId)
@@ -101,7 +107,7 @@ class RepositoryTest : DeweyTest() {
 
         assertEquals(
             listOf(series),
-            seriesRepository.getAll(userId, libId, SortOrder.ASC).map { it.id },
+            seriesRepository.getAll(userId, listOf(libId), SortOrder.ASC).map { it.id },
             "the book edit un-hides it",
         )
     }
@@ -113,13 +119,13 @@ class RepositoryTest : DeweyTest() {
         bookRepository.modify(userId, book, libId, bookAssignedTo(authors = listOf(author)))
         assertEquals(
             listOf(author),
-            authorRepository.getAll(userId, libId, SortOrder.ASC).map { it.id },
+            authorRepository.getAll(userId, listOf(libId), SortOrder.ASC).map { it.id },
             "sanity: visible with a book",
         )
 
         bookRepository.modify(userId, book, libId, bookAssignedTo(authors = emptyList()))
 
-        assertEquals(emptyList(), authorRepository.getAll(userId, libId, SortOrder.ASC))
+        assertEquals(emptyList(), authorRepository.getAll(userId, listOf(libId), SortOrder.ASC))
     }
 
     @Test
@@ -132,12 +138,12 @@ class RepositoryTest : DeweyTest() {
 
         assertEquals(
             listOf(chosen),
-            authorRepository.getAll(userId, libId, SortOrder.ASC).map { it.id },
+            authorRepository.getAll(userId, listOf(libId), SortOrder.ASC).map { it.id },
             "the author the tags name is hidden, since no book is linked to them any more",
         )
         assertEquals(
             listOf(chosen, tagged).sorted(),
-            authorRepository.getAll(userId, libId, SortOrder.ASC, showInvisible = true).map { it.id }.sorted(),
+            authorRepository.getAll(userId, listOf(libId), SortOrder.ASC, showInvisible = true).map { it.id }.sorted(),
             "they are only hidden: the row is still there for a scan to link again",
         )
     }
@@ -157,12 +163,12 @@ class RepositoryTest : DeweyTest() {
         )
         assertEquals(
             listOf(chosen),
-            seriesRepository.getAll(userId, libId, SortOrder.ASC).map { it.id },
+            seriesRepository.getAll(userId, listOf(libId), SortOrder.ASC).map { it.id },
             "the series the tags name is hidden, since no book is linked to it any more",
         )
         assertEquals(
             listOf(chosen, tagged).sorted(),
-            seriesRepository.getAll(userId, libId, SortOrder.ASC, showInvisible = true).map { it.id }.sorted(),
+            seriesRepository.getAll(userId, listOf(libId), SortOrder.ASC, showInvisible = true).map { it.id }.sorted(),
             "it is only hidden: the row is still there for a scan to link again",
         )
     }

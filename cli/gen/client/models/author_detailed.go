@@ -2,6 +2,8 @@
 
 package models
 
+import "time"
+
 type AuthorDetailed struct {
 	ID             UUID              `json:"id"`
 	LibraryID      UUID              `json:"libraryId"`
@@ -15,6 +17,7 @@ type AuthorDetailed struct {
 	BornIn         *string           `json:"bornIn"`
 	BirthDate      *Date             `json:"birthDate"`
 	DeathDate      *Date             `json:"deathDate"`
+	AddedAt        time.Time         `json:"addedAt"`
 	Books          List[Book]        `json:"books"`
 	Series         List[Series]      `json:"series"`
 	Locked         List[AuthorField] `json:"locked"`

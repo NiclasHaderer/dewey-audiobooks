@@ -15,6 +15,7 @@ import io.dewey.auth.interactions.DeweyRenameUserParams
 import io.dewey.metadata.responses.MetadataLanguage
 import io.dewey.metadata.responses.MetadataSearchCount
 import io.dewey.models.Order
+import io.dewey.models.Sort
 import io.dewey.openapi.ktor.BeforeBodyParsing
 import io.dewey.openapi.ktor.Description
 import io.dewey.openapi.ktor.NotSecured
@@ -31,11 +32,20 @@ import kotlin.uuid.Uuid
 
 private const val LIMIT = "How many items to list, 20 by default"
 private const val OFFSET = "How many items to skip, to page through the rest"
-private const val ORDER = "Sort by title or name, ascending by default"
+private const val ORDER = "Sort ascending or descending, ascending by default"
+private const val SORT = "Sort by title or name, or by when it was added, by title or name by default"
 private const val SHOW_INVISIBLE = "Also list items whose files are gone and that are about to be deleted"
 private const val PREFIX = "The start of the text to complete"
 private const val QUERY = "What to search for"
 private const val PROVIDER = "The metadata agent the id is from, like audible"
+
+interface ListParams {
+    val limit: Int
+    val offset: Long
+    val order: Order
+    val sort: Sort
+    val showInvisible: Boolean
+}
 
 // A summary also names the generated client methods, so the command line spelling of a route is set with command
 // and what it does is told in description, which the CLI lists and the API docs show
@@ -264,6 +274,21 @@ class Api {
         )
 
         @Summary(
+            "Get next in series",
+            method = "GET",
+            command = "next-in-series",
+            description =
+                "List the next book of each series you finished a book of and have not started the next one of, " +
+                    "most recent first",
+        )
+        @Resource("next-in-series")
+        data class NextInSeries(
+            @Description(LIMIT)
+            val limit: Int = 20,
+            private val parent: Me,
+        )
+
+        @Summary(
             "Get listening history",
             method = "GET",
             command = "history",
@@ -389,6 +414,72 @@ class Api {
             }
         }
 
+        @Summary(
+            "List books in all libraries",
+            method = "GET",
+            command = "list-all",
+            description = "List the books of every library you can read",
+        )
+        @Tagged("Books")
+        @Resource("books")
+        data class AllBooks(
+            @Description(LIMIT)
+            override val limit: Int = 20,
+            @Description(OFFSET)
+            override val offset: Long = 0,
+            @Description(ORDER)
+            override val order: Order = Order.ASC,
+            @Description(SORT)
+            override val sort: Sort = Sort.NAME,
+            @Description(SHOW_INVISIBLE)
+            override val showInvisible: Boolean = false,
+            private val parent: Libraries,
+        ) : ListParams
+
+        @Summary(
+            "List series in all libraries",
+            method = "GET",
+            command = "list-all",
+            description = "List the series of every library you can read",
+        )
+        @Tagged("Series")
+        @Resource("series")
+        data class AllSeries(
+            @Description(LIMIT)
+            override val limit: Int = 20,
+            @Description(OFFSET)
+            override val offset: Long = 0,
+            @Description(ORDER)
+            override val order: Order = Order.ASC,
+            @Description(SORT)
+            override val sort: Sort = Sort.NAME,
+            @Description(SHOW_INVISIBLE)
+            override val showInvisible: Boolean = false,
+            private val parent: Libraries,
+        ) : ListParams
+
+        @Summary(
+            "List authors in all libraries",
+            method = "GET",
+            command = "list-all",
+            description = "List the authors of every library you can read",
+        )
+        @Tagged("Authors")
+        @Resource("authors")
+        data class AllAuthors(
+            @Description(LIMIT)
+            override val limit: Int = 20,
+            @Description(OFFSET)
+            override val offset: Long = 0,
+            @Description(ORDER)
+            override val order: Order = Order.ASC,
+            @Description(SORT)
+            override val sort: Sort = Sort.NAME,
+            @Description(SHOW_INVISIBLE)
+            override val showInvisible: Boolean = false,
+            private val parent: Libraries,
+        ) : ListParams
+
         @Resource("{libraryId}")
         @Summary(
             "Delete library",
@@ -417,15 +508,17 @@ class Api {
                 @Resource("")
                 data class All(
                     @Description(LIMIT)
-                    val limit: Int = 20,
+                    override val limit: Int = 20,
                     @Description(OFFSET)
-                    val offset: Long = 0,
+                    override val offset: Long = 0,
                     @Description(ORDER)
-                    val order: Order = Order.ASC,
+                    override val order: Order = Order.ASC,
+                    @Description(SORT)
+                    override val sort: Sort = Sort.NAME,
                     @Description(SHOW_INVISIBLE)
-                    val showInvisible: Boolean = false,
+                    override val showInvisible: Boolean = false,
                     private val parent: Books,
-                ) {
+                ) : ListParams {
                     val libraryId
                         get() = parent.libraryId
                 }
@@ -587,15 +680,17 @@ class Api {
                 @Resource("")
                 data class All(
                     @Description(LIMIT)
-                    val limit: Int = 20,
+                    override val limit: Int = 20,
                     @Description(OFFSET)
-                    val offset: Long = 0,
+                    override val offset: Long = 0,
                     @Description(ORDER)
-                    val order: Order = Order.ASC,
+                    override val order: Order = Order.ASC,
+                    @Description(SORT)
+                    override val sort: Sort = Sort.NAME,
                     @Description(SHOW_INVISIBLE)
-                    val showInvisible: Boolean = false,
+                    override val showInvisible: Boolean = false,
                     private val parent: Authors,
-                ) {
+                ) : ListParams {
                     val libraryId
                         get() = parent.libraryId
                 }
@@ -740,15 +835,17 @@ class Api {
                 @Resource("")
                 data class All(
                     @Description(LIMIT)
-                    val limit: Int = 20,
+                    override val limit: Int = 20,
                     @Description(OFFSET)
-                    val offset: Long = 0,
+                    override val offset: Long = 0,
                     @Description(ORDER)
-                    val order: Order = Order.ASC,
+                    override val order: Order = Order.ASC,
+                    @Description(SORT)
+                    override val sort: Sort = Sort.NAME,
                     @Description(SHOW_INVISIBLE)
-                    val showInvisible: Boolean = false,
+                    override val showInvisible: Boolean = false,
                     private val parent: Series,
-                ) {
+                ) : ListParams {
                     val libraryId
                         get() = parent.libraryId
                 }
