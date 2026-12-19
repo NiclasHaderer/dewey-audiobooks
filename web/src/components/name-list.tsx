@@ -23,11 +23,11 @@ interface NameListProps {
   title: string
   unit: string
   unitPlural?: string
-  basePath: string
+  itemHref: (name: string) => string
 }
 
 const NameItems: FC<NameListProps & { order: Order; onOrderChange: (order: Order) => void }> = props => {
-  const { unit, unitPlural, basePath, order } = props
+  const { unit, unitPlural, itemHref, order } = props
   const query = useNameList(props.resource, props.libraryId, order)
 
   return (
@@ -50,7 +50,7 @@ const NameItems: FC<NameListProps & { order: Order; onOrderChange: (order: Order
         renderItem={(item, index) => (
           <div role="listitem">
             <Link
-              href={`${basePath}/${encodeURIComponent(item.name)}`}
+              href={itemHref(item.name)}
               className={cn(
                 rowInteraction,
                 "border-border",

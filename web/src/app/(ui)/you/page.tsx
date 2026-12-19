@@ -7,6 +7,7 @@ import { MobileTopBar } from "@dewey/components/menu/mobile-top-bar"
 import { adminItems, licensesItem, NavEntry, userItems } from "@dewey/components/menu/settings-nav"
 import { Avatar, AvatarFallback } from "@dewey/components/ui/avatar"
 import { usePageTitle } from "@dewey/hooks/use-page-title"
+import { href } from "@dewey/hrefs"
 import { rowInteraction } from "@dewey/lib/interaction-styles"
 import { useCurrentUser } from "@dewey/queries/current-user-queries"
 
@@ -56,7 +57,7 @@ export const YouOutlet = () => {
         ))}
         <li>
           <Link
-            href="/logout"
+            href={href("/logout")}
             className={cn(rowInteraction, "text-destructive -mx-2 flex h-14 items-center gap-3 px-2")}
           >
             <LogOutIcon aria-hidden className="size-5 shrink-0" />

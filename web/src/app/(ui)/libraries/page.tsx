@@ -1,6 +1,6 @@
 import { useEffect } from "react"
 import { useLocation } from "wouter"
-import { libraryDestinations } from "@dewey/components/menu/library-nav"
+import { sectionHref } from "@dewey/components/menu/library-nav"
 import { librariesItem } from "@dewey/components/menu/settings-nav"
 import { useActiveLibraryId } from "@dewey/hooks/use-current-library"
 import { useCurrentUser } from "@dewey/queries/current-user-queries"
@@ -15,7 +15,7 @@ export const LibrariesOutlet = () => {
   useEffect(() => {
     if (!libraries) return
     if (libraryId) {
-      navigate(libraryDestinations(libraryId)[0].href, { replace: true })
+      navigate(sectionHref(libraryId), { replace: true })
       return
     }
     // Only admins can create libraries (in settings). Regular users stay here

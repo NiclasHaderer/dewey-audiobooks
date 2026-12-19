@@ -35,6 +35,7 @@ import { Button } from "@dewey/components/ui/button"
 import { useCanPlay, useCoverSrc } from "@dewey/downloads"
 import { useEntityPage } from "@dewey/hooks/use-entity-page"
 import { useBreakpoint } from "@dewey/hooks/use-media-query"
+import { href } from "@dewey/hrefs"
 import { entityHref } from "@dewey/lib/entity-href"
 import {
   Section,
@@ -157,7 +158,7 @@ const Meta: FC<MetaProps> = ({ book, libraryId, runtime }) => (
           items={book.narrators.map(narrator => ({
             key: narrator,
             label: narrator,
-            href: `/libraries/${libraryId}/narrators/${encodeURIComponent(narrator)}`,
+            href: href("/libraries/:libraryId/narrators/:narratorName", { libraryId, narratorName: narrator }),
           }))}
         />
       </MetaRow>
@@ -169,7 +170,7 @@ const Meta: FC<MetaProps> = ({ book, libraryId, runtime }) => (
           items={book.genres.map(genre => ({
             key: genre,
             label: genre,
-            href: `/libraries/${libraryId}/genres/${encodeURIComponent(genre)}`,
+            href: href("/libraries/:libraryId/genres/:genreName", { libraryId, genreName: genre }),
           }))}
         />
       </MetaRow>

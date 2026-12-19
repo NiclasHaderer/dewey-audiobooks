@@ -10,8 +10,9 @@ import {
   YouTabIcon,
 } from "@dewey/components/icons/tab-icons"
 import { Link } from "@dewey/components/link.tsx"
-import { downloadsDestination, homeDestination, libraryDestinations } from "@dewey/components/menu/library-nav"
+import { downloadsDestination, homeDestination, sectionHref } from "@dewey/components/menu/library-nav"
 import { useActiveLibraryId } from "@dewey/hooks/use-current-library"
+import { href } from "@dewey/hrefs"
 
 const focusSearchInput = () => {
   const input = document.querySelector<HTMLInputElement>("[data-search-input]")
@@ -40,16 +41,16 @@ export const MobileTabBar: FC = () => {
   const tabs: Tab[] = [
     { href: homeDestination.href, Icon: HomeTabIcon, label: "Home", active: pathname === homeDestination.href },
     {
-      href: libraryDestinations(libraryId)[0].href,
+      href: sectionHref(libraryId),
       Icon: BrowseTabIcon,
       label: "Browse",
-      active: pathname.startsWith("/libraries"),
+      active: pathname.startsWith(href("/libraries")),
     },
     {
-      href: "/search",
+      href: href("/search"),
       Icon: SearchTabIcon,
       label: "Search",
-      active: pathname.startsWith("/search"),
+      active: pathname.startsWith(href("/search")),
       onRetap: focusSearchInput,
     },
     {
@@ -59,10 +60,10 @@ export const MobileTabBar: FC = () => {
       active: pathname.startsWith(downloadsDestination.href),
     },
     {
-      href: "/you",
+      href: href("/you"),
       Icon: YouTabIcon,
       label: "You",
-      active: ["/you", "/settings", "/account"].some(path => pathname.startsWith(path)),
+      active: [href("/you"), href("/settings"), href("/account")].some(path => pathname.startsWith(path)),
     },
   ]
 

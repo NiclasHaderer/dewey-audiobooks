@@ -1,20 +1,28 @@
-import { useLocation } from "wouter"
+import { useRoute } from "wouter"
 import { UUID } from "@dewey/client"
+import { isLibrarySection, sectionHref } from "@dewey/components/menu/library-nav"
+import { isUuid } from "@dewey/hrefs"
 import { useLibraries } from "@dewey/queries/library-queries"
 import { useLastLibrary } from "@dewey/state/last-library"
 
-const LIBRARY_PATH = /^\/libraries\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/
-
-export const useCurrentLibraryId = (): UUID | undefined => {
-  const [pathname] = useLocation()
-  return LIBRARY_PATH.exec(pathname)?.[1] as UUID | undefined
+const useLibraryRoute = () => {
+  const params = useRoute<{ libraryId: string; section?: string }>("/libraries/:libraryId/:section?/*?")[1]
+  return params && isUuid(params.libraryId) ? { libraryId: params.libraryId, section: params.section } : undefined
 }
 
 export const useActiveLibraryId = (): UUID | undefined => {
-  const currentLibraryId = useCurrentLibraryId()
+  const currentLibraryId = useLibraryRoute()?.libraryId
   const lastLibraryId = useLastLibrary(state => state.lastLibraryId)
   const libraries = useLibraries().data
   if (currentLibraryId) return currentLibraryId
   if (!libraries) return lastLibraryId
   return libraries.find(library => library.id === lastLibraryId)?.id ?? libraries[0]?.id
+}
+
+// Switching keeps the section, but not the book or author open in it, which belongs to the old library. Outside a
+// library there is nothing to switch, so the pickers only remember the choice.
+export const useSwitchLibraryHref = () => {
+  const route = useLibraryRoute()
+  return (libraryId: UUID) =>
+    route ? sectionHref(libraryId, isLibrarySection(route.section) ? route.section : undefined) : undefined
 }

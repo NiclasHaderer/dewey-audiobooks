@@ -13,6 +13,7 @@ import { useActiveLibraryId } from "@dewey/hooks/use-current-library"
 import { useBreakpoint } from "@dewey/hooks/use-media-query"
 import { usePageTitle } from "@dewey/hooks/use-page-title"
 import { useSwipeNavigation } from "@dewey/hooks/use-swipe-navigation"
+import { href } from "@dewey/hrefs"
 import { useLibraries } from "@dewey/queries/library-queries"
 import {
   useContinueListening,
@@ -66,7 +67,7 @@ export const Home: FC = () => {
   const settled = useDeferredValue(true, false)
   const count = settled ? PREVIEW_COUNT : ON_SCREEN_COUNT
 
-  if (libraries?.length === 0) return <Redirect to="/libraries" replace={true} />
+  if (libraries?.length === 0) return <Redirect to={href("/libraries")} replace={true} />
 
   return (
     <LibraryResourceView libraryId={libraryId}>

@@ -22,6 +22,7 @@ import { Button } from "@dewey/components/ui/button"
 import { DialogClose, DialogDescription, DialogFooter } from "@dewey/components/ui/dialog"
 import { useDialog } from "@dewey/hooks/use-dialog"
 import { Form, useForm } from "@dewey/hooks/use-form.tsx"
+import { href } from "@dewey/hrefs"
 import { useDeleteUser, useUpdatePassword, useUpdateUsername } from "@dewey/queries/user-queries"
 import { logout } from "@dewey/state/user-data"
 
@@ -52,10 +53,10 @@ export const User: FC<{ user: User }> = ({ user }) => {
       </div>
 
       <SettingsGroup title="Sign-in">
-        <EditRow label="Username" href="/settings/account/username" Icon={IdCardIcon} value={user.username}>
+        <EditRow label="Username" href={href("/settings/account/username")} Icon={IdCardIcon} value={user.username}>
           <UsernameForm user={user} />
         </EditRow>
-        <EditRow label="Password" href="/settings/account/password" Icon={LockIcon} value="Change">
+        <EditRow label="Password" href={href("/settings/account/password")} Icon={LockIcon} value="Change">
           <PasswordForm user={user} />
         </EditRow>
       </SettingsGroup>
@@ -66,7 +67,7 @@ export const User: FC<{ user: User }> = ({ user }) => {
             {isAdmin ? (
               <>
                 There are no libraries yet.{" "}
-                <Link href="/settings/libraries" className="text-foreground underline">
+                <Link href={href("/settings/libraries")} className="text-foreground underline">
                   Create one under Libraries
                 </Link>
                 .
@@ -221,7 +222,7 @@ const DeleteDialog: FC<{ user: User; isOpen: boolean; onClose: () => void }> = (
     deleteUser.mutate(user.id, {
       onSuccess: async () => {
         await logout()
-        window.location.replace("/login")
+        window.location.replace(href("/login/:redirectPath?"))
       },
     })
 

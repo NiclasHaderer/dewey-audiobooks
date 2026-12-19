@@ -17,6 +17,7 @@ import { Button } from "@dewey/components/ui/button"
 import { DialogClose, DialogDescription, DialogFooter } from "@dewey/components/ui/dialog"
 import { useDialog } from "@dewey/hooks/use-dialog"
 import { Form, useForm } from "@dewey/hooks/use-form"
+import { href } from "@dewey/hrefs"
 import {
   useAccessTokens,
   useCreateAccessToken,
@@ -35,7 +36,7 @@ const EXPIRIES = [
 ]
 
 const tokenHref = (token: AccessToken | "new") =>
-  token === "new" ? "/settings/tokens/new" : `/settings/tokens/${token.id}`
+  token === "new" ? href("/settings/tokens/new") : href("/settings/tokens/:tokenId", { tokenId: token.id })
 
 export const AccessTokens: FC<{ user: User }> = ({ user }) => {
   const { data: tokens } = useAccessTokens()

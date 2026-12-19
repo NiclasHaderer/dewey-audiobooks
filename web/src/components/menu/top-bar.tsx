@@ -9,6 +9,7 @@ import { LibrarySearch } from "@dewey/components/menu/library-search"
 import { accountItem, appItem } from "@dewey/components/menu/settings-nav"
 import { Avatar, AvatarFallback } from "@dewey/components/ui/avatar"
 import { DropdownMenu, DropdownMenuItem, DropdownMenuSeparator } from "@dewey/components/ui/dropdown-menu"
+import { href } from "@dewey/hrefs"
 import { useCurrentUser } from "@dewey/queries/current-user-queries"
 
 export const AppBar: FC = () => {
@@ -23,7 +24,7 @@ export const AppBar: FC = () => {
 
 const LogoLink: FC<{ className?: string }> = ({ className }) => (
   <Link
-    href="/"
+    href={href("/")}
     className={cn(
       "focus-visible:bg-accent flex w-16 shrink-0 items-center justify-center rounded-l-xl px-1 transition-colors outline-none",
       className
@@ -71,7 +72,7 @@ const AccountMenu: FC = () => {
           Settings
         </DropdownMenuItem>
         <DropdownMenuSeparator />
-        <DropdownMenuItem variant="destructive" className={menuItem} href="/logout">
+        <DropdownMenuItem variant="destructive" className={menuItem} href={href("/logout")}>
           <LogOutIcon className="size-5" />
           Log out
         </DropdownMenuItem>

@@ -1,3 +1,4 @@
+import { href } from "@dewey/hrefs"
 import { DOWNLOADS, DownloadJob, DownloadOutcome, jobKey, JOBS } from "./background-download-protocol"
 import { booksDir, writeFile, writeRecord } from "./book-folder"
 
@@ -83,7 +84,7 @@ const listJobs = async (): Promise<Job[]> => {
 const openDownloads = async () => {
   const windows = await self.clients.matchAll({ type: "window" })
   if (windows[0]) await windows[0].focus()
-  else await self.clients.openWindow("/downloads")
+  else await self.clients.openWindow(href("/downloads"))
 }
 
 export const handleBackgroundDownloads = () => {

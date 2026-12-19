@@ -10,6 +10,7 @@ import { usePasswordToggle } from "@dewey/components/input/password-toggle"
 import { Link } from "@dewey/components/link.tsx"
 import { Button } from "@dewey/components/ui/button"
 import { Form, useForm } from "@dewey/hooks/use-form"
+import { href } from "@dewey/hrefs"
 
 export const LoginRegister: FC<{ type: "register" | "login"; redirectPath?: string }> = ({ type, redirectPath }) => {
   const isRegister = type === "register"
@@ -51,7 +52,7 @@ export const LoginRegister: FC<{ type: "register" | "login"; redirectPath?: stri
     setSubmitting(true)
     try {
       await (isRegister ? session.register : session.login)(credentials)
-      navigate(redirectPath || "/", { replace: true })
+      navigate(redirectPath || href("/"), { replace: true })
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Something went wrong")
     } finally {
@@ -110,7 +111,7 @@ export const LoginRegister: FC<{ type: "register" | "login"; redirectPath?: stri
           <p className="text-muted-foreground text-center text-sm">
             {isRegister ? "Already have an account?" : "Don't have an account?"}{" "}
             <Link
-              href={isRegister ? `/login?${search}` : `/register?${search}`}
+              href={`${href(isRegister ? "/login/:redirectPath?" : "/register/:redirectPath?")}?${search}`}
               className="text-foreground focus-visible:ring-primary/60 rounded font-medium underline focus-visible:ring-2 focus-visible:outline-none"
             >
               {isRegister ? "Login" : "Register"}
