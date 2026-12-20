@@ -23,10 +23,10 @@ export const setServerOrigin = (origin: string) => localStorage.setItem(SERVER_K
 // SameSite=Strict auth cookies that a cross-site request from the WebView would drop.
 export const serverUrl = (path: string): string => serverOrigin() + path
 
-// <img> and <audio> load without fetch, so the patch never sees them. Capacitor's interceptor route at the app's own
-// origin hands them to the same native stack, which streams the answer and passes Range headers on for seeking.
+// <img> and <audio> load without fetch, so the patch never sees them. The app's media route (MediaWebViewClient.kt)
+// fetches them natively, caches what the server allows, and passes Range headers on for seeking.
 export const mediaUrl = (path: string): string =>
-  isNativeApp ? `/_capacitor_http_interceptor_?u=${encodeURIComponent(serverUrl(path))}` : path
+  isNativeApp ? `/_dewey_media_?u=${encodeURIComponent(serverUrl(path))}` : path
 
 export const serverFetch = (callData: ApiCallData) =>
   fetch(serverUrl(callData.route), {
