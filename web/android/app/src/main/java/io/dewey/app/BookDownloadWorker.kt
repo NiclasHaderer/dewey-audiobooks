@@ -110,8 +110,9 @@ class BookDownloadWorker(
         try {
             val status = connection.responseCode
             when (status) {
-                // A download can wait for the network longer than a token lives. The page hands every running
-                // download the renewed token, so a later run gets through, and logging out removes the download.
+                // The worker cannot renew the token itself, so with the app closed a download has one access token
+                // lifetime, a day, to finish. After that it waits until the page opens again and hands every running
+                // download the renewed token. Logging out removes the download.
                 HttpURLConnection.HTTP_UNAUTHORIZED -> throw IOException("The session expired")
                 in 400..499 -> throw DownloadFailed("The server answered with $status")
                 !in 200..299 -> throw IOException("The server answered with $status")
