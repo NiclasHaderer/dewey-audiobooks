@@ -198,6 +198,7 @@ const flush = async (ref: BookRef) => {
 export const bookDownloads = {
   supported: offlineBookFiles.supported,
   localBook,
+  availableBytes: () => offlineBookFiles.availableBytes(),
 
   download: async (book: BookDetailed): Promise<void> => {
     useBookDownloads.setState(state => ({

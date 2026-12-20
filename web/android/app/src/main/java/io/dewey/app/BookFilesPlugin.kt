@@ -203,6 +203,9 @@ class BookFilesPlugin : Plugin() {
             null
         }
 
+    @PluginMethod
+    fun available(call: PluginCall) = onDisk(call) { JSObject().put("bytes", context.filesDir.usableSpace) }
+
     private companion object {
         const val DIR_TAG = "dir:"
     }

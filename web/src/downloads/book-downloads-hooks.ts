@@ -1,8 +1,18 @@
+import { useEffect, useState } from "react"
 import { UUID } from "@dewey/client"
 import { coverStreamUrl } from "@dewey/client/media-urls"
 import { useOnline } from "@dewey/hooks/online-status"
 import { isUUID } from "@dewey/utils/utils"
+import { bookDownloads } from "./book-downloads-actions"
 import { useBookDownloads } from "./book-downloads-store"
+
+export const useAvailableBytes = (refreshKey: unknown) => {
+  const [bytes, setBytes] = useState<number>()
+  useEffect(() => {
+    void bookDownloads.availableBytes().then(setBytes)
+  }, [refreshKey])
+  return bytes
+}
 
 export const useCoverSrc = () => {
   const urls = useBookDownloads(state => state.urls)

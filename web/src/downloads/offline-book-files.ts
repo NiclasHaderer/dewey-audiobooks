@@ -56,6 +56,7 @@ export interface OfflineBookFiles {
   open: (stored: StoredFiles) => Promise<OpenedFiles>
   remove: (stored: StoredFiles) => Promise<void>
   clearAll: () => Promise<void>
+  availableBytes: () => Promise<number>
 }
 
 export type BookDownloader = Pick<OfflineBookFiles, "download" | "running"> & {

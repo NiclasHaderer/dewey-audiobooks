@@ -141,8 +141,10 @@ class BookDownloadWorker(
         progress: Float,
     ): ForegroundInfo {
         val manager = applicationContext.getSystemService(NotificationManager::class.java)
+        // Below default importance, or marked silent, Android files the download under silent notifications, without a
+        // status bar icon.
         manager.createNotificationChannel(
-            NotificationChannel(CHANNEL, "Downloads", NotificationManager.IMPORTANCE_LOW),
+            NotificationChannel(CHANNEL, "Downloads", NotificationManager.IMPORTANCE_DEFAULT).apply { setSound(null, null) },
         )
         val notification =
             NotificationCompat
@@ -151,7 +153,7 @@ class BookDownloadWorker(
                 .setContentTitle(title)
                 .setProgress(100, (progress * 100).toInt(), false)
                 .setOngoing(true)
-                .setSilent(true)
+                .setOnlyAlertOnce(true)
                 .build()
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             ForegroundInfo(notificationId, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
@@ -167,7 +169,7 @@ class BookDownloadWorker(
     companion object {
         const val DIR = "dir"
         const val TAG = "book-download"
-        private const val CHANNEL = "downloads"
+        private const val CHANNEL = "book-downloads"
         private const val PROGRESS_STEP = 0.01f
         private const val TIMEOUT_MS = 30_000
     }

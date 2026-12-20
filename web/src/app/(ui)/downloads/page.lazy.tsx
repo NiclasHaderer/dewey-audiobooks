@@ -21,14 +21,12 @@ import {
   ItemMedia,
   ItemTitle,
 } from "@dewey/components/ui/item"
-import { BookDownload, bookDownloads, useBookDownloads, useCoverSrc } from "@dewey/downloads"
-import { StorageUsage, useStorageUsage } from "@dewey/hooks/use-storage-usage"
+import { BookDownload, bookDownloads, useAvailableBytes, useBookDownloads, useCoverSrc } from "@dewey/downloads"
 import { entityHref } from "@dewey/lib/entity-href"
 import { useBook } from "@dewey/queries/resource-queries"
 import { formatGigabytes, pluralize } from "@dewey/utils/utils"
 
-const StorageBar: FC<{ downloadBytes: number; storage: StorageUsage }> = ({ downloadBytes, storage }) => {
-  const available = Math.max(0, storage.quota - storage.usage)
+const StorageBar: FC<{ downloadBytes: number; available: number }> = ({ downloadBytes, available }) => {
   const legend = [
     { label: "Downloads", bytes: downloadBytes, color: "bg-primary" },
     { label: "Available", bytes: available, color: "bg-muted" },
@@ -153,7 +151,7 @@ const DownloadList: FC = () => {
     a.book.title.localeCompare(b.book.title)
   )
   const downloadBytes = downloads.reduce((sum, entry) => sum + (entry.state === "ready" ? (entry.bytes ?? 0) : 0), 0)
-  const storage = useStorageUsage(downloadBytes)
+  const available = useAvailableBytes(downloadBytes)
 
   return (
     <div className="-mb-4 flex grow flex-col">
@@ -178,12 +176,12 @@ const DownloadList: FC = () => {
         </Empty>
       )}
 
-      {storage ? (
+      {available !== undefined ? (
         // Sticky insets by the scroll surface's padding; -bottom-4 here and -mb-4 on the wrapper cancel its pb-4, so
         // the bar sits flush at the bottom whether the list is short or scrolling, and no rows show beneath it. On
         // mobile that padding also covers the tab bar, which keeps the bar above it.
         <div className="bg-background sticky -bottom-4 -mx-5 mt-auto px-5 pt-4 pb-4">
-          <StorageBar downloadBytes={downloadBytes} storage={storage} />
+          <StorageBar downloadBytes={downloadBytes} available={available} />
         </div>
       ) : null}
     </div>

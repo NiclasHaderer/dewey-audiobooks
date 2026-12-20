@@ -26,6 +26,7 @@ interface BookFilesPlugin {
   }) => Promise<{ paths: Record<UUID, string>; bytes: number }>
   remove: (options: { dir: string }) => Promise<void>
   clearAll: () => Promise<void>
+  available: () => Promise<{ bytes: number }>
   authorize: (options: { authorization: string }) => Promise<void>
   addListener(event: "progress", listener: (event: { dir: string; progress: number }) => void): Promise<unknown>
   addListener(event: "outcome", listener: (event: Outcome) => void): Promise<unknown>
@@ -104,4 +105,6 @@ export const nativeBookFiles: OfflineBookFiles = {
   remove: ({ dir }) => BookFiles.remove({ dir }),
 
   clearAll: () => BookFiles.clearAll(),
+
+  availableBytes: async () => (await BookFiles.available()).bytes,
 }

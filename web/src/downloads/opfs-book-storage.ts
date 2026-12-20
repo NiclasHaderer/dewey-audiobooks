@@ -91,6 +91,11 @@ export const opfsBookStorage: BookStorage = {
       .catch(() => undefined)
   },
 
+  availableBytes: async () => {
+    const { usage = 0, quota = 0 } = await navigator.storage.estimate()
+    return Math.max(0, quota - usage)
+  },
+
   // Only into a folder that still exists, so a save that lands after the folder was removed fails instead of bringing
   // it back.
   save: stored => {
