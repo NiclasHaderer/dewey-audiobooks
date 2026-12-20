@@ -46,25 +46,26 @@ const enclosingCircle = (points: Point[]): Circle => {
 }
 
 const svg = fs.readFileSync(logoFile, "utf-8")
-const polygons = [...svg.matchAll(/<polygon fill="(#[0-9a-f]{6})" points="([^"]+)"\/>/gi)]
+const polygons = [...svg.matchAll(/<polygon fill="(#[0-9a-f]{6})" points="([^"]+)"\/>/gi)].map(([, fill, list]) => ({
+  fill,
+  points: list.trim().split(/\s+/),
+}))
 if (polygons.length !== svg.match(/<polygon/g)!.length) throw new Error(`${logoFile} has polygons this cannot read`)
 
-const points = polygons.flatMap(([, , list]) =>
-  list
-    .trim()
-    .split(/\s+/)
-    .map(point => {
+const circle = enclosingCircle(
+  polygons.flatMap(({ points }) =>
+    points.map(point => {
       const [x, y] = point.split(",").map(Number)
       return { x, y }
     })
+  )
 )
-const circle = enclosingCircle(points)
 
 const round = (value: number) => Number(value.toFixed(2))
-const paths = polygons.map(([, fill, points]) => {
-  const [first, ...rest] = points.trim().split(/\s+/)
-  return `        <path android:fillColor="${fill}" android:pathData="M${first}L${rest.join(" ")}Z" />`
-})
+const paths = polygons.map(
+  ({ fill, points: [first, ...rest] }) =>
+    `        <path android:fillColor="${fill}" android:pathData="M${first}L${rest.join(" ")}Z" />`
+)
 
 const drawable = (centerX: number, centerY: number, size: number) => {
   const viewport = round(size)
