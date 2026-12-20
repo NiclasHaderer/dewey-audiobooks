@@ -1,8 +1,5 @@
 apply plugin: 'com.android.application'
 
-def androidxAppCompatVersion = rootProject.ext.androidxAppCompatVersion
-def coreSplashScreenVersion = rootProject.ext.coreSplashScreenVersion
-
 android {
     namespace = "io.dewey.app"
     compileSdk = rootProject.ext.compileSdkVersion
@@ -20,14 +17,14 @@ android {
     buildTypes {
         release {
             minifyEnabled true
-            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt')
         }
     }
 }
 
 dependencies {
-    implementation "androidx.appcompat:appcompat:$androidxAppCompatVersion"
-    implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
+    implementation libs.androidx.appcompat
+    implementation libs.androidx.core.splashscreen
     implementation project(':capacitor-android')
 }
 

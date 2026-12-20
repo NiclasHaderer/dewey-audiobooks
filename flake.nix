@@ -12,8 +12,8 @@
       inherit system;
       config = { allowUnfree = true; android_sdk.accept_license = true; };
     }));
-    # The store is read-only, so Gradle cannot fetch what is missing. The platform matches compileSdkVersion in
-    # web/android/variables.gradle and the build tools are the ones the Android Gradle plugin defaults to. System images
+    # The store is read-only, so Gradle cannot fetch what is missing. The platform matches androidCompileSdk in
+    # gradle/libs.versions.toml and the build tools are the ones the Android Gradle plugin defaults to. System images
     # come for every listed platform, and nixpkgs files the ones for 37 as "37.0", so the emulator runs Android 36.
     androidSdk = pkgs: (pkgs.androidenv.composeAndroidPackages {
       platformVersions = [ "36" "37" ];

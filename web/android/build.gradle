@@ -1,28 +1,23 @@
-// Top-level build file where you can add configuration options common to all sub-projects/modules.
-
 buildscript {
-    
     repositories {
         google()
         mavenCentral()
     }
     dependencies {
-        classpath 'com.android.tools.build:gradle:9.4.1'
-
-        // NOTE: Do not place your application dependencies here; they belong
-        // in the individual module build.gradle files
+        classpath libs.android.gradle.plugin
     }
 }
 
-apply from: "variables.gradle"
+// capacitor-android reads these from the root project, and falls back to its own defaults for the rest.
+ext {
+    minSdkVersion = libs.versions.androidMinSdk.get().toInteger()
+    compileSdkVersion = libs.versions.androidCompileSdk.get().toInteger()
+    androidxAppCompatVersion = libs.versions.androidxAppCompat.get()
+}
 
 allprojects {
     repositories {
         google()
         mavenCentral()
     }
-}
-
-task clean(type: Delete) {
-    delete rootProject.buildDir
 }

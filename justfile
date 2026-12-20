@@ -26,7 +26,7 @@ build-web:
 # Builds the Android app's debug APK with the current web build as the pages it starts on
 build-android: build-web
     cd web && npm run gen-android-resources && npx cap sync android
-    cd web/android && ./gradlew assembleDebug
+    ./gradlew -p web/android assembleDebug
 
 build-native *gradle_args:
     ./gradlew collectNatives {{ gradle_args }}

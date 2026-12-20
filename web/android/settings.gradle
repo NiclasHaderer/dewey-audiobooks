@@ -1,3 +1,11 @@
+dependencyResolutionManagement {
+    versionCatalogs {
+        libs {
+            from(files("../../gradle/libs.versions.toml"))
+        }
+    }
+}
+
 include ':app'
 
 apply from: 'capacitor.settings.gradle'
