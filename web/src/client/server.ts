@@ -35,12 +35,10 @@ export const serverFetch = (callData: ApiCallData) =>
     body: callData.bodySerializer(callData.body),
   })
 
-// A WebSocket bypasses the native stack too, and cannot carry headers, so the app hands its token over as a
-// subprotocol the server reads instead.
+// A WebSocket cannot carry headers and the server takes no cookie on a socket, so the token goes over as a subprotocol.
 export const serverSocket =
   (accessToken: () => string | undefined) =>
   ({ route }: ApiSocketData): WebSocket => {
-    if (!isNativeApp) return new WebSocket(route)
     const token = accessToken()
     const url = serverUrl(route).replace(/^http/, "ws")
     return token ? new WebSocket(url, [BEARER_SUBPROTOCOL, token]) : new WebSocket(url)

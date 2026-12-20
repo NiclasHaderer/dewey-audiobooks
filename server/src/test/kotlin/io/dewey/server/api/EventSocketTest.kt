@@ -239,7 +239,7 @@ class EventSocketTest : DeweyTest() {
         }
 
     @Test
-    fun `a page that cannot send headers or cookies hands the token over as a subprotocol`() =
+    fun `a browser socket hands the token over as a subprotocol`() =
         deweyServer {
             val libId = newLibrary("lib")
             val token = login("admin")

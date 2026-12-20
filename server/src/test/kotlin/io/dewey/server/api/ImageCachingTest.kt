@@ -1,9 +1,11 @@
 package io.dewey.server.api
 
+import io.dewey.auth.interactions.ACCESS_COOKIE
 import io.dewey.client.models.LibraryPermissionLevel
 import io.dewey.server.DeweyTest
 import io.dewey.server.api
 import io.dewey.server.bearer
+import io.dewey.server.cookie
 import io.dewey.server.database.access.getOrCreateImage
 import io.dewey.server.database.tables.BookTable
 import io.dewey.server.database.tables.ImageTable
@@ -31,7 +33,7 @@ class ImageCachingTest : DeweyTest() {
     @Test
     fun `a cover is served with an immutable cache entry`() =
         withCover(pngBytes(1, 2, 3)) { token, imageId ->
-            val response = api.getImageFile(imageId, token)
+            val response = api.getImageFile(imageId, bearer(token))
 
             assertEquals(HttpStatusCode.OK, response.status)
             assertEquals("image/png", response.headers[HttpHeaders.ContentType])
@@ -44,11 +46,17 @@ class ImageCachingTest : DeweyTest() {
         }
 
     @Test
+    fun `an img tag loads a cover with the access cookie alone`() =
+        withCover(pngBytes(1, 2, 3)) { token, imageId ->
+            assertEquals(HttpStatusCode.OK, api.getImageFile(imageId, cookie(ACCESS_COOKIE, token)).status)
+        }
+
+    @Test
     fun `a cached cover is not sent again`() =
         withCover(pngBytes(1, 2, 3)) { token, imageId ->
             val headers =
                 Headers.build {
-                    appendAll(token)
+                    appendAll(bearer(token))
                     append(HttpHeaders.IfNoneMatch, "\"$imageId\"")
                 }
             val response = api.getImageFile(imageId, headers)
@@ -60,7 +68,7 @@ class ImageCachingTest : DeweyTest() {
     @Test
     fun `an image the browser could execute is not served as one`() =
         withCover("<svg xmlns=\"http://www.w3.org/2000/svg\"><script/></svg>".toByteArray()) { token, imageId ->
-            val response = api.getImageFile(imageId, token)
+            val response = api.getImageFile(imageId, bearer(token))
 
             assertEquals(
                 "application/octet-stream",
@@ -74,7 +82,7 @@ class ImageCachingTest : DeweyTest() {
     // The bytes are written straight to the table, because getOrCreateImage refuses anything that is not an image
     private fun withCover(
         bytes: ByteArray,
-        block: suspend ApplicationTestBuilder.(Headers, Uuid) -> Unit,
+        block: suspend ApplicationTestBuilder.(String, Uuid) -> Unit,
     ) = deweyServer {
         val libId = newLibrary("lib", folders = listOf("/media/books"))
         val bookId = newBook("Dune", libId)
@@ -86,6 +94,6 @@ class ImageCachingTest : DeweyTest() {
                 BookTable.update({ BookTable.id eq bookId }) { it[coverId] = id }
                 id
             }
-        block(bearer(registerWithAccess("listener", libId, LibraryPermissionLevel.READONLY)), imageId)
+        block(registerWithAccess("listener", libId, LibraryPermissionLevel.READONLY), imageId)
     }
 }

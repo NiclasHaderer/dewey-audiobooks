@@ -5,8 +5,8 @@ import io.dewey.auth.models.DeweyJwtPair
 import io.ktor.http.Cookie
 import io.ktor.server.application.ApplicationCall
 
-internal const val ACCESS_COOKIE = "access"
-internal const val REFRESH_COOKIE = "refresh"
+const val ACCESS_COOKIE = "dewey_access"
+const val REFRESH_COOKIE = "dewey_refresh"
 
 // Clearing a cookie only works if every attribute matches the one that set it, so both go through here.
 // Without an explicit path every route that sets a cookie leaves its own copy, and a stale one can win.

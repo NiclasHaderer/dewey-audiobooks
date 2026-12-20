@@ -1,6 +1,7 @@
 package io.dewey.server.plugins.auth
 
 import io.dewey.auth.DeweyAuthenticationPlugin
+import io.dewey.auth.bearerFromHeader
 import io.dewey.auth.bearerFromHeaderOrCookie
 import io.dewey.auth.models.DeweyDatabaseUser
 import io.dewey.models.AccessTokenPermissions
@@ -60,7 +61,13 @@ fun Application.configureAuthentication() {
         for (guard in Guards.All) {
             configureGuard(
                 guard,
-                authHeader = bearerFromHeaderOrCookie("access").takeIf { guard in Guards.CookieAllowed },
+                authHeader = if (guard in
+                    Guards.CookieAllowed
+                ) {
+                    bearerFromHeaderOrCookie
+                } else {
+                    bearerFromHeader
+                },
                 refuseAccessTokens = guard in Guards.LoginOnly,
             ) { user, accessToken, setError ->
                 val principal = DeweyPrincipalImpl(user.id, accessToken)
