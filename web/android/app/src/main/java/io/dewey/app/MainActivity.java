@@ -34,7 +34,9 @@ public class MainActivity extends BridgeActivity {
         SplashScreen.installSplashScreen(this);
         registerPlugin(WebBuildPlugin.class);
         registerPlugin(LocalNetworkPlugin.class);
+        registerPlugin(BookFilesPlugin.class);
         super.onCreate(savedInstanceState);
+        bridge.setWebViewClient(new MediaWebViewClient(bridge));
         // Until the page paints, the WebView shows its own background, which is not the page's.
         bridge.getWebView().setBackgroundColor(getColor(R.color.app_background));
         EdgeToEdge.enable(this);
