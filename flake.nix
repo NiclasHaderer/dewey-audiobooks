@@ -7,11 +7,26 @@
 
   outputs = { self, nixpkgs }: let
     systems = [ "aarch64-darwin" "x86_64-darwin" "x86_64-linux" "aarch64-linux" ];
-    forAllSystems = f: nixpkgs.lib.genAttrs systems (system: f nixpkgs.legacyPackages.${system});
+    # The Android SDK is unfree and nixpkgs only builds it once its license is accepted.
+    forAllSystems = f: nixpkgs.lib.genAttrs systems (system: f (import nixpkgs {
+      inherit system;
+      config = { allowUnfree = true; android_sdk.accept_license = true; };
+    }));
+    # The store is read-only, so Gradle cannot fetch what is missing. The platform matches androidCompileSdk in
+    # gradle/libs.versions.toml and the build tools are the ones the Android Gradle plugin defaults to. System images
+    # come for every listed platform, and nixpkgs files the ones for 37 as "37.0", so the emulator runs Android 36.
+    androidSdk = pkgs: (pkgs.androidenv.composeAndroidPackages {
+      platformVersions = [ "36" "37" ];
+      buildToolsVersions = [ "36.0.0" ];
+      includeEmulator = true;
+      includeSystemImages = true;
+      systemImageTypes = [ "google_apis" ];
+      abiVersions = [ (if pkgs.stdenv.hostPlatform.isAarch64 then "arm64-v8a" else "x86_64") ];
+    }).androidsdk;
   in {
     formatter = forAllSystems (pkgs: pkgs.nixfmt);
 
-    devShells = forAllSystems (pkgs: {
+    devShells = forAllSystems (pkgs: let android = androidSdk pkgs; in {
       default = pkgs.mkShell {
         packages = with pkgs; [
           jdk25              # Gradle runs on it; :taglib and :argon2 need the FFM API
@@ -32,11 +47,13 @@
           fnm
           go_1_27            # builds the cli, gofmt formats its generated code
           just               # runs the recipes in the justfile
+          android            # builds the Capacitor Android app, adb and the emulator
         ];
 
         shellHook = ''
           # Overrides whatever the login shell exported, so ./gradlew always runs on 25.
           export JAVA_HOME="${pkgs.jdk25.home}"
+          export ANDROID_HOME="${android}/libexec/android-sdk"
         '';
       };
     });

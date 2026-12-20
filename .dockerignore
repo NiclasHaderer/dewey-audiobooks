@@ -10,3 +10,4 @@ data
 gen
 test-resources
 web/dist
+web/android

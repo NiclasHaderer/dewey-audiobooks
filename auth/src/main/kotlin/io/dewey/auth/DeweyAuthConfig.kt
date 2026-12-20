@@ -3,6 +3,7 @@ package io.dewey.auth
 import com.auth0.jwt.JWT
 import com.auth0.jwt.JWTVerifier
 import com.auth0.jwt.algorithms.Algorithm
+import io.dewey.auth.interactions.ACCESS_COOKIE
 import io.dewey.auth.models.DeweyDatabaseUser
 import io.dewey.auth.models.DeweyJwtTypes
 import io.dewey.auth.models.DeweyRegisteredUser
@@ -10,7 +11,9 @@ import io.dewey.auth.utils.DeweyPrincipal
 import io.dewey.auth.utils.accessTokenId
 import io.dewey.auth.utils.userForToken
 import io.dewey.openapi.ktor.errors.ErrorResponse
+import io.ktor.http.HttpHeaders
 import io.ktor.http.auth.HttpAuthHeader
+import io.ktor.http.parseHeaderValue
 import io.ktor.server.application.Application
 import io.ktor.server.application.ApplicationCall
 import io.ktor.server.application.install
@@ -41,11 +44,27 @@ internal typealias GetPrincipal<TOKEN_PERMISSIONS> =
 
 internal typealias AuthHeaderProvider = (call: ApplicationCall) -> HttpAuthHeader?
 
+const val BEARER_SUBPROTOCOL = "dewey.bearer"
+
+// A browser can't put headers on a WebSocket handshake, so it offers the token as the second subprotocol,
+// new WebSocket(url, ["dewey.bearer", token]). The handshake has to name a subprotocol the browser offered,
+// or the browser drops the connection, so the marker is echoed and the token is not. An open socket authenticates again
+// on every message, long after the handshake answer went out, so only the handshake can echo it.
+private fun ApplicationCall.bearerFromSubprotocol(): HttpAuthHeader? {
+    val offered = request.headers[HttpHeaders.SecWebSocketProtocol]?.let(::parseHeaderValue)?.map { it.value }
+    if (offered?.firstOrNull() != BEARER_SUBPROTOCOL) return null
+    val token = offered.getOrNull(1) ?: return null
+    if (!response.isCommitted) response.headers.append(HttpHeaders.SecWebSocketProtocol, BEARER_SUBPROTOCOL)
+    return HttpAuthHeader.Single("Bearer", token)
+}
+
+val bearerFromHeader: AuthHeaderProvider =
+    { call -> runCatching { call.request.parseAuthorizationHeader() }.getOrNull() ?: call.bearerFromSubprotocol() }
+
 // Falls back to a cookie so browser-native requests (<img src>, <audio src>) that can't set headers still authenticate.
-fun bearerFromHeaderOrCookie(cookieName: String): AuthHeaderProvider =
+val bearerFromHeaderOrCookie: AuthHeaderProvider =
     { call ->
-        runCatching { call.request.parseAuthorizationHeader() }.getOrNull()
-            ?: call.request.cookies[cookieName]?.let { HttpAuthHeader.Single("Bearer", it) }
+        bearerFromHeader(call) ?: call.request.cookies[ACCESS_COOKIE]?.let { HttpAuthHeader.Single("Bearer", it) }
     }
 
 internal val PLUGIN_CONFIG_KEY = AttributeKey<DeweyAuthConfig<*, *, *>>("DeweyAuthPlugin")

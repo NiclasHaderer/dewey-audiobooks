@@ -1,5 +1,5 @@
 import { useEffect } from "react"
-import { APP_NAME } from "@dewey/app-name"
+import { APP_NAME } from "@dewey/const"
 
 export const usePageTitle = (title: string | undefined) => {
   useEffect(() => {

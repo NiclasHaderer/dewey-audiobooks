@@ -119,6 +119,14 @@
   form {
     display: contents;
   }
+  /* Autofill paints its own background on the input, which here is a transparent part of a styled field, so it shows
+     as a box inside it. The browser's style cannot be overridden, only delayed until it never shows. */
+  input:autofill {
+    -webkit-text-fill-color: var(--foreground);
+    transition:
+      background-color 0s 600000s,
+      color 0s 600000s;
+  }
   input[type="number"] {
     appearance: textfield;
   }

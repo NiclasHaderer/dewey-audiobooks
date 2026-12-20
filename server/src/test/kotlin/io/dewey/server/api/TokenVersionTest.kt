@@ -1,5 +1,7 @@
 package io.dewey.server.api
 
+import io.dewey.auth.interactions.ACCESS_COOKIE
+import io.dewey.auth.interactions.REFRESH_COOKIE
 import io.dewey.client.models.DeweyChangePassword
 import io.dewey.client.models.DeweyLoginUser
 import io.dewey.server.DeweyTest
@@ -23,8 +25,8 @@ class TokenVersionTest : DeweyTest() {
         deweyServer {
             register("alice")
             val login = api.loginUser(DeweyLoginUser(password = TEST_PASSWORD, username = "alice"))
-            val oldAccess = login.authCookie("access").value
-            val oldRefresh = login.authCookie("refresh").value
+            val oldAccess = login.authCookie(ACCESS_COOKIE).value
+            val oldRefresh = login.authCookie(REFRESH_COOKIE).value
             assertEquals(HttpStatusCode.OK, api.listLibraries(bearer(oldAccess)).status)
 
             val change =
@@ -38,14 +40,14 @@ class TokenVersionTest : DeweyTest() {
             assertEquals(HttpStatusCode.Unauthorized, api.listLibraries(bearer(oldAccess)).status)
             assertEquals(
                 HttpStatusCode.Unauthorized,
-                api.refreshAccessToken(cookie("refresh", oldRefresh)).status,
+                api.refreshAccessToken(cookie(REFRESH_COOKIE, oldRefresh)).status,
             )
 
             // The session that changed the password gets fresh cookies and keeps working
-            val newAccess = change.authCookie("access").value
-            val newRefresh = change.authCookie("refresh").value
+            val newAccess = change.authCookie(ACCESS_COOKIE).value
+            val newRefresh = change.authCookie(REFRESH_COOKIE).value
             assertEquals(HttpStatusCode.OK, api.listLibraries(bearer(newAccess)).status)
-            assertEquals(HttpStatusCode.OK, api.refreshAccessToken(cookie("refresh", newRefresh)).status)
+            assertEquals(HttpStatusCode.OK, api.refreshAccessToken(cookie(REFRESH_COOKIE, newRefresh)).status)
             assertEquals(HttpStatusCode.OK, api.listLibraries(bearer(login("alice"))).status)
         }
 

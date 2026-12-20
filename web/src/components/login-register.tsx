@@ -1,8 +1,10 @@
-import { RefreshCwIcon, LockIcon, UserIcon } from "lucide-react"
+import { RefreshCwIcon, LockIcon, ServerIcon, UserIcon, WifiIcon } from "lucide-react"
 import { FC, useEffect, useRef, useState } from "react"
 import { toast } from "sonner"
 import { useLocation, useSearch } from "wouter"
 import { session } from "@dewey/client"
+import { useLocalNetworkAccess } from "@dewey/client/local-network"
+import { isNativeApp, parseServerAddress, serverOrigin, setServerOrigin } from "@dewey/client/server"
 import { Logo } from "@dewey/components/icons/logo"
 import { FieldGroup, WIDE_LABEL } from "@dewey/components/input/field-line"
 import { ManagedInput } from "@dewey/components/input/managed-input"
@@ -20,6 +22,7 @@ export const LoginRegister: FC<{ type: "register" | "login"; redirectPath?: stri
   const passwordRef = useRef("")
   const form = useForm(
     {
+      server: serverOrigin(),
       username: "",
       password: "",
       confirmPassword: "",
@@ -27,6 +30,11 @@ export const LoginRegister: FC<{ type: "register" | "login"; redirectPath?: stri
     {
       keepWhitespace: ["password", "confirmPassword"],
       validate: {
+        server: value => {
+          if (!isNativeApp) return true
+          if (value.length === 0) return "Server address is required"
+          return parseServerAddress(value) !== undefined || "Not a valid address"
+        },
         username: value => value.length > 0 || "Username is required",
         password: value => {
           if (value.length === 0) return "Password is required"
@@ -46,11 +54,17 @@ export const LoginRegister: FC<{ type: "register" | "login"; redirectPath?: stri
   }, [form.fields.password])
 
   const password = usePasswordToggle()
+  const localNetwork = useLocalNetworkAccess()
   const [submitting, setSubmitting] = useState(false)
 
-  const loginOrRegister = async ({ confirmPassword: _confirmPassword, ...credentials }: (typeof form)["fields"]) => {
+  const loginOrRegister = async ({
+    confirmPassword: _confirmPassword,
+    server,
+    ...credentials
+  }: (typeof form)["fields"]) => {
     setSubmitting(true)
     try {
+      if (isNativeApp) setServerOrigin(parseServerAddress(server)!)
       await (isRegister ? session.register : session.login)(credentials)
       navigate(redirectPath || href("/"), { replace: true })
     } catch (error) {
@@ -61,16 +75,36 @@ export const LoginRegister: FC<{ type: "register" | "login"; redirectPath?: stri
   }
 
   return (
-    <div className="flex min-h-dvh w-full flex-col items-center justify-center gap-4 p-6">
-      <div className="relative flex w-full max-w-sm">
+    <div className="flex w-full grow flex-col items-center justify-center gap-4 px-5 py-6">
+      <div className="relative flex w-full md:max-w-sm">
         <h1 className="mb-4 font-serif text-3xl font-extrabold">{isRegister ? "Register" : "Login"}</h1>
         <div>
           <Logo className="absolute right-0 bottom-0 h-auto w-1/6" />
         </div>
       </div>
       <Form form={form} onSubmit={loginOrRegister}>
-        <div className="md:bg-card flex w-full max-w-sm flex-col gap-3 md:rounded-xl md:p-6">
+        <div className="md:bg-card flex w-full flex-col gap-3 md:max-w-sm md:rounded-xl md:p-6">
           <FieldGroup>
+            {isNativeApp ? (
+              <ManagedInput
+                name="server"
+                label="Server"
+                labelClassName={WIDE_LABEL}
+                placeholder="http://192.168.1.10:8080"
+                leftIcon={<ServerIcon />}
+                inputMode="url"
+                autoComplete="url"
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
+              />
+            ) : null}
+            {localNetwork.granted ? null : (
+              <Button type="button" variant="outline" onPress={localNetwork.request}>
+                <WifiIcon />
+                Allow access to the local network
+              </Button>
+            )}
             <ManagedInput
               name="username"
               label="Username"

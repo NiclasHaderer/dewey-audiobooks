@@ -1,0 +1,23 @@
+buildscript {
+    repositories {
+        google()
+        mavenCentral()
+    }
+    dependencies {
+        classpath libs.android.gradle.plugin
+    }
+}
+
+// capacitor-android reads these from the root project, and falls back to its own defaults for the rest.
+ext {
+    minSdkVersion = libs.versions.androidMinSdk.get().toInteger()
+    compileSdkVersion = libs.versions.androidCompileSdk.get().toInteger()
+    androidxAppCompatVersion = libs.versions.androidxAppCompat.get()
+}
+
+allprojects {
+    repositories {
+        google()
+        mavenCentral()
+    }
+}

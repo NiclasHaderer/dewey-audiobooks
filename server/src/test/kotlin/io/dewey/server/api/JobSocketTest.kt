@@ -1,5 +1,6 @@
 package io.dewey.server.api
 
+import io.dewey.auth.interactions.ACCESS_COOKIE
 import io.dewey.client.ApiSocket
 import io.dewey.client.models.AccessTokenPermissions
 import io.dewey.client.models.CreateAccessToken
@@ -117,9 +118,10 @@ class JobSocketTest : DeweyTest() {
         }
 
     @Test
-    fun `a browser can connect with the access cookie alone`() =
+    fun `the access cookie alone does not open a socket`() =
         deweyServer {
-            jobs(headersOf(HttpHeaders.Cookie, "access=${login("admin")}")) { next() }
+            val cookie = headersOf(HttpHeaders.Cookie, "$ACCESS_COOKIE=${login("admin")}")
+            assertFails { jobs(cookie) { next() } }
         }
 
     @Test

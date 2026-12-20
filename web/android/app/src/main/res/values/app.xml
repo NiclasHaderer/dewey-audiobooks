@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Generated from src/const.ts and src/styles/globals.css by gen-android-resources.ts -->
+<resources>
+    <string name="app_name">Dewey Audiobooks</string>
+    <color name="app_background">#f8fafd</color>
+</resources>

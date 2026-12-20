@@ -1059,7 +1059,7 @@ class Api {
     }
 
     @Summary("Listen to events", method = "GET")
-    @Secured(Guards.Media)
+    @Secured(Guards.Normal)
     @Resource("events")
     data class Events(
         private val parent: Api,
@@ -1083,7 +1083,7 @@ class Api {
             method = "GET",
             description = "The background jobs that are queued or running and the last finished ones, then each change",
         )
-        @Secured(Guards.AdminMedia)
+        @Secured(Guards.Admin)
         @Resource("watch")
         data class Watch(
             private val parent: Jobs,

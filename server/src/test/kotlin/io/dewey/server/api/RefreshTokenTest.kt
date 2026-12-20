@@ -1,5 +1,7 @@
 package io.dewey.server.api
 
+import io.dewey.auth.interactions.ACCESS_COOKIE
+import io.dewey.auth.interactions.REFRESH_COOKIE
 import io.dewey.client.models.DeweyLoginUser
 import io.dewey.server.DeweyTest
 import io.dewey.server.TEST_PASSWORD
@@ -21,18 +23,18 @@ class RefreshTokenTest : DeweyTest() {
         deweyServer {
             register("alice")
             val login = api.loginUser(DeweyLoginUser(password = TEST_PASSWORD, username = "alice"))
-            val firstRefresh = login.authCookie("refresh")
+            val firstRefresh = login.authCookie(REFRESH_COOKIE)
 
-            val refreshed = api.refreshAccessToken(cookie("refresh", firstRefresh.value))
+            val refreshed = api.refreshAccessToken(cookie(REFRESH_COOKIE, firstRefresh.value))
             assertEquals(HttpStatusCode.OK, refreshed.status)
 
-            val secondRefresh = refreshed.authCookie("refresh")
+            val secondRefresh = refreshed.authCookie(REFRESH_COOKIE)
             assertTrue(
                 firstRefresh.maxAge == secondRefresh.maxAge,
                 "the new cookie must carry the full window again",
             )
 
-            assertEquals(HttpStatusCode.OK, api.listLibraries(bearer(refreshed.authCookie("access").value)).status)
-            assertEquals(HttpStatusCode.OK, api.refreshAccessToken(cookie("refresh", secondRefresh.value)).status)
+            assertEquals(HttpStatusCode.OK, api.listLibraries(bearer(refreshed.authCookie(ACCESS_COOKIE).value)).status)
+            assertEquals(HttpStatusCode.OK, api.refreshAccessToken(cookie(REFRESH_COOKIE, secondRefresh.value)).status)
         }
 }

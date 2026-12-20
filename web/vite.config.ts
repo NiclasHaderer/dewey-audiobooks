@@ -4,11 +4,12 @@ import react from "@vitejs/plugin-react"
 import path from "node:path"
 import { defineConfig } from "vite"
 import { VitePWA } from "vite-plugin-pwa"
+import { APP_BACKGROUND } from "./app-background.ts"
+import { buildManifestPlugin } from "./build-manifest.ts"
 import { buildRoutesPlugin } from "./build-routes.ts"
-import { APP_NAME } from "./src/app-name.ts"
+import { APP_NAME } from "./src/const.ts"
 
-const APP_BACKGROUND = "#29323e"
-const onAppBackground = { resizeOptions: { background: APP_BACKGROUND, fit: "contain" as const } }
+const onAppBackground = { resizeOptions: { background: APP_BACKGROUND.dark, fit: "contain" as const } }
 
 // https://vite.dev/config/
 export default defineConfig({
@@ -38,8 +39,8 @@ export default defineConfig({
         short_name: "Dewey",
         description: "Listen to your audiobook library, online or offline.",
         display: "standalone",
-        background_color: APP_BACKGROUND,
-        theme_color: APP_BACKGROUND,
+        background_color: APP_BACKGROUND.dark,
+        theme_color: APP_BACKGROUND.dark,
       },
       pwaAssets: {
         image: "public/favicon.svg",
@@ -50,6 +51,7 @@ export default defineConfig({
         },
       },
     }),
+    buildManifestPlugin(),
   ],
   server: {
     host: "0.0.0.0",

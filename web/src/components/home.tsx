@@ -55,7 +55,7 @@ export const Home: FC = () => {
   const libraryId = useActiveLibraryId()
   const { data: libraries } = useLibraries()
   const continueListening = useContinueListening()
-  const { data: nextInSeries } = useNextInSeries()
+  const { data: nextInSeries, isPending: nextInSeriesPending } = useNextInSeries()
   const recentBooks = useRecentBooks()
   const recentSeries = useRecentSeries()
   const recentAuthors = useRecentAuthors()
@@ -68,6 +68,9 @@ export const Home: FC = () => {
   const count = settled ? PREVIEW_COUNT : ON_SCREEN_COUNT
 
   if (libraries?.length === 0) return <Redirect to={href("/libraries")} replace={true} />
+  // The often empty rows at the top show no placeholder, so drawn before they load they would push every row below
+  // down once they arrive. The page waits for them and the library's name instead.
+  if (!libraries || continueListening === undefined || nextInSeriesPending) return null
 
   return (
     <LibraryResourceView libraryId={libraryId}>

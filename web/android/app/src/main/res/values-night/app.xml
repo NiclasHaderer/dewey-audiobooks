@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Generated from src/const.ts and src/styles/globals.css by gen-android-resources.ts -->
+<resources>
+    <color name="app_background">#29323e</color>
+</resources>
