@@ -19,34 +19,32 @@ export const parseServerAddress = (address: string): string | undefined =>
 
 export const setServerOrigin = (origin: string) => localStorage.setItem(SERVER_KEY, origin)
 
-// Capacitor's fetch patch sends requests to another origin through the native HTTP stack, whose cookie jar keeps the
-// SameSite=Strict auth cookies that a cross-site request from the WebView would drop.
 export const serverUrl = (path: string): string => serverOrigin() + path
 
-const MEDIA_PREFIX = "/_dewey_media_?u="
 const FILE_PREFIX = "/_capacitor_file_"
 
-// An <img> loads without fetch, so the patch never sees it. The app's media route (MediaWebViewClient.kt) fetches it
-// natively and caches what the server allows.
-export const mediaUrl = (path: string): string =>
-  isNativeApp ? `${MEDIA_PREFIX}${encodeURIComponent(serverUrl(path))}` : path
-
-// The native player loads outside the WebView, so it needs the address behind a media URL or behind Capacitor's route
-// to a downloaded file.
+// The native player loads outside the WebView, so a downloaded file needs its path behind Capacitor's route to it.
 export const nativeMediaUri = (src: string): string => {
-  const { pathname, search } = new URL(src, location.href)
-  const path = pathname + search
-  if (path.startsWith(MEDIA_PREFIX)) return decodeURIComponent(path.slice(MEDIA_PREFIX.length))
-  if (path.startsWith(FILE_PREFIX)) return `file://${decodeURI(path.slice(FILE_PREFIX.length))}`
-  return src
+  const { pathname } = new URL(src, location.href)
+  return pathname.startsWith(FILE_PREFIX) ? `file://${decodeURI(pathname.slice(FILE_PREFIX.length))}` : src
 }
 
-export const serverFetch = (callData: ApiCallData) =>
-  fetch(serverUrl(callData.route), {
+const fetchWith = (send: typeof fetch) => (callData: ApiCallData) =>
+  send(serverUrl(callData.route), {
     method: callData.method,
     headers: callData.headers,
     body: callData.bodySerializer(callData.body),
   })
+
+// Capacitor's fetch patch sends these through the native HTTP stack, whose cookie jar keeps the SameSite=Strict
+// refresh cookie that a cross-site request from the WebView would drop, and never shows it to the page.
+export const sessionFetch = fetchWith(fetch)
+
+// Everything else carries the bearer token and goes through the WebView's own stack, which the patch keeps as
+// CapacitorWebFetch, for HTTP/2 and the HTTP cache the native stack lacks.
+export const webFetch: typeof fetch = (window as { CapacitorWebFetch?: typeof fetch }).CapacitorWebFetch ?? fetch
+
+export const serverFetch = fetchWith(webFetch)
 
 // A WebSocket cannot carry headers and the server takes no cookie on a socket, so the token goes over as a subprotocol.
 export const serverSocket =

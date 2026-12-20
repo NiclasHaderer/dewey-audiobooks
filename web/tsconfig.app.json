@@ -16,6 +16,7 @@
   "exclude": [
     "src/sw.ts",
     "src/downloads/background-downloads.sw.ts",
+    "src/client/app-worker.sw.ts",
     "src/background-fetch.sw.d.ts",
     "src/components/ui"
   ],

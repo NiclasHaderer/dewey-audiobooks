@@ -31,6 +31,7 @@ import io.dewey.server.di.setupDependencyInjection
 import io.dewey.server.file.scanner.LibraryImportPipeline
 import io.dewey.server.file.scanner.LibraryWatcher
 import io.dewey.server.plugins.auth.configureAuthentication
+import io.dewey.server.plugins.configureAppCors
 import io.dewey.server.plugins.configureMonitoring
 import io.dewey.server.plugins.configureOpenApi
 import io.dewey.server.plugins.configurePartialContent
@@ -80,6 +81,7 @@ fun Application.plugins() {
     }
     configureRouting()
     configureSecurityHeaders()
+    configureAppCors()
     configureSerialization()
     configureOpenApi()
     configurePartialContent()
