@@ -1,5 +1,13 @@
+plugins {
+    alias(libs.plugins.ktlint)
+}
+
 apply plugin: 'com.android.application'
 apply plugin: 'org.jetbrains.kotlin.plugin.serialization'
+
+ktlint {
+    version = libs.versions.ktlint.get()
+}
 
 android {
     namespace = "io.dewey.app"
@@ -14,6 +22,11 @@ android {
              // Default: https://android.googlesource.com/platform/frameworks/base/+/282e181b58cf72b6ca770dc7ca5f91f135444502/tools/aapt/AaptAssets.cpp#61
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
+    }
+    lint {
+        // Lint places a warning about build.gradle inside capacitor.build.gradle, which it applies, and the SARIF
+        // report then reads past the end of that shorter file and fails the build. Only the text report is read here.
+        sarifReport = false
     }
     buildTypes {
         release {

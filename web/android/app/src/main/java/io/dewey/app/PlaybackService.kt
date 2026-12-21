@@ -37,14 +37,21 @@ class PlaybackService : MediaSessionService() {
                             controller: MediaSession.ControllerInfo,
                             isForPlayback: Boolean,
                         ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> {
-                            if (!player.resumeStored()) return Futures.immediateFailedFuture(IllegalStateException("No book to resume"))
+                            if (!player.resumeStored()) {
+                                return Futures
+                                    .immediateFailedFuture(IllegalStateException("No book to resume"))
+                            }
                             val item = player.session.currentMediaItem ?: MediaItem.EMPTY
-                            return Futures.immediateFuture(MediaSession.MediaItemsWithStartPosition(listOf(item), 0, C.TIME_UNSET))
+                            return Futures
+                                .immediateFuture(
+                                    MediaSession.MediaItemsWithStartPosition(listOf(item), 0, C.TIME_UNSET),
+                                )
                         }
                     },
-                )
-                .setBitmapLoader(
-                    CacheBitmapLoader(DataSourceBitmapLoader.Builder(this).setDataSourceFactory(player.dataSources).build()),
+                ).setBitmapLoader(
+                    CacheBitmapLoader(
+                        DataSourceBitmapLoader.Builder(this).setDataSourceFactory(player.dataSources).build(),
+                    ),
                 ).setMediaButtonPreferences(
                     listOf(
                         button(
@@ -65,7 +72,12 @@ class PlaybackService : MediaSessionService() {
                             "Previous chapter",
                             CommandButton.SLOT_OVERFLOW,
                         ),
-                        button(CommandButton.ICON_NEXT, Player.COMMAND_SEEK_TO_NEXT, "Next chapter", CommandButton.SLOT_OVERFLOW),
+                        button(
+                            CommandButton.ICON_NEXT,
+                            Player.COMMAND_SEEK_TO_NEXT,
+                            "Next chapter",
+                            CommandButton.SLOT_OVERFLOW,
+                        ),
                     ),
                 ).build()
     }

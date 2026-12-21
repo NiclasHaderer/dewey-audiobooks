@@ -12,6 +12,7 @@ generate: && format
 
 format:
     ./gradlew ktlintFormat
+    ./gradlew -p web/android :app:ktlintFormat
     gofmt -l -w cli
     cd web && npm run format
 
@@ -26,7 +27,7 @@ build-web:
 # Builds the Android app's debug APK with the current web build as its pages
 build-android: build-web
     cd web && npm run gen-android-resources && npx cap sync android
-    ./gradlew -p web/android assembleDebug
+    ./gradlew -p web/android :app:assembleDebug
 
 build-native *gradle_args:
     ./gradlew collectNatives {{ gradle_args }}
@@ -59,10 +60,14 @@ build-cli-release version:
 cli *args: build-cli
     @"{{ justfile_directory() }}/build/dewey" "$@"
 
-lint: lint-server lint-web lint-cli
+lint: lint-server lint-web lint-android lint-cli
 
 lint-server:
     ./gradlew ktlintCheck
+
+# Lints only the app's module, because Capacitor's own module from node_modules fails lint and is not ours to fix
+lint-android:
+    ./gradlew -p web/android :app:ktlintCheck :app:lintDebug
 
 lint-web:
     cd web && npm run build-routes && npm run typecheck && npm run lint

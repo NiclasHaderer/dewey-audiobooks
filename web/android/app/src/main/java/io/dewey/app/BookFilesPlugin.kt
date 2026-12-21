@@ -35,12 +35,17 @@ class BookFilesPlugin : Plugin() {
     private val waits = Executors.newCachedThreadPool()
 
     private val onPlayState: (String, Long?) -> Unit = { bookId, positionMs ->
-        notifyListeners("position", JSObject().put("bookId", bookId).put("unsyncedPositionMs", positionMs ?: JSONObject.NULL))
+        notifyListeners(
+            "position",
+            JSObject().put("bookId", bookId).put("unsyncedPositionMs", positionMs ?: JSONObject.NULL),
+        )
     }
 
     private val work get() = WorkManager.getInstance(context)
 
-    private val listener: (String, JSObject, Boolean) -> Unit = { event, data, retain -> notifyListeners(event, data, retain) }
+    private val listener: (String, JSObject, Boolean) -> Unit = { event, data, retain ->
+        notifyListeners(event, data, retain)
+    }
 
     override fun load() {
         BookFolders.listener = listener
@@ -69,7 +74,9 @@ class BookFilesPlugin : Plugin() {
     // either way.
     @PluginMethod
     fun download(call: PluginCall) {
-        val asked = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || getPermissionState("notifications") != PermissionState.PROMPT
+        val asked =
+            Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+                getPermissionState("notifications") != PermissionState.PROMPT
         if (asked) enqueue(call) else requestPermissionForAlias("notifications", call, "afterNotificationPrompt")
     }
 
@@ -101,7 +108,10 @@ class BookFilesPlugin : Plugin() {
 
     private fun runningWork(): List<Pair<String, WorkInfo>> =
         work.getWorkInfosByTag(BookDownloadWorker.TAG).get().filter { !it.state.isFinished }.mapNotNull { info ->
-            info.tags.firstOrNull { it.startsWith(DIR_TAG) }?.removePrefix(DIR_TAG)?.let { it to info }
+            info.tags
+                .firstOrNull { it.startsWith(DIR_TAG) }
+                ?.removePrefix(DIR_TAG)
+                ?.let { it to info }
         }
 
     private fun runningDownloads(): List<String> = runningWork().map { it.first }
@@ -153,7 +163,8 @@ class BookFilesPlugin : Plugin() {
             // Only into a folder that still exists, so a save that lands after the folder was removed fails instead
             // of bringing it back.
             if (!dir.isDirectory) throw IOException("${dir.name} was removed")
-            BookFolders.writeRecord(dir, PlayStates.keepUnsynced(dir, JSONObject(call.getString("record")!!)).toString())
+            BookFolders
+                .writeRecord(dir, PlayStates.keepUnsynced(dir, JSONObject(call.getString("record")!!)).toString())
             null
         }
 
@@ -162,7 +173,11 @@ class BookFilesPlugin : Plugin() {
         onDisk(call) {
             val running = runningDownloads().toSet()
             val records = JSArray()
-            for (dir in BookFolders.root(context).listFiles().orEmpty().filter { it.isDirectory }) {
+            for (dir in BookFolders
+                .root(context)
+                .listFiles()
+                .orEmpty()
+                .filter { it.isDirectory }) {
                 val record = BookFolders.readRecord(dir)
                 when {
                     record != null -> records.put(record)
@@ -208,8 +223,9 @@ class BookFilesPlugin : Plugin() {
     @PluginMethod
     fun setPosition(call: PluginCall) =
         waits.execute {
-            runCatching { PlayStates.setPosition(context, ref(call), (call.data.get("positionMs") as Number).toLong()).get() }
-                .onSuccess { call.resolve(JSObject().put("outcome", it)) }
+            runCatching {
+                PlayStates.setPosition(context, ref(call), (call.data.get("positionMs") as Number).toLong()).get()
+            }.onSuccess { call.resolve(JSObject().put("outcome", it)) }
                 .onFailure { call.reject(it.cause?.message ?: it.message, it as? Exception) }
         }
 
@@ -220,7 +236,11 @@ class BookFilesPlugin : Plugin() {
                 .onSuccess { call.resolve() }
                 .onFailure {
                     val cause = it.cause ?: it
-                    call.reject(cause.message, if (cause is IOException && cause !is ServerApi.Failed) OFFLINE else null)
+                    call
+                        .reject(
+                            cause.message,
+                            if (cause is IOException && cause !is ServerApi.Failed) OFFLINE else null,
+                        )
                 }
         }
 

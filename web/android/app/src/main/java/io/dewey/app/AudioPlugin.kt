@@ -81,8 +81,7 @@ class AudioPlugin : Plugin() {
     fun setVolume(call: PluginCall) = onMain(call) { it.setVolume(call.getFloat("volume")!!) }
 
     @PluginMethod
-    fun sleep(call: PluginCall) =
-        onMain(call) { it.sleep(call.millis("endsAt"), call.getBoolean("afterChapter")!!) }
+    fun sleep(call: PluginCall) = onMain(call) { it.sleep(call.millis("endsAt"), call.getBoolean("afterChapter")!!) }
 
     // A JavaScript number arrives as an Integer, a Long or a Double depending on its value, and each of PluginCall's
     // getters reads only some of them.
