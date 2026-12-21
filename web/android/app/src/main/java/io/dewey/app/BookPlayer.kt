@@ -37,7 +37,7 @@ class BookPlayer private constructor(
 ) {
     private val context = context.applicationContext
 
-    private val resumePoints = context.getSharedPreferences("player", Context.MODE_PRIVATE)
+    private val resumePoints = resumePoints(context)
 
     private val api = ServerApi(context)
 
@@ -564,6 +564,10 @@ class BookPlayer private constructor(
         private var instance: BookPlayer? = null
 
         fun get(context: Context) = instance ?: BookPlayer(context.applicationContext).also { instance = it }
+
+        fun hasBook(context: Context) = instance?.book != null || resumePoints(context).contains(RESUME)
+
+        private fun resumePoints(context: Context) = context.getSharedPreferences("player", Context.MODE_PRIVATE)
 
         private fun wholeBook(context: Context) =
             AppStore.state(context, AppStore.APP_SETTINGS)?.optJSONObject("settings")?.optBoolean("wholeBookProgress") ?: false

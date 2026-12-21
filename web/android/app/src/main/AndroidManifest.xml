@@ -42,7 +42,7 @@
 
         <!-- Starts the player for a headphone or Bluetooth button after Android ended the app. -->
         <receiver
-            android:name="androidx.media3.session.MediaButtonReceiver"
+            android:name=".MediaButtons"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MEDIA_BUTTON" />
