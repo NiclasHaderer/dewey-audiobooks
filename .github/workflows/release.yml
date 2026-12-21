@@ -54,8 +54,7 @@ jobs:
       - name: Build the CLI for every platform
         run: just build-cli-release "$GITHUB_REF_NAME"
 
-      # Creates a draft, so you can write the title and notes before anyone gets the release. Release candidates are
-      # marked as prereleases, so the installers and dewey update don't pick them up on their own.
+      # Release candidates are marked as prereleases, so the installers and dewey update don't pick them up on their own
       - name: Create the release draft
         run: gh release create "$GITHUB_REF_NAME" build/release/"$GITHUB_REF_NAME"/* --draft --verify-tag --generate-notes --prerelease="$CANDIDATE"
         env:
@@ -63,7 +62,7 @@ jobs:
           CANDIDATE: ${{ contains(github.ref_name, '-rc') }}
 
   android:
-    name: Publish the Android app
+    name: Build the Android app
     # The CLI job creates the release draft that the APK is added to
     needs: cli
     runs-on: ubuntu-latest
