@@ -18,13 +18,12 @@ class StreamRetriesTest {
         val retries = StreamRetries { ready }
         assertEquals(3, retries.getMinimumLoadableRetryCount(C.DATA_TYPE_MEDIA))
         ready = true
-        assertEquals(StreamRetries.MAX_RETRIES, retries.getMinimumLoadableRetryCount(C.DATA_TYPE_MEDIA))
+        assertEquals(Int.MAX_VALUE, retries.getMinimumLoadableRetryCount(C.DATA_TYPE_MEDIA))
     }
 
     @Test
-    fun `keeps trying for about three minutes`() {
-        val waitedMs = (1..StreamRetries.MAX_RETRIES).sumOf { StreamRetries.delayMs(it, null)!! }
-        assertEquals(181_000L, waitedMs)
+    fun `keeps retrying every half minute during a long outage`() {
+        assertEquals(30_000L, StreamRetries.delayMs(1_000, null))
     }
 
     @Test
