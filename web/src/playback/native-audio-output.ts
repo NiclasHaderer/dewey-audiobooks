@@ -1,3 +1,4 @@
+import { trackStreamUrl } from "@dewey/client/media-urls"
 import { coverSrc } from "@dewey/downloads"
 import { native, NativeBook, NativeSnapshot } from "@dewey/runtime/native-plugins"
 import type { AudioOutput, LoadedBook, PlaybackEvent, PlaybackSnapshot } from "./audio-output"
@@ -54,7 +55,11 @@ const nativeBook = ({ book, srcs }: LoadedBook): NativeBook => ({
   skipBackMs: SKIP_BACK * 1000,
   skipForwardMs: SKIP_FORWARD * 1000,
   restartMs: RESTART_THRESHOLD * 1000,
-  tracks: book.tracks.map((track, index) => ({ uri: srcs[index], durationMs: track.durationMs })),
+  tracks: book.tracks.map((track, index) => ({
+    uri: srcs[index],
+    stream: trackStreamUrl(track.id),
+    durationMs: track.durationMs,
+  })),
   chapters: book.chapters.map((chapter, index) => ({
     startMs: chapter.startMs,
     endMs: chapter.endMs,

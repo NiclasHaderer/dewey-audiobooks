@@ -12,16 +12,23 @@ import androidx.media3.common.MediaMetadata
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
+import androidx.media3.database.StandaloneDatabaseProvider
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.datasource.ResolvingDataSource
+import androidx.media3.datasource.cache.CacheDataSource
+import androidx.media3.datasource.cache.LeastRecentlyUsedCacheEvictor
+import androidx.media3.datasource.cache.SimpleCache
+import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.extractor.DefaultExtractorsFactory
 import com.getcapacitor.JSObject
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.File
 
 // Plays a book without needing the page, which Android may freeze or end at any time. ExoPlayer only takes calls on the
 // thread it was built on, so everything here runs on the main thread.
@@ -36,20 +43,53 @@ class BookPlayer private constructor(
 
     // The token renews while the book plays, so each request asks for the current one. Requests run on the player's
     // loader threads, where waiting for a renewal is fine.
+    private val http =
+        ResolvingDataSource.Factory(DefaultHttpDataSource.Factory().setAllowCrossProtocolRedirects(true)) { spec ->
+            val authorization = spec.uri.takeIf { it.scheme?.startsWith("http") == true }?.let { api.authorization() }
+            if (authorization == null) spec else spec.withAdditionalHeaders(mapOf("Authorization" to authorization))
+        }
+
+    // Keeps what was streamed, so skipping back or listening again does not fetch it a second time. Unlike a download,
+    // Android may clear it when space runs low.
+    private val streamed =
+        SimpleCache(
+            File(context.cacheDir, "streamed"),
+            LeastRecentlyUsedCacheEvictor(STREAM_CACHE_BYTES),
+            StandaloneDatabaseProvider(context),
+        )
+
     val dataSources =
         DefaultDataSource.Factory(
             context,
-            ResolvingDataSource.Factory(DefaultHttpDataSource.Factory().setAllowCrossProtocolRedirects(true)) { spec ->
-                val authorization = spec.uri.takeIf { it.scheme?.startsWith("http") == true }?.let { api.authorization() }
-                if (authorization == null) spec else spec.withAdditionalHeaders(mapOf("Authorization" to authorization))
-            },
+            CacheDataSource
+                .Factory()
+                .setCache(streamed)
+                .setUpstreamDataSourceFactory(http)
+                .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR),
         )
+
+    // Without a seek table in the file, an MP3 can only be seeked by assuming a constant bitrate. Without that
+    // assumption such a file cannot be seeked at all, so resuming it or skipping in it starts the file over.
+    private val extractors = DefaultExtractorsFactory().setConstantBitrateSeekingEnabled(true)
+
+    // Speech needs little data, so minutes of it fit in a few megabytes, and that rides out a lost connection.
+    private val buffering =
+        DefaultLoadControl
+            .Builder()
+            .setBufferDurationsMs(
+                MIN_BUFFER_MS,
+                MAX_BUFFER_MS,
+                DefaultLoadControl.DEFAULT_BUFFER_FOR_PLAYBACK_MS,
+                DefaultLoadControl.DEFAULT_BUFFER_FOR_PLAYBACK_AFTER_REBUFFER_MS,
+            ).build()
 
     private val exo: ExoPlayer =
         ExoPlayer
             .Builder(context)
             .setLooper(Looper.getMainLooper())
-            .setMediaSourceFactory(DefaultMediaSourceFactory(dataSources))
+            .setMediaSourceFactory(
+                DefaultMediaSourceFactory(dataSources, extractors).setLoadErrorHandlingPolicy(StreamRetries()),
+            ).setLoadControl(buffering)
             .setAudioAttributes(
                 AudioAttributes
                     .Builder()
@@ -70,10 +110,14 @@ class BookPlayer private constructor(
 
     private var sleep: Sleep? = null
 
+    private var pausedAt: Long? = null
+
     private val main = Handler(Looper.getMainLooper())
 
+    // A downloaded track plays its file, and falls back to streaming from the server when that file is gone.
     class Track(
         val uri: String,
+        val stream: String,
         val durationMs: Long,
     )
 
@@ -94,7 +138,12 @@ class BookPlayer private constructor(
         val skipBackMs = json.getLong("skipBackMs")
         val skipForwardMs = json.getLong("skipForwardMs")
         val restartMs = json.getLong("restartMs")
-        val tracks = objects(json.getJSONArray("tracks")).map { Track(it.getString("uri"), it.getLong("durationMs")) }
+        val tracks =
+            objects(json.getJSONArray("tracks")).map {
+                val uri = it.getString("uri")
+                // A book kept for resuming by an earlier version of the app has no stream address.
+                Track(uri, it.optString("stream", uri), it.getLong("durationMs"))
+            }
         val chapters =
             objects(json.getJSONArray("chapters")).map { Chapter(it.getLong("startMs"), it.getLong("endMs"), it.getString("title")) }
         val durationMs = tracks.sumOf { it.durationMs }
@@ -152,7 +201,12 @@ class BookPlayer private constructor(
                     playWhenReady: Boolean,
                     reason: Int,
                 ) {
-                    if (!playWhenReady) persist()
+                    if (playWhenReady) {
+                        rewindAfterPause()
+                    } else {
+                        pausedAt = System.currentTimeMillis()
+                        persist()
+                    }
                     emit(if (playWhenReady) "play" else "pause")
                 }
 
@@ -188,9 +242,31 @@ class BookPlayer private constructor(
 
                 override fun onVolumeChanged(volume: Float) = emit()
 
-                override fun onPlayerError(error: PlaybackException) = emit("pause")
+                override fun onPlayerError(error: PlaybackException) {
+                    val missingFile = error.errorCode == PlaybackException.ERROR_CODE_IO_FILE_NOT_FOUND
+                    if (!missingFile || !streamInstead()) emit("pause")
+                }
             },
         )
+    }
+
+    private fun streamInstead(): Boolean {
+        val playing = book ?: return false
+        val index = exo.currentMediaItemIndex
+        val stream = playing.tracks.getOrNull(index)?.stream ?: return false
+        val offsetMs = exo.currentPosition
+        exo.replaceMediaItem(index, MediaItem.fromUri(stream))
+        exo.seekTo(index, offsetMs)
+        exo.prepare()
+        return true
+    }
+
+    // After a long break, a story is hard to pick up mid-sentence, so playing again starts a little earlier.
+    private fun rewindAfterPause() {
+        val since = pausedAt ?: return
+        pausedAt = null
+        val rewindMs = rewindAfterPauseMs(System.currentTimeMillis() - since)
+        if (rewindMs > 0) skip(-rewindMs)
     }
 
     fun positionMs(): Long = book?.let { it.trackStartMs(exo.currentMediaItemIndex) + exo.currentPosition } ?: 0
@@ -214,7 +290,7 @@ class BookPlayer private constructor(
 
     private fun keepResumePoint() {
         val playing = book ?: return
-        val resume = JSONObject().put("positionMs", positionMs()).put("book", playing.json)
+        val resume = JSONObject().put("positionMs", positionMs()).put("pausedAt", pausedAt).put("book", playing.json)
         resumePoints.edit().putString(RESUME, resume.toString()).apply()
     }
 
@@ -232,10 +308,12 @@ class BookPlayer private constructor(
         json: JSONObject,
         positionMs: Long,
         autoplay: Boolean,
+        pausedAt: Long? = null,
     ) {
         val next = Book(json)
         if (book?.id != next.id) persist()
         book = next
+        this.pausedAt = pausedAt
         val (index, offsetMs) = next.locateTrack(positionMs)
         exo.setMediaItems(next.tracks.map { MediaItem.fromUri(it.uri) }, index, offsetMs)
         exo.playWhenReady = autoplay
@@ -250,7 +328,12 @@ class BookPlayer private constructor(
     fun resumeStored(): Boolean {
         if (book != null) return true
         val resume = resumePoints.getString(RESUME, null)?.let(::JSONObject) ?: return false
-        load(resume.getJSONObject("book"), resume.getLong("positionMs"), autoplay = false)
+        load(
+            resume.getJSONObject("book"),
+            resume.getLong("positionMs"),
+            autoplay = false,
+            pausedAt = resume.optLong("pausedAt").takeIf { it > 0 },
+        )
         return true
     }
 
@@ -451,6 +534,20 @@ class BookPlayer private constructor(
         private const val PERSIST_MS = 15_000L
         private const val NATURAL_STEP_MS = 5_000L
         private const val RESUME = "resume"
+        private const val MIN_BUFFER_MS = 120_000
+        private const val MAX_BUFFER_MS = 240_000
+        private const val STREAM_CACHE_BYTES = 256L * 1024 * 1024
+
+        fun rewindAfterPauseMs(pausedForMs: Long): Long =
+            when {
+                pausedForMs >= 24 * HOUR_MS -> 30_000
+                pausedForMs >= HOUR_MS -> 15_000
+                pausedForMs >= 5 * MINUTE_MS -> 10_000
+                else -> 0
+            }
+
+        private const val MINUTE_MS = 60_000L
+        private const val HOUR_MS = 60 * MINUTE_MS
 
         private var instance: BookPlayer? = null
 

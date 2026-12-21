@@ -16,6 +16,7 @@ interface AppStorePlugin {
 
 export interface NativeTrack {
   uri: string
+  stream: string
   durationMs: number
 }
 

@@ -40,6 +40,9 @@ open class HeadphoneButtons(
     }
 
     // Media3 can tell a double press apart too, but it always goes to the next chapter then.
+    //
+    // Only pausing waits to see whether a second press follows, because a double press means to keep playing. Starting
+    // does not wait, as a second press then just skips forward in the book that is already playing.
     private fun pressPlay() {
         val first = firstPress
         if (first != null) {
@@ -48,10 +51,12 @@ open class HeadphoneButtons(
             player.seekForward()
             return
         }
+        val starting = Util.shouldShowPlayButton(player)
+        if (starting) Util.handlePlayButtonAction(player)
         val press =
             Runnable {
                 firstPress = null
-                Util.handlePlayPauseButtonAction(player)
+                if (!starting) Util.handlePauseButtonAction(player)
             }
         firstPress = press
         main.postDelayed(press, ViewConfiguration.getDoubleTapTimeout().toLong())

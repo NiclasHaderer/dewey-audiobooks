@@ -21,6 +21,11 @@ android {
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt')
         }
     }
+    testOptions {
+        unitTests.all {
+            useJUnitPlatform()
+        }
+    }
 }
 
 dependencies {
@@ -31,6 +36,9 @@ dependencies {
     implementation libs.androidx.media3.exoplayer
     implementation libs.androidx.media3.session
     implementation libs.kotlinx.serialization.json
+    testImplementation platform(libs.junit.bom)
+    testImplementation libs.junit.jupiter
+    testRuntimeOnly libs.junit.platform.launcher
 }
 
 apply from: 'capacitor.build.gradle'
