@@ -3,7 +3,7 @@ name: Release
 # The image main already built for the tagged commit gets the tag, so a release does not build the server again
 on:
   push:
-    tags: ['v*']
+    tags: ['v[0-9]+.[0-9]+.[0-9]+', 'v[0-9]+.[0-9]+.[0-9]+-rc[1-9]']
 
 permissions:
   contents: read
@@ -54,8 +54,65 @@ jobs:
       - name: Build the CLI for every platform
         run: just build-cli-release "$GITHUB_REF_NAME"
 
-      # A draft, so the title and notes can be written before the installers and dewey update see it
+      # Creates a draft, so you can write the title and notes before anyone gets the release. Release candidates are
+      # marked as prereleases, so the installers and dewey update don't pick them up on their own.
       - name: Create the release draft
-        run: gh release create "$GITHUB_REF_NAME" build/release/"$GITHUB_REF_NAME"/* --draft --verify-tag --generate-notes
+        run: gh release create "$GITHUB_REF_NAME" build/release/"$GITHUB_REF_NAME"/* --draft --verify-tag --generate-notes --prerelease="$CANDIDATE"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CANDIDATE: ${{ contains(github.ref_name, '-rc') }}
+
+  android:
+    name: Publish the Android app
+    # The CLI job creates the release draft that the APK is added to
+    needs: cli
+    runs-on: ubuntu-latest
+    environment: release
+    permissions:
+      contents: write
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Set up Node
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: web/.node-version
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Set up Java
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 25
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Set up just
+        uses: extractions/setup-just@v4
+
+      - name: Install dependencies
+        working-directory: web
+        run: npm ci
+
+      - name: Unpack the signing key
+        run: echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/release.jks"
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+
+      - name: Build the signed APK
+        run: just build-android-release "$GITHUB_REF_NAME"
+        env:
+          ANDROID_KEYSTORE: ${{ runner.temp }}/release.jks
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+
+      - name: Add the APK to the release draft
+        run: |
+          cp web/android/app/build/outputs/apk/release/app-release.apk dewey-audiobooks.apk
+          gh release upload "$GITHUB_REF_NAME" dewey-audiobooks.apk
         env:
           GH_TOKEN: ${{ github.token }}

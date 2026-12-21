@@ -25,9 +25,16 @@ build-web:
     cd web && npm run build-routes && npm run build
 
 # Builds the Android app's debug APK with the current web build as its pages
-build-android: build-web
-    cd web && npm run gen-android-resources && npx cap sync android
+build-android: sync-android
     ./gradlew -p web/android :app:assembleDebug
+
+# Builds the APK a release ships, signed with the key in ANDROID_KEYSTORE and ANDROID_KEYSTORE_PASSWORD
+build-android-release version: sync-android
+    ./gradlew -p web/android :app:assembleRelease -PreleaseTag={{ version }}
+
+[private]
+sync-android: build-web
+    cd web && npm run gen-android-resources && npx cap sync android
 
 build-native *gradle_args:
     ./gradlew collectNatives {{ gradle_args }}
