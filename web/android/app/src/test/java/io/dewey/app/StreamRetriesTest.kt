@@ -12,18 +12,18 @@ class StreamRetriesTest {
     }
 
     @Test
-    fun `keeps trying for minutes once the buffer is empty`() {
+    fun `keeps trying for about three minutes`() {
         val waitedMs = (1..StreamRetries.MAX_RETRIES).sumOf { StreamRetries.delayMs(it, null)!! }
         assertEquals(181_000L, waitedMs)
     }
 
     @Test
     fun `retries a busy or failing server`() {
-        listOf(401, 408, 429, 500, 503).forEach { assertEquals(1_000L, StreamRetries.delayMs(1, it), "status $it") }
+        listOf(408, 429, 500, 503).forEach { assertEquals(1_000L, StreamRetries.delayMs(1, it), "status $it") }
     }
 
     @Test
     fun `gives up on a request the server refuses`() {
-        listOf(400, 403, 404, 416).forEach { assertNull(StreamRetries.delayMs(1, it), "status $it") }
+        listOf(400, 401, 403, 404, 416).forEach { assertNull(StreamRetries.delayMs(1, it), "status $it") }
     }
 }

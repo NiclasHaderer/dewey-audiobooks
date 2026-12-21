@@ -117,7 +117,7 @@ class BookPlayer private constructor(
     // A downloaded track plays its file, and falls back to streaming from the server when that file is gone.
     class Track(
         val uri: String,
-        val stream: String,
+        val stream: String?,
         val durationMs: Long,
     )
 
@@ -141,8 +141,10 @@ class BookPlayer private constructor(
         val tracks =
             objects(json.getJSONArray("tracks")).map {
                 val uri = it.getString("uri")
-                // A book kept for resuming by an earlier version of the app has no stream address.
-                Track(uri, it.optString("stream", uri), it.getLong("durationMs"))
+                // A book kept for resuming by an earlier version of the app has no stream address, so a missing file
+                // of it fails instead of streaming.
+                val stream = it.optString("stream").takeIf { stream -> stream.isNotEmpty() && stream != uri }
+                Track(uri, stream, it.getLong("durationMs"))
             }
         val chapters =
             objects(json.getJSONArray("chapters")).map { Chapter(it.getLong("startMs"), it.getLong("endMs"), it.getString("title")) }
@@ -224,6 +226,8 @@ class BookPlayer private constructor(
                     reason: Int,
                 ) {
                     if (reason != Player.DISCONTINUITY_REASON_SEEK) return emit()
+                    // A place picked after the pause is where the listener wants to go on, so it is not rewound.
+                    pausedAt = null
                     persist()
                     emit("seeked")
                 }
@@ -290,7 +294,9 @@ class BookPlayer private constructor(
 
     private fun keepResumePoint() {
         val playing = book ?: return
-        val resume = JSONObject().put("positionMs", positionMs()).put("pausedAt", pausedAt).put("book", playing.json)
+        // While playing, now is when the book was last heard, which is what a process that dies mid-play rewinds from.
+        val heardAt = pausedAt ?: System.currentTimeMillis()
+        val resume = JSONObject().put("positionMs", positionMs()).put("pausedAt", heardAt).put("book", playing.json)
         resumePoints.edit().putString(RESUME, resume.toString()).apply()
     }
 
