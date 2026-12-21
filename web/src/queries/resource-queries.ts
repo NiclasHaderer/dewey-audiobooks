@@ -41,7 +41,7 @@ export const useSetBookFinished = () =>
       // Playback would keep writing the current position and the server would clear the finish
       // again, so the book has to leave the player before it is marked.
       if (finished && usePlayback.getState().book?.id === id) playback.stop({ sync: false })
-      await bookDownloads.changePlayState({ libraryId, id }, { finished })
+      await bookDownloads.setFinished({ libraryId, id }, finished)
     },
   })
 
@@ -66,7 +66,7 @@ export const useResetBookProgress = () =>
   useMutation({
     meta: { action: "reset the progress", invalidates: invalidates.playState },
     mutationFn: async ({ libraryId, id }: { libraryId: UUID; id: UUID }) => {
-      await bookDownloads.changePlayState({ libraryId, id }, { positionMs: 0 })
+      await bookDownloads.setPosition({ libraryId, id }, 0)
     },
   })
 

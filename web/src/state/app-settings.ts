@@ -1,8 +1,6 @@
-import { create } from "zustand"
-import { persist } from "zustand/middleware"
 import { Api, AppSettings, AppSettingsUpdate, isNetworkError } from "@dewey/client"
+import { persistedStore } from "@dewey/client/app-storage"
 import { orOffline } from "@dewey/client/offline"
-import { persistKey } from "@dewey/client/persistence"
 
 interface StoredSettings {
   settings: AppSettings | null
@@ -10,12 +8,9 @@ interface StoredSettings {
   pending: AppSettingsUpdate | null
 }
 
-const useStoredSettings = create<StoredSettings>()(
-  persist((): StoredSettings => ({ settings: null, pending: null }), {
-    name: persistKey("app-settings"),
-    version: 1,
-  })
-)
+const useStoredSettings = persistedStore("app-settings", (): StoredSettings => ({ settings: null, pending: null }), {
+  version: 1,
+})
 
 const send = async () => {
   const { pending } = useStoredSettings.getState()

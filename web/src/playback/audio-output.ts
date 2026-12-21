@@ -1,13 +1,18 @@
+import type { PlayingBook, SleepTimer } from "./playback-store"
+
+// Positions are the book's, across all of its files.
 export interface PlaybackSnapshot {
+  positionMs: number
   paused: boolean
   loading: boolean
-  currentTime: number
-  duration: number
   volume: number
   speed: number
+  // Only from an output that runs the sleep timer itself.
+  sleep?: SleepTimer
 }
 
-export type PlaybackEvent = "timeupdate" | "play" | "pause" | "seeked" | "ended"
+// "ended" is the end of the book.
+export type PlaybackEvent = "play" | "pause" | "seeked" | "ended" | "stopped" | "synced" | "kept"
 
 export interface MediaControls {
   setActionHandler: (action: MediaSessionAction, handler: MediaSessionActionHandler | null) => void
@@ -16,15 +21,18 @@ export interface MediaControls {
   setPositionState: (state: MediaPositionState) => void
 }
 
+export interface LoadedBook {
+  book: PlayingBook
+  srcs: string[]
+}
+
 export interface AudioOutput {
-  currentTime: () => number
-  duration: () => number
-  play: () => void
-  pause: () => void
+  positionMs: () => number
   setPlaying: (shouldPlay: boolean) => void
-  seek: (seconds: number) => void
-  load: (src: string, seekSeconds: number, autoplay: boolean) => void
-  unload: () => void
+  load: (loaded: LoadedBook, positionMs: number, autoplay: boolean) => void
+  seek: (positionMs: number) => void
+  // Without sync the stored position stays untouched.
+  unload: (sync: boolean) => void
   setSpeed: (speed: number) => void
   setVolume: (level: number) => void
   snapshot: () => PlaybackSnapshot

@@ -317,7 +317,7 @@ const BookSections: FC<{ book: BookDetailed; runtime: number }> = ({ book, runti
   const { data: files } = useBookFiles(book.libraryId, book.id, isAdmin)
   const isCurrentBook = usePlayback(s => s.book?.id === book.id)
   const playingChapter = usePlayingChapter()
-  const playingTrack = usePlayback(s => s.trackIndex)
+  const playingTrack = usePlayback(s => locateSection(trackSections(book.tracks), s.positionMs))
   const isPlaying = usePlayback(s => !s.paused)
   const canPlay = useCanPlay(book.id)
 

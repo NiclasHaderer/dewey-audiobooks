@@ -1,38 +1,10 @@
-import { registerPlugin } from "@capacitor/core"
-import { UUID } from "@dewey/client"
-import { authorizationHeader, useSession } from "@dewey/client/session"
-import type { DownloadOutcome } from "./background-download-protocol"
+import { useSession } from "@dewey/client/session"
+import { native } from "@dewey/runtime/native-plugins"
 import { downloadOutcomes } from "./download-outcomes"
 import { planFiles } from "./download-plan"
 import type { OfflineBookFiles, RunningDownload, StoredBook } from "./offline-book-files"
 
-type Outcome = DownloadOutcome<StoredBook>
-
-interface BookFilesPlugin {
-  download: (options: {
-    dir: string
-    title: string
-    record: string
-    files: { name: string; url: string; size: number }[]
-    authorization: string
-  }) => Promise<void>
-  running: () => Promise<{ downloads: { dir: string; record: string; progress: number }[] }>
-  cancel: (options: { dir: string }) => Promise<void>
-  save: (options: { dir: string; record: string }) => Promise<void>
-  load: () => Promise<{ records: string[] }>
-  open: (options: {
-    dir: string
-    names: Record<UUID, string>
-  }) => Promise<{ paths: Record<UUID, string>; bytes: number }>
-  remove: (options: { dir: string }) => Promise<void>
-  clearAll: () => Promise<void>
-  available: () => Promise<{ bytes: number }>
-  authorize: (options: { authorization: string }) => Promise<void>
-  addListener(event: "progress", listener: (event: { dir: string; progress: number }) => void): Promise<unknown>
-  addListener(event: "outcome", listener: (event: Outcome) => void): Promise<unknown>
-}
-
-const BookFiles = registerPlugin<BookFilesPlugin>("BookFiles")
+const BookFiles = native.bookFiles
 
 const progressListeners = new Map<string, (fraction: number) => void>()
 
@@ -40,16 +12,15 @@ const outcomes = downloadOutcomes()
 
 let listening: Promise<unknown> | undefined
 
-// A session can end before a download is done, so pass the next login on to the running downloads.
-const authorizeRunning = () =>
-  useSession.subscribe(() => {
-    const authorization = authorizationHeader()
-    if (authorization) void BookFiles.authorize({ authorization })
+// The native side renews the session for the downloads, so only one the server ended stops them, until the next login.
+const retryAfterLogin = () =>
+  useSession.subscribe((session, previous) => {
+    if (session.loggedIn && !previous.loggedIn) void BookFiles.retryWaiting()
   })
 
 const listen = () => {
   if (listening) return listening
-  authorizeRunning()
+  retryAfterLogin()
   return (listening = Promise.all([
     BookFiles.addListener("progress", ({ dir, progress }) => progressListeners.get(dir)?.(progress)),
     BookFiles.addListener("outcome", outcomes.deliver),
@@ -68,7 +39,6 @@ export const nativeBookFiles: OfflineBookFiles = {
     const { stored, files } = planFiles(record)
     const { dir } = stored.files
     signal.throwIfAborted()
-    const authorization = authorizationHeader() ?? ""
     progressListeners.set(dir, onProgress)
     const done = settled(dir)
     await BookFiles.download({
@@ -76,7 +46,6 @@ export const nativeBookFiles: OfflineBookFiles = {
       title: stored.book.title,
       record: JSON.stringify(stored),
       files: files.map(({ name, url, size }) => ({ name, url, size })),
-      authorization,
     })
     if (signal.aborted) await BookFiles.cancel({ dir })
     else signal.addEventListener("abort", () => void BookFiles.cancel({ dir }), { once: true })

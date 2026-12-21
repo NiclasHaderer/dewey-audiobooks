@@ -7,6 +7,8 @@ import kotlinx.serialization.json.Json
 import org.json.JSONObject
 import java.io.File
 import java.io.IOException
+import java.util.concurrent.ExecutorService
+import java.util.concurrent.Executors
 
 // Each downloaded book is a folder of its own. The record is written once every file is in, so a folder without one
 // is a download that never finished. While a download runs, its request file holds what the worker needs.
@@ -20,7 +22,19 @@ object BookFolders {
     @Volatile
     var listener: ((event: String, data: JSObject, retain: Boolean) -> Unit)? = null
 
+    // File work stays off the bridge thread, and in one queue, so a remove cannot overtake the save before it, and the
+    // player's position cannot overtake the page's record.
+    val disk: ExecutorService = Executors.newSingleThreadExecutor()
+
     fun root(context: Context) = File(context.filesDir, "books")
+
+    fun findRecord(
+        context: Context,
+        bookId: String,
+    ): Pair<File, JSONObject>? =
+        root(context).listFiles().orEmpty().firstNotNullOfOrNull { dir ->
+            readRecord(dir)?.let(::JSONObject)?.takeIf { it.getJSONObject("book").getString("id") == bookId }?.let { dir to it }
+        }
 
     // Folder and file names come from the page, which comes from whatever server was entered, so none may leave the
     // books folder.
@@ -57,7 +71,6 @@ object BookFolders {
         val title: String,
         val record: String,
         val files: List<DownloadFile>,
-        val authorization: String,
     ) {
         val total get() = files.sumOf { it.size }.coerceAtLeast(1)
 

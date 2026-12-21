@@ -1,13 +1,8 @@
-import { registerPlugin, WebView } from "@capacitor/core"
+import { WebView } from "@capacitor/core"
 import { BUILD_MANIFEST, BuildManifest } from "@dewey/const"
-import { serverOrigin, serverUrl } from "./server"
+import { native } from "@dewey/runtime/native-plugins"
+import { serverOrigin, serverUrl, webFetch } from "./server"
 import { useSession } from "./session"
-
-interface WebBuildPlugin {
-  install: (options: { origin: string } & BuildManifest) => Promise<{ path: string }>
-}
-
-const WebBuild = registerPlugin<WebBuildPlugin>("WebBuild")
 
 const manifest = (url: string): Promise<BuildManifest> =>
   fetch(url, { cache: "no-store" }).then(response => response.json())
@@ -25,7 +20,7 @@ const check = async (onReady: (apply: () => void) => void) => {
     manifest(serverUrl(`/${BUILD_MANIFEST}`)),
   ])
   if (latest.version === running.version || latest.version === installed) return
-  const { path } = await WebBuild.install({ origin, ...latest })
+  const { path } = await native.webBuild.install({ origin, ...latest })
   installed = latest.version
   onReady(() => void WebView.setServerBasePath({ path }))
 }

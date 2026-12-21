@@ -1,11 +1,9 @@
 import { Chapter } from "@dewey/client"
-import { isNativeApp } from "@dewey/client/server"
 import { coverSrc } from "@dewey/downloads"
 import { appSettings } from "@dewey/state/app-settings"
 import type { MediaControls } from "./audio-output"
-import { nativeMediaControls } from "./native-audio-output"
 import { playback, SKIP_BACK, SKIP_FORWARD } from "./playback-actions"
-import { PlaybackState, PlayingBook, playingPositionMs, usePlayback } from "./playback-store"
+import { PlaybackState, PlayingBook, usePlayback } from "./playback-store"
 import { chapterTitle, locateChapter } from "./sections"
 import { seekTimeline, timeline, wholeBookSetting } from "./timeline"
 
@@ -42,10 +40,8 @@ const browserControls = (session: MediaSession): MediaControls => ({
   setPositionState: state => session.setPositionState(state),
 })
 
-const mediaControls = (): MediaControls | undefined => {
-  if (isNativeApp) return nativeMediaControls
-  return "mediaSession" in navigator ? browserControls(navigator.mediaSession) : undefined
-}
+const mediaControls = (): MediaControls | undefined =>
+  "mediaSession" in navigator ? browserControls(navigator.mediaSession) : undefined
 
 const describe = (book: PlayingBook, located: ReturnType<typeof locateChapter> | undefined): MediaMetadataInit => ({
   title: located?.chapter ? chapterTitle(located.chapter, located.index) : book.title,
@@ -66,12 +62,12 @@ const showPosition = (controls: MediaControls, { book, speed }: PlaybackState) =
 
 export const connectMediaSession = () => {
   const controls = mediaControls()
-  if (!controls) return
+  if (!controls) return () => {}
   for (const [action, handler] of handlers) controls.setActionHandler(action, handler)
 
   let described: { book: PlayingBook | null; chapter: Chapter | undefined } | undefined
   const sync = (state: PlaybackState) => {
-    const located = state.book ? locateChapter(state.book, playingPositionMs(state)) : undefined
+    const located = state.book ? locateChapter(state.book, state.positionMs) : undefined
     if (state.book !== described?.book || located?.chapter !== described.chapter) {
       controls.setMetadata(state.book && describe(state.book, located))
       described = { book: state.book, chapter: located?.chapter }

@@ -2,6 +2,8 @@ import type { AuthorDetailed, BookDetailed, SeriesDetailed, UUID } from "@dewey/
 
 export type LocalUrls = Record<UUID, string>
 
+export type BookRef = { libraryId: UUID; id: UUID }
+
 export interface StoredFiles {
   dir: string
   names: Record<UUID, string>
@@ -23,17 +25,10 @@ export interface StoredBook extends BookPeople {
   book: BookDetailed
   files: StoredFiles
   deletedOnServer?: boolean
-  // Changed offline and not taken by the server yet. It wins over the book's own position and status until the server
+  // Played offline and not taken by the server yet. It wins over the book's own position and status until the server
   // has it.
-  unsynced?: PlayState
+  unsyncedPositionMs?: number
 }
-
-export interface PlayState {
-  positionMs?: number
-  finished?: boolean
-}
-
-export type PlayStateChange = { positionMs: number } | { finished: boolean }
 
 export type BookRecord = Omit<StoredBook, "files">
 

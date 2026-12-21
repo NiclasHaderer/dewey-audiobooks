@@ -1,7 +1,5 @@
 import { appSettings, wholeBookProgress } from "@dewey/state/app-settings"
-import { audio } from "./active-audio-output"
-import { playback } from "./playback-actions"
-import { bookPositionMs } from "./playback-progress"
+import { bookPositionMs, playback } from "./playback-actions"
 import { usePlayback } from "./playback-store"
 import { locateChapter } from "./sections"
 
@@ -9,7 +7,7 @@ import { locateChapter } from "./sections"
 // setting, the whole book.
 export const timeline = (wholeBook: boolean): { position: number; duration: number } => {
   const { book } = usePlayback.getState()
-  if (!book) return { position: audio.currentTime(), duration: audio.duration() }
+  if (!book) return { position: 0, duration: 0 }
   const positionMs = bookPositionMs()
   if (wholeBook) return { position: positionMs / 1000, duration: book.durationMs / 1000 }
   const { chapter } = locateChapter(book, positionMs)

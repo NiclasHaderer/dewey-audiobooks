@@ -13,7 +13,7 @@ import androidx.media3.session.MediaSession
 // Makes a double press on headphones skip forward a bit instead of a whole chapter. Many Bluetooth headphones turn a
 // double press into "next track" and a triple press into "previous track". Others, mostly wired ones, just send the
 // play button twice.
-class HeadphoneButtons(
+open class HeadphoneButtons(
     private val player: Player,
 ) : MediaSession.Callback {
     private val main = Handler(Looper.getMainLooper())

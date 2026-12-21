@@ -108,13 +108,13 @@ class BookDownloadWorker(
         val connection = URL(url).openConnection() as HttpURLConnection
         connection.connectTimeout = TIMEOUT_MS
         connection.readTimeout = TIMEOUT_MS
-        connection.setRequestProperty("Authorization", request.authorization)
+        ServerApi(applicationContext).authorization()?.let { connection.setRequestProperty("Authorization", it) }
         if (have > 0) connection.setRequestProperty("Range", "bytes=$have-")
         try {
             val status = connection.responseCode
             when (status) {
-                // Only the page can renew the token. If it expires while the app is closed, the download can't continue
-                // until the app is opened again and passes on a new one.
+                // The token renews before it expires, so this is a session the server ended, and the download waits for
+                // the next login. Logging out removes it.
                 HttpURLConnection.HTTP_UNAUTHORIZED -> throw IOException("The session expired")
 
                 in 400..499 -> throw DownloadFailed("The server answered with $status")

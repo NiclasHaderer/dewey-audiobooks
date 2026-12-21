@@ -2,12 +2,16 @@ package io.dewey.app
 
 import android.app.PendingIntent
 import android.content.Intent
+import androidx.media3.common.C
+import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.datasource.DataSourceBitmapLoader
 import androidx.media3.session.CacheBitmapLoader
 import androidx.media3.session.CommandButton
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
+import com.google.common.util.concurrent.Futures
+import com.google.common.util.concurrent.ListenableFuture
 
 class PlaybackService : MediaSessionService() {
     private var session: MediaSession? = null
@@ -26,7 +30,19 @@ class PlaybackService : MediaSessionService() {
             MediaSession
                 .Builder(this, player.session)
                 .setSessionActivity(open)
-                .setCallback(HeadphoneButtons(player.session))
+                .setCallback(
+                    object : HeadphoneButtons(player.session) {
+                        override fun onPlaybackResumption(
+                            mediaSession: MediaSession,
+                            controller: MediaSession.ControllerInfo,
+                            isForPlayback: Boolean,
+                        ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> {
+                            if (!player.resumeStored()) return Futures.immediateFailedFuture(IllegalStateException("No book to resume"))
+                            val item = player.session.currentMediaItem ?: MediaItem.EMPTY
+                            return Futures.immediateFuture(MediaSession.MediaItemsWithStartPosition(listOf(item), 0, C.TIME_UNSET))
+                        }
+                    },
+                )
                 .setBitmapLoader(
                     CacheBitmapLoader(DataSourceBitmapLoader.Builder(this).setDataSourceFactory(player.dataSources).build()),
                 ).setMediaButtonPreferences(
