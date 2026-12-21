@@ -123,8 +123,7 @@ class BookFilesPlugin : Plugin() {
             JSObject().put("downloads", downloads)
         }
 
-    // A run that failed, for example on an ended session, waits out its backoff, which can be hours, although it would
-    // get through after the next login.
+    // A failed download can wait hours for its next try, so a login starts it again right away.
     @PluginMethod
     fun retryWaiting(call: PluginCall) =
         onDisk(call) {
@@ -205,7 +204,6 @@ class BookFilesPlugin : Plugin() {
 
     private fun ref(call: PluginCall) = PlayStates.Ref(call.getString("libraryId")!!, call.getString("bookId")!!)
 
-    // Both wait for the server, which the bridge thread must not.
     @PluginMethod
     fun setPosition(call: PluginCall) =
         waits.execute {
@@ -231,7 +229,6 @@ class BookFilesPlugin : Plugin() {
     private companion object {
         const val DIR_TAG = "dir:"
 
-        // The page treats a send that could not reach the server as being offline, as it does for its own requests.
         const val OFFLINE = "offline"
     }
 }

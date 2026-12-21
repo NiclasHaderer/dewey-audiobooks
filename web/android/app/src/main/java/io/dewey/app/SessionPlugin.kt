@@ -8,7 +8,6 @@ import com.getcapacitor.annotation.CapacitorPlugin
 import java.io.IOException
 import java.util.concurrent.Executors
 
-// The page renews its session here, so the app has one renewal, which the player and the downloads share.
 @CapacitorPlugin(name = "Session")
 class SessionPlugin : Plugin() {
     private val renewals = Executors.newSingleThreadExecutor()

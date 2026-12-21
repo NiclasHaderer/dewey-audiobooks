@@ -16,17 +16,13 @@ import com.google.common.util.concurrent.ListenableFuture
 class AudioPlugin : Plugin() {
     private val main = Handler(Looper.getMainLooper())
 
-    // Media3 runs the session's service, and with it the notification and the foreground state, while something is
-    // connected to it. Every page connects, as a new one may take over a book the one before it left paused.
+    // Media3 only runs the playback service, and with it the notification, while something is connected to it.
     private var controller: ListenableFuture<MediaController>? = null
 
     private val player get() = BookPlayer.get(context)
 
     private val onChange: (JSObject) -> Unit = { change -> notifyListeners("change", change) }
 
-    // The book plays on without a page, so a new page takes over whatever the one before it left playing. A reopened
-    // app can start its new activity before the old one is destroyed, and then the player already belongs to the new
-    // page.
     override fun load() {
         main.post {
             player.onChange = onChange
@@ -39,6 +35,7 @@ class AudioPlugin : Plugin() {
         main.post {
             controller?.let(MediaController::releaseFuture)
             controller = null
+            // When the app is reopened, the new activity can start before the old one is destroyed.
             if (player.onChange === onChange) player.onChange = null
         }
     }
@@ -55,12 +52,11 @@ class AudioPlugin : Plugin() {
         }
     }
 
-    // A starting page takes over the book the player has, or the one it kept from before Android ended the app.
     @PluginMethod
     fun current(call: PluginCall) =
         main.post {
             player.resumeStored()
-            call.resolve(player.snapshot())
+            call.resolve(JSObject().put("snapshot", player.snapshot()).put("pageBook", player.pageBook))
         }
 
     @PluginMethod

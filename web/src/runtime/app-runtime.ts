@@ -10,9 +10,7 @@ export interface PlayStates {
 
 export type Renewal = { accessToken: string } | "failed" | "offline"
 
-// Everything that works differently in the browser and in the app. Whatever has to go on while no page runs, playing a
-// book with its progress and sleep timer, downloading, renewing the session, lives in the app's native side, so its
-// runtime only passes the page's calls on.
+// Everything that works differently in the browser and in the app.
 export interface AppRuntime {
   // Runs before anything reads the stores.
   start: () => Promise<void>

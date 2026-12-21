@@ -58,10 +58,8 @@ const show = (positionMs: number, autoplay: boolean) => {
 
 const positionMs = () => trackStartMs(tracks, trackIndex) + media().currentTime * 1000
 
-// The page runs everything around the element, so it plays only while the page runs.
 export const htmlAudioOutput: AudioOutput = {
   positionMs,
-  // Play on a finished book starts it again.
   setPlaying: (shouldPlay: boolean) => {
     if (!shouldPlay) return media().pause()
     if (media().ended && trackIndex === srcs.length - 1) show(0, true)

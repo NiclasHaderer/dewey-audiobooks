@@ -23,16 +23,13 @@ import com.google.common.util.concurrent.ListenableFuture
 import org.json.JSONArray
 import org.json.JSONObject
 
-// The one player of the app, shared by the plugin the page drives and the service that shows it in the notification.
-// It plays a whole book, moves through its files, keeps its progress and answers the notification, the lock screen and
-// headphones by itself, because the page's JavaScript may be frozen or gone while the book plays. ExoPlayer only takes
-// calls on the thread it was built on, so everything here runs on the main thread.
+// Plays a book without needing the page, which Android may freeze or end at any time. ExoPlayer only takes calls on the
+// thread it was built on, so everything here runs on the main thread.
 class BookPlayer private constructor(
     context: Context,
 ) {
     private val context = context.applicationContext
 
-    // The player's own, apart from the page's stores, which it never reads.
     private val resumePoints = context.getSharedPreferences("player", Context.MODE_PRIVATE)
 
     private val api = ServerApi(context)
@@ -120,7 +117,6 @@ class BookPlayer private constructor(
         private fun objects(array: JSONArray) = (0 until array.length()).map(array::getJSONObject)
     }
 
-    // Asleep at a time, at the end of the chapter, or both, whichever comes first.
     private class Sleep(
         val endsAt: Long?,
         val afterChapter: Boolean,
@@ -199,10 +195,10 @@ class BookPlayer private constructor(
 
     fun positionMs(): Long = book?.let { it.trackStartMs(exo.currentMediaItemIndex) + exo.currentPosition } ?: 0
 
+    val pageBook: JSONObject? get() = book?.json?.optJSONObject("pageBook")
+
     fun snapshot(): JSObject =
         JSObject()
-            .put("libraryId", book?.libraryId)
-            .put("bookId", book?.id)
             .put("positionMs", positionMs())
             .put("paused", !exo.playWhenReady || exo.playerError != null)
             .put("loading", exo.playWhenReady && exo.playbackState == Player.STATE_BUFFERING)
@@ -216,15 +212,12 @@ class BookPlayer private constructor(
         session.refresh()
     }
 
-    // The whole book, so resumeStored can load it again without a page.
     private fun keepResumePoint() {
         val playing = book ?: return
         val resume = JSONObject().put("positionMs", positionMs()).put("book", playing.json)
         resumePoints.edit().putString(RESUME, resume.toString()).apply()
     }
 
-    // The resume point and the server's copy both follow the position, so a page that starts later, or another
-    // device, picks the book up where it is.
     private fun persist() {
         val playing = book ?: return
         keepResumePoint()
@@ -254,8 +247,6 @@ class BookPlayer private constructor(
         if (autoplay) persist() else keepResumePoint()
     }
 
-    // After Android ended the app, the page that starts next, headphones and the system's media controls all find the
-    // book where it was, and no page may be there to load it.
     fun resumeStored(): Boolean {
         if (book != null) return true
         val resume = resumePoints.getString(RESUME, null)?.let(::JSONObject) ?: return false
@@ -296,7 +287,6 @@ class BookPlayer private constructor(
         playing.chapters.getOrNull(playing.chapterAt(positionMs()) + 1)?.let { seek(it.startMs) }
     }
 
-    // Previous restarts the chapter, or goes back one when the current one has barely started.
     fun previousChapter() {
         val playing = book ?: return
         val positionMs = positionMs()
@@ -357,7 +347,6 @@ class BookPlayer private constructor(
 
         fun describe() = invalidateState()
 
-        // A new chapter changes what the notification shows, which only the position tells.
         fun refresh() {
             if (span() != described) invalidateState()
         }
@@ -437,7 +426,6 @@ class BookPlayer private constructor(
                 Player.COMMAND_SEEK_FORWARD -> player.skip(book.skipForwardMs)
                 Player.COMMAND_SEEK_TO_PREVIOUS, Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM -> player.previousChapter()
                 Player.COMMAND_SEEK_TO_NEXT, Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM -> player.nextChapter()
-                // Play on a finished book asks for its start.
                 Player.COMMAND_SEEK_TO_DEFAULT_POSITION -> player.seek(0)
                 else -> player.seek((span()?.startMs ?: 0) + positionMs)
             }

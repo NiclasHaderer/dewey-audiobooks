@@ -113,8 +113,6 @@ class BookDownloadWorker(
         try {
             val status = connection.responseCode
             when (status) {
-                // The token renews before it expires, so this is a session the server ended, and the download waits for
-                // the next login. Logging out removes it.
                 HttpURLConnection.HTTP_UNAUTHORIZED -> throw IOException("The session expired")
 
                 in 400..499 -> throw DownloadFailed("The server answered with $status")

@@ -12,7 +12,6 @@ object AppStore {
 
     private const val NAME = "dewey"
 
-    // Only changes made natively reach the page, which already knows its own.
     var onNativeChange: ((key: String, value: String?) -> Unit)? = null
 
     private fun prefs(context: Context) = context.applicationContext.getSharedPreferences(NAME, Context.MODE_PRIVATE)
@@ -42,7 +41,6 @@ object AppStore {
         onNativeChange?.invoke(key, value)
     }
 
-    // A store persists its state under "state", next to the version it was written with.
     fun state(
         context: Context,
         key: String,

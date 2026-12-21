@@ -60,6 +60,7 @@ const nativeBook = ({ book, srcs }: LoadedBook): NativeBook => ({
     endMs: chapter.endMs,
     title: chapterTitle(chapter, index),
   })),
+  pageBook: book,
 })
 
 export const sleepNatively = ({ minutes, endsAt, afterChapter }: SleepTimer) => {
@@ -68,9 +69,9 @@ export const sleepNatively = ({ minutes, endsAt, afterChapter }: SleepTimer) => 
 }
 
 export const playingNatively = async () => {
-  const snapshot = await native.audio.current()
+  const { snapshot, pageBook } = await native.audio.current()
   state = fromNative(snapshot)
-  return snapshot.bookId && snapshot.libraryId ? { libraryId: snapshot.libraryId, bookId: snapshot.bookId } : undefined
+  return pageBook
 }
 
 export const nativeAudioOutput: AudioOutput = {

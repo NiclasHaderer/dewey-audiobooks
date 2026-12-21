@@ -7,12 +7,9 @@ import java.io.IOException
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.Executors
 
-// The app's half of what the page's bookDownloads.setPosition does on the web. The server cannot take a position while
-// offline, so a downloaded book keeps it in its record until the server has it, and the record wins over the server's
-// copy until then. The player writes positions while no page runs, so in the app all of this lives here, and the page
-// only shows what the records say.
+// Sends positions to the server. A downloaded book keeps its position in its record until the server has it, and until
+// then the record wins over the server's copy.
 object PlayStates {
-    // Set while the app's page is open, which shows a downloaded book's position from its record.
     @Volatile
     var onChange: ((bookId: String, unsyncedPositionMs: Long?) -> Unit)? = null
 
@@ -23,15 +20,13 @@ object PlayStates {
         val bookId: String,
     )
 
-    // Sends wait for the server, up to its timeouts when it cannot be reached, so they keep off the disk queue that the
-    // page's downloads wait on. One at a time, so they reach the server in the order the positions came.
+    // Not the disk queue, because a slow server would block the downloads. One thread keeps the positions in order.
     private val network = Executors.newSingleThreadExecutor()
 
     // A book without a record has nowhere to keep its position, so it waits here until its send has been tried once.
     private val unrecorded = HashMap<String, Long>()
 
-    // A send that has not started yet takes along every position that comes before it starts, so a server that cannot be
-    // reached gets one try per book at a time, not one per position written meanwhile.
+    // One waiting send per book, which sends the newest position once it runs.
     private val queued = HashMap<String, CompletableFuture<Unit>>()
 
     // "sent" once the server has the position, "kept" while a downloaded book waits to send it.

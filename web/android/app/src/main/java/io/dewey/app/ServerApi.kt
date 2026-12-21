@@ -8,8 +8,6 @@ import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 
-// Talks to the server with the page's session while no page may run. It renews the access token, the page's as well,
-// with the refresh cookie the page's login left in the WebView's cookie jar, and hands the new one to the page's store.
 class ServerApi(
     context: Context,
 ) {

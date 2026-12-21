@@ -12,7 +12,6 @@ const outcomes = downloadOutcomes()
 
 let listening: Promise<unknown> | undefined
 
-// The native side renews the session for the downloads, so only one the server ended stops them, until the next login.
 const retryAfterLogin = () =>
   useSession.subscribe((session, previous) => {
     if (session.loggedIn && !previous.loggedIn) void BookFiles.retryWaiting()

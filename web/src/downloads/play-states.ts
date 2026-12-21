@@ -35,8 +35,6 @@ export const webPlayStates: PlayStates = {
   },
 }
 
-// The app's player keeps the position while no page runs, so there the native side does all of the above on the
-// records, and the page only follows them.
 export const nativePlayStates: PlayStates = {
   setPosition: async ({ libraryId, id }, positionMs) =>
     (await native.bookFiles.setPosition({ libraryId, bookId: id, positionMs })).outcome,

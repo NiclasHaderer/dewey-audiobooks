@@ -44,7 +44,6 @@ const persistNow = () => {
   void syncProgress(book, invalidates.continueListening)
 }
 
-// Runs a timer for as long as the store's value asks for one, restarting it when the value changes.
 const timerWhile = <T>(
   select: (state: ReturnType<typeof usePlayback.getState>) => T,
   start: (value: T) => () => void
@@ -102,7 +101,6 @@ const sleepAtChapterEnd = () =>
     playback.cancelSleep()
   })
 
-// The end of the book is the end of its last chapter.
 const onEnded = () => {
   if (usePlayback.getState().sleep.afterChapter) playback.cancelSleep()
 }
@@ -122,7 +120,6 @@ const restore = async () => {
   return false
 }
 
-// The page keeps everything around the book itself, so it all stops with the page.
 export const pageKeeper: BookKeeper = {
   connect: () => {
     const disconnect = [

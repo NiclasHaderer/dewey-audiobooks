@@ -9,8 +9,6 @@ import { native } from "./native-plugins"
 const values = new Map<string, string>()
 const externalChanges = new Set<(key: string) => void>()
 
-// The book plays on, downloads and keeps its progress while no page runs, so the native side does all of that, and the
-// page only passes its calls on and shows what the native side reports.
 export const nativeRuntime: AppRuntime = {
   start: async () => {
     const { entries } = await native.appStore.load()

@@ -2,13 +2,10 @@ import { create } from "zustand"
 import { persist, PersistOptions, PersistStorage, StorageValue } from "zustand/middleware"
 import { persistKey } from "./persistence"
 
-// Where the runtime keeps the page's persisted state. In the app it is native, so the player reads the server, the
-// session and the settings while no page runs, and writes the resume point and renewed tokens there.
 export interface StoredValues {
   getItem: (key: string) => string | null
   setItem: (key: string, value: string) => void
   removeItem: (key: string) => void
-  // A value written by something other than the page.
   onExternalChange: (listener: (key: string) => void) => void
 }
 
@@ -36,15 +33,13 @@ const json = <P>(): PersistStorage<P> => ({
 
 const stores = new Map<string, { persist: { rehydrate: () => unknown } }>()
 
-// Stores the runtime's own modules create come before the runtime has loaded what they keep, so they wait for it here.
-// The rest load after it and read their state as they are created.
+// Some stores are created before the runtime has loaded their values, so they are filled here.
 export const openStorage = (storage: StoredValues) => {
   stored = storage
   storage.onExternalChange(key => void stores.get(key)?.persist.rehydrate())
   for (const store of stores.values()) void store.persist.rehydrate()
 }
 
-// A store persisted under the app's key for its name, which reads what was stored once the runtime has started.
 export const persistedStore = <S, P = S>(
   name: string,
   initial: () => S,

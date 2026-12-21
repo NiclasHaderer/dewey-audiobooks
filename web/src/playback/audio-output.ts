@@ -11,7 +11,6 @@ export interface PlaybackSnapshot {
   sleep?: SleepTimer
 }
 
-// "ended" is the end of the book.
 export type PlaybackEvent = "play" | "pause" | "seeked" | "ended" | "stopped" | "synced" | "kept"
 
 export interface MediaControls {

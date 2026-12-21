@@ -3,6 +3,7 @@ import type { UUID } from "@dewey/client"
 import type { BuildManifest } from "@dewey/const"
 import type { DownloadOutcome } from "@dewey/downloads/background-download-protocol"
 import type { StoredBook } from "@dewey/downloads/offline-book-files"
+import type { PlayingBook } from "@dewey/playback/playback-store"
 import type { Renewal } from "./app-runtime"
 
 export const isNativeApp = Capacitor.isNativePlatform()
@@ -35,11 +36,11 @@ export interface NativeBook {
   restartMs: number
   tracks: NativeTrack[]
   chapters: NativeChapter[]
+  // The page's own copy. The player only keeps it, for the next page to show.
+  pageBook: PlayingBook
 }
 
 export interface NativeSnapshot {
-  libraryId: UUID | null
-  bookId: UUID | null
   positionMs: number
   paused: boolean
   loading: boolean
@@ -54,7 +55,7 @@ export type NativePlayerEvent = "play" | "pause" | "seeked" | "ended" | "stopped
 export type PlayStateOutcome = "sent" | "kept"
 
 interface AudioPlugin {
-  current: () => Promise<NativeSnapshot>
+  current: () => Promise<{ snapshot: NativeSnapshot; pageBook?: PlayingBook }>
   load: (options: { book: NativeBook; positionMs: number; autoplay: boolean }) => Promise<void>
   unload: (options: { sync: boolean }) => Promise<void>
   setPlaying: (options: { playing: boolean }) => Promise<void>
@@ -112,7 +113,6 @@ interface LocalNetworkPlugin {
   request: () => Promise<{ granted: boolean }>
 }
 
-// Every native part of the app, in one place. Only the app has them: in the browser each call fails.
 export const native = {
   appStore: registerPlugin<AppStorePlugin>("AppStore"),
   audio: registerPlugin<AudioPlugin>("Audio"),
