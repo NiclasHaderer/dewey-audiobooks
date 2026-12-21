@@ -11,14 +11,13 @@ import io.ktor.server.request.httpMethod
 import io.ktor.server.response.header
 import io.ktor.server.response.respond
 
-// The Android app's pages are served from http://localhost (androidScheme in capacitor.config.ts), so the WebView
-// talks to the server cross-origin and loads it with Chromium's own HTTP stack.
 private const val APP_ORIGIN = "http://localhost"
 
-// No credentials are allowed, so a request from the app carries the bearer token and never a cookie, and another page
-// that happens to be served from localhost gets nothing it could not get without the token. Ktor's CORS plugin answers
-// 403 to any origin it does not know, and behind a reverse proxy without forwarded headers it cannot tell that the web
-// app's own requests are same-origin, so it would lock out the web app.
+// The Android app runs on http://localhost, not on the server's address. The WebView blocks its requests unless the
+// server says that localhost is allowed.
+//
+// Don't replace this with Ktor's CORS plugin. It rejects every origin it doesn't know, and behind a reverse proxy that
+// can include our own web app.
 private val AppCors =
     createApplicationPlugin("AppCors") {
         onCall { call ->
@@ -33,7 +32,6 @@ private val AppCors =
             }
             call.response.header(HttpHeaders.AccessControlAllowMethods, "GET, POST, PUT, PATCH, DELETE")
             call.response.header(HttpHeaders.AccessControlAllowHeaders, "Authorization, Content-Type")
-            // Chromium keeps a preflight for at most two hours.
             call.response.header(HttpHeaders.AccessControlMaxAge, "7200")
             call.respond(HttpStatusCode.NoContent)
         }

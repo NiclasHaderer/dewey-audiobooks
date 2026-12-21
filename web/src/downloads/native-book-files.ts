@@ -40,7 +40,7 @@ const outcomes = downloadOutcomes()
 
 let listening: Promise<unknown> | undefined
 
-// A download can wait for the network longer than a token lives, so running downloads get every renewed one.
+// A token can expire before a download is done, so pass every new token on to the running downloads.
 const authorizeRunning = () =>
   useSession.subscribe(({ accessTokenStr }) => {
     if (accessTokenStr) void BookFiles.authorize({ authorization: bearerHeader(accessTokenStr) })

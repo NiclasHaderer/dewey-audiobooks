@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Downloaded books can be gigabytes, which also stops the cloud backup of everything else, and both they and the
-     server's pages come back from the server. -->
+<!-- The app can download books and pages again, so they don't need a backup. Books are also so big that they would stop
+     the cloud backup of everything else. -->
 <data-extraction-rules>
     <cloud-backup>
         <exclude domain="file" path="books/" />

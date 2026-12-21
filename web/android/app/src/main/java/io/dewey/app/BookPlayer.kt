@@ -20,8 +20,8 @@ import com.getcapacitor.JSObject
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 
-// The one player of the app, shared by the plugin the page drives and the service that shows it in the notification.
-// ExoPlayer only takes calls on the thread it was built on, so everything here runs on the main thread.
+// The app's only player. The page controls it through AudioPlugin, and PlaybackService shows it in the notification.
+// Only use it on the main thread, because that is the thread ExoPlayer is set up for.
 class BookPlayer private constructor(
     context: Context,
 ) {
@@ -51,7 +51,7 @@ class BookPlayer private constructor(
 
     private val main = Handler(Looper.getMainLooper())
 
-    // The page reads the position from the last change, and an <audio> element reports it about four times a second.
+    // The page only knows the position we send it. Send it four times a second, about as often as an <audio> element.
     private val tick =
         object : Runnable {
             override fun run() {
@@ -68,8 +68,8 @@ class BookPlayer private constructor(
                     reason: Int,
                 ) = emit(if (playWhenReady) "play" else "pause")
 
-                // A finished file counts as paused, as it does for an <audio> element, so loading the next one with
-                // autoplay starts it again.
+                // Pause when a file ends, like an <audio> element does. Loading the next file with autoplay then
+                // starts playback again.
                 override fun onPlaybackStateChanged(state: Int) {
                     if (state != Player.STATE_ENDED) return emit()
                     exo.playWhenReady = false
@@ -94,7 +94,7 @@ class BookPlayer private constructor(
 
                 override fun onVolumeChanged(volume: Float) = emit()
 
-                // A failed player stops, so the page shows it paused and play prepares it again.
+                // ExoPlayer stops on an error. Show it as paused, so the user can press play to try again.
                 override fun onPlayerError(error: PlaybackException) = emit("pause")
             },
         )
@@ -122,7 +122,7 @@ class BookPlayer private constructor(
         seekMs: Long,
         autoplay: Boolean,
     ) {
-        // A player that failed sits idle with its file and only plays again after it is prepared anew.
+        // After an error the player still has its file, but it is idle and has to be prepared again.
         val loaded = exo.playbackState != Player.STATE_IDLE
         if (loaded && exo.currentMediaItem?.localConfiguration?.uri?.toString() == uri) {
             exo.seekTo(seekMs)
@@ -154,8 +154,11 @@ class BookPlayer private constructor(
         exo.volume = volume
     }
 
-    // A file is one part of the book, but the notification shows the book. Its position is the file's shifted by where
-    // the file starts in the page's timeline, and every seek and skip from it goes to the page, which knows the files.
+    // The player as the notification sees it. ExoPlayer only knows the current file, but the notification shows the
+    // same timeline as the page, which is the current chapter or the whole book. The offset turns a position in the
+    // file into one on that timeline.
+    //
+    // Seeks and skips go to the page, because only the page knows which file to load for them.
     class SessionPlayer(
         private val exo: ExoPlayer,
     ) : ForwardingSimpleBasePlayer(exo) {
@@ -220,7 +223,8 @@ class BookPlayer private constructor(
             seekCommand: Int,
         ): ListenableFuture<*> {
             when (seekCommand) {
-                // Play on a finished book asks for the start of the file, which only the player knows, not the page.
+                // Pressing play on a finished book seeks to the start of the current file. The player can do that
+                // itself.
                 Player.COMMAND_SEEK_TO_DEFAULT_POSITION -> return super.handleSeek(mediaItemIndex, positionMs, seekCommand)
                 Player.COMMAND_SEEK_BACK -> onAction?.invoke("seekbackward", null)
                 Player.COMMAND_SEEK_FORWARD -> onAction?.invoke("seekforward", null)

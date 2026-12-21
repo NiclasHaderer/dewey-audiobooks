@@ -23,7 +23,7 @@ export const serverUrl = (path: string): string => serverOrigin() + path
 
 const FILE_PREFIX = "/_capacitor_file_"
 
-// The native player loads outside the WebView, so a downloaded file needs its path behind Capacitor's route to it.
+// Capacitor's URLs for downloaded files only work inside the WebView. The native player needs the real file path.
 export const nativeMediaUri = (src: string): string => {
   const { pathname } = new URL(src, location.href)
   return pathname.startsWith(FILE_PREFIX) ? `file://${decodeURI(pathname.slice(FILE_PREFIX.length))}` : src
@@ -36,12 +36,13 @@ const fetchWith = (send: typeof fetch) => (callData: ApiCallData) =>
     body: callData.bodySerializer(callData.body),
   })
 
-// Capacitor's fetch patch sends these through the native HTTP stack, whose cookie jar keeps the SameSite=Strict
-// refresh cookie that a cross-site request from the WebView would drop, and never shows it to the page.
+// In the app, Capacitor replaces fetch with its own native HTTP client. Session requests need that client, because the
+// refresh cookie is SameSite=Strict and the WebView would not send it to the server. It also hides the cookie from the
+// page.
 export const sessionFetch = fetchWith(fetch)
 
-// Everything else carries the bearer token and goes through the WebView's own stack, which the patch keeps as
-// CapacitorWebFetch, for HTTP/2 and the HTTP cache the native stack lacks.
+// All other requests send the token and don't need the cookie. They use the WebView's original fetch, which Capacitor
+// keeps as CapacitorWebFetch, because it supports HTTP/2 and caching and the native client doesn't.
 export const webFetch: typeof fetch = (window as { CapacitorWebFetch?: typeof fetch }).CapacitorWebFetch ?? fetch
 
 export const serverFetch = fetchWith(webFetch)

@@ -41,8 +41,8 @@ class BookFilesPlugin : Plugin() {
         BookFolders.listener = listener
     }
 
-    // A reopened app can start its new activity before the old one is destroyed, so only the plugin that is still
-    // listening lets go.
+    // When the app is reopened, the new activity can start before the old one is destroyed. Don't remove the new
+    // activity's listener then.
     override fun handleOnDestroy() {
         if (BookFolders.listener === listener) BookFolders.listener = null
     }
@@ -127,8 +127,8 @@ class BookFilesPlugin : Plugin() {
                 val dir = BookFolders.folder(context, name)
                 val job = runCatching { JSONObject(File(dir, BookFolders.JOB).readText()) }.getOrNull() ?: continue
                 BookFolders.writeJob(dir, job.put("authorization", authorization))
-                // A run that failed, for example on the expired token, waits out its backoff, which can be hours,
-                // although it would get through now.
+                // After a failure, WorkManager can wait hours before it tries again. The new token may be all the
+                // download needs, so start it right away.
                 if (info.state == WorkInfo.State.ENQUEUED && info.runAttemptCount > 0) {
                     work.enqueueUniqueWork(name, ExistingWorkPolicy.REPLACE, request(name))
                 }

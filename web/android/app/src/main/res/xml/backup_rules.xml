@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The rules for Android 11 and earlier, which data_extraction_rules.xml gives for later versions. -->
+<!-- Same rules as data_extraction_rules.xml, but for Android 11 and older. -->
 <full-backup-content>
     <exclude domain="file" path="books/" />
     <exclude domain="file" path="web-builds/" />

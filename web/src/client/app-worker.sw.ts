@@ -23,8 +23,8 @@ const askPage = async (clientId: string): Promise<string | undefined> => {
   return answer
 }
 
-// The page's main thread is busy while it loads, so asking it for every cover would hold each one back. The answer is
-// kept until a 401 shows the page has renewed the token since.
+// The page is slow to answer while it loads, so don't ask it for the token on every cover. Keep the token and only ask
+// again after a 401.
 let authorization: Promise<string | undefined> | undefined
 
 const send = (url: string, header: string | undefined) =>
@@ -38,9 +38,9 @@ const authorized = async (event: FetchEvent): Promise<Response> => {
   return send(event.request.url, await authorization)
 }
 
-// The bearer header forces a preflight, and Chromium forgets preflights with the process, so after a cold start even a
-// cover in the HTTP cache would cost a round trip. One the server calls immutable is kept here and answered without
-// the network.
+// Because of the token header, Chromium sends a CORS preflight before it loads a cover. It forgets the answer when the
+// app closes, so after a restart even covers in the HTTP cache would have to wait for the server. Covers that never
+// change are kept here, so they load without the network.
 const loadCover = async (event: FetchEvent): Promise<Response> => {
   const cache = await caches.open(COVER_CACHE)
   const kept = await cache.match(event.request.url)
@@ -52,13 +52,15 @@ const loadCover = async (event: FetchEvent): Promise<Response> => {
   return response
 }
 
-// An <img> cannot send a header, and the SameSite=Strict cookie stays behind on the cross-site request from the app's
-// pages, so the worker loads covers again with the bearer token.
+// The server only sends covers to logged-in users, but an <img> can't send the token. It can't use the session cookie
+// either, because that is SameSite=Strict and the app's pages are on a different site than the server. So the worker
+// loads the covers and adds the token.
 export const handleApp = () => {
   self.addEventListener("install", event => {
-    // Chromium keeps no copy of what Capacitor answers through shouldInterceptRequest, so without this every start
-    // reads the bundles through Capacitor again. They carry their hash in the name, so the copy precached with this
-    // build is always the right one. Everything but covers skips the worker, so nothing waits for it to start.
+    // Chromium doesn't cache the files Capacitor serves, so it would read all bundles again on every start. Take them
+    // from the worker's cache instead. They can't be outdated, because their names contain a hash.
+    //
+    // Everything else except covers skips the worker, so it doesn't have to wait for the worker to start.
     const rules: RouterRule[] = [
       {
         condition: { urlPattern: new URLPattern({ pathname: "/assets/*", baseURL: self.location.origin }) },

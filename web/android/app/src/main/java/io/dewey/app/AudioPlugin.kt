@@ -16,8 +16,7 @@ import com.google.common.util.concurrent.ListenableFuture
 class AudioPlugin : Plugin() {
     private val main = Handler(Looper.getMainLooper())
 
-    // Media3 runs the session's service, and with it the notification and the foreground state, while something is
-    // connected to it.
+    // Nothing calls this controller. Connecting it is what starts PlaybackService, which shows the notification.
     private var controller: ListenableFuture<MediaController>? = null
 
     private val player get() = BookPlayer.get(context)
@@ -28,7 +27,7 @@ class AudioPlugin : Plugin() {
         notifyListeners("action", JSObject().put("action", action).put("seekTime", seekTime))
     }
 
-    // A new page starts its book from the resume point it stored, so whatever the page before it left playing stops.
+    // A new page resumes its book by itself, so stop whatever the previous page left playing.
     override fun load() {
         main.post {
             if (player.onChange != null) player.unload()
@@ -37,9 +36,10 @@ class AudioPlugin : Plugin() {
         }
     }
 
-    // Only the page moves on to the next file, keeps the progress and handles the notification's skips, so without it
-    // the player stops instead of running out the current file. A reopened app can start its new activity before the
-    // old one is destroyed, and then the player already belongs to the new page.
+    // Without a page, nothing loads the next file or saves the progress, so playback stops with it.
+    //
+    // When the app is reopened, the new activity can start before the old one is destroyed. The player then already
+    // belongs to the new page, so leave it alone.
     override fun handleOnDestroy() {
         main.post {
             controller?.let(MediaController::releaseFuture)

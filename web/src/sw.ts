@@ -9,8 +9,8 @@ declare const self: ServiceWorkerGlobalScope & { __WB_MANIFEST: (string | { url:
 precacheAndRoute(self.__WB_MANIFEST)
 cleanupOutdatedCaches()
 
-// The app starts its pages from disk, switches builds and downloads books natively, so its worker serves no index.html,
-// waits for no reload and fetches no books.
+// The app loads its pages from disk, and its native code handles updates and book downloads. Only the browser needs the
+// worker for that.
 if (new URL(self.location.href).searchParams.has(APP_WORKER_PARAM)) {
   handleApp()
 } else {

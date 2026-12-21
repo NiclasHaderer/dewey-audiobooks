@@ -34,7 +34,7 @@ class AppCorsTest : DeweyTest() {
         }
 
     @Test
-    fun `the app can read an expired session`() =
+    fun `the app can see a 401`() =
         deweyServer {
             val response = client.get("/api/libraries") { header(HttpHeaders.Origin, "http://localhost") }
 

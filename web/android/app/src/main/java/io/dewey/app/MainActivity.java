@@ -56,10 +56,12 @@ public class MainActivity extends BridgeActivity {
         super.onCreate(savedInstanceState);
         // Until the page paints, the WebView shows its own background, which is not the page's.
         bridge.getWebView().setBackgroundColor(getColor(R.color.app_background));
-        // Android kills the page's renderer in the background when it needs the memory. Unhandled, the WebView then
-        // kills the whole app, and with it the playing book. A WebView never works again after its renderer died, so the
-        // activity starts over with a new one, once it is shown again: a page started in a stopped activity gets no
-        // answers from the plugins, and it would take back the memory Android just freed.
+        // Android can kill the page's renderer to free memory while the app is in the background. If we don't handle
+        // that, the whole app dies.
+        //
+        // The WebView can't be used after that, so the activity is recreated with a new one. In the background this
+        // waits until the app is shown again. Plugins don't answer a page in a stopped activity, and a new page would
+        // take back the memory Android just freed.
         bridge.addWebViewListener(
             new WebViewListener() {
                 @Override
@@ -81,8 +83,8 @@ public class MainActivity extends BridgeActivity {
         ) {
             askForLocalNetwork.launch(Manifest.permission.ACCESS_LOCAL_NETWORK);
         }
-        // Before Android 12, back finishes the activity, which takes the page and with it the playing book. Later
-        // versions send the app to the background themselves.
+        // Before Android 12, the back button closes the activity, and that stops the book. Newer versions only move the
+        // app to the background, so do the same here.
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
             getOnBackPressedDispatcher().addCallback(
                 this,

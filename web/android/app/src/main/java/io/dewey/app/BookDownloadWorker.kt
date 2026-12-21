@@ -20,10 +20,11 @@ import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 
-// Runs one book's download in WorkManager, so it carries on when the app is closed and resumes after the process was
-// killed or the network dropped. What is already on disk is kept, so a retry only fetches the rest. Only network and
-// disk errors and an expired session are retried. Anything else, such as a track the server no longer has, fails the
-// download for good.
+// Downloads one book. WorkManager keeps this running when the app is closed, and restarts it after a crash or a lost
+// connection. A retry keeps what is already on disk and only fetches the rest.
+//
+// Network errors, disk errors and an expired session are retried. Any other error ends the download, for example when
+// the server no longer has a track.
 class BookDownloadWorker(
     context: Context,
     params: WorkerParameters,
@@ -110,9 +111,8 @@ class BookDownloadWorker(
         try {
             val status = connection.responseCode
             when (status) {
-                // The worker cannot renew the token itself, so with the app closed a download has one access token
-                // lifetime, a day, to finish. After that it waits until the page opens again and hands every running
-                // download the renewed token. Logging out removes the download.
+                // Only the page can renew the token. If it expires while the app is closed, the download can't continue
+                // until the app is opened again and passes on a new one.
                 HttpURLConnection.HTTP_UNAUTHORIZED -> throw IOException("The session expired")
                 in 400..499 -> throw DownloadFailed("The server answered with $status")
                 !in 200..299 -> throw IOException("The server answered with $status")
@@ -141,8 +141,7 @@ class BookDownloadWorker(
         progress: Float,
     ): ForegroundInfo {
         val manager = applicationContext.getSystemService(NotificationManager::class.java)
-        // Below default importance, or marked silent, Android files the download under silent notifications, without a
-        // status bar icon.
+        // With a lower importance, or marked as silent, the notification would have no icon in the status bar.
         manager.createNotificationChannel(
             NotificationChannel(CHANNEL, "Downloads", NotificationManager.IMPORTANCE_DEFAULT).apply { setSound(null, null) },
         )

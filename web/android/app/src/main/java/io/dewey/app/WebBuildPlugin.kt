@@ -23,8 +23,10 @@ private const val TIMEOUT_MS = 30_000
 
 private const val INSTALLED_AT = "installedAt"
 
-// Capacitor only drops the downloaded pages when the version code or name changes, but every install brings pages of
-// its own that the native code it comes with may depend on. Runs before the bridge reads the folder to start on.
+// Every install brings its own pages, and its native code may not work with pages downloaded before it. Capacitor only
+// drops the old ones when the app's version changes, so installing the same version again would keep them.
+//
+// Call this before the bridge starts, because that is when Capacitor picks the folder to load the pages from.
 fun forgetBuildsOfEarlierInstalls(context: Context) {
     val installedAt = context.packageManager.getPackageInfo(context.packageName, 0).lastUpdateTime
     val prefs = context.getSharedPreferences(WebView.WEBVIEW_PREFS_NAME, Activity.MODE_PRIVATE)

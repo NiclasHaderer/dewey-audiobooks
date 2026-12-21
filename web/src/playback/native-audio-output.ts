@@ -36,11 +36,11 @@ const changeListeners = new Set<() => void>()
 const eventHandlers = new Map<PlaybackEvent, Set<() => void>>()
 const actionHandlers = new Map<MediaSessionAction, MediaSessionActionHandler>()
 
-// The plugin takes calls in order, but a load first waits for the authorization, and nothing may overtake it.
+// Loading a file waits for the token first. The queue makes sure that later calls, like a seek, don't overtake it.
 let queue: Promise<unknown> = Promise.resolve()
 const send = (call: () => Promise<unknown>) => void (queue = queue.then(call).catch(console.error))
 
-// The module is loaded in the browser too, where the plugin does not exist.
+// The browser loads this module too, but it doesn't have the plugin.
 if (isNativeApp) {
   void Audio.addListener("change", ({ snapshot, event }) => {
     state = { ...snapshot, duration: snapshot.duration ?? NaN }
@@ -48,19 +48,18 @@ if (isNativeApp) {
     if (event) eventHandlers.get(event)?.forEach(handler => handler())
   })
   void Audio.addListener("action", ({ action, seekTime }) => actionHandlers.get(action)?.({ action, seekTime }))
-  // The player opens new requests long after a load, after a seek or a pause, so it takes every renewed token.
+  // The player can send requests long after it loaded a file, for example after a seek, so it needs every new token.
   useSession.subscribe(({ accessTokenStr }) => {
     if (accessTokenStr) send(() => Audio.authorize({ authorization: bearerHeader(accessTokenStr) }))
   })
 }
 
-// Seeks and loads show at once, as they do on an <audio> element, before the player reports back.
+// Use the new position right away, like an <audio> element does, instead of waiting for the player to report it.
 const moveTo = (seconds: number) => {
   state = { ...state, currentTime: seconds }
 }
 
-// Plays in the app's own Media3 service, so the book keeps playing with the app in the background and shows in the
-// notification, on the lock screen and to Bluetooth devices.
+// Plays through the app's native player, so the book keeps playing when the app is in the background.
 export const nativeAudioOutput: AudioOutput = {
   currentTime: () => state.currentTime,
   duration: () => state.duration,
@@ -113,10 +112,10 @@ export const nativeMediaControls: MediaControls = {
     )
     if (!metadata) placed = undefined
   },
-  // The player shows its own state.
+  // The notification gets this from the player itself.
   setPlaybackState: () => {},
-  // The player moves the position along by itself, so it only needs where its file sits in the timeline, which changes
-  // with the file or the timeline setting.
+  // The player keeps track of the position in its file. It only needs to know where that file starts on the timeline,
+  // so there is nothing to send while that stays the same.
   setPositionState: ({ duration = 0, position = 0 }) => {
     const timeline = { duration, offset: Math.round((position - state.currentTime) * 1000) / 1000 }
     if (placed?.duration === timeline.duration && placed.offset === timeline.offset) return

@@ -15,8 +15,7 @@ const polygons = [...svg.matchAll(/<polygon fill="(#[0-9a-f]{6})" points="([^"]+
 }))
 if (polygons.length !== svg.match(/<polygon/g)!.length) throw new Error(`${logoFile} has polygons this cannot read`)
 
-// Centered on the logo's box rather than on the smallest circle around it, which the ear tips and the chin pin down
-// with room left above the ears and none below the chin, so the face sat low.
+// Center the logo by its bounding box. Centering it by the smallest circle around it puts the face too low.
 const corners = polygons.flatMap(({ points }) => points.map(point => point.split(",").map(Number)))
 const xs = corners.map(([x]) => x)
 const ys = corners.map(([, y]) => y)
@@ -54,14 +53,14 @@ ${entries}
 </resources>
 `
 
-// The launcher, the notifications and the splash screen all cut the icon to a shape two thirds its size, so the circle
-// around the logo fills that. Android puts a plain icon on a white circle of its own instead, shrunk to fit. The
-// logo does not cover all of that shape, and its darkest color fills the rest, so the gaps read as its outline.
 const luminance = (hex: string) =>
   [1, 3, 5].reduce((sum, i, n) => sum + [0.299, 0.587, 0.114][n] * parseInt(hex.slice(i, i + 2), 16), 0)
 const iconBackground = polygons
   .map(({ fill }) => fill)
   .reduce((darkest, fill) => (luminance(fill) < luminance(darkest) ? fill : darkest))
+
+// Android shrinks a plain icon and puts it on a white circle. An adaptive icon avoids that, but Android only shows the
+// middle two thirds of it, so the logo is sized to fit in there.
 fs.writeFileSync(path.join(resDir, "drawable/ic_launcher_foreground.xml"), drawable(circle.x, circle.y, 3 * circle.r))
 fs.writeFileSync(
   path.join(resDir, "drawable/ic_launcher.xml"),

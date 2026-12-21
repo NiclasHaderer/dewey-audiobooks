@@ -9,8 +9,8 @@ import androidx.media3.session.CommandButton
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 
-// Shows the player in the notification, on the lock screen and to Bluetooth devices, and keeps the app in the
-// foreground while it plays. Skipping by seconds comes first, as an audiobook needs, and chapters sit beside it.
+// Shows the player in the notification, on the lock screen and on Bluetooth devices. It also keeps the app running in
+// the background while a book plays.
 class PlaybackService : MediaSessionService() {
     private var session: MediaSession? = null
 
@@ -28,7 +28,7 @@ class PlaybackService : MediaSessionService() {
             MediaSession
                 .Builder(this, player.session)
                 .setSessionActivity(open)
-                // Covers come from the server, so they load with the same authorization as the audio.
+                // The server only sends covers to logged-in users, so load them with the player's token.
                 .setBitmapLoader(
                     CacheBitmapLoader(DataSourceBitmapLoader.Builder(this).setDataSourceFactory(player.dataSources).build()),
                 ).setMediaButtonPreferences(
