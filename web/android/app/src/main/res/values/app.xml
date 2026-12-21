@@ -3,4 +3,5 @@
 <resources>
     <string name="app_name">Dewey Audiobooks</string>
     <color name="app_background">#f8fafd</color>
+    <color name="icon_background">#1c1722</color>
 </resources>
