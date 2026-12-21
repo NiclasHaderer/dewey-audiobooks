@@ -9,8 +9,6 @@ import androidx.media3.session.CommandButton
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 
-// Shows the player in the notification, on the lock screen and on Bluetooth devices. It also keeps the app running in
-// the background while a book plays.
 class PlaybackService : MediaSessionService() {
     private var session: MediaSession? = null
 
@@ -28,16 +26,21 @@ class PlaybackService : MediaSessionService() {
             MediaSession
                 .Builder(this, player.session)
                 .setSessionActivity(open)
-                // The server only sends covers to logged-in users, so load them with the player's token.
+                .setCallback(HeadphoneButtons(player.session))
                 .setBitmapLoader(
                     CacheBitmapLoader(DataSourceBitmapLoader.Builder(this).setDataSourceFactory(player.dataSources).build()),
                 ).setMediaButtonPreferences(
                     listOf(
-                        button(CommandButton.ICON_SKIP_BACK, Player.COMMAND_SEEK_BACK, "Skip back", CommandButton.SLOT_BACK),
                         button(
-                            CommandButton.ICON_SKIP_FORWARD,
+                            CommandButton.ICON_SKIP_BACK_15,
+                            Player.COMMAND_SEEK_BACK,
+                            "Skip back 15 seconds",
+                            CommandButton.SLOT_BACK,
+                        ),
+                        button(
+                            CommandButton.ICON_SKIP_FORWARD_30,
                             Player.COMMAND_SEEK_FORWARD,
-                            "Skip forward",
+                            "Skip forward 30 seconds",
                             CommandButton.SLOT_FORWARD,
                         ),
                         button(

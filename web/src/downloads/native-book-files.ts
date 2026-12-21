@@ -1,4 +1,4 @@
-import { Capacitor, registerPlugin } from "@capacitor/core"
+import { registerPlugin } from "@capacitor/core"
 import { renewedAuthorizationHeader, unwrap, UUID } from "@dewey/client"
 import { bearerHeader, useSession } from "@dewey/client/session"
 import type { DownloadOutcome } from "./background-download-protocol"
@@ -98,7 +98,7 @@ export const nativeBookFiles: OfflineBookFiles = {
 
   open: async ({ dir, names }) => {
     const { paths, bytes } = await BookFiles.open({ dir, names })
-    const urls = Object.fromEntries(Object.entries(paths).map(([id, path]) => [id, Capacitor.convertFileSrc(path)]))
+    const urls = Object.fromEntries(Object.entries(paths).map(([id, path]) => [id, `file://${path}`]))
     return { urls, bytes }
   },
 

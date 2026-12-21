@@ -141,7 +141,6 @@ class BookDownloadWorker(
         progress: Float,
     ): ForegroundInfo {
         val manager = applicationContext.getSystemService(NotificationManager::class.java)
-        // With a lower importance, or marked as silent, the notification would have no icon in the status bar.
         manager.createNotificationChannel(
             NotificationChannel(CHANNEL, "Downloads", NotificationManager.IMPORTANCE_DEFAULT).apply { setSound(null, null) },
         )

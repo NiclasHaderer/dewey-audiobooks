@@ -1,6 +1,6 @@
 import { registerPlugin } from "@capacitor/core"
 import { authorizationHeader, unwrap } from "@dewey/client"
-import { isNativeApp, nativeMediaUri } from "@dewey/client/server"
+import { isNativeApp } from "@dewey/client/server"
 import { bearerHeader, useSession } from "@dewey/client/session"
 import type { AudioOutput, MediaControls, PlaybackEvent, PlaybackSnapshot } from "./audio-output"
 
@@ -40,7 +40,6 @@ const actionHandlers = new Map<MediaSessionAction, MediaSessionActionHandler>()
 let queue: Promise<unknown> = Promise.resolve()
 const send = (call: () => Promise<unknown>) => void (queue = queue.then(call).catch(console.error))
 
-// The browser loads this module too, but it doesn't have the plugin.
 if (isNativeApp) {
   void Audio.addListener("change", ({ snapshot, event }) => {
     state = { ...snapshot, duration: snapshot.duration ?? NaN }
@@ -54,12 +53,10 @@ if (isNativeApp) {
   })
 }
 
-// Use the new position right away, like an <audio> element does, instead of waiting for the player to report it.
 const moveTo = (seconds: number) => {
   state = { ...state, currentTime: seconds }
 }
 
-// Plays through the app's native player, so the book keeps playing when the app is in the background.
 export const nativeAudioOutput: AudioOutput = {
   currentTime: () => state.currentTime,
   duration: () => state.duration,
@@ -72,10 +69,9 @@ export const nativeAudioOutput: AudioOutput = {
   },
   load: (src: string, seekSeconds: number, autoplay: boolean) => {
     moveTo(seekSeconds)
-    const uri = nativeMediaUri(src)
     send(async () => {
-      const authorization = uri.startsWith("file:") ? undefined : await unwrap(authorizationHeader())
-      await Audio.load({ src: uri, seek: seekSeconds, autoplay, authorization })
+      const authorization = src.startsWith("file:") ? undefined : await unwrap(authorizationHeader())
+      await Audio.load({ src, seek: seekSeconds, autoplay, authorization })
     })
   },
   unload: () => {
@@ -104,12 +100,7 @@ export const nativeMediaControls: MediaControls = {
     else actionHandlers.delete(action)
   },
   setMetadata: metadata => {
-    const artwork = metadata?.artwork?.[0]?.src
-    send(() =>
-      Audio.describe({
-        metadata: metadata && { ...metadata, artwork: artwork === undefined ? undefined : nativeMediaUri(artwork) },
-      })
-    )
+    send(() => Audio.describe({ metadata: metadata && { ...metadata, artwork: metadata.artwork?.[0]?.src } }))
     if (!metadata) placed = undefined
   },
   // The notification gets this from the player itself.

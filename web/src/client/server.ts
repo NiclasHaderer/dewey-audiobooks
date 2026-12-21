@@ -21,14 +21,6 @@ export const setServerOrigin = (origin: string) => localStorage.setItem(SERVER_K
 
 export const serverUrl = (path: string): string => serverOrigin() + path
 
-const FILE_PREFIX = "/_capacitor_file_"
-
-// Capacitor's URLs for downloaded files only work inside the WebView. The native player needs the real file path.
-export const nativeMediaUri = (src: string): string => {
-  const { pathname } = new URL(src, location.href)
-  return pathname.startsWith(FILE_PREFIX) ? `file://${decodeURI(pathname.slice(FILE_PREFIX.length))}` : src
-}
-
 const fetchWith = (send: typeof fetch) => (callData: ApiCallData) =>
   send(serverUrl(callData.route), {
     method: callData.method,

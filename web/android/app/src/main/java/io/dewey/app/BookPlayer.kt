@@ -43,6 +43,8 @@ class BookPlayer private constructor(
                 true,
             ).setHandleAudioBecomingNoisy(true)
             .setWakeMode(C.WAKE_MODE_NETWORK)
+            .setSeekBackIncrementMs(SKIP_BACK_MS)
+            .setSeekForwardIncrementMs(SKIP_FORWARD_MS)
             .build()
 
     val session = SessionPlayer(exo)
@@ -51,7 +53,6 @@ class BookPlayer private constructor(
 
     private val main = Handler(Looper.getMainLooper())
 
-    // The page only knows the position we send it. Send it four times a second, about as often as an <audio> element.
     private val tick =
         object : Runnable {
             override fun run() {
@@ -94,7 +95,6 @@ class BookPlayer private constructor(
 
                 override fun onVolumeChanged(volume: Float) = emit()
 
-                // ExoPlayer stops on an error. Show it as paused, so the user can press play to try again.
                 override fun onPlayerError(error: PlaybackException) = emit("pause")
             },
         )
@@ -154,9 +154,9 @@ class BookPlayer private constructor(
         exo.volume = volume
     }
 
-    // The player as the notification sees it. ExoPlayer only knows the current file, but the notification shows the
-    // same timeline as the page, which is the current chapter or the whole book. The offset turns a position in the
-    // file into one on that timeline.
+    // The player as Android sees it, for the notification, the lock screen and headphone buttons. ExoPlayer only knows
+    // the current file, but these show the same timeline as the page, which is the current chapter or the whole book.
+    // The offset turns a position in the file into one on that timeline.
     //
     // Seeks and skips go to the page, because only the page knows which file to load for them.
     class SessionPlayer(
@@ -244,6 +244,11 @@ class BookPlayer private constructor(
 
     companion object {
         private const val TICK_MS = 250L
+
+        // The page does the skipping, so these only tell Android how far it goes. Keep them in sync with SKIP_BACK and
+        // SKIP_FORWARD in playback-actions.ts, and with the button icons and names in PlaybackService.
+        private const val SKIP_BACK_MS = 15_000L
+        private const val SKIP_FORWARD_MS = 30_000L
 
         private var instance: BookPlayer? = null
 

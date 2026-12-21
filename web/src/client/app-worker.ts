@@ -1,6 +1,6 @@
-import { APP_WORKER_PARAM, AUTHORIZATION_REQUEST } from "./app-worker-protocol"
+import { APP_WORKER_PARAM, AUTHORIZATION_CHANGED, AUTHORIZATION_REQUEST } from "./app-worker-protocol"
 import { isNativeApp } from "./server"
-import { authorizationHeader } from "./session"
+import { authorizationHeader, useSession } from "./session"
 
 export const registerAppWorker = () => {
   if (!isNativeApp) return
@@ -9,4 +9,5 @@ export const registerAppWorker = () => {
     if (event.data !== AUTHORIZATION_REQUEST) return
     void authorizationHeader().then(header => event.ports[0].postMessage(header.success ? header.body : undefined))
   })
+  useSession.subscribe(() => navigator.serviceWorker.controller?.postMessage(AUTHORIZATION_CHANGED))
 }

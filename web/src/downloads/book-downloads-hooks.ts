@@ -1,3 +1,4 @@
+import { Capacitor } from "@capacitor/core"
 import { useEffect, useState } from "react"
 import { UUID } from "@dewey/client"
 import { coverStreamUrl } from "@dewey/client/media-urls"
@@ -20,7 +21,8 @@ export const useCoverSrc = () => {
     if (!id) return undefined
     // For edits, it can also be a data url or a http url
     if (!isUUID(id)) return id
-    return urls[id] ?? coverStreamUrl(id)
+    // In the app, downloads are file:// URLs, which a page can't load. Capacitor leaves all other URLs as they are.
+    return Capacitor.convertFileSrc(urls[id] ?? coverStreamUrl(id))
   }
 }
 

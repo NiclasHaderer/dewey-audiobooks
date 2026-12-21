@@ -69,7 +69,6 @@ object BookFolders {
 
     fun readJob(dir: File) = Job(JSONObject(File(dir, JOB).readText()))
 
-    // A download can start while its job is being rewritten. The rename makes sure it never reads a half-written file.
     fun writeJob(
         dir: File,
         job: JSONObject,

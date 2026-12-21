@@ -1,5 +1,5 @@
 import { Track, UUID } from "@dewey/client"
-import { coverPath, trackPath } from "@dewey/client/media-urls"
+import { coverPath, trackPath } from "@dewey/client/media-paths"
 import { serverUrl } from "@dewey/client/server"
 import { slug } from "@dewey/utils/utils"
 import type { BookRecord, FileToFetch, PlannedDownload, StoredBook } from "./offline-book-files"
