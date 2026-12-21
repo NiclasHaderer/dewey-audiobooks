@@ -88,7 +88,8 @@ class BookPlayer private constructor(
             .Builder(context)
             .setLooper(Looper.getMainLooper())
             .setMediaSourceFactory(
-                DefaultMediaSourceFactory(dataSources, extractors).setLoadErrorHandlingPolicy(StreamRetries()),
+                DefaultMediaSourceFactory(dataSources, extractors)
+                    .setLoadErrorHandlingPolicy(StreamRetries { wasReady }),
             ).setLoadControl(buffering)
             .setAudioAttributes(
                 AudioAttributes
@@ -111,6 +112,9 @@ class BookPlayer private constructor(
     private var sleep: Sleep? = null
 
     private var pausedAt: Long? = null
+
+    // Whether the loaded book was ready to play at least once, which is what StreamRetries tells apart.
+    private var wasReady = false
 
     private val main = Handler(Looper.getMainLooper())
 
@@ -215,6 +219,7 @@ class BookPlayer private constructor(
                 // The end of the last file is the end of the book, which counts as paused, as it does for an <audio>
                 // element, so play starts it again.
                 override fun onPlaybackStateChanged(state: Int) {
+                    if (state == Player.STATE_READY) wasReady = true
                     if (state != Player.STATE_ENDED) return emit()
                     exo.playWhenReady = false
                     emit("ended")
@@ -320,6 +325,7 @@ class BookPlayer private constructor(
         if (book?.id != next.id) persist()
         book = next
         this.pausedAt = pausedAt
+        wasReady = false
         val (index, offsetMs) = next.locateTrack(positionMs)
         exo.setMediaItems(next.tracks.map { MediaItem.fromUri(it.uri) }, index, offsetMs)
         exo.playWhenReady = autoplay

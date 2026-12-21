@@ -6,13 +6,19 @@ import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy
 import androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy
 
 // A phone loses its connection for minutes at a time, in a tunnel or a lift. The player keeps playing from its buffer
-// meanwhile, and the retries count from the first failure, not from when the buffer runs dry. So the book only stops
-// once the buffer is empty and about three minutes of retries have failed. The default policy gives up after a few
-// seconds of retries.
+// meanwhile, and the retries count from the first failure, not from when the buffer runs dry. So a book that plays
+// only stops once the buffer is empty and about three minutes of retries have failed. The default policy gives up
+// after a few seconds of retries.
 //
-// The cost is a server that cannot be reached when a book starts, which shows as loading for those three minutes
-// instead of failing within seconds.
-class StreamRetries : DefaultLoadErrorHandlingPolicy(MAX_RETRIES) {
+// A book that was never ready to play keeps the default count, so a server that cannot be reached fails within
+// seconds instead of loading for minutes. Media3 asks for the count each time it checks for an error, so the answer
+// can change once the book is ready.
+class StreamRetries(
+    private val wasReady: () -> Boolean,
+) : DefaultLoadErrorHandlingPolicy() {
+    override fun getMinimumLoadableRetryCount(dataType: Int): Int =
+        if (wasReady()) MAX_RETRIES else super.getMinimumLoadableRetryCount(dataType)
+
     override fun getRetryDelayMsFor(loadErrorInfo: LoadErrorHandlingPolicy.LoadErrorInfo): Long {
         if (super.getRetryDelayMsFor(loadErrorInfo) == C.TIME_UNSET) return C.TIME_UNSET
         val status = (loadErrorInfo.exception as? HttpDataSource.InvalidResponseCodeException)?.responseCode
