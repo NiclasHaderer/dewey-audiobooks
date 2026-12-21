@@ -4,6 +4,7 @@ import android.Manifest;
 import android.content.pm.PackageManager;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.SystemClock;
 import android.webkit.RenderProcessGoneDetail;
 import android.webkit.WebView;
 import android.widget.Toast;
@@ -18,7 +19,12 @@ import com.getcapacitor.WebViewListener;
 
 public class MainActivity extends BridgeActivity {
 
+    private static final long LAUNCH_SCREEN_MAX_MS = 10_000;
+    private static final long PAGE_CHECK_MS = 100;
+
     private boolean rendererGone = false;
+
+    private boolean pageShown = false;
 
     @Override
     public void onStart() {
@@ -27,6 +33,21 @@ public class MainActivity extends BridgeActivity {
             rendererGone = false;
             recreate();
         }
+    }
+
+    // Android takes the launch screen down at the activity's first frame, but the page only paints once it has loaded
+    // its code and what the app keeps, which takes seconds when the app starts from scratch, and until then only the
+    // WebView's empty background shows. So the launch screen stays until the page has put something on screen. A page
+    // that never renders is still shown after a while, so it does not hide behind the launch screen for good.
+    private void waitForPage(long giveUpAt) {
+        bridge
+            .getWebView()
+            .evaluateJavascript("document.getElementById('root')?.childElementCount > 0", painted -> {
+                if ("true".equals(painted)) pageShown = true;
+                else if (SystemClock.uptimeMillis() < giveUpAt) bridge
+                    .getWebView()
+                    .postDelayed(() -> waitForPage(giveUpAt), PAGE_CHECK_MS);
+            });
     }
 
     // The page starts talking to the server before the answer comes, so it is loaded again once access is granted.
@@ -47,7 +68,10 @@ public class MainActivity extends BridgeActivity {
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
-        SplashScreen.installSplashScreen(this);
+        long giveUpAt = SystemClock.uptimeMillis() + LAUNCH_SCREEN_MAX_MS;
+        SplashScreen.installSplashScreen(this).setKeepOnScreenCondition(
+            () -> !pageShown && SystemClock.uptimeMillis() < giveUpAt
+        );
         registerPlugin(AppStoragePlugin.class);
         registerPlugin(LocalNetworkPlugin.class);
         registerPlugin(BookFilesPlugin.class);
@@ -55,6 +79,7 @@ public class MainActivity extends BridgeActivity {
         super.onCreate(savedInstanceState);
         // Until the page paints, the WebView shows its own background, which is not the page's.
         bridge.getWebView().setBackgroundColor(getColor(R.color.app_background));
+        waitForPage(giveUpAt);
         // Android can kill the page's renderer to free memory while the app is in the background. If we don't handle
         // that, the whole app dies.
         //
