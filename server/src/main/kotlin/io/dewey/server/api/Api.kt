@@ -22,6 +22,7 @@ import io.dewey.openapi.ktor.Secured
 import io.dewey.openapi.ktor.Summary
 import io.dewey.openapi.ktor.Tagged
 import io.dewey.openapi.ktor.errors.ErrorResponse
+import io.dewey.server.plugins.TakesImage
 import io.dewey.server.plugins.auth.Guards
 import io.dewey.server.plugins.auth.UserScoped
 import io.dewey.server.plugins.auth.assertLibraryPermissions
@@ -555,7 +556,7 @@ class Api {
                 data class Id(
                     val id: Uuid,
                     private val parent: Books,
-                ) {
+                ) : TakesImage {
                     val libraryId
                         get() = parent.libraryId
 
@@ -727,7 +728,7 @@ class Api {
                 data class Id(
                     val id: Uuid,
                     private val parent: Authors,
-                ) {
+                ) : TakesImage {
                     val libraryId
                         get() = parent.libraryId
 
@@ -882,7 +883,7 @@ class Api {
                 data class Id(
                     val id: Uuid,
                     private val parent: Series,
-                ) {
+                ) : TakesImage {
                     val libraryId
                         get() = parent.libraryId
 
