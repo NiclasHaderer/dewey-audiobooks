@@ -16,7 +16,7 @@ interface DeweyChangePasswordParams {
     val id: Uuid
 }
 
-fun RoutingContext.changeUserPassword(
+suspend fun RoutingContext.changeUserPassword(
     params: DeweyChangePasswordParams,
     passwordChange: DeweyChangePassword,
 ) {

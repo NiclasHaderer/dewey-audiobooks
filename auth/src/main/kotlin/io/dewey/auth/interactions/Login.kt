@@ -11,7 +11,7 @@ import io.ktor.server.routing.RoutingContext
 
 interface DeweyLoginParams
 
-fun RoutingContext.loginUser(
+suspend fun RoutingContext.loginUser(
     params: DeweyLoginParams,
     loginUser: DeweyLoginUser,
 ): DeweyAccessToken {
