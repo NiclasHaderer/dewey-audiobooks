@@ -10,9 +10,15 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.http.URLBuilder
 import io.ktor.http.takeFrom
 import io.ktor.utils.io.readAvailable
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import java.net.InetAddress
+import java.net.UnknownHostException
 import java.util.Base64
+import kotlin.time.Duration.Companion.minutes
 
+private val DOWNLOAD_TIMEOUT = 1.minutes
 private const val MAX_REDIRECTS = 5
 
 /**
@@ -34,7 +40,12 @@ class ImageDownloader(
 ) {
     suspend fun download(source: String?): ByteArray? {
         if (source == null) return null
-        val bytes = if (source.startsWith("data:")) decodeDataUrl(source) else fetch(source)
+        val bytes = if (source.startsWith("data:")) {
+            decodeDataUrl(source)
+        } else {
+            withTimeoutOrNull(DOWNLOAD_TIMEOUT) { fetch(source) }
+                ?: throw ErrorResponse.userError("Image URL did not answer in time")
+        }
         if (imageContentType(bytes) == null) {
             throw ErrorResponse.userError("Image is not a png, jpeg, gif, webp, avif or bmp")
         }
@@ -120,7 +131,7 @@ private suspend fun io.ktor.utils.io.ByteReadChannel.readCapped(): ByteArray {
 private fun imageTooLarge() = ErrorResponse.userError("Image is larger than ${MAX_IMAGE_BYTES / (1024 * 1024)} MiB")
 
 // Rejects everything that is not an ordinary public http(s) endpoint
-private fun publicHttpUrl(target: String): String {
+private suspend fun publicHttpUrl(target: String): String {
     // java.net.URI would reject special characters, the ktor parser does the parsing and normalises them
     val url =
         try {
@@ -136,28 +147,12 @@ private fun publicHttpUrl(target: String): String {
 
     val addresses =
         try {
-            InetAddress.getAllByName(host)
-        } catch (_: Exception) {
+            withContext(Dispatchers.IO) { InetAddress.getAllByName(host) }
+        } catch (_: UnknownHostException) {
             throw ErrorResponse.userError("Image URL host cannot be resolved")
         }
-    if (addresses.any { it.isPrivate() }) {
+    if (addresses.any { !it.isPublic() }) {
         throw ErrorResponse.userError("Image URL must point at a public address")
     }
     return url.toString()
-}
-
-private fun InetAddress.isPrivate(): Boolean {
-    if (isAnyLocalAddress || isLoopbackAddress || isLinkLocalAddress || isSiteLocalAddress || isMulticastAddress) {
-        return true
-    }
-    val bytes = address
-    return when (bytes.size) {
-        // 100.64.0.0/10 carrier grade NAT, and 0.0.0.0/8 "this network"
-        4 -> (bytes[0].toInt() and 0xFF == 100 && (bytes[1].toInt() and 0xC0) == 64) || bytes[0].toInt() == 0
-
-        // fc00::/7 unique local addresses, which isSiteLocalAddress does not cover
-        16 -> (bytes[0].toInt() and 0xFE) == 0xFC
-
-        else -> false
-    }
 }
