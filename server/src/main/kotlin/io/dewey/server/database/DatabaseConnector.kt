@@ -15,8 +15,6 @@ import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
 import java.nio.file.Path
 import kotlin.io.path.absolutePathString
-import kotlin.io.path.exists
-import kotlin.io.path.name
 
 const val SQLITE_BUSY_TIMEOUT_MILLIS = 5000
 
@@ -40,10 +38,6 @@ fun sqliteDataSource(
 ): HikariDataSource {
     // SQLite gives the files it creates next to the database the permissions of the database itself
     databaseFile.createOwnerOnly()
-    listOf("-wal", "-shm")
-        .map { databaseFile.resolveSibling(databaseFile.name + it) }
-        .filter { it.exists() }
-        .forEach { it.createOwnerOnly() }
     return hikariDataSource {
         driverClassName = "org.sqlite.JDBC"
         jdbcUrl = sqliteUrl(databaseFile, busyTimeoutMillis)
