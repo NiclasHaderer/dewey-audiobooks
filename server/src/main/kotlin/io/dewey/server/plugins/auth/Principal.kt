@@ -31,16 +31,15 @@ class DeweyPrincipalImpl(
         resolveUserPermissions(userId).let { user -> accessToken?.let { user.limitedTo(it.permissions) } ?: user }
 
     val readableLibraries: Set<Uuid> get() = permissions.libraries.mapTo(mutableSetOf()) { it.id }
-
-    val writableLibraries: List<Uuid>
-        get() = permissions.libraries.filter { it.permissions == LibraryPermissionLevel.READ_WRITE }.map { it.id }
 }
 
 // A level above the user's drops to the user's, a library the user cannot reach stays out
 internal fun UserPermissions.limitedTo(token: AccessTokenPermissions): UserPermissions {
+    // An admin has every library, so a token with admin rights has them too, whatever libraries it lists
+    if (isAdmin && token.isAdmin) return this
     val allowed = token.libraries?.associate { it.id to it.permissions }
     return UserPermissions(
-        isAdmin = isAdmin && token.isAdmin,
+        isAdmin = false,
         libraries =
             libraries.mapNotNull { library ->
                 if (allowed == null) return@mapNotNull library
