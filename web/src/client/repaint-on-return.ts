@@ -1,12 +1,14 @@
 import { isNativeApp } from "./server"
 
-// When the app comes back after a while in the background, Android's WebView often shows nothing but its background.
-// The page is still there and painted, but its first frame does not reach the screen, and as nothing in the page
-// changes, no other frame follows. Any change brings the whole page back, so this changes one invisible pixel.
+// Android's WebView drops the painted page after 10 seconds in the background and has to paint it again when the app
+// comes back. A bug in Chromium can lose that repaint, and the screen then stays empty until something in the page
+// changes, so this changes one invisible pixel.
 //
-// Once is not enough, because a change that comes too early is lost the same way, and how early that is varies.
-const REPAINTS_MS = [100, 300, 600, 1000, 1500, 2500]
-
+// The change waits for the next animation frame because Chromium only runs those once it is past the point where the
+// repaint gets lost.
+//
+// WebView 161 has the fix, so this can go once the app requires that version:
+// https://chromium.googlesource.com/chromium/src/+/78bfe14480d9e39ed44119cbe6e54a65c3483aab
 export const repaintOnReturn = () => {
   if (!isNativeApp) return
 
@@ -16,9 +18,11 @@ export const repaintOnReturn = () => {
   document.body.append(pixel)
 
   let changes = 0
-  const repaint = () => (pixel.style.backgroundColor = changes++ % 2 ? "transparent" : "rgb(128 128 128 / 2%)")
+  const repaint = () => {
+    pixel.style.backgroundColor = changes++ % 2 ? "transparent" : "rgb(128 128 128 / 2%)"
+  }
 
   document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "visible") REPAINTS_MS.forEach(delay => setTimeout(repaint, delay))
+    if (document.visibilityState === "visible") requestAnimationFrame(repaint)
   })
 }
