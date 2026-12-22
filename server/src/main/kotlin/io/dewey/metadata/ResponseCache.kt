@@ -48,7 +48,7 @@ internal class ResponseCache(
         key: String,
         entry: Entry,
     ) {
-        entries.remove(key, entry)
+        if (entries.remove(key, entry)) cachedBytes -= entry.bytes
         entry.loading.cancel()
     }
 

@@ -14,9 +14,9 @@ private const val MAX_TRACKED = 10_000
  *
  * It counts by username and not by address, because behind a reverse proxy every client has the address of the proxy.
  * The price is that somebody guessing alice's password keeps alice from logging in as well while they do, which is why
- * the window is short. Sessions that already exist are not affected.
+ * the window is short.
  */
-internal class LoginThrottle {
+internal class PasswordThrottle {
     private class Attempts {
         val since = TimeSource.Monotonic.markNow()
         var count = 0

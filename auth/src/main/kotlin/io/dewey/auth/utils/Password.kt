@@ -16,18 +16,23 @@ private val hashOfNobody by lazy { Argon2id.hash("") }
 internal suspend fun DeweyAuthConfig<*, *, *>.passwordMatches(
     password: String,
     user: DeweyDatabaseUser,
-): Boolean = userWithPassword(user.username, user, password) != null
+): Boolean = confirmationThrottle.userWithPassword(user.username, user, password) != null
+
+internal suspend fun DeweyAuthConfig<*, *, *>.userForLogin(
+    username: String,
+    password: String,
+): DeweyDatabaseUser? = loginThrottle.userWithPassword(username, getUserByUsername(username), password)
 
 /** [user] if the [password] is theirs. Takes as long without a user, or the time would tell which usernames exist. */
-internal suspend fun DeweyAuthConfig<*, *, *>.userWithPassword(
+private suspend fun PasswordThrottle.userWithPassword(
     username: String,
     user: DeweyDatabaseUser?,
     password: String,
 ): DeweyDatabaseUser? {
-    loginThrottle.begin(username)
+    begin(username)
     val matches = withContext(hashing) { Argon2id.verify(user?.passwordHash ?: hashOfNobody, password) }
     if (!matches || user == null) return null
-    loginThrottle.succeeded(username)
+    succeeded(username)
     return user
 }
 

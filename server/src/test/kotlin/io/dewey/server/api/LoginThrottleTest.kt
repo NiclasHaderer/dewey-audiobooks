@@ -1,5 +1,6 @@
 package io.dewey.server.api
 
+import io.dewey.client.models.DeweyChangePassword
 import io.dewey.client.models.DeweyLoginUser
 import io.dewey.client.models.PasswordConfirmation
 import io.dewey.server.DeweyTest
@@ -9,12 +10,12 @@ import io.dewey.server.bearer
 import io.dewey.server.deweyServer
 import io.dewey.server.login
 import io.dewey.server.register
+import io.dewey.server.userId
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.testing.ApplicationTestBuilder
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
-import kotlin.time.Duration
 import kotlin.time.measureTime
 import kotlin.uuid.Uuid
 
@@ -63,10 +64,25 @@ class LoginThrottleTest : DeweyTest() {
     @Test
     fun `an unknown user takes as long to refuse as a wrong password`() =
         deweyServer {
-            suspend fun fastest(username: String): Duration =
-                List(5) { measureTime { tryLogin(username, "wrong") } }.min()
-            val wrongPassword = fastest("admin")
-            val unknownUser = fastest("nobody")
+            // In turns, so that a busy machine slows down both alike
+            val times =
+                List(8) {
+                    measureTime { tryLogin("admin", "wrong") } to measureTime { tryLogin("nobody", "wrong") }
+                }
+            val wrongPassword = times.minOf { it.first }
+            val unknownUser = times.minOf { it.second }
             assertTrue(unknownUser > wrongPassword / 2, "unknown user: $unknownUser, wrong password: $wrongPassword")
+        }
+
+    @Test
+    fun `guessing at the login does not keep somebody logged in from changing the password`() =
+        deweyServer {
+            val session = bearer(login("admin"))
+            val adminId = userId("admin")
+            repeat(30) { tryLogin("admin", "wrong-$it") }
+
+            val change = DeweyChangePassword(currentPassword = TEST_PASSWORD, newPassword = "another-password")
+
+            assertEquals(HttpStatusCode.NoContent, api.updatePassword(adminId, change, session).status)
         }
 }

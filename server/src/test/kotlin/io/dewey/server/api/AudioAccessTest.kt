@@ -4,6 +4,7 @@ import io.dewey.client.models.LibraryPermissionLevel
 import io.dewey.server.DeweyTest
 import io.dewey.server.api
 import io.dewey.server.bearer
+import io.dewey.server.common.extensions.canonical
 import io.dewey.server.deweyServer
 import io.dewey.server.login
 import io.dewey.server.newBook
@@ -15,7 +16,7 @@ import io.ktor.client.request.bearerAuth
 import io.ktor.client.request.get
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.HttpStatusCode
-import kotlin.io.path.absolutePathString
+import kotlin.io.path.createDirectory
 import kotlin.io.path.createSymbolicLinkPointingTo
 import kotlin.io.path.writeText
 import kotlin.test.Test
@@ -24,15 +25,24 @@ import kotlin.test.assertEquals
 
 class AudioAccessTest : DeweyTest() {
     @Test
-    fun `a track replaced by a link does not serve the file it leads to`() =
+    fun `a track is not served once it or a folder above it has become a link`() =
         deweyServer {
-            val secret = dataDir.resolve("secret").also { it.writeText("secret") }
-            val link = dataDir.resolve("1.mp3").createSymbolicLinkPointingTo(secret)
+            val outside = dataDir.resolve("outside").createDirectory()
+            outside.resolve("1.mp3").writeText("secret")
+            val linkedFile = dataDir.resolve("1.mp3").createSymbolicLinkPointingTo(outside.resolve("1.mp3"))
+            val inLinkedFolder = dataDir.resolve("album").createSymbolicLinkPointingTo(outside).resolve("1.mp3")
             val library = newLibrary("lib")
-            val track = newTrack("t", link.absolutePathString(), newBook("Dune", library), library)
+            val book = newBook("Dune", library)
             val token = bearer(registerWithAccess("listener", library, LibraryPermissionLevel.READONLY))
 
-            assertEquals(HttpStatusCode.NotFound, api.getAudioFile(track, token).status)
+            for (path in listOf(linkedFile, inLinkedFolder)) {
+                val scannedAs = dataDir.canonical().resolve(dataDir.relativize(path)).toString()
+                assertEquals(
+                    HttpStatusCode.NotFound,
+                    api.getAudioFile(newTrack("t", scannedAs, book, library), token).status,
+                    scannedAs,
+                )
+            }
         }
 
     @Test

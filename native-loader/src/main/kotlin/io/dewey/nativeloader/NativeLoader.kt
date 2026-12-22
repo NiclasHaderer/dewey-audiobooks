@@ -81,7 +81,7 @@ object NativeLoader {
         }.getOrDefault(false)
 
     /**
-     * Without a per-user cache every run gets a new directory of its own. One with a fixed name in the shared temp
+     * Without a per-user cache every run leaves a copy behind in a new directory of its own. One with a fixed name in the shared temp
      * directory could have been created by another user, who could swap the library after it was checked.
      */
     private fun cacheDirectory(digest: String): Path =

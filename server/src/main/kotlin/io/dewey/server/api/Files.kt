@@ -7,6 +7,7 @@ import io.dewey.openapi.ktor.responses.FileResponse
 import io.dewey.openapi.ktor.responses.binaryResponse
 import io.dewey.openapi.ktor.responses.fileResponse
 import io.dewey.server.common.audioContentType
+import io.dewey.server.common.extensions.canonical
 import io.dewey.server.common.imageContentType
 import io.dewey.server.database.tables.AuthorTable
 import io.dewey.server.database.tables.BookTable
@@ -28,7 +29,6 @@ import org.jetbrains.exposed.v1.jdbc.Query
 import org.jetbrains.exposed.v1.jdbc.select
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
 import org.jetbrains.exposed.v1.jdbc.unionAll
-import java.nio.file.LinkOption
 import java.nio.file.Path
 import kotlin.io.path.isRegularFile
 import kotlin.io.path.name
@@ -47,8 +47,8 @@ fun Routing.audioRouting() {
                     ?: throw ErrorResponse.notFound("Track", id)
             }
         val path = Path.of(track)
-        // The scanner skips links, so one at this place was put there since, and it can lead out of the library
-        if (!path.isRegularFile(LinkOption.NOFOLLOW_LINKS)) {
+        // The scanner stores paths without links, so one on the way was put there since and can lead out of the library
+        if (path.canonical() != path || !path.isRegularFile()) {
             throw ErrorResponse.notFound(
                 "File",
                 path.name,

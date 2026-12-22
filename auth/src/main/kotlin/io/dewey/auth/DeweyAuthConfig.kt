@@ -9,7 +9,7 @@ import io.dewey.auth.models.DeweyJwtTypes
 import io.dewey.auth.models.DeweyRegisteredUser
 import io.dewey.auth.models.MAX_USERNAME_LENGTH
 import io.dewey.auth.utils.DeweyPrincipal
-import io.dewey.auth.utils.LoginThrottle
+import io.dewey.auth.utils.PasswordThrottle
 import io.dewey.auth.utils.accessTokenId
 import io.dewey.auth.utils.userForToken
 import io.dewey.openapi.ktor.errors.ErrorResponse
@@ -108,7 +108,10 @@ class DeweyAuthConfig<PERMISSIONS, UPDATE_PERMISSIONS, TOKEN_PERMISSIONS>(
     private val getAccessToken: (tokenId: Uuid) -> TOKEN_PERMISSIONS?,
     internal val sessions: DeweySessions,
 ) {
-    internal val loginThrottle = LoginThrottle()
+    internal val loginThrottle = PasswordThrottle()
+
+    // Separate, so that a stranger guessing at the login does not keep the user from changing the password meanwhile
+    internal val confirmationThrottle = PasswordThrottle()
 
     // The signing keys are in memory, so tokens are verified directly instead of going through the JWKS endpoint
     internal fun verifierFor(keyId: KeyId?): JWTVerifier? {
