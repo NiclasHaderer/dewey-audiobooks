@@ -1,9 +1,14 @@
 package io.dewey.server.api
 
+import io.dewey.client.models.AccessTokenLibrary
+import io.dewey.client.models.AccessTokenPermissions
+import io.dewey.client.models.CreateAccessToken
+import io.dewey.client.models.LibraryPermissionLevel
 import io.dewey.client.models.StartJobs
 import io.dewey.client.models.StartJobsAutoMatch
 import io.dewey.client.models.StartJobsScan
 import io.dewey.server.DeweyTest
+import io.dewey.server.TEST_PASSWORD
 import io.dewey.server.api
 import io.dewey.server.bearer
 import io.dewey.server.database.tables.BookTable
@@ -123,5 +128,33 @@ class JobApiTest : DeweyTest() {
             register("listener")
 
             assertEquals(HttpStatusCode.Forbidden, start(StartJobsScan(reanalyze = false), user = "listener"))
+        }
+
+    @Test
+    fun `an admin token limited to some libraries starts jobs in those only`() =
+        deweyServer {
+            val writable = newLibrary("writable")
+            val readable = newLibrary("readable")
+            val hidden = newLibrary("hidden")
+            val permissions =
+                AccessTokenPermissions(
+                    isAdmin = true,
+                    libraries =
+                        listOf(
+                            AccessTokenLibrary(writable, LibraryPermissionLevel.READ_WRITE),
+                            AccessTokenLibrary(readable, LibraryPermissionLevel.READONLY),
+                        ),
+                )
+            val create = CreateAccessToken(name = "limited", permissions = permissions, password = TEST_PASSWORD)
+            val token = bearer(api.createAccessToken(create, bearer(login("admin"))).body().token)
+
+            suspend fun scan(vararg libraries: Uuid) =
+                api.startJobs(StartJobsScan(libraries.toList().ifEmpty { null }, reanalyze = false), token).status
+
+            assertEquals(HttpStatusCode.NotFound, scan(hidden))
+            assertEquals(HttpStatusCode.Forbidden, scan(readable))
+            assertEquals(emptyList(), scans())
+            assertEquals(HttpStatusCode.Accepted, scan())
+            assertEquals(listOf(writable), scans().map { it.libraryId })
         }
 }

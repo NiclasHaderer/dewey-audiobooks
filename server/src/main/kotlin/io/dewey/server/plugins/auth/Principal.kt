@@ -31,6 +31,9 @@ class DeweyPrincipalImpl(
         resolveUserPermissions(userId).let { user -> accessToken?.let { user.limitedTo(it.permissions) } ?: user }
 
     val readableLibraries: Set<Uuid> get() = permissions.libraries.mapTo(mutableSetOf()) { it.id }
+
+    val writableLibraries: List<Uuid>
+        get() = permissions.libraries.filter { it.permissions == LibraryPermissionLevel.READ_WRITE }.map { it.id }
 }
 
 // A level above the user's drops to the user's, a library the user cannot reach stays out
