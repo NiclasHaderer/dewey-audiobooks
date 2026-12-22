@@ -23,19 +23,10 @@ suspend fun <T> RoutingContext.withConfirmedPassword(
     val principal = deweyPrincipal<DeweyPrincipal>()
     val config = deweyAuthConfig<Any, Any>()
     val user = config.getUserById(principal.userId) ?: throw ErrorResponse.notFound("User", principal.userId)
-    if (!passwordMatches(password, user)) throw ErrorResponse.userError("Wrong password")
+    if (!config.passwordMatches(password, user)) throw ErrorResponse.userError("Wrong password")
     return withUserMutation {
         requirePasswordUnchanged(user, config)
         block()
-    }
-}
-
-internal fun requirePasswordUnchanged(
-    checked: DeweyDatabaseUser,
-    config: DeweyAuthConfig<*, *, *>,
-) {
-    if (config.getUserById(checked.id)?.tokenVersion != checked.tokenVersion) {
-        throw ErrorResponse.conflict("The password was changed in the meantime")
     }
 }
 

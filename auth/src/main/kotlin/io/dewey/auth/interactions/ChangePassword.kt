@@ -34,7 +34,7 @@ suspend fun RoutingContext.changeUserPassword(
         }
     }
 
-    if (principal.userId == params.id && !passwordMatches(passwordChange.currentPassword, user)) {
+    if (principal.userId == params.id && !config.passwordMatches(passwordChange.currentPassword, user)) {
         throw ErrorResponse.userError("Wrong password")
     }
 
