@@ -1,33 +1,27 @@
 import { Capacitor } from "@capacitor/core"
 import { planFiles } from "@dewey/downloads/download-plan"
-import type { OfflineBookFiles, RunningDownload, StoredBook } from "../book-files"
-import { downloadOutcomes } from "../download-outcomes"
+import type { OfflineBookFiles, OnProgress, RunningDownload, StoredBook } from "../book-files"
 import { host } from "../host"
 import { native } from "./plugins"
 
 const BookFiles = native.bookFiles
 
-const progressListeners = new Map<string, (fraction: number) => void>()
-
-const outcomes = downloadOutcomes()
+const progressListeners = new Map<string, OnProgress>()
 
 let listening: Promise<unknown> | undefined
 
-const retryAfterLogin = () =>
-  host().server.onSessionChange((session, previous) => {
-    if (session.loggedIn && !previous.loggedIn) void BookFiles.retryWaiting()
-  })
-
 const listen = () => {
   if (listening) return listening
-  retryAfterLogin()
-  return (listening = Promise.all([
-    BookFiles.addListener("progress", ({ dir, progress }) => progressListeners.get(dir)?.(progress)),
-    BookFiles.addListener("outcome", outcomes.deliver),
-  ]))
+  host().downloads.onWifiOnlyChange(wifiOnly => void BookFiles.restart({ wifiOnly }))
+  return (listening = BookFiles.addListener("progress", ({ dir, progress, waiting }) =>
+    progressListeners.get(dir)?.(progress, waiting)
+  ))
 }
 
-const settled = (dir: string) => outcomes.settled(dir).finally(() => progressListeners.delete(dir))
+const settled = (dir: string) =>
+  BookFiles.settled({ dir })
+    .then(({ record }) => JSON.parse(record) as StoredBook)
+    .finally(() => progressListeners.delete(dir))
 
 // The app downloads through WorkManager, which keeps going while the app is closed, into folders of its own that the
 // WebView reads through Capacitor's file route.
@@ -40,25 +34,25 @@ export const nativeBookFiles: OfflineBookFiles = {
     const { dir } = stored.files
     signal.throwIfAborted()
     progressListeners.set(dir, onProgress)
-    const done = settled(dir)
     await BookFiles.download({
       dir,
       title: stored.book.title,
       record: JSON.stringify(stored),
       files: files.map(({ name, url, size }) => ({ name, url, size })),
+      wifiOnly: host().downloads.wifiOnly(),
     })
     if (signal.aborted) await BookFiles.cancel({ dir })
     else signal.addEventListener("abort", () => void BookFiles.cancel({ dir }), { once: true })
-    return done
+    return settled(dir)
   },
 
   running: async onProgress => {
     await listen()
     const { downloads } = await BookFiles.running()
-    return downloads.map(({ dir, record, progress }): RunningDownload => {
+    return downloads.map(({ dir, record, progress, waiting }): RunningDownload => {
       const stored = JSON.parse(record) as StoredBook
-      progressListeners.set(dir, fraction => onProgress(stored.book.id, fraction))
-      return { record: stored, progress, done: settled(dir), cancel: () => void BookFiles.cancel({ dir }) }
+      progressListeners.set(dir, (...update) => onProgress(stored.book.id, ...update))
+      return { record: stored, progress, waiting, done: settled(dir), cancel: () => void BookFiles.cancel({ dir }) }
     })
   },
 

@@ -2,7 +2,7 @@ import { cn } from "cn"
 import { CircleArrowDownIcon } from "lucide-react"
 import { FC } from "react"
 import { toast } from "sonner"
-import { Book, BookDetailed, UUID } from "@dewey/client"
+import { Book, UUID } from "@dewey/client"
 import { queryClient } from "@dewey/client/query-client"
 import { DialogProps, openDialog } from "@dewey/components/dialogs"
 import { useOnlineOnly } from "@dewey/components/generic/online-only"
@@ -20,8 +20,8 @@ export const percent = (progress: number) => Math.round(fraction(progress) * 100
 // second download of the same book.
 const fetchingTracks = new Set<UUID>()
 
-const withTracks = async (book: Book | BookDetailed) =>
-  "tracks" in book ? book : queryClient.query(queries.books.detail(book.libraryId, book.id))
+// Always from the server, because a scan can have changed the files since the page loaded the book.
+const withTracks = (book: Book) => queryClient.query({ ...queries.books.detail(book.libraryId, book.id), staleTime: 0 })
 
 export const startDownload = async (book: Book) => {
   if (fetchingTracks.has(book.id)) return
@@ -81,7 +81,7 @@ export const BookDownloadItem: FC<{ book: Book }> = ({ book }) => {
   if (entry?.state === "downloading") {
     return (
       <DropdownMenuItem className={menuItem} isDisabled>
-        Downloading {percent(entry.progress)}%
+        {entry.waiting ?? `Downloading ${percent(entry.progress)}%`}
       </DropdownMenuItem>
     )
   }

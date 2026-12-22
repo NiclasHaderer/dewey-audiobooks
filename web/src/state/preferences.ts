@@ -14,11 +14,19 @@ interface Preferences {
   sideMenuCollapsed: boolean
   theme: Theme
   accent: Accent
+  downloadOnWifiOnly: boolean
 }
 
 export const usePreferences = create<Preferences>()(
   persist(
-    (): Preferences => ({ volume: 1, playbackSpeed: 1, sideMenuCollapsed: false, theme: "system", accent: "rust" }),
+    (): Preferences => ({
+      volume: 1,
+      playbackSpeed: 1,
+      sideMenuCollapsed: false,
+      theme: "system",
+      accent: "rust",
+      downloadOnWifiOnly: false,
+    }),
     persisted("preferences")
   )
 )
@@ -29,6 +37,7 @@ export const preferences = {
   toggleSideMenu: () => usePreferences.setState(state => ({ sideMenuCollapsed: !state.sideMenuCollapsed })),
   setTheme: (theme: Theme) => usePreferences.setState({ theme }),
   setAccent: (accent: Accent) => usePreferences.setState({ accent }),
+  setDownloadOnWifiOnly: (downloadOnWifiOnly: boolean) => usePreferences.setState({ downloadOnWifiOnly }),
 }
 
 const applyAppearance = ({ theme, accent }: Preferences) => {

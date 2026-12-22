@@ -22,6 +22,7 @@ export const webRuntime: AppRuntime = {
   playStates: webPlayStates,
   localNetwork: { isGranted: granted, request: granted },
   asksForServer: false,
+  canDownloadOnWifiOnly: false,
   // The service worker precaches every page.
   hasPagesOffline: () => navigator.serviceWorker?.controller != null,
   clearCaches: () => Promise.resolve(),

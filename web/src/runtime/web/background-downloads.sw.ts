@@ -47,7 +47,7 @@ const succeed = async (event: BackgroundFetchUpdateUIEvent) => {
     const outcome = await store(event.registration, job).catch((error): Outcome => ({
       dir: job.dir,
       type: "failed",
-      error: String(error),
+      error: (error as Error).message,
     }))
     if (outcome.type === "failed")
       await booksDir(false)
@@ -60,10 +60,17 @@ const succeed = async (event: BackgroundFetchUpdateUIEvent) => {
   }
 }
 
+const FAILURES: Partial<Record<BackgroundFetchRegistration["failureReason"], string>> = {
+  "bad-status": "The server refused a file",
+  "fetch-error": "The connection was lost",
+  "quota-exceeded": "There is not enough space on this device",
+}
+
 const fail = async (event: BackgroundFetchUpdateUIEvent) => {
-  const job = await readJob(event.registration.id)
+  const { id, failureReason } = event.registration
+  const job = await readJob(id)
   if (job) await event.updateUI({ title: `Could not download ${job.title}` })
-  await settle({ dir: event.registration.id, type: "failed", error: event.registration.failureReason })
+  await settle({ dir: id, type: "failed", error: FAILURES[failureReason] ?? "Download failed" })
 }
 
 // A page holds the job's lock while it starts the fetch. The success event and this listing run in the same worker,

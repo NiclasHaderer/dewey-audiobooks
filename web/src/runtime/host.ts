@@ -31,6 +31,10 @@ export interface Host {
     refreshContinueListening: () => Promise<void>
     refreshPlayState: () => Promise<void>
   }
+  downloads: {
+    wifiOnly: () => boolean
+    onWifiOnlyChange: (onChange: (wifiOnly: boolean) => void) => () => void
+  }
 }
 
 let current: Host | undefined

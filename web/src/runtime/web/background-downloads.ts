@@ -76,7 +76,7 @@ export const backgroundDownloader: BookDownloader = {
           else signal.addEventListener("abort", () => void fetch.abort())
         } catch (error) {
           await jobs().then(cache => cache.delete(jobKey(dir)))
-          deliver({ dir, type: "failed", error: String(error) })
+          deliver({ dir, type: "failed", error: (error as Error).message })
         }
       })
       return done

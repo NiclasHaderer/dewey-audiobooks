@@ -2,8 +2,6 @@ import { registerPlugin } from "@capacitor/core"
 import type { UUID } from "@dewey/client"
 import type { PlayingBook } from "@dewey/playback/playback-store"
 import type { LocalNetwork } from "../app-runtime"
-import type { StoredBook } from "../book-files"
-import type { DownloadOutcome } from "../download-outcomes"
 
 export interface NativeTrack {
   uri: string
@@ -62,14 +60,19 @@ interface AudioPlugin {
 
 type BookRef = { libraryId: UUID; bookId: UUID }
 
+type DownloadProgress = { dir: string; progress: number; waiting?: string }
+
 interface BookFilesPlugin {
   download: (options: {
     dir: string
     title: string
     record: string
     files: { name: string; url: string; size: number }[]
+    wifiOnly: boolean
   }) => Promise<void>
-  running: () => Promise<{ downloads: { dir: string; record: string; progress: number }[] }>
+  running: () => Promise<{ downloads: (DownloadProgress & { record: string })[] }>
+  settled: (options: { dir: string }) => Promise<{ record: string }>
+  restart: (options: { wifiOnly: boolean }) => Promise<void>
   cancel: (options: { dir: string }) => Promise<void>
   save: (options: { dir: string; record: string }) => Promise<void>
   load: () => Promise<{ records: string[] }>
@@ -80,11 +83,9 @@ interface BookFilesPlugin {
   remove: (options: { dir: string }) => Promise<void>
   clearAll: () => Promise<void>
   available: () => Promise<{ bytes: number }>
-  retryWaiting: () => Promise<void>
   setPosition: (options: BookRef & { positionMs: number }) => Promise<{ outcome: PlayStateOutcome }>
   flushPosition: (options: BookRef) => Promise<void>
-  addListener(event: "progress", listener: (event: { dir: string; progress: number }) => void): Promise<unknown>
-  addListener(event: "outcome", listener: (event: DownloadOutcome<StoredBook>) => void): Promise<unknown>
+  addListener(event: "progress", listener: (event: DownloadProgress) => void): Promise<unknown>
   addListener(
     event: "position",
     listener: (event: { bookId: UUID; unsyncedPositionMs: number | null }) => void

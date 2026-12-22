@@ -8,6 +8,7 @@ import { Switch } from "@dewey/components/ui/switch"
 import { useAppSettings, useUpdateAppSettings } from "@dewey/queries/app-settings-queries"
 import { useServerVersion } from "@dewey/queries/system-queries"
 import { RELEASE } from "@dewey/release"
+import { runtime } from "@dewey/runtime"
 import { Accent, accents, preferences, Theme, usePreferences } from "@dewey/state/preferences"
 
 const themeOptions: Record<Theme, { label: string; Icon: LucideIcon }> = {
@@ -127,6 +128,22 @@ const Playback = () => {
   )
 }
 
+const Downloads = () => {
+  const wifiOnly = usePreferences(state => state.downloadOnWifiOnly)
+  const wifiOnlyId = useId()
+  return (
+    <Group title="Downloads" description="Only on this device.">
+      <Row
+        label="Only on Wi-Fi"
+        description="Downloads wait while the phone uses mobile data or a metered hotspot."
+        htmlFor={wifiOnlyId}
+      >
+        {() => <Switch id={wifiOnlyId} isSelected={wifiOnly} onChange={preferences.setDownloadOnWifiOnly} />}
+      </Row>
+    </Group>
+  )
+}
+
 const Version: FC<{ label: string; children: ReactNode }> = ({ label, children }) => (
   <Row label={label}>{() => <span className="text-muted-foreground text-sm">{children}</span>}</Row>
 )
@@ -146,6 +163,7 @@ export const SettingsAppOutlet = () => (
     <div className="flex flex-col gap-8">
       <Appearance />
       <Playback />
+      {runtime.canDownloadOnWifiOnly ? <Downloads /> : null}
       <Versions />
     </div>
   </SettingsSection>

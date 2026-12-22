@@ -63,7 +63,7 @@ const sharedCopies = async ({ book, files }: ReadyDownload) => {
 }
 
 // Each download runs under its own controller, so a cancelled one is dropped even when the book was downloaded again
-// before it settled.
+// before it settled. A failed one keeps its controller, because aborting it clears what it left behind.
 const attempts = new Map<UUID, AbortController>()
 
 const begin = (bookId: UUID) => {
@@ -78,19 +78,18 @@ const finish = async (book: BookDetailed, done: Promise<StoredBook>, signal: Abo
     const stored = await done
     const { urls, bytes } = await runtime.bookFiles.open(stored.files)
     if (signal.aborted) return runtime.bookFiles.remove(stored.files)
+    attempts.delete(book.id)
     replaceEntry({ ...stored, state: "ready", bytes }, urls)
   } catch (error) {
     if (signal.aborted) return
-    replaceEntry({ state: "error", book })
+    replaceEntry({ state: "error", book, error: (error as Error).message })
     throw error
-  } finally {
-    if (attempts.get(book.id)?.signal === signal) attempts.delete(book.id)
   }
 }
 
-const showProgress = (bookId: UUID, progress: number) => {
+const showProgress = (bookId: UUID, progress: number, waiting?: string) => {
   const entry = useBookDownloads.getState().entries[bookId]
-  if (entry?.state === "downloading") replaceEntry({ ...entry, progress })
+  if (entry?.state === "downloading") replaceEntry({ ...entry, progress, waiting })
 }
 
 let restoring: Promise<void> | undefined
@@ -100,10 +99,11 @@ let restoring: Promise<void> | undefined
 // Downloads still running go first: until they are known, their folders look like downloads that never finished.
 const restore = (): Promise<void> =>
   (restoring ??= (async () => {
-    for (const { record, progress, done, cancel } of await runtime.bookFiles.running(showProgress).catch(() => [])) {
+    const running = await runtime.bookFiles.running(showProgress).catch(() => [])
+    for (const { record, progress, waiting, done, cancel } of running) {
       const { book } = record
       useBookDownloads.setState(state => ({
-        entries: { [book.id]: { state: "downloading", book, progress }, ...state.entries },
+        entries: { [book.id]: { state: "downloading", book, progress, waiting }, ...state.entries },
       }))
       const signal = begin(book.id)
       signal.addEventListener("abort", cancel)
@@ -134,7 +134,7 @@ export const bookDownloads = {
     }))
     const signal = begin(book.id)
     const stored = fetchPeople(book).then(people =>
-      runtime.bookFiles.download({ book, ...people }, progress => showProgress(book.id, progress), signal)
+      runtime.bookFiles.download({ book, ...people }, (...update) => showProgress(book.id, ...update), signal)
     )
     await finish(book, stored, signal)
   },
@@ -151,8 +151,8 @@ export const bookDownloads = {
       for (const copy of shared) if (entries[copy.bookId]) Object.assign(urls, copy.urls)
       return { entries, urls }
     })
-    if (entry.state === "downloading") attempts.get(bookId)?.abort()
     if (entry.state === "ready") await runtime.bookFiles.remove(entry.files)
+    else attempts.get(bookId)?.abort()
   },
 
   setPosition: (book: BookRef, positionMs: number) => runtime.playStates.setPosition(book, positionMs),

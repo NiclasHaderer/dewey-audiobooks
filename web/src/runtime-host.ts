@@ -7,6 +7,7 @@ import { seekTimeline, timeline, wholeBookSetting } from "@dewey/playback/timeli
 import { invalidates, queries } from "@dewey/queries/query-definitions"
 import type { Host } from "@dewey/runtime"
 import { appSettings } from "@dewey/state/app-settings"
+import { usePreferences } from "@dewey/state/preferences"
 
 export const runtimeHost: Host = {
   server: {
@@ -31,5 +32,12 @@ export const runtimeHost: Host = {
     refreshBook: ({ libraryId, id }) => invalidate([queries.books.detail(libraryId, id).queryKey]),
     refreshContinueListening: () => invalidate(invalidates.continueListening),
     refreshPlayState: () => invalidate(invalidates.playState),
+  },
+  downloads: {
+    wifiOnly: () => usePreferences.getState().downloadOnWifiOnly,
+    onWifiOnlyChange: onChange =>
+      usePreferences.subscribe(({ downloadOnWifiOnly }, previous) => {
+        if (downloadOnWifiOnly !== previous.downloadOnWifiOnly) onChange(downloadOnWifiOnly)
+      }),
   },
 }
