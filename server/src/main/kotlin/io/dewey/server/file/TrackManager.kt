@@ -34,12 +34,13 @@ import io.dewey.server.schedules.AutoMatchRequest
 import io.dewey.server.schedules.AutoMatcher
 import io.dewey.server.schedules.MatchableEntity
 import io.github.oshai.kotlinlogging.KotlinLogging.logger
-import org.jetbrains.exposed.v1.core.LikePattern
+import org.jetbrains.exposed.v1.core.Op
 import org.jetbrains.exposed.v1.core.Transaction
 import org.jetbrains.exposed.v1.core.and
 import org.jetbrains.exposed.v1.core.eq
+import org.jetbrains.exposed.v1.core.greaterEq
 import org.jetbrains.exposed.v1.core.inList
-import org.jetbrains.exposed.v1.core.like
+import org.jetbrains.exposed.v1.core.less
 import org.jetbrains.exposed.v1.core.or
 import org.jetbrains.exposed.v1.jdbc.select
 import org.jetbrains.exposed.v1.jdbc.selectAll
@@ -147,12 +148,7 @@ class TrackManager : KoinComponent {
         libraryId: Uuid,
     ) = transaction {
         val scanIndex = libraryRow(libraryId).scanIndex
-        val target = path.canonicalString()
-        val subtree = LikePattern.ofLiteral(target + File.separator) + "%"
-        TrackTable.update({
-            ((TrackTable.path eq target) or (TrackTable.path like subtree)) and
-                (TrackTable.library eq libraryId)
-        }) {
+        TrackTable.update({ isUnder(path) and (TrackTable.library eq libraryId) }) {
             it[TrackTable.scanIndex] = scanIndex
         }
     }
@@ -161,12 +157,18 @@ class TrackManager : KoinComponent {
         path: Path,
         libraryId: Uuid,
     ) = transaction {
-        // Rows hold normalised paths, and the separator keeps "/books/Dune" from also matching "/books/Dune 2"
+        TrackTable.remove(isUnder(path) and (TrackTable.library eq libraryId))
+    }
+
+    // Rows hold normalised paths, and the separator keeps "/books/Dune" from also matching "/books/Dune 2". This is a
+    // range and not a LIKE, because LIKE ignores case in SQLite and "/books/dune" can be another folder.
+    private fun isUnder(path: Path): Op<Boolean> {
         val target = path.canonicalString()
-        val subtree = LikePattern.ofLiteral(target + File.separator) + "%"
-        TrackTable.remove(
-            ((TrackTable.path eq target) or (TrackTable.path like subtree)) and (TrackTable.library eq libraryId),
-        )
+        return (TrackTable.path eq target) or
+            (
+                (TrackTable.path greaterEq target + File.separator) and
+                    (TrackTable.path less target + (File.separatorChar + 1))
+            )
     }
 
     context(_: Transaction)
