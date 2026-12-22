@@ -12,6 +12,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/cli/go-gh/v2/pkg/jq"
 	"github.com/cli/go-gh/v2/pkg/tableprinter"
@@ -371,6 +372,20 @@ func (o Output) Wrap(text string, indent int) string {
 	return strings.Join(lines, "\n")
 }
 
+// Titles and descriptions come from the tags of audio files, and an escape sequence in one could write to the clipboard
+// or hide rows
+func (o Output) Printable(text string) string {
+	if !o.Terminal {
+		return text
+	}
+	return strings.Map(func(r rune) rune {
+		if unicode.IsControl(r) && r != '\n' && r != '\t' {
+			return -1
+		}
+		return r
+	}, text)
+}
+
 func (o Output) Bold(text string) string { return o.style("\x1b[1m", text) }
 func (o Output) Dim(text string) string  { return o.style("\x1b[2m", text) }
 
@@ -591,9 +606,9 @@ func format(value reflect.Value, output Output) string {
 		return strings.Join(parts, ", ")
 	case reflect.Struct, reflect.Map:
 		encoded, _ := json.Marshal(value.Interface())
-		return string(encoded)
+		return output.Printable(string(encoded))
 	}
-	return fmt.Sprint(value.Interface())
+	return output.Printable(fmt.Sprint(value.Interface()))
 }
 
 func jsonName(field reflect.StructField) string {

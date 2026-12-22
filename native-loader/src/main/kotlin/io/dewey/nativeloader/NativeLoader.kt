@@ -80,19 +80,13 @@ object NativeLoader {
             Files.size(file) == bytes.size.toLong() && Files.readAllBytes(file).contentEquals(bytes)
         }.getOrDefault(false)
 
-    /** Prefers the per-user cache over the shared temp directory, which may not be writable. */
-    private fun cacheDirectory(digest: String): Path {
-        val roots =
-            listOfNotNull(
-                runCatching { userCacheRoot() }.getOrNull(),
-                runCatching { Path.of(System.getProperty("java.io.tmpdir"), "dewey-native") }.getOrNull(),
-            )
-        for (root in roots) {
-            val directory = root.resolve(digest)
-            if (runCatching { Files.createDirectories(directory) }.isSuccess) return directory
-        }
-        throw UnsatisfiedLinkError("Could not create a cache directory for native libraries in any of $roots")
-    }
+    /**
+     * Without a per-user cache every run gets a new directory of its own. One with a fixed name in the shared temp
+     * directory could have been created by another user, who could swap the library after it was checked.
+     */
+    private fun cacheDirectory(digest: String): Path =
+        runCatching { Files.createDirectories(userCacheRoot().resolve(digest)) }
+            .getOrElse { Files.createTempDirectory("dewey-native") }
 
     private fun userCacheRoot(): Path {
         val home = System.getProperty("user.home") ?: throw IOException("user.home is not set")
