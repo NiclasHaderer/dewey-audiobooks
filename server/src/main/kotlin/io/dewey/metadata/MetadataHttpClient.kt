@@ -3,6 +3,8 @@ package io.dewey.metadata
 import io.github.oshai.kotlinlogging.KotlinLogging.logger
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.HttpTimeout
+import io.ktor.client.plugins.api.SendingRequest
+import io.ktor.client.plugins.api.createClientPlugin
 import io.ktor.client.request.headers
 import io.ktor.client.request.prepareGet
 import io.ktor.client.statement.HttpResponse
@@ -10,8 +12,10 @@ import io.ktor.client.statement.bodyAsChannel
 import io.ktor.http.Headers
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.Url
+import io.ktor.http.authority
 import io.ktor.http.charset
 import io.ktor.http.isSuccess
+import io.ktor.util.AttributeKey
 import io.ktor.utils.io.readRemaining
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
@@ -27,6 +31,7 @@ import kotlin.time.Duration.Companion.milliseconds
 private const val MAX_LOGGED_BODY = 500
 private const val MAX_BODY_BYTES = 16 * 1024 * 1024L
 private const val CACHE_KEY_SEPARATOR = "--dewey--"
+private val ProviderAuthority = AttributeKey<String>("ProviderAuthority")
 
 /** A provider could not be reached or answered something unusable. Distinct from it not having the requested item. */
 class MetadataProviderUnavailableException(
@@ -44,12 +49,25 @@ internal class MetadataHttpClient(
     val providerName: String,
     throttle: ThrottleConfig? = null,
     private val defaultHeaders: Headers = Headers.Empty,
+    /** Like [defaultHeaders], but left out when the provider redirects to another host. */
+    private val credentials: Headers = Headers.Empty,
 ) {
     private val throttle = throttle?.let { RequestThrottle(it) }
     private val cache = ResponseCache()
 
+    // Ktor drops only the Authorization header on its own when it follows a redirect
+    private val credentialsOnlyForProvider =
+        createClientPlugin("CredentialsOnlyForProvider") {
+            on(SendingRequest) { request, _ ->
+                if (request.url.authority != request.attributes[ProviderAuthority]) {
+                    credentials.names().forEach(request.headers::remove)
+                }
+            }
+        }
+
     private val client =
         HttpClient {
+            install(credentialsOnlyForProvider)
             install(HttpTimeout) {
                 connectTimeoutMillis = 10_000
                 // Some providers answer a request they do not like by leaving the connection open without a body
@@ -88,8 +106,10 @@ internal class MetadataHttpClient(
             try {
                 client
                     .prepareGet(url) {
+                        attributes[ProviderAuthority] = url.authority
                         headers {
                             appendAll(defaultHeaders)
+                            appendAll(credentials)
                             appendAll(extraHeaders)
                         }
                     }.execute { it.status to it.readBody() }

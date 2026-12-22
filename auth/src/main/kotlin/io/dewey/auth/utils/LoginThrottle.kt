@@ -1,5 +1,6 @@
 package io.dewey.auth.utils
 
+import io.dewey.auth.models.MAX_USERNAME_LENGTH
 import io.dewey.openapi.ktor.errors.ErrorResponse
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.TimeSource
@@ -7,9 +8,6 @@ import kotlin.time.TimeSource
 private const val MAX_FAILURES = 10
 private val WINDOW = 1.minutes
 private const val MAX_TRACKED = 10_000
-
-// Longer than any username can be, so cutting one that was only made up never mixes it up with a real one
-private const val MAX_USERNAME_LENGTH = 256
 
 /**
  * Refuses to check more than [MAX_FAILURES] wrong passwords for one username within [WINDOW].
@@ -30,7 +28,8 @@ internal class LoginThrottle {
     /** Counts the attempt before its password is checked, so parallel guesses cannot all pass before the first fails. */
     @Synchronized
     fun begin(username: String) {
-        val name = username.take(MAX_USERNAME_LENGTH)
+        // One character more than any username has, so cutting one that was only made up never mixes it up with a real one
+        val name = username.take(MAX_USERNAME_LENGTH + 1)
         if (attempts[name]?.let { it.since.elapsedNow() >= WINDOW } == true) attempts.remove(name)
         val current = attempts.getOrPut(name) { Attempts() }
         if (current.count >= MAX_FAILURES) {

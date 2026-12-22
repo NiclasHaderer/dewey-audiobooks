@@ -7,6 +7,7 @@ import io.dewey.auth.interactions.SESSION_COOKIE
 import io.dewey.auth.models.DeweyDatabaseUser
 import io.dewey.auth.models.DeweyJwtTypes
 import io.dewey.auth.models.DeweyRegisteredUser
+import io.dewey.auth.models.MAX_USERNAME_LENGTH
 import io.dewey.auth.utils.DeweyPrincipal
 import io.dewey.auth.utils.LoginThrottle
 import io.dewey.auth.utils.accessTokenId
@@ -202,6 +203,8 @@ class DeweyAuthConfigBuilder<PERMISSIONS, UPDATE_PERMISSIONS, TOKEN_PERMISSIONS>
     private var usernameMeetsRequirements: (username: String) -> Pair<Boolean, String?> = { username ->
         if (username.length < 3) {
             Pair(false, "Username must be at least 3 characters long")
+        } else if (username.length > MAX_USERNAME_LENGTH) {
+            Pair(false, "Username must be at most $MAX_USERNAME_LENGTH characters long")
         } else if (!username.matches(Regex("^[a-zA-Z0-9_-]*$"))) {
             Pair(false, "Username must be alphanumeric, including - and _")
         } else {
