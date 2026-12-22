@@ -11,11 +11,27 @@ import io.ktor.server.response.respondRedirect
 import io.ktor.server.response.respondText
 import java.net.URL
 
+private val ASSETS =
+    listOf(
+        "swagger-ui.css",
+        "index.css",
+        "favicon-32x32.png",
+        "favicon-16x16.png",
+        "swagger-ui-bundle.js",
+        "swagger-ui-standalone-preset.js",
+    )
+
 internal class WebUiServer(
     private val config: WebUiConfig,
 ) {
-    private val notFound = mutableSetOf<String>()
-    private val content = mutableMapOf<String, WebUiResource>()
+    // Only these names are ever looked up. The path of a request is not, because ".." in it would leave the folder of
+    // Swagger UI for any other folder on the classpath.
+    private val files: Map<String, WebUiResource> by lazy {
+        ASSETS.associateWith { name ->
+            val path = "/META-INF/resources/webjars/swagger-ui/${config.webUiVersion}/$name"
+            WebUiResource(checkNotNull(this::class.java.getResource(path)) { "Swagger UI does not contain $name" })
+        } + ("index.html" to WebUiResource.index(config.schemaPath))
+    }
 
     suspend fun interceptCall(call: ApplicationCall) {
         val pluginConfig = call.application.attributes[OpenAPIConfigurationKey]
@@ -30,8 +46,8 @@ internal class WebUiServer(
 
         if (isSchemaRequest(call)) {
             respondWithSchema(call, pluginConfig)
-        } else if (isStaticRequest(call)) {
-            respondWithStatic(call)
+        } else {
+            files[getStaticFileName(call)]?.let { call.respond(it) }
         }
     }
 
@@ -54,37 +70,6 @@ internal class WebUiServer(
         val callPath = call.request.path()
         val schemaPath = config.schemaPath
         return callPath == schemaPath
-    }
-
-    private suspend fun respondWithStatic(call: ApplicationCall) {
-        val fileName = getStaticFileName(call)
-        call.respond(content[fileName]!!)
-    }
-
-    private fun isStaticRequest(call: ApplicationCall): Boolean {
-        val webUiVersion = config.webUiVersion
-        return when (val fileName = getStaticFileName(call)) {
-            in notFound -> {
-                false
-            }
-
-            "index.html" -> {
-                content[fileName] = WebUiResource.index(config.schemaPath)
-                return true
-            }
-
-            else -> {
-                val resource =
-                    this::class.java.getResource("/META-INF/resources/webjars/swagger-ui/$webUiVersion/$fileName")
-                if (resource == null) {
-                    notFound.add(fileName)
-                    false
-                } else {
-                    content[fileName] = WebUiResource(resource)
-                    true
-                }
-            }
-        }
     }
 
     private fun getStaticFileName(call: ApplicationCall): String {
