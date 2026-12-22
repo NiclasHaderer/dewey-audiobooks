@@ -14,7 +14,6 @@ import io.dewey.server.database.tables.ImageTable
 import io.dewey.server.database.tables.LibraryEntityTable
 import io.dewey.server.database.tables.SeriesTable
 import io.dewey.server.database.tables.TrackTable
-import io.dewey.server.plugins.auth.assertLibraryPermissions
 import io.dewey.server.plugins.auth.deweyPrincipal
 import io.dewey.server.plugins.sandbox
 import io.ktor.http.ContentDisposition
@@ -29,27 +28,27 @@ import org.jetbrains.exposed.v1.jdbc.Query
 import org.jetbrains.exposed.v1.jdbc.select
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
 import org.jetbrains.exposed.v1.jdbc.unionAll
+import java.nio.file.LinkOption
 import java.nio.file.Path
-import kotlin.io.path.exists
 import kotlin.io.path.isRegularFile
 import kotlin.io.path.name
 import kotlin.uuid.Uuid
 
 fun Routing.audioRouting() {
     get<Api.Files.Audio.Id, FileResponse> { (id) ->
-        val (track, libraryId) =
+        val allowed = deweyPrincipal().readableLibraries
+        val track =
             transaction {
-                val row =
-                    TrackTable
-                        .select(TrackTable.path, TrackTable.library)
-                        .where { TrackTable.id eq id }
-                        .firstOrNull()
-                        ?: throw ErrorResponse.notFound("Track", id)
-                row[TrackTable.path] to row[TrackTable.library].value
+                TrackTable
+                    .select(TrackTable.path)
+                    .where { (TrackTable.id eq id) and (TrackTable.library inList allowed) }
+                    .firstOrNull()
+                    ?.get(TrackTable.path)
+                    ?: throw ErrorResponse.notFound("Track", id)
             }
-        assertLibraryPermissions(libraryId)
         val path = Path.of(track)
-        if (!path.exists() || !path.isRegularFile()) {
+        // The scanner skips links, so one at this place was put there since, and it can lead out of the library
+        if (!path.isRegularFile(LinkOption.NOFOLLOW_LINKS)) {
             throw ErrorResponse.notFound(
                 "File",
                 path.name,
