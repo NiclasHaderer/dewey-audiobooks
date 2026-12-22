@@ -178,6 +178,22 @@ class EventSocketTest : DeweyTest() {
         }
 
     @Test
+    fun `a login listens until it is logged out`() =
+        deweyServer {
+            val library = newLibrary("library")
+            val token = login("admin")
+
+            events(token) {
+                assertEquals(emptyList(), nextBatch())
+                api.logoutUser(token?.let(::bearer) ?: Headers.Empty)
+
+                newBook("Hidden", library)
+
+                assertEquals(emptyList(), withTimeout(5.seconds) { incoming.toList() })
+            }
+        }
+
+    @Test
     fun `an access token is only told about the libraries it is limited to`() =
         deweyServer {
             val first = newLibrary("first")
