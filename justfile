@@ -70,7 +70,7 @@ lint-web:
 lint-cli:
     cd cli && go vet ./... && go vet -tags e2e ./...
 
-test: test-server test-cli
+test: test-server test-cli test-android
 
 test-server *gradle_args:
     ./gradlew check {{ gradle_args }}
@@ -80,6 +80,9 @@ test-native *gradle_args:
 
 test-cli:
     cd cli && go test ./...
+
+test-android:
+    ./gradlew -p web/android :app:testDebugUnitTest
 
 # Runs the CLI end-to-end tests against the installed server, so run build-server first unless CI provides it
 test-cli-e2e: (_with-server "server/build/install/server/bin/server" ("cd cli && DEWEY_E2E_URL=http://localhost:" + port + " go test -tags e2e -count=1 ./e2e/..."))
