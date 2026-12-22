@@ -2,6 +2,7 @@ package io.dewey.server.api
 
 import io.dewey.auth.BEARER_SUBPROTOCOL
 import io.dewey.client.ApiSocket
+import io.dewey.client.models.AccessTokenLibrary
 import io.dewey.client.models.AccessTokenPermissions
 import io.dewey.client.models.ChangeEvent
 import io.dewey.client.models.ChangeEventBatch
@@ -10,6 +11,7 @@ import io.dewey.client.models.ChangedEntity
 import io.dewey.client.models.CreateAccessToken
 import io.dewey.client.models.LibraryPermissionLevel
 import io.dewey.client.models.PasswordConfirmation
+import io.dewey.client.models.UpdateAccessToken
 import io.dewey.models.FileScanner
 import io.dewey.openapi.serializion.kotlin.OpenApiJson
 import io.dewey.server.DeweyTest
@@ -174,6 +176,42 @@ class EventSocketTest : DeweyTest() {
                 assertEquals(emptyList(), withTimeout(5.seconds) { incoming.toList() })
             }
         }
+
+    @Test
+    fun `an access token is only told about the libraries it is limited to`() =
+        deweyServer {
+            val first = newLibrary("first")
+            val second = newLibrary("second")
+            val login = bearer(login("admin"))
+            val created =
+                api
+                    .createAccessToken(
+                        CreateAccessToken(name = "events", permissions = limitedTo(first), password = TEST_PASSWORD),
+                        login,
+                    ).body()
+
+            events(created.token) {
+                assertEquals(emptyList(), nextBatch())
+                newBook("Hidden", second)
+                val dune = newBook("Dune", first)
+                assertEquals(newBookIn(first, dune), nextBatch())
+
+                api.updateAccessToken(
+                    created.accessToken.id,
+                    UpdateAccessToken(name = "events", password = TEST_PASSWORD, permissions = limitedTo(second)),
+                    login,
+                )
+                newBook("Hidden too", first)
+                val emma = newBook("Emma", second)
+                assertEquals(newBookIn(second, emma), nextBatch())
+            }
+        }
+
+    private fun limitedTo(libraryId: Uuid) =
+        AccessTokenPermissions(
+            isAdmin = false,
+            libraries = listOf(AccessTokenLibrary(libraryId, LibraryPermissionLevel.READONLY)),
+        )
 
     private suspend fun ApiSocket<Nothing, ChangeEventBatch>.awaitEvents(vararg expected: ChangeEvent) {
         val missing = expected.toMutableSet()
