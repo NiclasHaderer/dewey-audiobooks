@@ -1,5 +1,5 @@
 import { registerRoute } from "workbox-routing"
-import { AUTHORIZATION_CHANGED, AUTHORIZATION_REQUEST, COVER_CACHE } from "./app-worker-protocol"
+import { AUTHORIZATION_CHANGED, AUTHORIZATION_REQUEST, COVER_CACHE, ServerAuthorization } from "./app-worker-protocol"
 import { coverPath } from "./media-paths"
 
 declare const self: ServiceWorkerGlobalScope
@@ -15,12 +15,12 @@ const COVERS = coverPath("*")
 
 const ANSWER_TIMEOUT_MS = 10_000
 
-const askPage = async (clientId: string): Promise<string | undefined> => {
+const askPage = async (clientId: string): Promise<ServerAuthorization | undefined> => {
   const client = await self.clients.get(clientId)
   if (!client) return undefined
   const { port1, port2 } = new MessageChannel()
-  const answer = new Promise<string | undefined>(resolve => {
-    port1.onmessage = event => resolve(event.data as string | undefined)
+  const answer = new Promise<ServerAuthorization | undefined>(resolve => {
+    port1.onmessage = event => resolve(event.data as ServerAuthorization | undefined)
     // The page can be closed before it answers.
     setTimeout(() => resolve(undefined), ANSWER_TIMEOUT_MS)
   })
@@ -30,16 +30,22 @@ const askPage = async (clientId: string): Promise<string | undefined> => {
 
 // The page is slow to answer while it loads, so don't ask it for the token on every cover. Keep the token until the
 // page says it changed, or the server rejects it.
-let authorization: Promise<string | undefined> | undefined
+let authorization: Promise<ServerAuthorization | undefined> | undefined
 
 const currentAuthorization = (clientId: string) =>
-  (authorization ??= askPage(clientId).then(header => {
-    if (!header) authorization = undefined
-    return header
+  (authorization ??= askPage(clientId).then(answer => {
+    if (!answer) authorization = undefined
+    return answer
   }))
 
-const send = (url: string, header: string | undefined) =>
-  fetch(url, { headers: header ? { Authorization: header } : {}, mode: "cors", credentials: "omit" })
+// The path of a cover can be on any host, and a page can be made to show an image from one that is not the server, so
+// the token goes only to the server it is for.
+const send = (url: string, authorization: ServerAuthorization | undefined) =>
+  fetch(url, {
+    headers: authorization?.origin === new URL(url).origin ? { Authorization: authorization.header } : {},
+    mode: "cors",
+    credentials: "omit",
+  })
 
 const authorized = async (event: FetchEvent): Promise<Response> => {
   const asked = currentAuthorization(event.clientId)
