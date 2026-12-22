@@ -19,7 +19,7 @@ import io.dewey.server.database.tables.UserRow
 import io.dewey.server.database.tables.UserTable
 import io.dewey.server.database.tables.insert
 import io.dewey.server.database.tables.toUserRow
-import io.dewey.server.events.ChangeEvents
+import io.dewey.server.events.recordPermissionChange
 import io.dewey.server.repositories.AccessTokenRepository
 import io.dewey.server.repositories.SessionRepository
 import io.ktor.resources.href
@@ -48,7 +48,6 @@ internal fun userRow(id: Uuid): UserRow? =
 
 fun Application.configureAuthentication() {
     val deweyConfig by inject<DeweyConfig>()
-    val changeEvents by inject<ChangeEvents>()
     val accessTokens by inject<AccessTokenRepository>()
     val sessionRepository by inject<SessionRepository>()
     val keyPair = getOrCreateKeyPair(deweyConfig.jwtKeyFile)
@@ -126,8 +125,8 @@ fun Application.configureAuthentication() {
                 val dbUser = userRow(it.id) ?: return@transaction
                 if (dbUser.admin) requireAnotherAdminExists(it.id)
                 UserTable.deleteWhere { UserTable.id eq dbUser.id }
+                recordPermissionChange()
             }
-            changeEvents.permissionsChanged()
         }
 
         renameUser { user, newName ->
@@ -176,8 +175,9 @@ fun Application.configureAuthentication() {
                         it[LibraryUserTable.permissions] = permission.permissions
                     }
                 }
+                recordPermissionChange()
                 userRow(dbUser.id)!!.toExternalUser()
-            }.also { changeEvents.permissionsChanged() }
+            }
         }
 
         getUserPermissions { user: DeweyDatabaseUser ->
