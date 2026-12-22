@@ -1,13 +1,23 @@
 package io.dewey.server.common.extensions
 
 import io.dewey.server.common.AUDIO_TYPES
+import io.github.oshai.kotlinlogging.KotlinLogging.logger
+import java.io.IOException
 import java.nio.file.Path
+import java.nio.file.attribute.PosixFilePermission
+import java.nio.file.attribute.PosixFilePermissions
 import kotlin.io.path.absolute
 import kotlin.io.path.absolutePathString
+import kotlin.io.path.createFile
 import kotlin.io.path.extension
 import kotlin.io.path.getLastModifiedTime
+import kotlin.io.path.getPosixFilePermissions
 import kotlin.io.path.name
+import kotlin.io.path.notExists
+import kotlin.io.path.setPosixFilePermissions
 import kotlin.time.Instant
+
+private val log = logger {}
 
 private fun Path.hasParent() = this.parent != null && this.parent.name.isNotEmpty()
 
@@ -24,6 +34,25 @@ fun Path.relativeToBase(base: Path): Path? {
     val absBase = base.canonical()
     val absPath = canonical()
     return if (absPath.startsWith(absBase)) absBase.relativize(absPath) else null
+}
+
+private val OWNER_ONLY = setOf(PosixFilePermission.OWNER_READ, PosixFilePermission.OWNER_WRITE)
+
+/** Creates this file if it is missing, and keeps every other user of the machine from reading it. */
+fun Path.createOwnerOnly() {
+    if ("posix" !in fileSystem.supportedFileAttributeViews()) return
+    if (notExists()) {
+        createFile(PosixFilePermissions.asFileAttribute(OWNER_ONLY))
+        return
+    }
+    val granted = getPosixFilePermissions()
+    if (!OWNER_ONLY.containsAll(granted)) {
+        try {
+            setPosixFilePermissions(granted intersect OWNER_ONLY)
+        } catch (e: IOException) {
+            log.warn(e) { "Others may be able to read $this, which holds secrets. Restrict it to the server's user" }
+        }
+    }
 }
 
 fun Path.countParents(): Int {
