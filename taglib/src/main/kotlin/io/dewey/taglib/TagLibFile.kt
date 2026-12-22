@@ -51,11 +51,18 @@ class TagLibFile(
      */
     fun properties(): Map<String, List<String>> {
         checkOpen()
+        return properties
+    }
+
+    private val properties by lazy(LazyThreadSafetyMode.NONE) { readProperties() }
+
+    private fun readProperties(): Map<String, List<String>> {
         val keys = TagLibC.taglib_property_keys(file)
         if (keys.isNull()) return emptyMap()
         try {
-            return keys
-                .pointers()
+            val pointers = keys.pointers()
+            if (pointers.size > MAX_PROPERTIES) throw TagLibException("The file has more than $MAX_PROPERTIES tags")
+            return pointers
                 .associate { key ->
                     val values = TagLibC.taglib_property_get(file, key)
                     val strings =
@@ -178,6 +185,12 @@ class TagLibFile(
     }
 
     private companion object {
+        /**
+         * tag_c goes through all tags again for each one it is asked for, so without a limit a file of a few hundred
+         * kilobytes takes minutes to read. An Ogg file with 1000 chapters has two tags for each of them.
+         */
+        const val MAX_PROPERTIES = 2_500
+
         /** The Xiph chapter extension numbers chapters `000` to `999`. */
         val CHAPTER_KEY = Regex("""CHAPTER(\d{1,3})""")
 

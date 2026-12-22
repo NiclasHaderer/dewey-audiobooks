@@ -1,13 +1,19 @@
 package io.dewey.taglib
 
+import java.io.ByteArrayOutputStream
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.StandardCopyOption
 import kotlin.io.path.createTempDirectory
+import kotlin.io.path.createTempFile
 import kotlin.io.path.readBytes
+import kotlin.io.path.writeBytes
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -153,5 +159,33 @@ class TagLibFileTest {
         directory.toFile().deleteOnExit()
         target.toFile().deleteOnExit()
         return target
+    }
+
+    @Test
+    fun `a file with more tags than any real one has is refused instead of read for minutes`() {
+        TagLibFile(flacWithTags(2_000)).use { assertEquals(2_000, it.properties().size) }
+
+        assertFailsWith<TagLibException> { TagLibFile(flacWithTags(8_000)).use { it.properties() } }
+    }
+
+    private fun flacWithTags(count: Int): Path {
+        fun littleEndian(value: Int) =
+            ByteBuffer
+                .allocate(4)
+                .order(ByteOrder.LITTLE_ENDIAN)
+                .putInt(value)
+                .array()
+        val comments =
+            (0..<count).fold(ByteArrayOutputStream().apply { write(littleEndian(0) + littleEndian(count)) }) { out, i ->
+                out.apply { "K$i=v".toByteArray().let { write(littleEndian(it.size) + it) } }
+            }
+        val streamInfo = ByteArray(34)
+        byteArrayOf(16, 0, 16).copyInto(streamInfo)
+        byteArrayOf(0x0A, 0xC4.toByte(), 0x42).copyInto(streamInfo, 10)
+        val size = ByteBuffer.allocate(4).putInt(comments.size() or (0x84 shl 24)).array()
+        return createTempFile("tags", ".flac").also {
+            it.toFile().deleteOnExit()
+            it.writeBytes("fLaC".toByteArray() + byteArrayOf(0, 0, 0, 34) + streamInfo + size + comments.toByteArray())
+        }
     }
 }

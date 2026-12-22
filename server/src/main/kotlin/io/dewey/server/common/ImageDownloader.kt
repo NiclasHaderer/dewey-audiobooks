@@ -13,7 +13,6 @@ import io.ktor.utils.io.readAvailable
 import java.net.InetAddress
 import java.util.Base64
 
-private const val MAX_IMAGE_BYTES = 16 * 1024 * 1024
 private const val MAX_REDIRECTS = 5
 
 /**

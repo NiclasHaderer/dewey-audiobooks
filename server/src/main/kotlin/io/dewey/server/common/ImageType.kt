@@ -11,6 +11,8 @@ private val BMP = ContentType("image", "bmp")
 private val SUPPORTED_IMAGES =
     setOf(ContentType.Image.PNG, ContentType.Image.JPEG, ContentType.Image.GIF, WEBP, AVIF, BMP)
 
+const val MAX_IMAGE_BYTES = 16 * 1024 * 1024
+
 fun imageContentType(bytes: ByteArray): ContentType? {
     // The JDK sniffer only knows the classic formats. It reports webp as audio/x-wav, because webp and wav
     // share the RIFF container, and it does not know avif or bmp at all.

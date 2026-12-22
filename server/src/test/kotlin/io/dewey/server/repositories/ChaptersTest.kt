@@ -112,4 +112,20 @@ class ChaptersTest {
 
         assertEquals(listOf(0L to 2000L, 2000L to 3000L), chapters.map { it.startMs to it.endMs })
     }
+
+    @Test
+    fun `files whose own chapters are all past their end are one chapter`() {
+        val tracks = listOf(track("One", durationMs = 1000, TrackChapter("Gone", 5000)))
+
+        val chapters = buildChapters(fileChapterMarks(tracks), tracks)
+
+        assertEquals(listOf(0L to 1000L), chapters.map { it.startMs to it.endMs })
+    }
+
+    @Test
+    fun `a file without any audio still has a chapter`() {
+        val tracks = listOf(track("One", durationMs = 0))
+
+        assertEquals(tracks.map { it.id }, buildChapters(fileChapterMarks(tracks), tracks).map { it.trackId })
+    }
 }
