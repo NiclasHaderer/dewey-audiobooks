@@ -28,8 +28,7 @@ export const startDownload = async (book: Book) => {
   fetchingTracks.add(book.id)
   try {
     const detailed = await withTracks(book).finally(() => fetchingTracks.delete(book.id))
-    await bookDownloads.download(detailed)
-    toast.success(`Downloaded ${book.title}`)
+    if (await bookDownloads.download(detailed)) toast.success(`Downloaded ${book.title}`)
   } catch (error) {
     toast.error(`Could not download ${book.title}: ${(error as Error).message}`)
   }

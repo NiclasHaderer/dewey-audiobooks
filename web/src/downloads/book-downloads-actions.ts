@@ -73,15 +73,19 @@ const begin = (bookId: UUID) => {
   return attempt.signal
 }
 
-const finish = async (book: BookDetailed, done: Promise<StoredBook>, signal: AbortSignal): Promise<void> => {
+const finish = async (book: BookDetailed, done: Promise<StoredBook>, signal: AbortSignal): Promise<boolean> => {
   try {
     const stored = await done
     const { urls, bytes } = await runtime.bookFiles.open(stored.files)
-    if (signal.aborted) return runtime.bookFiles.remove(stored.files)
+    if (signal.aborted) {
+      await runtime.bookFiles.remove(stored.files)
+      return false
+    }
     attempts.delete(book.id)
     replaceEntry({ ...stored, state: "ready", bytes }, urls)
+    return true
   } catch (error) {
-    if (signal.aborted) return
+    if (signal.aborted) return false
     replaceEntry({ state: "error", book, error: (error as Error).message })
     throw error
   }
@@ -128,7 +132,7 @@ export const bookDownloads = {
   localBook,
   availableBytes: () => runtime.bookFiles.availableBytes(),
 
-  download: async (book: BookDetailed): Promise<void> => {
+  download: async (book: BookDetailed): Promise<boolean> => {
     useBookDownloads.setState(state => ({
       entries: { ...state.entries, [book.id]: { book, state: "downloading", progress: 0 } },
     }))
@@ -136,7 +140,7 @@ export const bookDownloads = {
     const stored = fetchPeople(book).then(people =>
       runtime.bookFiles.download({ book, ...people }, (...update) => showProgress(book.id, ...update), signal)
     )
-    await finish(book, stored, signal)
+    return finish(book, stored, signal)
   },
 
   remove: async (bookId: UUID): Promise<void> => {
