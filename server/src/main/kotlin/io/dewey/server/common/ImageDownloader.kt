@@ -2,6 +2,7 @@ package io.dewey.server.common
 
 import io.dewey.openapi.ktor.errors.ErrorResponse
 import io.ktor.client.HttpClient
+import io.ktor.client.engine.cio.CIO
 import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.request.prepareGet
 import io.ktor.client.statement.bodyAsChannel
@@ -13,6 +14,7 @@ import io.ktor.utils.io.readAvailable
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import java.net.Inet6Address
 import java.net.InetAddress
 import java.net.UnknownHostException
 import java.util.Base64
@@ -27,16 +29,7 @@ private const val MAX_REDIRECTS = 5
  * * may not read more than [MAX_IMAGE_BYTES].
  */
 class ImageDownloader(
-    private val client: HttpClient =
-        HttpClient {
-            followRedirects = false
-            expectSuccess = false
-            install(HttpTimeout) {
-                requestTimeoutMillis = 30_000
-                connectTimeoutMillis = 10_000
-                socketTimeoutMillis = 10_000
-            }
-        },
+    private val client: HttpClient = imageClient(),
 ) {
     suspend fun download(source: String?): ByteArray? {
         if (source == null) return null
@@ -81,7 +74,7 @@ class ImageDownloader(
     }
 
     private suspend fun requestOnce(target: String): Outcome {
-        val url = publicHttpUrl(target)
+        val url = httpUrl(target)
         return client.prepareGet(url).execute { response ->
             val location = response.headers[HttpHeaders.Location]
             when {
@@ -113,6 +106,39 @@ class ImageDownloader(
     }
 }
 
+internal fun imageClient(lookup: (host: String) -> Array<InetAddress> = InetAddress::getAllByName) =
+    HttpClient(CIO) {
+        followRedirects = false
+        expectSuccess = false
+        install(HttpTimeout) {
+            requestTimeoutMillis = 30_000
+            connectTimeoutMillis = 10_000
+            socketTimeoutMillis = 10_000
+        }
+        engine {
+            // The client connects to the address returned here. Checking the host before the request instead would leave
+            // the client to look it up again, and whoever owns the name could answer that with a private address.
+            dnsResolver = { host -> publicAddresses(host, lookup) }
+        }
+    }
+
+private suspend fun publicAddresses(
+    host: String,
+    lookup: (host: String) -> Array<InetAddress>,
+): List<String> {
+    val addresses =
+        try {
+            withContext(Dispatchers.IO) { lookup(host) }
+        } catch (_: UnknownHostException) {
+            throw ErrorResponse.userError("Image URL host cannot be resolved")
+        }
+    if (addresses.any { !it.isPublic() }) {
+        throw ErrorResponse.userError("Image URL must point at a public address")
+    }
+    // The client only tries the first one, and a server without IPv6 is more common than one without IPv4
+    return addresses.sortedBy { it is Inet6Address }.map { it.hostAddress }
+}
+
 private fun HttpStatusCode.isRedirect(): Boolean = value in 301..308 && value != 304 && value != 305
 
 // A Content-Length can lie or be absent, so the cap is enforced on what actually arrives
@@ -130,8 +156,7 @@ private suspend fun io.ktor.utils.io.ByteReadChannel.readCapped(): ByteArray {
 
 private fun imageTooLarge() = ErrorResponse.userError("Image is larger than ${MAX_IMAGE_BYTES / (1024 * 1024)} MiB")
 
-// Rejects everything that is not an ordinary public http(s) endpoint
-private suspend fun publicHttpUrl(target: String): String {
+private fun httpUrl(target: String): String {
     // java.net.URI would reject special characters, the ktor parser does the parsing and normalises them
     val url =
         try {
@@ -143,16 +168,6 @@ private suspend fun publicHttpUrl(target: String): String {
     if (scheme != "http" && scheme != "https") {
         throw ErrorResponse.userError("Image URL must be http or https")
     }
-    val host = url.host.ifEmpty { throw ErrorResponse.userError("Image URL has no host") }
-
-    val addresses =
-        try {
-            withContext(Dispatchers.IO) { InetAddress.getAllByName(host) }
-        } catch (_: UnknownHostException) {
-            throw ErrorResponse.userError("Image URL host cannot be resolved")
-        }
-    if (addresses.any { !it.isPublic() }) {
-        throw ErrorResponse.userError("Image URL must point at a public address")
-    }
+    if (url.host.isEmpty()) throw ErrorResponse.userError("Image URL has no host")
     return url.toString()
 }

@@ -2,6 +2,7 @@ package io.dewey.metadata
 
 import io.github.oshai.kotlinlogging.KotlinLogging.logger
 import io.ktor.client.HttpClient
+import io.ktor.client.engine.java.Java
 import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.plugins.api.SendingRequest
 import io.ktor.client.plugins.api.createClientPlugin
@@ -66,7 +67,7 @@ internal class MetadataHttpClient(
         }
 
     private val client =
-        HttpClient {
+        HttpClient(Java) {
             install(credentialsOnlyForProvider)
             install(HttpTimeout) {
                 connectTimeoutMillis = 10_000

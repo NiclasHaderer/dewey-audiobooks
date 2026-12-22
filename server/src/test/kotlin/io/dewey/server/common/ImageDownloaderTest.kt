@@ -1,15 +1,22 @@
 package io.dewey.server.common
 
+import com.sun.net.httpserver.HttpServer
 import io.dewey.openapi.ktor.errors.ErrorResponse
 import io.dewey.server.pngBytes
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.jupiter.api.Tag
+import java.net.InetAddress
+import java.net.InetSocketAddress
 import java.util.Base64
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
+import kotlin.test.assertEquals
+import kotlin.test.assertFails
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.seconds
 
 class ImageDownloaderTest {
     private val downloader = ImageDownloader()
@@ -77,6 +84,38 @@ class ImageDownloaderTest {
     }
 
     @Test
+    fun `a host that turns to a private address after it was checked is never reached`() {
+        var requests = 0
+        val internal =
+            HttpServer.create(InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0).apply {
+                createContext("/") { exchange ->
+                    requests++
+                    exchange.sendResponseHeaders(200, 0)
+                    exchange.responseBody.use { it.write(pngBytes(1)) }
+                }
+                start()
+            }
+        // Reserved for documentation, so nothing answers there
+        val answers = ArrayDeque(listOf(InetAddress.getByName("3fff::1")))
+        val lookup = { _: String -> arrayOf(answers.removeFirstOrNull() ?: InetAddress.getLoopbackAddress()) }
+        val rebound = ImageDownloader(imageClient(lookup))
+        try {
+            repeat(2) {
+                assertFails {
+                    runBlocking {
+                        withTimeout(1.seconds) {
+                            rebound.download("http://rebind.example:${internal.address.port}/cover.png")
+                        }
+                    }
+                }
+            }
+            assertEquals(0, requests)
+        } finally {
+            internal.stop(0)
+        }
+    }
+
+    @Test
     fun `a host that does not resolve is rejected`() {
         assertFailsWith<ErrorResponse> { download("http://nothing.invalid/cover.png") }
     }
@@ -85,6 +124,7 @@ class ImageDownloaderTest {
     @Test
     fun `cover urls of the metadata agents are downloadable`() {
         listOf(
+            "https://m.media-amazon.com/images/I/41rrXYM-wHL._SL500_.jpg",
             // OverDrive puts braces in its paths, which are not legal in a URI and have to be escaped
             "https://img1.od-cdn.com/ImageType-150/3450-1/{5F39B28A-C85F-4679-A65E-E2087CF874D8}IMG150.JPG",
             // audiobookdb serves the bytes from a path whose last segment carries a colon
