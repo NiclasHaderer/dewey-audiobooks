@@ -36,6 +36,17 @@ object BookFolders {
             readRecord(dir)?.let(::JSONObject)?.takeIf { it.getJSONObject("book").getString("id") == bookId }?.let { dir to it }
         }
 
+    // The page ends every file name in the id of its track or cover.
+    fun findFile(
+        root: File,
+        id: String,
+    ): File? =
+        root
+            .listFiles()
+            .orEmpty()
+            .filter { File(it, RECORD).isFile }
+            .firstNotNullOfOrNull { dir -> dir.listFiles().orEmpty().find { it.name.endsWith("--$id") } }
+
     // Folder and file names come from the page, which comes from whatever server was entered, so none may leave the
     // books folder.
     fun folder(

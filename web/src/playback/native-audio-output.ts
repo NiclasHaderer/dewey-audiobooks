@@ -1,9 +1,8 @@
-import { trackStreamUrl } from "@dewey/client/media-urls"
-import { coverSrc } from "@dewey/downloads"
+import { coverStreamUrl, trackStreamUrl } from "@dewey/client/media-urls"
 import { native, NativeBook, NativeSnapshot } from "@dewey/runtime/native-plugins"
-import type { AudioOutput, LoadedBook, PlaybackEvent, PlaybackSnapshot } from "./audio-output"
+import type { AudioOutput, PlaybackEvent, PlaybackSnapshot } from "./audio-output"
 import { RESTART_THRESHOLD, SKIP_BACK, SKIP_FORWARD } from "./playback-constants"
-import { NO_SLEEP, SleepTimer } from "./playback-store"
+import { NO_SLEEP, PlayingBook, SleepTimer } from "./playback-store"
 import { chapterTitle } from "./sections"
 
 // The minutes are the page's choice, which the player only knows as the time they run out.
@@ -46,20 +45,17 @@ const moveTo = (positionMs: number) => {
   state = { ...state, positionMs }
 }
 
-const nativeBook = ({ book, srcs }: LoadedBook): NativeBook => ({
+// Only the server's addresses, because the player looks for downloaded files itself.
+const nativeBook = (book: PlayingBook): NativeBook => ({
   libraryId: book.libraryId,
   id: book.id,
   title: book.title,
   artist: book.authors.map(author => author.name).join(", "),
-  artwork: book.coverID ? coverSrc(book.coverID) : undefined,
+  artwork: book.coverID ? coverStreamUrl(book.coverID) : undefined,
   skipBackMs: SKIP_BACK * 1000,
   skipForwardMs: SKIP_FORWARD * 1000,
   restartMs: RESTART_THRESHOLD * 1000,
-  tracks: book.tracks.map((track, index) => ({
-    uri: srcs[index],
-    stream: trackStreamUrl(track.id),
-    durationMs: track.durationMs,
-  })),
+  tracks: book.tracks.map(({ id, durationMs }) => ({ uri: trackStreamUrl(id), durationMs })),
   chapters: book.chapters.map((chapter, index) => ({
     startMs: chapter.startMs,
     endMs: chapter.endMs,
@@ -82,9 +78,9 @@ export const playingNatively = async () => {
 export const nativeAudioOutput: AudioOutput = {
   positionMs: () => state.positionMs,
   setPlaying: (playing: boolean) => send(() => native.audio.setPlaying({ playing })),
-  load: (loaded, positionMs, autoplay) => {
+  load: (book, positionMs, autoplay) => {
     moveTo(positionMs)
-    send(() => native.audio.load({ book: nativeBook(loaded), positionMs: Math.round(positionMs), autoplay }))
+    send(() => native.audio.load({ book: nativeBook(book), positionMs: Math.round(positionMs), autoplay }))
   },
   seek: positionMs => {
     moveTo(positionMs)

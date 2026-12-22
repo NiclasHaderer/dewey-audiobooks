@@ -5,14 +5,11 @@ import androidx.media3.datasource.HttpDataSource
 import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy
 import androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy
 
-// A phone loses its connection for minutes at a time, in a tunnel or a lift. The player keeps playing from its buffer
-// meanwhile, and a book that has played keeps retrying for as long as the connection is gone, so it waits instead of
-// failing once the buffer runs dry and plays on by itself when the connection is back. A bounded count would not do,
-// because the retries count from the first failure, so they would be used up while the buffer still played.
+// A phone can lose its connection for minutes, so a book that has played retries until it is back. A fixed count would
+// run out while the buffer still plays, because it starts at the first failure. ExoPlayer itself gives up once the
+// buffer has been empty for 10 minutes.
 //
-// A book that was never ready to play keeps the default count, so a server that cannot be reached fails within
-// seconds instead of loading forever. Media3 asks for the count each time it checks for an error, so the answer can
-// change once the book is ready. A failure that is not retried at all fails right away whatever the count.
+// A book that never played keeps the default count, so an unreachable server fails instead of loading forever.
 class StreamRetries(
     private val wasReady: () -> Boolean,
 ) : DefaultLoadErrorHandlingPolicy() {

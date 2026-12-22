@@ -1,8 +1,7 @@
-import { Track, UUID } from "@dewey/client"
-import { coverStreamUrl, trackStreamUrl } from "@dewey/client/media-urls"
+import { UUID } from "@dewey/client"
+import { coverStreamUrl } from "@dewey/client/media-urls"
 import { localUrl } from "./book-downloads-store"
 
-export const trackSrc = (track: Track): string => localUrl(track.id) ?? trackStreamUrl(track.id)
 export const coverSrc = (id: UUID): string => localUrl(id) ?? coverStreamUrl(id)
 
 export { bookDownloads } from "./book-downloads-actions"

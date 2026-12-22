@@ -58,7 +58,7 @@ class BookPlayer private constructor(
             StandaloneDatabaseProvider(context),
         )
 
-    val dataSources =
+    private val streamOrFile =
         DefaultDataSource.Factory(
             context,
             CacheDataSource
@@ -68,8 +68,16 @@ class BookPlayer private constructor(
                 .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR),
         )
 
-    // Without a seek table in the file, an MP3 can only be seeked by assuming a constant bitrate. Without that
-    // assumption such a file cannot be seeked at all, so resuming it or skipping in it starts the file over.
+    // The player only knows the server's addresses. Each time it opens one, also to retry a lost connection, it takes
+    // the downloaded file if there is one, so downloads can come and go while a book plays.
+    val dataSources =
+        ResolvingDataSource.Factory(streamOrFile) { spec ->
+            val file = spec.uri.lastPathSegment?.let { BookFolders.findFile(BookFolders.root(context), it) }
+            if (file == null) spec else spec.withUri(Uri.fromFile(file))
+        }
+
+    // An MP3 without a seek table can only be seeked by assuming a constant bitrate. Otherwise resuming it or skipping
+    // in it starts the file over.
     private val extractors = DefaultExtractorsFactory().setConstantBitrateSeekingEnabled(true)
 
     // Speech needs little data, so minutes of it fit in a few megabytes, and that rides out a lost connection.
@@ -111,17 +119,23 @@ class BookPlayer private constructor(
 
     private var sleep: Sleep? = null
 
+    // When the paused book was last heard. A seek clears it, because the listener picked that place.
     private var pausedAt: Long? = null
 
-    // Whether the loaded book was ready to play at least once, which is what StreamRetries tells apart.
+    // Whether anything played since play was last pressed. A play that only failed to connect is not a new pause.
+    private var heard = false
+
+    // Whether the book played to its end, which the player itself forgets once its tracks are set again.
+    private var ended = false
+
+    // Whether the loaded book was ready to play at least once. StreamRetries reads this on ExoPlayer's playback thread.
+    @Volatile
     private var wasReady = false
 
     private val main = Handler(Looper.getMainLooper())
 
-    // A downloaded track plays its file, and falls back to streaming from the server when that file is gone.
     class Track(
         val uri: String,
-        val stream: String?,
         val durationMs: Long,
     )
 
@@ -143,13 +157,7 @@ class BookPlayer private constructor(
         val skipForwardMs = json.getLong("skipForwardMs")
         val restartMs = json.getLong("restartMs")
         val tracks =
-            objects(json.getJSONArray("tracks")).map {
-                val uri = it.getString("uri")
-                // A book kept for resuming by an earlier version of the app has no stream address, so a missing file
-                // of it fails instead of streaming.
-                val stream = it.optString("stream").takeIf { stream -> stream.isNotEmpty() && stream != uri }
-                Track(uri, stream, it.getLong("durationMs"))
-            }
+            objects(json.getJSONArray("tracks")).map { Track(it.getString("uri"), it.getLong("durationMs")) }
         val chapters =
             objects(json.getJSONArray("chapters")).map { Chapter(it.getLong("startMs"), it.getLong("endMs"), it.getString("title")) }
         val durationMs = tracks.sumOf { it.durationMs }
@@ -203,14 +211,21 @@ class BookPlayer private constructor(
     init {
         exo.addListener(
             object : Player.Listener {
+                private var wasPlaying = false
+
+                // Media3 also calls this when only the reason changes, such as a pause after unplugged headphones
+                // already paused the book.
                 override fun onPlayWhenReadyChanged(
                     playWhenReady: Boolean,
                     reason: Int,
                 ) {
+                    if (playWhenReady == wasPlaying) return
+                    wasPlaying = playWhenReady
                     if (playWhenReady) {
-                        rewindAfterPause()
+                        heard = false
+                        if (ended) seek(0) else rewindAfterPause()
                     } else {
-                        pausedAt = System.currentTimeMillis()
+                        if (heard) pausedAt = System.currentTimeMillis()
                         persist()
                     }
                     emit(if (playWhenReady) "play" else "pause")
@@ -221,6 +236,7 @@ class BookPlayer private constructor(
                 override fun onPlaybackStateChanged(state: Int) {
                     if (state == Player.STATE_READY) wasReady = true
                     if (state != Player.STATE_ENDED) return emit()
+                    ended = true
                     exo.playWhenReady = false
                     emit("ended")
                 }
@@ -231,8 +247,8 @@ class BookPlayer private constructor(
                     reason: Int,
                 ) {
                     if (reason != Player.DISCONTINUITY_REASON_SEEK) return emit()
-                    // A place picked after the pause is where the listener wants to go on, so it is not rewound.
                     pausedAt = null
+                    ended = false
                     persist()
                     emit("seeked")
                 }
@@ -240,6 +256,8 @@ class BookPlayer private constructor(
                 override fun onIsPlayingChanged(isPlaying: Boolean) {
                     main.removeCallbacks(tick)
                     main.removeCallbacks(persistWhilePlaying)
+                    // The rewind on play can already have stopped the player to load again when this arrives.
+                    if (exo.isPlaying) heard = true
                     if (isPlaying) {
                         main.postDelayed(tick, TICK_MS)
                         main.postDelayed(persistWhilePlaying, PERSIST_MS)
@@ -251,29 +269,24 @@ class BookPlayer private constructor(
 
                 override fun onVolumeChanged(volume: Float) = emit()
 
+                // Media3 leaves a failed player set to play, so it would start by itself once it is prepared again.
                 override fun onPlayerError(error: PlaybackException) {
-                    val missingFile = error.errorCode == PlaybackException.ERROR_CODE_IO_FILE_NOT_FOUND
-                    if (!missingFile || !streamInstead()) emit("pause")
+                    exo.playWhenReady = false
                 }
             },
         )
     }
 
-    private fun streamInstead(): Boolean {
-        val playing = book ?: return false
-        val index = exo.currentMediaItemIndex
-        val stream = playing.tracks.getOrNull(index)?.stream ?: return false
-        val offsetMs = exo.currentPosition
-        exo.replaceMediaItem(index, MediaItem.fromUri(stream))
-        exo.seekTo(index, offsetMs)
+    // Opens the current track anew. One that already streams would otherwise do so to its end, which can be hours.
+    private fun reopen() {
+        val items = List(exo.mediaItemCount, exo::getMediaItemAt)
+        exo.setMediaItems(items, exo.currentMediaItemIndex, exo.currentPosition)
         exo.prepare()
-        return true
     }
 
     // After a long break, a story is hard to pick up mid-sentence, so playing again starts a little earlier.
     private fun rewindAfterPause() {
         val since = pausedAt ?: return
-        pausedAt = null
         val rewindMs = rewindAfterPauseMs(System.currentTimeMillis() - since)
         if (rewindMs > 0) skip(-rewindMs)
     }
@@ -285,7 +298,7 @@ class BookPlayer private constructor(
     fun snapshot(): JSObject =
         JSObject()
             .put("positionMs", positionMs())
-            .put("paused", !exo.playWhenReady || exo.playerError != null)
+            .put("paused", !exo.playWhenReady)
             .put("loading", exo.playWhenReady && exo.playbackState == Player.STATE_BUFFERING)
             .put("volume", exo.volume.toDouble())
             .put("speed", exo.playbackParameters.speed.toDouble())
@@ -300,8 +313,13 @@ class BookPlayer private constructor(
     private fun keepResumePoint() {
         val playing = book ?: return
         // While playing, now is when the book was last heard, which is what a process that dies mid-play rewinds from.
-        val heardAt = pausedAt ?: System.currentTimeMillis()
-        val resume = JSONObject().put("positionMs", positionMs()).put("pausedAt", heardAt).put("book", playing.json)
+        val heardAt = if (exo.playWhenReady) System.currentTimeMillis() else pausedAt
+        val resume =
+            JSONObject()
+                .put("positionMs", positionMs())
+                .put("pausedAt", heardAt)
+                .put("ended", ended)
+                .put("book", playing.json)
         resumePoints.edit().putString(RESUME, resume.toString()).apply()
     }
 
@@ -320,14 +338,18 @@ class BookPlayer private constructor(
         positionMs: Long,
         autoplay: Boolean,
         pausedAt: Long? = null,
+        ended: Boolean = false,
     ) {
         val next = Book(json)
         if (book?.id != next.id) persist()
         book = next
+        heard = false
         this.pausedAt = pausedAt
-        wasReady = false
+        this.ended = ended
         val (index, offsetMs) = next.locateTrack(positionMs)
         exo.setMediaItems(next.tracks.map { MediaItem.fromUri(it.uri) }, index, offsetMs)
+        // Reset after the old book is replaced, so its retries do not end early and fail the new one.
+        wasReady = false
         exo.playWhenReady = autoplay
         exo.prepare()
         session.describe()
@@ -344,7 +366,8 @@ class BookPlayer private constructor(
             resume.getJSONObject("book"),
             resume.getLong("positionMs"),
             autoplay = false,
-            pausedAt = resume.optLong("pausedAt").takeIf { it > 0 },
+            pausedAt = if (resume.has("pausedAt")) resume.getLong("pausedAt") else null,
+            ended = resume.getBoolean("ended"),
         )
         return true
     }
@@ -365,7 +388,6 @@ class BookPlayer private constructor(
 
     fun setPlaying(playing: Boolean) {
         if (playing && exo.playerError != null) exo.prepare()
-        if (playing && exo.playbackState == Player.STATE_ENDED) seek(0)
         exo.playWhenReady = playing
     }
 
@@ -565,7 +587,12 @@ class BookPlayer private constructor(
 
         fun get(context: Context) = instance ?: BookPlayer(context.applicationContext).also { instance = it }
 
-        fun hasBook(context: Context) = instance?.book != null || resumePoints(context).contains(RESUME)
+        fun hasBook(context: Context) = resumePoints(context).contains(RESUME)
+
+        // Called from the download's own thread.
+        fun downloaded(bookId: String) {
+            Handler(Looper.getMainLooper()).post { instance?.takeIf { it.book?.id == bookId }?.reopen() }
+        }
 
         private fun resumePoints(context: Context) = context.getSharedPreferences("player", Context.MODE_PRIVATE)
 

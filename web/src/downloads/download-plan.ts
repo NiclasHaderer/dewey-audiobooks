@@ -4,6 +4,7 @@ import { serverUrl } from "@dewey/client/server"
 import { slug } from "@dewey/utils/utils"
 import type { BookRecord, FileToFetch, PlannedDownload, StoredBook } from "./offline-book-files"
 
+// The Android player finds a downloaded track or cover by the id at the end of its file name.
 const nameFor = (label: string, id: UUID) => `${slug(label)}--${id}`
 
 const trackFileName = (track: Track) => nameFor(`${String(track.trackNr).padStart(2, "0")} ${track.title}`, track.id)

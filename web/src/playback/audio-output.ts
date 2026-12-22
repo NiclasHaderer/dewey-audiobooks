@@ -20,15 +20,10 @@ export interface MediaControls {
   setPositionState: (state: MediaPositionState) => void
 }
 
-export interface LoadedBook {
-  book: PlayingBook
-  srcs: string[]
-}
-
 export interface AudioOutput {
   positionMs: () => number
   setPlaying: (shouldPlay: boolean) => void
-  load: (loaded: LoadedBook, positionMs: number, autoplay: boolean) => void
+  load: (book: PlayingBook, positionMs: number, autoplay: boolean) => void
   seek: (positionMs: number) => void
   // Without sync the stored position stays untouched.
   unload: (sync: boolean) => void

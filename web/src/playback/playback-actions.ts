@@ -2,12 +2,11 @@ import { hashKey } from "@tanstack/react-query"
 import { toast } from "sonner"
 import { BookDetailed, UUID } from "@dewey/client"
 import { queryClient } from "@dewey/client/query-client"
-import { localUrl, trackSrc } from "@dewey/downloads"
+import { localUrl } from "@dewey/downloads"
 import { isOnline } from "@dewey/hooks/online-status"
 import { queries } from "@dewey/queries/query-definitions"
 import { runtime } from "@dewey/runtime"
 import { preferences } from "@dewey/state/preferences"
-import type { LoadedBook } from "./audio-output"
 import { keeper } from "./book-keeper"
 import { RESTART_THRESHOLD, SKIP_BACK, SKIP_FORWARD } from "./playback-constants"
 import { NO_SLEEP, PlayingBook, SleepTimer, usePlayback } from "./playback-store"
@@ -52,12 +51,10 @@ const load = (book: PlayingBook, positionMs: number, autoplay: boolean) => {
   const previous = usePlayback.getState().book
   const changed = previous?.id !== book.id
   if (changed) keeper.stopped(previous, true)
-  runtime.audio.load(loadedBook(book), positionMs, autoplay)
+  runtime.audio.load(book, positionMs, autoplay)
   usePlayback.setState({ book, positionMs })
   if (changed) keeper.started(book)
 }
-
-const loadedBook = (book: PlayingBook): LoadedBook => ({ book, srcs: book.tracks.map(trackSrc) })
 
 // Reads the audio itself, which is ahead of the store's copy between two position updates.
 export const bookPositionMs = (): number => Math.round(runtime.audio.positionMs())

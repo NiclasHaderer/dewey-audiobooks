@@ -14,6 +14,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
+import org.json.JSONObject
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
@@ -73,6 +74,7 @@ class BookDownloadWorker(
         BookFolders.writeRecord(dir, request.record)
         File(dir, BookFolders.REQUEST).delete()
         BookFolders.emitOutcome(dir.name, "ready", record = request.record)
+        BookPlayer.downloaded(JSONObject(request.record).getJSONObject("book").getString("id"))
     }
 
     private suspend fun report(

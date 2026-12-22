@@ -1,4 +1,6 @@
 import type { Track } from "@dewey/client"
+import { trackStreamUrl } from "@dewey/client/media-urls"
+import { localUrl } from "@dewey/downloads/book-downloads-store"
 import type { AudioOutput, PlaybackEvent, PlaybackSnapshot } from "./audio-output"
 import { locateTrack, trackStartMs } from "./sections"
 
@@ -22,9 +24,11 @@ const BOOK_ENDED = "bookended"
 
 let element: HTMLAudioElement | undefined
 
-let srcs: string[] = []
 let tracks: Track[] = []
 let trackIndex = 0
+
+// Looked up each time, because a download can finish or be removed while the book plays.
+const srcOf = ({ id }: Track) => localUrl(id) ?? trackStreamUrl(id)
 
 const clamp01 = (value: number) => Math.min(1, Math.max(0, value))
 
@@ -34,8 +38,13 @@ const media = (): HTMLAudioElement => {
   if (element) return element
   const created = document.createElement("audio")
   created.addEventListener("ended", () => {
-    if (trackIndex < srcs.length - 1) show(trackStartMs(tracks, trackIndex + 1), true)
+    if (trackIndex < tracks.length - 1) show(trackStartMs(tracks, trackIndex + 1), true)
     else created.dispatchEvent(new Event(BOOK_ENDED))
+  })
+  // The browser only holds the next few seconds of a large file, so a track whose download was removed runs dry. So
+  // does a stream that loses its connection, and by then the track may be downloaded.
+  created.addEventListener("waiting", () => {
+    if (created.getAttribute("src") !== srcOf(tracks[trackIndex])) show(positionMs(), true)
   })
   return (element = created)
 }
@@ -51,7 +60,8 @@ const show = (positionMs: number, autoplay: boolean) => {
   const target = media()
   const { index, offsetMs } = locateTrack(tracks, positionMs)
   trackIndex = index
-  if (target.getAttribute("src") !== srcs[index]) target.src = srcs[index]
+  const src = srcOf(tracks[index])
+  if (target.getAttribute("src") !== src) target.src = src
   target.currentTime = offsetMs / 1000
   if (autoplay) play()
 }
@@ -62,18 +72,16 @@ export const htmlAudioOutput: AudioOutput = {
   positionMs,
   setPlaying: (shouldPlay: boolean) => {
     if (!shouldPlay) return media().pause()
-    if (media().ended && trackIndex === srcs.length - 1) show(0, true)
+    if (media().ended && trackIndex === tracks.length - 1) show(0, true)
     else play()
   },
-  load: (loaded, at, autoplay) => {
-    srcs = loaded.srcs
-    tracks = loaded.book.tracks
+  load: (book, at, autoplay) => {
+    tracks = book.tracks
     show(at, autoplay)
   },
   seek: at => show(at, !media().paused),
   unload: () => {
     const target = media()
-    srcs = []
     tracks = []
     trackIndex = 0
     target.pause()
