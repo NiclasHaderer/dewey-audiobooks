@@ -40,8 +40,13 @@ export const inPageDownloader: Pick<OfflineBookFiles, "download" | "running"> = 
         reported = fraction
         onProgress(fraction)
       }
-      for (const { name, url } of files) await downloadFile(folder, name, url, count, signal)
-      await opfsBookStorage.save(stored)
+      try {
+        for (const { name, url } of files) await downloadFile(folder, name, url, count, signal)
+        await opfsBookStorage.save(stored)
+      } catch (error) {
+        await opfsBookStorage.remove(stored.files)
+        throw error
+      }
       return stored
     })
   },

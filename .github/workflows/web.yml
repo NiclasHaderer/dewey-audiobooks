@@ -5,7 +5,7 @@ on:
 
 jobs:
   build:
-    name: Lint and build
+    name: Lint, test and build
     runs-on: ubuntu-latest
     steps:
       - name: Check out
@@ -29,6 +29,9 @@ jobs:
 
       - name: Lint
         run: just lint-web
+
+      - name: Test
+        run: just test-web
 
       - name: Build
         run: just build-web
