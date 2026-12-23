@@ -14,12 +14,12 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
+import okhttp3.Request
 import org.json.JSONObject
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
 import java.net.HttpURLConnection
-import java.net.URL
 
 // Downloads one book. WorkManager keeps this running when the app is closed, and restarts it after a crash or a lost
 // connection. A retry keeps what is already on disk and only fetches the rest.
@@ -32,6 +32,7 @@ class BookDownloadWorker(
 ) : CoroutineWorker(context, params) {
     private val dir = BookFolders.folder(applicationContext, inputData.getString(DIR)!!)
     private val notificationId = dir.name.hashCode()
+    private val client = ServerApi(applicationContext).client
 
     override suspend fun doWork(): Result =
         withContext(Dispatchers.IO) {
@@ -60,7 +61,7 @@ class BookDownloadWorker(
             val target = BookFolders.file(dir, file.name)
             if (target.length() > file.size) target.delete()
             if (target.length() == file.size) continue
-            fetch(request, file.url, target) { bytes ->
+            fetch(file.url, target) { bytes ->
                 downloaded += bytes
                 val progress = downloaded.toFloat() / total
                 if (progress - reported >= PROGRESS_STEP) {
@@ -101,19 +102,15 @@ class BookDownloadWorker(
     // Continues a file a killed or retried run left halfway. A server that ignores the range sends it whole, and the
     // part already counted is taken back.
     private suspend fun fetch(
-        request: BookFolders.DownloadRequest,
         url: String,
         target: File,
         onBytes: suspend (Long) -> Unit,
     ) {
         val have = target.length()
-        val connection = URL(url).openConnection() as HttpURLConnection
-        connection.connectTimeout = TIMEOUT_MS
-        connection.readTimeout = TIMEOUT_MS
-        ServerApi(applicationContext).authorization()?.let { connection.setRequestProperty("Authorization", it) }
-        if (have > 0) connection.setRequestProperty("Range", "bytes=$have-")
-        try {
-            val status = connection.responseCode
+        val request = Request.Builder().url(url)
+        if (have > 0) request.header("Range", "bytes=$have-")
+        client.newCall(request.build()).execute().use { response ->
+            val status = response.code
             when (status) {
                 HttpURLConnection.HTTP_UNAUTHORIZED -> throw IOException("The session expired")
 
@@ -123,7 +120,7 @@ class BookDownloadWorker(
             }
             val append = status == HttpURLConnection.HTTP_PARTIAL
             if (!append) onBytes(-have)
-            connection.inputStream.use { input ->
+            response.body.byteStream().use { input ->
                 FileOutputStream(target, append).use { output ->
                     val buffer = ByteArray(64 * 1024)
                     while (true) {
@@ -135,8 +132,6 @@ class BookDownloadWorker(
                     }
                 }
             }
-        } finally {
-            connection.disconnect()
         }
     }
 
@@ -175,6 +170,5 @@ class BookDownloadWorker(
         const val TAG = "book-download"
         private const val CHANNEL = "book-downloads"
         private const val PROGRESS_STEP = 0.01f
-        private const val TIMEOUT_MS = 30_000
     }
 }

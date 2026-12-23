@@ -89,7 +89,10 @@ object BookFolders {
         fun downloaded(dir: File) = files.sumOf { file -> file(dir, file.name).length().takeIf { it <= file.size } ?: 0 }
     }
 
-    fun readRequest(dir: File): DownloadRequest = Json.decodeFromString(File(dir, REQUEST).readText())
+    // A download can be older than the installed app, whose requests may no longer have all of its fields.
+    private val lenient = Json { ignoreUnknownKeys = true }
+
+    fun readRequest(dir: File): DownloadRequest = lenient.decodeFromString(File(dir, REQUEST).readText())
 
     fun writeRequest(
         dir: File,

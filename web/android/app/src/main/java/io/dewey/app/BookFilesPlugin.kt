@@ -20,6 +20,7 @@ import com.getcapacitor.annotation.CapacitorPlugin
 import com.getcapacitor.annotation.Permission
 import com.getcapacitor.annotation.PermissionCallback
 import kotlinx.serialization.json.Json
+import org.json.JSONObject
 import java.io.IOException
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit

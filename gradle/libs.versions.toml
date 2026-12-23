@@ -28,6 +28,7 @@ androidxAppCompat = "1.8.0"
 androidxSplashScreen = "1.2.0"
 androidxWork = "2.12.0"
 androidxMedia3 = "1.11.1"
+okhttp = "5.5.1"
 
 [libraries]
 # Kotlin
@@ -111,6 +112,8 @@ androidx-core-splashscreen = { module = "androidx.core:core-splashscreen", versi
 androidx-work-runtime = { module = "androidx.work:work-runtime-ktx", version.ref = "androidxWork" }
 androidx-media3-exoplayer = { module = "androidx.media3:media3-exoplayer", version.ref = "androidxMedia3" }
 androidx-media3-session = { module = "androidx.media3:media3-session", version.ref = "androidxMedia3" }
+androidx-media3-datasource-okhttp = { module = "androidx.media3:media3-datasource-okhttp", version.ref = "androidxMedia3" }
+okhttp = { module = "com.squareup.okhttp3:okhttp", version.ref = "okhttp" }
 
 [bundles]
 exposed = ["exposed-core", "exposed-json", "exposed-jdbc", "exposed-kotlin-datetime", "exposed-migration-jdbc"]

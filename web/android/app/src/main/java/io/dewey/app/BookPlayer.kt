@@ -14,11 +14,11 @@ import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import androidx.media3.database.StandaloneDatabaseProvider
 import androidx.media3.datasource.DefaultDataSource
-import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.datasource.ResolvingDataSource
 import androidx.media3.datasource.cache.CacheDataSource
 import androidx.media3.datasource.cache.LeastRecentlyUsedCacheEvictor
 import androidx.media3.datasource.cache.SimpleCache
+import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
@@ -29,6 +29,7 @@ import com.google.common.util.concurrent.ListenableFuture
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import java.time.Duration
 
 // Plays a book without needing the page, which Android may freeze or end at any time. ExoPlayer only takes calls on the
 // thread it was built on, so everything here runs on the main thread.
@@ -39,15 +40,15 @@ class BookPlayer private constructor(
 
     private val resumePoints = resumePoints(context)
 
-    private val api = ServerApi(context)
-
-    // The token renews while the book plays, so each request asks for the current one. Requests run on the player's
-    // loader threads, where waiting for a renewal is fine.
+    // A stalled stream is tried again, so it gives up on a silent server sooner than other requests do.
     private val http =
-        ResolvingDataSource.Factory(DefaultHttpDataSource.Factory().setAllowCrossProtocolRedirects(true)) { spec ->
-            val authorization = spec.uri.takeIf { it.scheme?.startsWith("http") == true }?.let { api.authorization() }
-            if (authorization == null) spec else spec.withAdditionalHeaders(mapOf("Authorization" to authorization))
-        }
+        OkHttpDataSource.Factory(
+            ServerApi(context)
+                .client
+                .newBuilder()
+                .readTimeout(Duration.ofSeconds(8))
+                .build(),
+        )
 
     // Keeps what was streamed, so skipping back or listening again does not fetch it a second time. Unlike a download,
     // Android may clear it when space runs low.
