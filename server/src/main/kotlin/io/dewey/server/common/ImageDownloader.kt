@@ -6,6 +6,8 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.http.URLBuilder
 import io.ktor.http.Url
 import io.ktor.http.takeFrom
+import java.io.IOException
+import java.net.UnknownHostException
 import java.util.Base64
 
 private val log = logger {}
@@ -18,7 +20,14 @@ private val log = logger {}
 class ImageDownloader {
     private val http = OutboundHttpClient()
 
-    suspend fun download(source: String?): ByteArray? {
+    suspend fun download(source: String?): ByteArray? =
+        try {
+            load(source)
+        } catch (e: RequestFailed) {
+            throw e.asUserError()
+        }
+
+    private suspend fun load(source: String?): ByteArray? {
         if (source == null) return null
         val bytes = if (source.startsWith("data:")) {
             decodeDataUrl(source)
@@ -31,14 +40,24 @@ class ImageDownloader {
         return bytes
     }
 
-    /** For a cover that comes along with other metadata, which is worth having without it. */
-    suspend fun downloadOrNull(source: String?): ByteArray? =
-        try {
-            download(source)
-        } catch (e: ErrorResponse) {
-            log.warn { "Ignoring the cover at $source: ${e.message}" }
-            null
-        }
+    /**
+     * For a cover that comes along with other metadata, which is worth having without it. A connection that breaks or
+     * times out is still thrown, because trying again later can help then. A host that does not resolve is not, because
+     * it can be gone for good.
+     */
+    suspend fun downloadOrNull(source: String?): ByteArray? {
+        val failure =
+            try {
+                return load(source)
+            } catch (e: ErrorResponse) {
+                e
+            } catch (e: RequestFailed) {
+                if (e.cause is IOException && e.cause !is UnknownHostException) throw e.asUserError()
+                e.asUserError()
+            }
+        log.warn { "Ignoring the cover at ${source?.take(200)}: ${failure.error}" }
+        return null
+    }
 
     private fun decodeDataUrl(dataUrl: String): ByteArray {
         val separator = dataUrl.indexOf(',')
@@ -58,18 +77,15 @@ class ImageDownloader {
     }
 
     private suspend fun fetch(source: String): ByteArray {
-        val answer =
-            try {
-                http.get(httpUrl(source), MAX_IMAGE_BYTES.toLong())
-            } catch (e: RequestFailed) {
-                throw ErrorResponse.userError("Image URL ${e.message}")
-            }
+        val answer = http.get(httpUrl(source), MAX_IMAGE_BYTES.toLong())
         if (answer.status != HttpStatusCode.OK) {
             throw ErrorResponse.userError("Image URL returned ${answer.status.value}")
         }
         return answer.bytes
     }
 }
+
+private fun RequestFailed.asUserError() = ErrorResponse.userError("Image URL $message")
 
 private fun imageTooLarge() = ErrorResponse.userError("Image is larger than ${MAX_IMAGE_BYTES / (1024 * 1024)} MiB")
 
