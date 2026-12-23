@@ -1,6 +1,6 @@
 package io.dewey.server.api
 
-import io.dewey.auth.interactions.ACCESS_COOKIE
+import io.dewey.auth.interactions.SESSION_COOKIE
 import io.dewey.client.models.LibraryPermissionLevel
 import io.dewey.server.DeweyTest
 import io.dewey.server.api
@@ -48,7 +48,7 @@ class ImageCachingTest : DeweyTest() {
     @Test
     fun `an img tag loads a cover with the access cookie alone`() =
         withCover(pngBytes(1, 2, 3)) { token, imageId ->
-            assertEquals(HttpStatusCode.OK, api.getImageFile(imageId, cookie(ACCESS_COOKIE, token)).status)
+            assertEquals(HttpStatusCode.OK, api.getImageFile(imageId, cookie(SESSION_COOKIE, token)).status)
         }
 
     @Test

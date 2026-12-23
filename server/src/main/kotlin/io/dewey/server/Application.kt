@@ -21,6 +21,7 @@ import io.dewey.server.api.pingRouting
 import io.dewey.server.api.progressRouting
 import io.dewey.server.api.scannerRouting
 import io.dewey.server.api.seriesRouting
+import io.dewey.server.api.sessionRouting
 import io.dewey.server.api.settingsRouting
 import io.dewey.server.api.versionRouting
 import io.dewey.server.api.webRouting
@@ -95,6 +96,7 @@ fun Application.routing() {
         // Authentication
         authRoutes()
         accessTokenRouting()
+        sessionRouting()
 
         // List directories
         fileSystemRouting()

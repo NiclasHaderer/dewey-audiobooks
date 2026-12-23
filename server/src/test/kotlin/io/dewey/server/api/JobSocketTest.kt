@@ -1,6 +1,6 @@
 package io.dewey.server.api
 
-import io.dewey.auth.interactions.ACCESS_COOKIE
+import io.dewey.auth.interactions.SESSION_COOKIE
 import io.dewey.client.ApiSocket
 import io.dewey.client.models.AccessTokenPermissions
 import io.dewey.client.models.CreateAccessToken
@@ -120,7 +120,7 @@ class JobSocketTest : DeweyTest() {
     @Test
     fun `the access cookie alone does not open a socket`() =
         deweyServer {
-            val cookie = headersOf(HttpHeaders.Cookie, "$ACCESS_COOKIE=${login("admin")}")
+            val cookie = headersOf(HttpHeaders.Cookie, "$SESSION_COOKIE=${login("admin")}")
             assertFails { jobs(cookie) { next() } }
         }
 

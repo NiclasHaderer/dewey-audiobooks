@@ -3,6 +3,7 @@ import { EyeIcon, IdCardIcon, LibraryIcon, LockIcon, PencilIcon, ShieldCheckIcon
 import { FC, useEffect, useRef } from "react"
 import { toast } from "sonner"
 import { DeweyUserWithPermissions, UserPermissions } from "@dewey/client"
+import { Sessions } from "@dewey/components/account/sessions"
 import { useOnlineOnly } from "@dewey/components/generic/online-only"
 import { FieldGroup, WIDE_LABEL } from "@dewey/components/input/field-line"
 import { ManagedInput } from "@dewey/components/input/managed-input"
@@ -93,6 +94,8 @@ export const User: FC<{ user: User }> = ({ user }) => {
           ))
         )}
       </SettingsGroup>
+
+      <Sessions />
 
       <div className="flex justify-end">
         <Button
@@ -202,7 +205,7 @@ export const PasswordForm: FC<{ user: User }> = ({ user }) => {
     <Form form={form} onSubmit={submit}>
       <EditBody
         title="Change password"
-        description="Changing it signs you out everywhere and revokes all of your access tokens."
+        description="Changing it logs you out on all other devices and revokes all of your access tokens."
         submit={{ label: "Update password", isPending: updatePassword.isPending }}
       >
         <FieldGroup>

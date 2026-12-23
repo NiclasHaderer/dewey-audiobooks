@@ -1,6 +1,6 @@
 import { registerPlugin, WebView } from "@capacitor/core"
 import { BUILD_MANIFEST, BuildManifest } from "@dewey/const"
-import { serverOrigin, serverUrl, webFetch } from "./server"
+import { serverOrigin, serverUrl } from "./server"
 import { useSession } from "./session"
 
 interface WebBuildPlugin {
@@ -10,7 +10,7 @@ interface WebBuildPlugin {
 const WebBuild = registerPlugin<WebBuildPlugin>("WebBuild")
 
 const manifest = (url: string): Promise<BuildManifest> =>
-  webFetch(url, { cache: "no-store" }).then(response => response.json())
+  fetch(url, { cache: "no-store" }).then(response => response.json())
 
 let installed: string | undefined
 

@@ -9,7 +9,6 @@ import io.dewey.auth.interactions.DeweyListUserParams
 import io.dewey.auth.interactions.DeweyLoginParams
 import io.dewey.auth.interactions.DeweyLogoutParams
 import io.dewey.auth.interactions.DeweyModifyPermissionsParams
-import io.dewey.auth.interactions.DeweyRefreshTokenParams
 import io.dewey.auth.interactions.DeweyRegisterParams
 import io.dewey.auth.interactions.DeweyRenameUserParams
 import io.dewey.metadata.responses.MetadataLanguage
@@ -77,7 +76,7 @@ class Api {
             "Login user",
             method = "POST",
             command = "login",
-            description = "Log in with a username and password and get a short-lived access JWT",
+            description = "Log in with a username and password and get a session token",
         )
         @Resource("login")
         data class Login(
@@ -126,19 +125,25 @@ class Api {
                 private val parent: User,
             ) : DeweyListUserParams
 
-            @NotSecured
             @Summary(
-                "Refresh access token",
-                method = "POST",
-                command = "refresh",
-                description = "Trade the refresh cookie of a web session for a new access JWT",
+                "List sessions",
+                method = "GET",
+                description = "List the devices you are logged in on",
                 cli = false,
             )
-            @Resource("refresh")
+            @Secured(Guards.NormalLogin)
+            @Resource("sessions")
             @Tagged("Sessions")
-            data class Refresh(
+            data class Sessions(
                 private val parent: User,
-            ) : DeweyRefreshTokenParams
+            ) {
+                @Summary("End session", method = "DELETE", description = "Log one of your devices out", cli = false)
+                @Resource("{id}")
+                data class Id(
+                    val id: Uuid,
+                    private val parent: Sessions,
+                )
+            }
 
             @Resource("{id}")
             @Summary("Get user", method = "GET", command = "view", description = "View an account")

@@ -75,9 +75,6 @@ class AudioPlugin : Plugin() {
         }
 
     @PluginMethod
-    fun authorize(call: PluginCall) = onMain(call) { it.authorize(call.getString("authorization")!!) }
-
-    @PluginMethod
     fun unload(call: PluginCall) = onMain(call) { it.unload() }
 
     @PluginMethod

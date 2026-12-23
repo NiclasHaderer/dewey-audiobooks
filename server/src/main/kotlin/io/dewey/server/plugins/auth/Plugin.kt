@@ -14,12 +14,14 @@ import io.dewey.server.database.extensions.rejectDuplicate
 import io.dewey.server.database.tables.AccessTokenTable
 import io.dewey.server.database.tables.LibraryTable
 import io.dewey.server.database.tables.LibraryUserTable
+import io.dewey.server.database.tables.SessionTable
 import io.dewey.server.database.tables.UserRow
 import io.dewey.server.database.tables.UserTable
 import io.dewey.server.database.tables.insert
 import io.dewey.server.database.tables.toUserRow
 import io.dewey.server.events.ChangeEvents
 import io.dewey.server.repositories.AccessTokenRepository
+import io.dewey.server.repositories.SessionRepository
 import io.ktor.resources.href
 import io.ktor.resources.serialization.ResourcesFormat
 import io.ktor.server.application.Application
@@ -48,13 +50,13 @@ fun Application.configureAuthentication() {
     val deweyConfig by inject<DeweyConfig>()
     val changeEvents by inject<ChangeEvents>()
     val accessTokens by inject<AccessTokenRepository>()
+    val sessionRepository by inject<SessionRepository>()
     val keyPair = getOrCreateKeyPair(deweyConfig.jwtKeyFile)
 
     install(DeweyAuthenticationPlugin.build<UserPermissions, UpdateUserPermissions, AccessTokenPermissions>()) {
         ssl = deweyConfig.tls
         issuer = "dewey.io"
-        accessCookiePath = href(ResourcesFormat(), Api())
-        refreshCookiePath = href(ResourcesFormat(), Api.Auth.User.Refresh(Api.Auth.User(Api.Auth(Api()))))
+        sessionCookiePath = href(ResourcesFormat(), Api())
         keyPairs["dewey"] = keyPair
         activeKeyId = "dewey"
 
@@ -78,6 +80,8 @@ fun Application.configureAuthentication() {
                 null
             }
         }
+
+        sessions = sessionRepository
 
         getAccessToken { tokenId -> accessTokens.getTokenPermissions(tokenId) }
 
@@ -135,13 +139,17 @@ fun Application.configureAuthentication() {
             }
         }
 
-        updatePassword { user, newPassword ->
+        updatePassword { user, newPassword, keptSession ->
             transaction {
                 UserTable.update({ UserTable.id eq user.id }) {
                     it[passwordHash] = newPassword
                     it[tokenVersion] = tokenVersion + 1
                 }
                 AccessTokenTable.deleteWhere { AccessTokenTable.user eq user.id }
+                SessionTable.deleteWhere {
+                    val ofUser = SessionTable.user eq user.id
+                    if (keptSession == null) ofUser else ofUser and (SessionTable.id neq keptSession)
+                }
                 userRow(user.id)!!.toExternalUser()
             }
         }

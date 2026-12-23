@@ -1,42 +1,38 @@
 package io.dewey.auth.interactions
 
 import io.dewey.auth.DeweyAuthConfig
-import io.dewey.auth.models.DeweyJwtPair
 import io.ktor.http.Cookie
 import io.ktor.server.application.ApplicationCall
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.days
 
-const val ACCESS_COOKIE = "dewey_access"
-const val REFRESH_COOKIE = "dewey_refresh"
+const val SESSION_COOKIE = "dewey_session"
+
+// The session decides how long a login lasts, so the cookie stays for as long as browsers allow
+private val COOKIE_LIFETIME = 400.days
 
 // Clearing a cookie only works if every attribute matches the one that set it, so both go through here.
 // Without an explicit path every route that sets a cookie leaves its own copy, and a stale one can win.
-private fun ApplicationCall.appendAuthCookie(
-    name: String,
+private fun ApplicationCall.appendSessionCookie(
     value: String,
-    path: String,
-    lifetimeMillis: Long,
+    lifetime: Duration,
     config: DeweyAuthConfig<*, *, *>,
 ) = response.cookies.append(
     Cookie(
-        name = name,
+        name = SESSION_COOKIE,
         value = value,
         httpOnly = true,
         secure = config.ssl,
-        path = path,
+        path = config.sessionCookiePath,
         extensions = mapOf("SameSite" to "Strict"),
-        maxAge = (lifetimeMillis / 1000).toInt(),
+        maxAge = lifetime.inWholeSeconds.toInt(),
     ),
 )
 
-internal fun ApplicationCall.appendAuthCookies(
-    pair: DeweyJwtPair,
+internal fun ApplicationCall.setSessionCookie(
+    token: String,
     config: DeweyAuthConfig<*, *, *>,
-) {
-    appendAuthCookie(ACCESS_COOKIE, pair.accessToken, config.accessCookiePath, config.accessTokenExpiryTime, config)
-    appendAuthCookie(REFRESH_COOKIE, pair.refreshToken, config.refreshCookiePath, config.refreshTokenExpiryTime, config)
-}
+) = appendSessionCookie(token, COOKIE_LIFETIME, config)
 
-internal fun ApplicationCall.clearAuthCookies(config: DeweyAuthConfig<*, *, *>) {
-    appendAuthCookie(ACCESS_COOKIE, "", config.accessCookiePath, 0, config)
-    appendAuthCookie(REFRESH_COOKIE, "", config.refreshCookiePath, 0, config)
-}
+internal fun ApplicationCall.clearSessionCookie(config: DeweyAuthConfig<*, *, *>) =
+    appendSessionCookie("", Duration.ZERO, config)

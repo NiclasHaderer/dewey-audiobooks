@@ -9,7 +9,6 @@ import io.dewey.auth.interactions.listUsers
 import io.dewey.auth.interactions.loginUser
 import io.dewey.auth.interactions.logoutUser
 import io.dewey.auth.interactions.modifyUserPermissions
-import io.dewey.auth.interactions.refreshAccessToken
 import io.dewey.auth.interactions.registerUser
 import io.dewey.auth.interactions.renameUser
 import io.dewey.auth.models.DeweyAccessToken
@@ -63,8 +62,6 @@ fun Routing.authRoutes() {
     post<Api.Auth.User.Id.Username, DeweyRenameUser, DeweyUser>(withTransaction(RoutingContext::renameUser))
 
     post<Api.Auth.User.Id.Password, DeweyChangePassword, Unit>(RoutingContext::changeUserPassword)
-
-    post<Api.Auth.User.Refresh, Unit, DeweyAccessToken>(withTransaction(RoutingContext::refreshAccessToken))
 }
 
 // Serializes concurrent registrations so the "first user becomes admin" check-then-insert can't race

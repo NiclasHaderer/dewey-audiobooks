@@ -1,7 +1,7 @@
 import { DeweyApiError } from "./api-error"
 import { createApi } from "./generated/api-client"
 import { ApiResponse } from "./generated/client"
-import { sessionFetch } from "./server"
+import { sendTo } from "./server"
 import { noteServerReached } from "./server-reachability"
 
 export type Throwing<A> = {
@@ -34,4 +34,12 @@ export const throwing = <A extends object>(api: A): Throwing<A> =>
     ])
   ) as Throwing<A>
 
-export const PublicApi = throwing(createApi({}, [], sessionFetch))
+// Logging in names a server that is not the stored one yet
+export const publicApi = (origin: string) =>
+  throwing(
+    createApi(
+      {},
+      [],
+      sendTo(() => origin)
+    )
+  )

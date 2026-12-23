@@ -13,7 +13,7 @@ import kotlin.uuid.Uuid
 
 interface DeweyClient {
     val apiVersion: String
-        get() = "0.0.7"
+        get() = "0.0.8"
 
     suspend fun autoMatchAuthor(
         id: Uuid,
@@ -77,6 +77,13 @@ interface DeweyClient {
     ): OpenApiHttpResponse<Unit>
 
     suspend fun deleteUser(
+        id: Uuid,
+        headers: Headers = Headers.Empty,
+        onBeforeRequest: OnBeforeRequest<Unit> = { _, _ -> },
+        onAfterRequest: OnAfterRequest<Unit, Unit> = { _, _ -> },
+    ): OpenApiHttpResponse<Unit>
+
+    suspend fun endSession(
         id: Uuid,
         headers: Headers = Headers.Empty,
         onBeforeRequest: OnBeforeRequest<Unit> = { _, _ -> },
@@ -380,6 +387,12 @@ interface DeweyClient {
         onAfterRequest: OnAfterRequest<Unit, PaginatedResponse<Series>> = { _, _ -> },
     ): OpenApiHttpResponse<PaginatedResponse<Series>>
 
+    suspend fun listSessions(
+        headers: Headers = Headers.Empty,
+        onBeforeRequest: OnBeforeRequest<Unit> = { _, _ -> },
+        onAfterRequest: OnAfterRequest<Unit, List<LoginSession>> = { _, _ -> },
+    ): OpenApiHttpResponse<List<LoginSession>>
+
     suspend fun listThirdPartyLicenses(
         headers: Headers = Headers.Empty,
         onBeforeRequest: OnBeforeRequest<Unit> = { _, _ -> },
@@ -415,12 +428,6 @@ interface DeweyClient {
         onBeforeRequest: OnBeforeRequest<Unit> = { _, _ -> },
         onAfterRequest: OnAfterRequest<Unit, Unit> = { _, _ -> },
     ): OpenApiHttpResponse<Unit>
-
-    suspend fun refreshAccessToken(
-        headers: Headers = Headers.Empty,
-        onBeforeRequest: OnBeforeRequest<Unit> = { _, _ -> },
-        onAfterRequest: OnAfterRequest<Unit, DeweyAccessToken> = { _, _ -> },
-    ): OpenApiHttpResponse<DeweyAccessToken>
 
     suspend fun registerUser(
         body: DeweyRegisterUser,

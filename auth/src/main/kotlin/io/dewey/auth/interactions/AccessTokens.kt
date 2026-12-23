@@ -1,6 +1,8 @@
 package io.dewey.auth.interactions
 
+import io.dewey.auth.DeweyAuthConfig
 import io.dewey.auth.deweyAuthConfig
+import io.dewey.auth.models.DeweyDatabaseUser
 import io.dewey.auth.models.DeweyJwtTypes
 import io.dewey.auth.utils.DeweyPrincipal
 import io.dewey.auth.utils.deweyPrincipal
@@ -26,6 +28,16 @@ fun <T> RoutingContext.withConfirmedPassword(
         block()
     }
 
+// A password is checked outside the lock that a change of it takes, so whatever is handed out for it checks again inside
+internal fun requirePasswordUnchanged(
+    checked: DeweyDatabaseUser,
+    config: DeweyAuthConfig<*, *, *>,
+) {
+    if (config.getUserById(checked.id)?.tokenVersion != checked.tokenVersion) {
+        throw ErrorResponse.conflict("The password was changed in the meantime")
+    }
+}
+
 fun RoutingContext.issueAccessToken(
     userId: Uuid,
     tokenId: Uuid,
@@ -33,5 +45,5 @@ fun RoutingContext.issueAccessToken(
 ): String {
     val config = deweyAuthConfig<Any, Any>()
     val user = config.getUserById(userId) ?: throw ErrorResponse.notFound("User", userId)
-    return signJwt(user, DeweyJwtTypes.AccessToken, expiresAt, config, tokenId)
+    return signJwt(user, DeweyJwtTypes.AccessToken, tokenId, expiresAt, config)
 }

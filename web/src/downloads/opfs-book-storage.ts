@@ -16,16 +16,13 @@ const close = (dir: string) => {
   opened.delete(dir)
 }
 
-const inProgressWrites = new Set<string>()
+const inProgressWrites = new Map<string, Promise<unknown>>()
 
 // Until the download settles, load() leaves its folder alone instead of removing it as one that never finished.
-export const writing = async <T>(dir: string, download: () => Promise<T>): Promise<T> => {
-  inProgressWrites.add(dir)
-  try {
-    return await download()
-  } finally {
-    inProgressWrites.delete(dir)
-  }
+export const writing = <T>(dir: string, download: () => Promise<T>): Promise<T> => {
+  const write = download()
+  inProgressWrites.set(dir, write)
+  return write.finally(() => inProgressWrites.delete(dir))
 }
 
 export const planDownload = async (record: BookRecord): Promise<PlannedDownload> => {
@@ -81,14 +78,17 @@ export const opfsBookStorage: BookStorage = {
       .catch(() => undefined)
   },
 
+  // A cancelled download holds its file open until it settles, and an open file cannot be removed.
   clearAll: async () => {
     for (const location of [...opened.keys()]) close(location)
     if (!supported) return
-    await Promise.all(recordWrites.values())
+    await Promise.allSettled([...inProgressWrites.values(), ...recordWrites.values()])
     await navigator.storage
       .getDirectory()
       .then(root => root.removeEntry(ROOT, { recursive: true }))
-      .catch(() => undefined)
+      .catch((error: unknown) => {
+        if (!isNotFound(error)) throw error
+      })
   },
 
   availableBytes: async () => {

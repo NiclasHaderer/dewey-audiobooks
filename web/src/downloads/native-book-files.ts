@@ -1,6 +1,6 @@
 import { registerPlugin } from "@capacitor/core"
-import { renewedAuthorizationHeader, unwrap, UUID } from "@dewey/client"
-import { bearerHeader, useSession } from "@dewey/client/session"
+import { UUID } from "@dewey/client"
+import { authorizationHeader, useSession } from "@dewey/client/session"
 import type { DownloadOutcome } from "./background-download-protocol"
 import { downloadOutcomes } from "./download-outcomes"
 import { planFiles } from "./download-plan"
@@ -40,10 +40,11 @@ const outcomes = downloadOutcomes()
 
 let listening: Promise<unknown> | undefined
 
-// A token can expire before a download is done, so pass every new token on to the running downloads.
+// A session can end before a download is done, so pass the next login on to the running downloads.
 const authorizeRunning = () =>
-  useSession.subscribe(({ accessTokenStr }) => {
-    if (accessTokenStr) void BookFiles.authorize({ authorization: bearerHeader(accessTokenStr) })
+  useSession.subscribe(() => {
+    const authorization = authorizationHeader()
+    if (authorization) void BookFiles.authorize({ authorization })
   })
 
 const listen = () => {
@@ -67,7 +68,7 @@ export const nativeBookFiles: OfflineBookFiles = {
     const { stored, files } = planFiles(record)
     const { dir } = stored.files
     signal.throwIfAborted()
-    const authorization = await unwrap(renewedAuthorizationHeader())
+    const authorization = authorizationHeader() ?? ""
     progressListeners.set(dir, onProgress)
     const done = settled(dir)
     await BookFiles.download({

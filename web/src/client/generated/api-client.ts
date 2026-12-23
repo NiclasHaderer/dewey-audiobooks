@@ -44,6 +44,7 @@ import type {
   Library,
   LibrarySearchResult,
   ListeningHistoryEntry,
+  LoginSession,
   MetadataAgentApiModel,
   MetadataAuthor,
   MetadataBook,
@@ -92,7 +93,7 @@ export const createApi = (
 ) => {
   const defaultHeadersImpl = new Headers(defaultHeaders)
   return {
-    apiVersion: "0.0.7",
+    apiVersion: "0.0.8",
     autoMatchAuthor: (
       { id, libraryId }: { id: UUID; libraryId: UUID },
       headers: HeadersInit = {},
@@ -230,6 +231,22 @@ export const createApi = (
     ): Promise<ApiResponse<Empty>> => {
       return _request(
         `/api/auth/user/${id}`,
+        "DELETE",
+        "text",
+        _mergeHeaders(defaultHeadersImpl, headers),
+        undefined,
+        [...defaultInterceptors, ...interceptors],
+        executor,
+        true
+      )
+    },
+    endSession: (
+      { id }: { id: UUID },
+      headers: HeadersInit = {},
+      interceptors: ApiInterceptor[] = []
+    ): Promise<ApiResponse<Empty>> => {
+      return _request(
+        `/api/auth/user/sessions/${id}`,
         "DELETE",
         "text",
         _mergeHeaders(defaultHeadersImpl, headers),
@@ -847,6 +864,21 @@ export const createApi = (
         true
       )
     },
+    listSessions: (
+      headers: HeadersInit = {},
+      interceptors: ApiInterceptor[] = []
+    ): Promise<ApiResponse<Array<LoginSession>>> => {
+      return _request(
+        `/api/auth/user/sessions`,
+        "GET",
+        "json",
+        _mergeHeaders(defaultHeadersImpl, headers),
+        undefined,
+        [...defaultInterceptors, ...interceptors],
+        executor,
+        true
+      )
+    },
     listThirdPartyLicenses: (
       headers: HeadersInit = {},
       interceptors: ApiInterceptor[] = []
@@ -913,21 +945,6 @@ export const createApi = (
         `/api/ping`,
         "POST",
         "text",
-        _mergeHeaders(defaultHeadersImpl, headers),
-        undefined,
-        [...defaultInterceptors, ...interceptors],
-        executor,
-        false
-      )
-    },
-    refreshAccessToken: (
-      headers: HeadersInit = {},
-      interceptors: ApiInterceptor[] = []
-    ): Promise<ApiResponse<DeweyAccessToken>> => {
-      return _request(
-        `/api/auth/user/refresh`,
-        "POST",
-        "json",
         _mergeHeaders(defaultHeadersImpl, headers),
         undefined,
         [...defaultInterceptors, ...interceptors],

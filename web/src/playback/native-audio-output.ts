@@ -1,14 +1,12 @@
 import { registerPlugin } from "@capacitor/core"
-import { authorizationHeader, unwrap } from "@dewey/client"
 import { isNativeApp } from "@dewey/client/server"
-import { bearerHeader, useSession } from "@dewey/client/session"
+import { authorizationHeader } from "@dewey/client/session"
 import type { AudioOutput, MediaControls, PlaybackEvent, PlaybackSnapshot } from "./audio-output"
 
 type NativeSnapshot = Omit<PlaybackSnapshot, "duration"> & { duration?: number }
 
 interface AudioPlugin {
   load: (options: { src: string; seek: number; autoplay: boolean; authorization?: string }) => Promise<void>
-  authorize: (options: { authorization: string }) => Promise<void>
   unload: () => Promise<void>
   setPlaying: (options: { playing: boolean }) => Promise<void>
   seek: (options: { seconds: number }) => Promise<void>
@@ -36,7 +34,7 @@ const changeListeners = new Set<() => void>()
 const eventHandlers = new Map<PlaybackEvent, Set<() => void>>()
 const actionHandlers = new Map<MediaSessionAction, MediaSessionActionHandler>()
 
-// Loading a file waits for the token first. The queue makes sure that later calls, like a seek, don't overtake it.
+// The queue keeps later calls, like a seek, from overtaking the one that loads the file.
 let queue: Promise<unknown> = Promise.resolve()
 const send = (call: () => Promise<unknown>) => void (queue = queue.then(call).catch(console.error))
 
@@ -47,10 +45,6 @@ if (isNativeApp) {
     if (event) eventHandlers.get(event)?.forEach(handler => handler())
   })
   void Audio.addListener("action", ({ action, seekTime }) => actionHandlers.get(action)?.({ action, seekTime }))
-  // The player can send requests long after it loaded a file, for example after a seek, so it needs every new token.
-  useSession.subscribe(({ accessTokenStr }) => {
-    if (accessTokenStr) send(() => Audio.authorize({ authorization: bearerHeader(accessTokenStr) }))
-  })
 }
 
 const moveTo = (seconds: number) => {
@@ -69,10 +63,8 @@ export const nativeAudioOutput: AudioOutput = {
   },
   load: (src: string, seekSeconds: number, autoplay: boolean) => {
     moveTo(seekSeconds)
-    send(async () => {
-      const authorization = src.startsWith("file:") ? undefined : await unwrap(authorizationHeader())
-      await Audio.load({ src, seek: seekSeconds, autoplay, authorization })
-    })
+    const authorization = src.startsWith("file:") ? undefined : authorizationHeader()
+    send(() => Audio.load({ src, seek: seekSeconds, autoplay, authorization }))
   },
   unload: () => {
     moveTo(0)
