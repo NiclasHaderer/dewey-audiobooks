@@ -1,26 +1,25 @@
 package io.dewey.app
 
 import android.content.Context
-import com.getcapacitor.JSObject
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import org.json.JSONObject
 import java.io.File
+import java.io.FileOutputStream
 import java.io.IOException
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 
 // Each downloaded book is a folder of its own. The record is written once every file is in, so a folder without one
-// is a download that never finished. While a download runs, its request file holds what the worker needs.
+// is a download that never finished. Until then its request file holds what the worker needs, and why it failed if it
+// did.
 object BookFolders {
     const val RECORD = "book.json"
-    const val RECORD_COPY = "book.json.copy"
     const val REQUEST = "download.json"
 
-    // Set while the app's page is open. The worker runs without it, and the page then learns the outcome from the
-    // folders the next time it loads them.
+    // Set while the app's page is open. The worker runs without it.
     @Volatile
-    var listener: ((event: String, data: JSObject, retain: Boolean) -> Unit)? = null
+    var onProgress: ((dir: String, progress: Float) -> Unit)? = null
 
     // File work stays off the bridge thread, and in one queue, so a remove cannot overtake the save before it, and the
     // player's position cannot overtake the page's record.
@@ -84,12 +83,11 @@ object BookFolders {
         val title: String,
         val record: String,
         val files: List<DownloadFile>,
+        val error: String? = null,
     ) {
         val total get() = files.sumOf { it.size }.coerceAtLeast(1)
 
-        // A file longer than planned is fetched anew, so it counts as nothing.
-        fun downloaded(dir: File) =
-            files.sumOf { file -> file(dir, file.name).length().takeIf { it <= file.size } ?: 0 }
+        fun downloaded(dir: File) = files.sumOf { file(dir, it.name).length() }
     }
 
     // A download can be older than the installed app, whose requests may no longer have all of its fields.
@@ -100,43 +98,33 @@ object BookFolders {
     fun writeRequest(
         dir: File,
         request: DownloadRequest,
-    ) {
-        val partial = File(dir, "$REQUEST.partial").apply { writeText(Json.encodeToString(request)) }
-        if (!partial.renameTo(File(dir, REQUEST))) throw IOException("Could not write the request of ${dir.name}")
-    }
+    ) = write(dir, REQUEST, Json.encodeToString(request))
 
-    // Written twice, copy first, so a write cut off halfway always leaves one whole version to load.
+    fun writeError(
+        dir: File,
+        error: String,
+    ) = writeRequest(dir, readRequest(dir).copy(error = error))
+
     fun writeRecord(
         dir: File,
         record: String,
-    ) {
-        File(dir, RECORD_COPY).writeText(record)
-        File(dir, RECORD).writeText(record)
-    }
+    ) = write(dir, RECORD, record)
 
     fun readRecord(dir: File): String? =
-        listOf(RECORD, RECORD_COPY).firstNotNullOfOrNull { name ->
-            runCatching { File(dir, name).readText().also { JSONObject(it) } }.getOrNull()
+        runCatching { File(dir, RECORD).readText().also { JSONObject(it) } }.getOrNull()
+
+    // Renamed into place, so a write cut off halfway leaves the previous version whole. Synced first, because after a
+    // power loss the new name could otherwise point to an empty file.
+    private fun write(
+        dir: File,
+        name: String,
+        text: String,
+    ) {
+        val partial = File(dir, "$name.partial")
+        FileOutputStream(partial).use {
+            it.write(text.toByteArray())
+            it.fd.sync()
         }
-
-    fun emitProgress(
-        dir: String,
-        progress: Float,
-    ) = listener?.invoke("progress", JSObject().put("dir", dir).put("progress", progress.toDouble()), false)
-
-    // Kept until the page listens, so an outcome that lands while it is starting up is not lost.
-    fun emitOutcome(
-        dir: String,
-        type: String,
-        error: String? = null,
-        record: String? = null,
-    ) = listener?.invoke(
-        "outcome",
-        JSObject()
-            .put("dir", dir)
-            .put("type", type)
-            .put("error", error)
-            .put("record", record?.let { JSObject(it) }),
-        true,
-    )
+        if (!partial.renameTo(File(dir, name))) throw IOException("Could not write $name of ${dir.name}")
+    }
 }

@@ -26,6 +26,7 @@ export const nativeRuntime: AppRuntime = {
   playStates: nativePlayStates,
   localNetwork: native.localNetwork,
   asksForServer: true,
+  canDownloadOnWifiOnly: true,
   hasPagesOffline: () => true,
   clearCaches: async () => void (await caches.delete(COVER_CACHE)),
 }

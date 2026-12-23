@@ -1,6 +1,9 @@
 package io.dewey.app
 
 import android.Manifest
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
+import android.net.NetworkRequest
 import android.os.Build
 import androidx.work.BackoffPolicy
 import androidx.work.Constraints
@@ -19,6 +22,15 @@ import com.getcapacitor.PluginMethod
 import com.getcapacitor.annotation.CapacitorPlugin
 import com.getcapacitor.annotation.Permission
 import com.getcapacitor.annotation.PermissionCallback
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
 import org.json.JSONObject
 import java.io.IOException
@@ -43,19 +55,44 @@ class BookFilesPlugin : Plugin() {
 
     private val work get() = WorkManager.getInstance(context)
 
-    private val listener: (String, JSObject, Boolean) -> Unit = { event, data, retain ->
-        notifyListeners(event, data, retain)
+    private val scope = CoroutineScope(Dispatchers.IO)
+
+    private val onProgress: (String, Float) -> Unit = { dir, progress ->
+        notifyListeners("progress", JSObject().put("dir", dir).put("progress", progress.toDouble()))
     }
 
     override fun load() {
-        BookFolders.listener = listener
+        BookFolders.onProgress = onProgress
         PlayStates.onChange = onPlayState
+        // A download that waits has no run that could report it.
+        scope.launch {
+            combine(work.getWorkInfosByTagFlow(BookDownloadWorker.TAG), networks(), ::Pair)
+                .collect { (infos, network) ->
+                    for ((name, info) in unfinished(infos)) {
+                        val request = readRequest(name) ?: continue
+                        notifyListeners("progress", status(name, request).put("waiting", waitingFor(info, network)))
+                    }
+                }
+        }
+    }
+
+    // After many failed tries the next one can be far away, but someone who opens the app expects it to go on.
+    override fun handleOnResume() {
+        disk.execute {
+            // Fails when the phone is full, and the next resume then tries again.
+            runCatching {
+                for ((name, info) in unfinished().filter { (_, info) -> waitsToRetry(info) }) {
+                    enqueue(name, ExistingWorkPolicy.REPLACE, BookDownloadWorker.WIFI_TAG in info.tags)
+                }
+            }
+        }
     }
 
     // When the app is reopened, the new activity can start before the old one is destroyed. Don't remove the new
     // activity's listener then.
     override fun handleOnDestroy() {
-        if (BookFolders.listener === listener) BookFolders.listener = null
+        scope.cancel()
+        if (BookFolders.onProgress === onProgress) BookFolders.onProgress = null
         if (PlayStates.onChange === onPlayState) PlayStates.onChange = null
     }
 
@@ -70,18 +107,20 @@ class BookFilesPlugin : Plugin() {
         }
     }
 
-    // The progress notification is all a download shows while the app is closed, so it asks once. A download runs
-    // either way.
+    // The progress notification is all a download shows while the app is closed, so it asks once. The download does not
+    // wait for the answer, because it runs either way, and Capacitor forgets the call when the page reloads meanwhile.
     @PluginMethod
     fun download(call: PluginCall) {
+        enqueue(call)
         val asked =
             Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
                 getPermissionState("notifications") != PermissionState.PROMPT
-        if (asked) enqueue(call) else requestPermissionForAlias("notifications", call, "afterNotificationPrompt")
+        if (!asked) requestPermissionForAlias("notifications", call, "afterNotificationPrompt")
     }
 
+    // Capacitor only asks for a permission when there is a callback for the answer.
     @PermissionCallback
-    private fun afterNotificationPrompt(call: PluginCall) = enqueue(call)
+    private fun afterNotificationPrompt(call: PluginCall?) = Unit
 
     private fun enqueue(call: PluginCall) =
         onDisk(call) {
@@ -93,55 +132,161 @@ class BookFilesPlugin : Plugin() {
                     files = Json.decodeFromString(call.getArray("files")!!.toString()),
                 )
             BookFolders.writeRequest(dir, request)
-            work.enqueueUniqueWork(dir.name, ExistingWorkPolicy.KEEP, workRequest(dir.name))
+            enqueue(dir.name, ExistingWorkPolicy.KEEP, call.getBoolean("wifiOnly")!!)
             null
         }
 
-    private fun workRequest(name: String) =
-        OneTimeWorkRequestBuilder<BookDownloadWorker>()
-            .setInputData(workDataOf(BookDownloadWorker.DIR to name))
-            .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
-            .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS)
-            .addTag(BookDownloadWorker.TAG)
-            .addTag(DIR_TAG + name)
-            .build()
+    // Waits until WorkManager has the work, so a call that comes next finds it.
+    private fun enqueue(
+        name: String,
+        policy: ExistingWorkPolicy,
+        wifiOnly: Boolean,
+    ) = work.enqueueUniqueWork(name, policy, workRequest(name, wifiOnly)).result.get()
 
-    private fun runningWork(): List<Pair<String, WorkInfo>> =
-        work.getWorkInfosByTag(BookDownloadWorker.TAG).get().filter { !it.state.isFinished }.mapNotNull { info ->
+    private fun workRequest(
+        name: String,
+        wifiOnly: Boolean,
+    ) = OneTimeWorkRequestBuilder<BookDownloadWorker>()
+        .setInputData(workDataOf(BookDownloadWorker.DIR to name))
+        .setConstraints(constraints(wifiOnly))
+        // Linear, because exponential waits grow to hours, and the server can be back within reach long before.
+        .setBackoffCriteria(BackoffPolicy.LINEAR, 30, TimeUnit.SECONDS)
+        .addTag(BookDownloadWorker.TAG)
+        .addTag(DIR_TAG + name)
+        .apply { if (wifiOnly) addTag(BookDownloadWorker.WIFI_TAG) }
+        .build()
+
+    // NetworkType.CONNECTED only accepts networks with internet access, but a server at home is also reachable
+    // without. Before Android 9 there is no other choice. A VPN is allowed because it can be the way to the server.
+    private fun constraints(wifiOnly: Boolean): Constraints {
+        val network = NetworkRequest.Builder().removeCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)
+        if (wifiOnly) network.addCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED)
+        return Constraints
+            .Builder()
+            .setRequiredNetworkRequest(
+                network.build(),
+                if (wifiOnly) NetworkType.UNMETERED else NetworkType.CONNECTED,
+            ).build()
+    }
+
+    private fun unfinished(infos: List<WorkInfo>): List<Pair<String, WorkInfo>> =
+        infos.filter { !it.state.isFinished }.mapNotNull { info ->
             info.tags
                 .firstOrNull { it.startsWith(DIR_TAG) }
                 ?.removePrefix(DIR_TAG)
                 ?.let { it to info }
         }
 
-    private fun runningDownloads(): List<String> = runningWork().map { it.first }
+    private fun unfinished() = unfinished(work.getWorkInfosByTag(BookDownloadWorker.TAG).get())
+
+    private fun readRequest(name: String) =
+        runCatching { BookFolders.readRequest(BookFolders.folder(context, name)) }.getOrNull()
 
     // Progress comes from the files on disk, because a download waiting for the network or a retry has none of its own.
+    private fun status(
+        name: String,
+        request: BookFolders.DownloadRequest,
+    ): JSObject =
+        JSObject()
+            .put("dir", name)
+            .put("progress", request.downloaded(BookFolders.folder(context, name)).toDouble() / request.total)
+
+    private val connectivity get() = context.getSystemService(ConnectivityManager::class.java)
+
+    private fun currentNetwork() = connectivity.getNetworkCapabilities(connectivity.activeNetwork)?.let(::networkOf)
+
+    private fun networkOf(capabilities: NetworkCapabilities) =
+        if (capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED)) {
+            Network.UNMETERED
+        } else {
+            Network.METERED
+        }
+
+    private fun networks() =
+        callbackFlow {
+            val callback =
+                object : ConnectivityManager.NetworkCallback() {
+                    override fun onCapabilitiesChanged(
+                        network: android.net.Network,
+                        capabilities: NetworkCapabilities,
+                    ) {
+                        trySend(networkOf(capabilities))
+                    }
+
+                    override fun onLost(network: android.net.Network) {
+                        trySend(null)
+                    }
+                }
+            // Android does not call back while there is no network.
+            trySend(currentNetwork())
+            connectivity.registerDefaultNetworkCallback(callback)
+            awaitClose { connectivity.unregisterNetworkCallback(callback) }
+        }.distinctUntilChanged()
+
+    private enum class Network { METERED, UNMETERED }
+
+    private fun hasTurn(info: WorkInfo) =
+        info.state == WorkInfo.State.RUNNING && info.progress.getBoolean(BookDownloadWorker.HAS_TURN, false)
+
+    private fun waitsToRetry(info: WorkInfo) =
+        info.state == WorkInfo.State.ENQUEUED && info.nextScheduleTimeMillis > System.currentTimeMillis()
+
+    private fun waitingFor(
+        info: WorkInfo,
+        network: Network?,
+    ): String? =
+        when {
+            hasTurn(info) -> null
+            info.state == WorkInfo.State.RUNNING -> "Waiting in line"
+            BookDownloadWorker.WIFI_TAG in info.tags && network != Network.UNMETERED -> "Waiting for Wi-Fi"
+            network == null -> "Waiting for a connection"
+            waitsToRetry(info) -> "Waiting to try again"
+            else -> "Waiting in line"
+        }
+
+    // Also lists the downloads that failed, which stay until the page cancels them.
     @PluginMethod
     fun running(call: PluginCall) =
         onDisk(call) {
+            val unfinished = unfinished().toMap()
+            val network = currentNetwork()
             val downloads = JSArray()
-            for (name in runningDownloads()) {
-                val dir = BookFolders.folder(context, name)
-                val request = runCatching { BookFolders.readRequest(dir) }.getOrNull() ?: continue
+            for (dir in folders()) {
+                val request = readRequest(dir.name) ?: continue
+                val info = unfinished[dir.name]
+                if (info == null && request.error == null) continue
                 downloads.put(
-                    JSObject()
-                        .put("dir", name)
+                    status(dir.name, request)
                         .put("record", request.record)
-                        .put("progress", request.downloaded(dir).toDouble() / request.total),
+                        .put("waiting", info?.let { waitingFor(it, network) }),
                 )
             }
             JSObject().put("downloads", downloads)
         }
 
-    // A failed download can wait hours for its next try, so a login starts it again right away.
+    // Resolves with the record once the download is done, and rejects once it failed or was cancelled. WorkManager
+    // knows when that is, and the folder how it ended, so this also works for a download that ended long ago.
     @PluginMethod
-    fun retryWaiting(call: PluginCall) =
+    fun settled(call: PluginCall) {
+        val name = call.getString("dir")!!
+        scope.launch {
+            work.getWorkInfosForUniqueWorkFlow(name).first { infos -> infos.all { it.state.isFinished } }
+            onDisk(call) {
+                val record =
+                    BookFolders.readRecord(BookFolders.folder(context, name))
+                        ?: throw IOException(readRequest(name)?.error ?: "The download was cancelled")
+                JSObject().put("record", record)
+            }
+        }
+    }
+
+    // Starts every unfinished download again right away, with the current Wi-Fi setting. They continue where they
+    // were, the one that had its turn first.
+    @PluginMethod
+    fun restart(call: PluginCall) =
         onDisk(call) {
-            for ((name, info) in runningWork()) {
-                if (info.state == WorkInfo.State.ENQUEUED && info.runAttemptCount > 0) {
-                    work.enqueueUniqueWork(name, ExistingWorkPolicy.REPLACE, workRequest(name))
-                }
+            for ((name) in unfinished().sortedByDescending { (_, info) -> hasTurn(info) }) {
+                enqueue(name, ExistingWorkPolicy.REPLACE, call.getBoolean("wifiOnly")!!)
             }
             null
         }
@@ -152,7 +297,6 @@ class BookFilesPlugin : Plugin() {
             val dir = BookFolders.folder(context, call.getString("dir")!!)
             work.cancelUniqueWork(dir.name).result.get()
             dir.deleteRecursively()
-            BookFolders.emitOutcome(dir.name, "cancelled")
             null
         }
 
@@ -171,21 +315,24 @@ class BookFilesPlugin : Plugin() {
     @PluginMethod
     fun load(call: PluginCall) =
         onDisk(call) {
-            val running = runningDownloads().toSet()
+            val unfinished = unfinished().map { it.first }.toSet()
             val records = JSArray()
-            for (dir in BookFolders
-                .root(context)
-                .listFiles()
-                .orEmpty()
-                .filter { it.isDirectory }) {
+            for (dir in folders()) {
                 val record = BookFolders.readRecord(dir)
                 when {
                     record != null -> records.put(record)
-                    dir.name !in running -> dir.deleteRecursively()
+                    dir.name !in unfinished && readRequest(dir.name)?.error == null -> dir.deleteRecursively()
                 }
             }
             JSObject().put("records", records)
         }
+
+    private fun folders() =
+        BookFolders
+            .root(context)
+            .listFiles()
+            .orEmpty()
+            .filter { it.isDirectory }
 
     @PluginMethod
     fun open(call: PluginCall) =

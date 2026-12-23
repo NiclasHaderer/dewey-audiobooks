@@ -5,8 +5,8 @@ import type { LocalUrls, StoredBook } from "@dewey/runtime/book-files"
 export type ReadyDownload = StoredBook & { state: "ready"; bytes?: number }
 
 export type BookDownload =
-  | { state: "downloading"; book: BookDetailed; progress: number }
-  | { state: "error"; book: BookDetailed }
+  | { state: "downloading"; book: BookDetailed; progress: number; waiting?: string }
+  | { state: "error"; book: BookDetailed; error: string }
   | ReadyDownload
 
 export interface BookDownloadsState {

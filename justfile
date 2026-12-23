@@ -82,10 +82,13 @@ lint-web:
 lint-cli:
     cd cli && go vet ./... && go vet -tags e2e ./...
 
-test: test-server test-cli test-android
+test: test-server test-web test-cli test-android
 
 test-server *gradle_args:
     ./gradlew check {{ gradle_args }}
+
+test-web:
+    cd web && npm run test
 
 test-native *gradle_args:
     ./gradlew testNatives {{ gradle_args }}

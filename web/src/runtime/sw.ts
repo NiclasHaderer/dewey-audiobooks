@@ -2,15 +2,13 @@ import { cleanupOutdatedCaches, createHandlerBoundToURL, precacheAndRoute } from
 import { NavigationRoute, registerRoute } from "workbox-routing"
 import { APP_WORKER_PARAM } from "./native/app-worker-protocol"
 import { handleApp } from "./native/app-worker.sw"
-import { handleBackgroundDownloads } from "./web/background-downloads.sw"
 
 declare const self: ServiceWorkerGlobalScope & { __WB_MANIFEST: (string | { url: string; revision: string | null })[] }
 
 precacheAndRoute(self.__WB_MANIFEST)
 cleanupOutdatedCaches()
 
-// The app loads its pages from disk, and its native code handles updates and book downloads. Only the browser needs the
-// worker for that.
+// The app loads its pages from disk and is updated as a whole. Only the browser needs the worker for that.
 if (new URL(self.location.href).searchParams.has(APP_WORKER_PARAM)) {
   handleApp()
 } else {
@@ -20,6 +18,4 @@ if (new URL(self.location.href).searchParams.has(APP_WORKER_PARAM)) {
   self.addEventListener("message", (event: ExtendableMessageEvent) => {
     if ((event.data as { type?: string } | null)?.type === "SKIP_WAITING") void self.skipWaiting()
   })
-
-  handleBackgroundDownloads()
 }

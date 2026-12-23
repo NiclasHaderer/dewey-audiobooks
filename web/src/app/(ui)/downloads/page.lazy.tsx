@@ -53,6 +53,7 @@ const StorageBar: FC<{ downloadBytes: number; available: number }> = ({ download
 
 const DownloadStatus: FC<{ entry: BookDownload }> = ({ entry }) => {
   if (entry.state === "downloading") {
+    if (entry.waiting) return <span className="text-muted-foreground text-xs">{entry.waiting}</span>
     return (
       <Progress
         aria-label="Download progress"
@@ -64,7 +65,7 @@ const DownloadStatus: FC<{ entry: BookDownload }> = ({ entry }) => {
     )
   }
 
-  if (entry.state === "error") return <span className="text-destructive text-xs">Download failed</span>
+  if (entry.state === "error") return <span className="text-destructive text-xs">{entry.error}</span>
   if (entry.deletedOnServer) return <span className="text-destructive text-xs">Deleted on the server</span>
 
   const runtime = entry.book.tracks.reduce((sum, track) => sum + track.durationMs, 0) / 1000

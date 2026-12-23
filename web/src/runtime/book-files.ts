@@ -32,7 +32,18 @@ export interface StoredBook extends BookPeople {
 
 export type BookRecord = Omit<StoredBook, "files">
 
-export type RunningDownload = { record: StoredBook; progress: number; done: Promise<StoredBook>; cancel: () => void }
+// waiting says what for, in words for the user, while the download is not running.
+export type OnProgress = (fraction: number, waiting?: string) => void
+
+// A download that failed while no page was open is listed too, with a done that rejects.
+export interface RunningDownload {
+  record: StoredBook
+  progress: number
+  waiting?: string
+  done: Promise<StoredBook>
+  // Also clears what a failed download left behind.
+  cancel: () => void
+}
 
 export type FileToFetch = { id: UUID; url: string; name: string; size: number }
 
@@ -44,19 +55,14 @@ export interface PlannedDownload {
 
 export interface OfflineBookFiles {
   supported: boolean
-  download: (record: BookRecord, onProgress: (fraction: number) => void, signal: AbortSignal) => Promise<StoredBook>
-  running: (onProgress: (bookId: UUID, fraction: number) => void) => Promise<RunningDownload[]>
+  download: (record: BookRecord, onProgress: OnProgress, signal: AbortSignal) => Promise<StoredBook>
+  running: (onProgress: (bookId: UUID, ...update: Parameters<OnProgress>) => void) => Promise<RunningDownload[]>
   save: (stored: StoredBook) => Promise<void>
   load: () => Promise<StoredBook[]>
   open: (stored: StoredFiles) => Promise<OpenedFiles>
   remove: (stored: StoredFiles) => Promise<void>
   clearAll: () => Promise<void>
   availableBytes: () => Promise<number>
-}
-
-export type BookDownloader = Pick<OfflineBookFiles, "download" | "running"> & {
-  supported: boolean
-  cancelAll: () => Promise<void>
 }
 
 export type BookStorage = Omit<OfflineBookFiles, "download" | "running">
