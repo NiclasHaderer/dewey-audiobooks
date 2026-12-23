@@ -19,8 +19,7 @@ import com.getcapacitor.PluginMethod
 import com.getcapacitor.annotation.CapacitorPlugin
 import com.getcapacitor.annotation.Permission
 import com.getcapacitor.annotation.PermissionCallback
-import org.json.JSONObject
-import java.io.File
+import kotlinx.serialization.json.Json
 import java.io.IOException
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
@@ -72,20 +71,19 @@ class BookFilesPlugin : Plugin() {
     private fun enqueue(call: PluginCall) =
         onDisk(call) {
             val dir = BookFolders.folder(context, call.getString("dir")!!).apply { mkdirs() }
-            val job =
-                JSONObject()
-                    .put("title", call.getString("title"))
-                    .put("record", call.getString("record"))
-                    .put("files", call.getArray("files"))
-                    .put("authorization", call.getString("authorization"))
-            // Parsed once here, so a job the worker could not read fails this call instead of the download.
-            BookFolders.Job(job)
-            BookFolders.writeJob(dir, job)
-            work.enqueueUniqueWork(dir.name, ExistingWorkPolicy.KEEP, request(dir.name))
+            val request =
+                BookFolders.DownloadRequest(
+                    title = call.getString("title")!!,
+                    record = call.getString("record")!!,
+                    files = Json.decodeFromString(call.getArray("files")!!.toString()),
+                    authorization = call.getString("authorization")!!,
+                )
+            BookFolders.writeRequest(dir, request)
+            work.enqueueUniqueWork(dir.name, ExistingWorkPolicy.KEEP, workRequest(dir.name))
             null
         }
 
-    private fun request(name: String) =
+    private fun workRequest(name: String) =
         OneTimeWorkRequestBuilder<BookDownloadWorker>()
             .setInputData(workDataOf(BookDownloadWorker.DIR to name))
             .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
@@ -108,12 +106,12 @@ class BookFilesPlugin : Plugin() {
             val downloads = JSArray()
             for (name in runningDownloads()) {
                 val dir = BookFolders.folder(context, name)
-                val job = runCatching { BookFolders.readJob(dir) }.getOrNull() ?: continue
+                val request = runCatching { BookFolders.readRequest(dir) }.getOrNull() ?: continue
                 downloads.put(
                     JSObject()
                         .put("dir", name)
-                        .put("record", job.record)
-                        .put("progress", job.downloaded(dir).toDouble() / job.total),
+                        .put("record", request.record)
+                        .put("progress", request.downloaded(dir).toDouble() / request.total),
                 )
             }
             JSObject().put("downloads", downloads)
@@ -125,12 +123,12 @@ class BookFilesPlugin : Plugin() {
             val authorization = call.getString("authorization")!!
             for ((name, info) in runningWork()) {
                 val dir = BookFolders.folder(context, name)
-                val job = runCatching { JSONObject(File(dir, BookFolders.JOB).readText()) }.getOrNull() ?: continue
-                BookFolders.writeJob(dir, job.put("authorization", authorization))
+                val request = runCatching { BookFolders.readRequest(dir) }.getOrNull() ?: continue
+                BookFolders.writeRequest(dir, request.copy(authorization = authorization))
                 // After a failure, WorkManager can wait hours before it tries again. The new token may be all the
                 // download needs, so start it right away.
                 if (info.state == WorkInfo.State.ENQUEUED && info.runAttemptCount > 0) {
-                    work.enqueueUniqueWork(name, ExistingWorkPolicy.REPLACE, request(name))
+                    work.enqueueUniqueWork(name, ExistingWorkPolicy.REPLACE, workRequest(name))
                 }
             }
             null

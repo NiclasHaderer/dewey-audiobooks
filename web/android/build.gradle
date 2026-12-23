@@ -5,6 +5,9 @@ buildscript {
     }
     dependencies {
         classpath libs.android.gradle.plugin
+        // The Android plugin brings an older Kotlin, and the serialization plugin has to match the compiler's version.
+        classpath libs.kotlin.gradle.plugin
+        classpath libs.kotlin.serialization.gradle.plugin
     }
 }
 

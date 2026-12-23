@@ -34,10 +34,11 @@ class BookDownloadWorker(
 
     override suspend fun doWork(): Result =
         withContext(Dispatchers.IO) {
-            // Only cancelling takes the job away, and that tells the page itself.
-            val job = runCatching { BookFolders.readJob(dir) }.getOrNull() ?: return@withContext Result.failure()
+            // Only cancelling takes the request away, and that tells the page itself.
+            val request =
+                runCatching { BookFolders.readRequest(dir) }.getOrNull() ?: return@withContext Result.failure()
             try {
-                download(job)
+                download(request)
                 Result.success()
             } catch (e: CancellationException) {
                 throw e
@@ -49,35 +50,36 @@ class BookDownloadWorker(
             }
         }
 
-    private suspend fun download(job: BookFolders.Job) {
-        var downloaded = job.downloaded(dir)
-        var reported = downloaded.toFloat() / job.total
-        report(job, reported)
-        for (file in job.files) {
+    private suspend fun download(request: BookFolders.DownloadRequest) {
+        val total = request.total
+        var downloaded = request.downloaded(dir)
+        var reported = downloaded.toFloat() / total
+        report(request, reported)
+        for (file in request.files) {
             val target = BookFolders.file(dir, file.name)
             if (target.length() > file.size) target.delete()
             if (target.length() == file.size) continue
-            fetch(job, file.url, target) { bytes ->
+            fetch(request, file.url, target) { bytes ->
                 downloaded += bytes
-                val progress = downloaded.toFloat() / job.total
+                val progress = downloaded.toFloat() / total
                 if (progress - reported >= PROGRESS_STEP) {
                     reported = progress
-                    report(job, progress)
+                    report(request, progress)
                 }
             }
         }
         // A cancel deletes the folder without waiting for this run to stop, so it must not write the record after.
         currentCoroutineContext().ensureActive()
-        BookFolders.writeRecord(dir, job.record)
-        File(dir, BookFolders.JOB).delete()
-        BookFolders.emitOutcome(dir.name, "ready", record = job.record)
+        BookFolders.writeRecord(dir, request.record)
+        File(dir, BookFolders.REQUEST).delete()
+        BookFolders.emitOutcome(dir.name, "ready", record = request.record)
     }
 
     private suspend fun report(
-        job: BookFolders.Job,
+        request: BookFolders.DownloadRequest,
         progress: Float,
     ) {
-        showNotification(job.title, progress)
+        showNotification(request.title, progress)
         BookFolders.emitProgress(dir.name, progress)
     }
 
@@ -97,7 +99,7 @@ class BookDownloadWorker(
     // Continues a file a killed or retried run left halfway. A server that ignores the range sends it whole, and the
     // part already counted is taken back.
     private suspend fun fetch(
-        job: BookFolders.Job,
+        request: BookFolders.DownloadRequest,
         url: String,
         target: File,
         onBytes: suspend (Long) -> Unit,
@@ -106,7 +108,7 @@ class BookDownloadWorker(
         val connection = URL(url).openConnection() as HttpURLConnection
         connection.connectTimeout = TIMEOUT_MS
         connection.readTimeout = TIMEOUT_MS
-        connection.setRequestProperty("Authorization", job.authorization)
+        connection.setRequestProperty("Authorization", request.authorization)
         if (have > 0) connection.setRequestProperty("Range", "bytes=$have-")
         try {
             val status = connection.responseCode
