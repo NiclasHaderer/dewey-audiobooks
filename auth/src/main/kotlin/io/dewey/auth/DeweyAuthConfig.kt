@@ -24,7 +24,6 @@ import io.ktor.server.routing.RoutingContext
 import io.ktor.util.AttributeKey
 import java.security.KeyPair
 import java.security.interfaces.RSAPublicKey
-import kotlin.time.Duration.Companion.seconds
 import kotlin.uuid.Uuid
 
 internal typealias KeyId = String
@@ -81,8 +80,6 @@ internal fun <PERMISSIONS, UPDATE_PERMISSIONS> RoutingContext.deweyAuthConfig():
 
 private val JWT_VALIDATION_FAILED = AttributeKey<ErrorResponse>("JWT_VALIDATION_FAILED")
 
-private val CLOCK_SKEW = 3.seconds
-
 class DeweyAuthConfig<PERMISSIONS, UPDATE_PERMISSIONS, TOKEN_PERMISSIONS>(
     val ssl: Boolean = true,
     val firstUserIsAdmin: Boolean = true,
@@ -115,7 +112,6 @@ class DeweyAuthConfig<PERMISSIONS, UPDATE_PERMISSIONS, TOKEN_PERMISSIONS>(
         return JWT
             .require(Algorithm.RSA256(keyPair.public as RSAPublicKey, null))
             .withIssuer(issuer)
-            .acceptLeeway(CLOCK_SKEW.inWholeSeconds)
             .build()
     }
 
