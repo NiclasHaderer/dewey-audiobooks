@@ -14,6 +14,7 @@ export const webRuntime: AppRuntime = {
     registerAppUpdates()
     return Promise.resolve()
   },
+  onRendered: () => {},
   storage: localStorage,
   audio: webAudioOutput,
   keeper: webBookKeeper,

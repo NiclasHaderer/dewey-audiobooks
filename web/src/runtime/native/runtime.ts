@@ -7,14 +7,17 @@ import { nativeBookFiles } from "./book-files"
 import { nativeBookKeeper } from "./book-keeper"
 import { followNativePlayStates, nativePlayStates } from "./play-states"
 import { native } from "./plugins"
+import { repaintOnReturn } from "./repaint-on-return"
 import { nativeStorage } from "./storage"
 
 export const nativeRuntime: AppRuntime = {
   start: async host => {
     setHost(host)
     registerAppWorker()
+    repaintOnReturn()
     await Promise.all([connectNativeAudio(), followNativePlayStates()])
   },
+  onRendered: () => void native.launchScreen.hide(),
   storage: nativeStorage,
   audio: nativeAudioOutput,
   keeper: nativeBookKeeper,
