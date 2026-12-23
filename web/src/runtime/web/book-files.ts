@@ -1,4 +1,4 @@
-import type { OfflineBookFiles } from "../offline-book-files"
+import type { OfflineBookFiles } from "../book-files"
 import { backgroundDownloader } from "./background-downloads"
 import { inPageDownloader } from "./in-page-downloader"
 import { opfsBookStorage } from "./opfs-book-storage"

@@ -1,6 +1,6 @@
 import { Api, AuthorDetailed, BookDetailed, isNetworkError, isNotFoundError, UUID } from "@dewey/client"
 import { runtime } from "@dewey/runtime"
-import type { BookPeople, BookRef, StoredBook } from "@dewey/runtime/offline-book-files"
+import type { BookPeople, BookRef, StoredBook } from "@dewey/runtime/book-files"
 import { useBookDownloads } from "./book-downloads-store"
 import type { ReadyDownload } from "./book-downloads-store"
 import { readyEntries, readyEntry, replaceEntry, updateRecord } from "./download-entries"

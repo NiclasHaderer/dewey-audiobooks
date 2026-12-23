@@ -2,8 +2,8 @@ import { registerPlugin } from "@capacitor/core"
 import type { UUID } from "@dewey/client"
 import type { PlayingBook } from "@dewey/playback/playback-store"
 import type { LocalNetwork } from "../app-runtime"
+import type { StoredBook } from "../book-files"
 import type { DownloadOutcome } from "../download-outcomes"
-import type { StoredBook } from "../offline-book-files"
 
 export interface NativeTrack {
   uri: string

@@ -1,6 +1,6 @@
 import { create } from "zustand"
 import type { BookDetailed, UUID } from "@dewey/client"
-import type { LocalUrls, StoredBook } from "@dewey/runtime/offline-book-files"
+import type { LocalUrls, StoredBook } from "@dewey/runtime/book-files"
 
 export type ReadyDownload = StoredBook & { state: "ready"; bytes?: number }
 

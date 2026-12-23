@@ -4,7 +4,7 @@ import { NO_SLEEP, PlayingBook, SleepTimer } from "@dewey/playback/playback-stor
 import { chapterTitle } from "@dewey/playback/sections"
 import type { AudioOutput, PlaybackEvent, PlaybackSnapshot } from "../audio-output"
 import { host } from "../host"
-import { native, NativeBook, NativeSnapshot } from "./native-plugins"
+import { native, NativeBook, NativeSnapshot } from "./plugins"
 
 // The minutes are the page's choice, which the player only knows as the time they run out.
 let sleepMinutes: number | null = null

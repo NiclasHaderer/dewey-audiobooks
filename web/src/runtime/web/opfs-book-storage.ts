@@ -1,7 +1,7 @@
 import type { UUID } from "@dewey/client"
 import { planFiles } from "@dewey/downloads/download-plan"
+import type { BookRecord, BookStorage, OpenedFiles, PlannedDownload, StoredBook } from "../book-files"
 import { host } from "../host"
-import type { BookRecord, BookStorage, OpenedFiles, PlannedDownload, StoredBook } from "../offline-book-files"
 import { BOOKS_DIR as ROOT, booksDir, RECORD, RECORD_COPY, writeRecord } from "./book-folder"
 
 const supported =

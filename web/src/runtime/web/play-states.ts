@@ -1,7 +1,7 @@
 import { readyEntry, replaceEntry, updateRecord } from "@dewey/downloads/download-entries"
 import type { PlayStates } from "../app-runtime"
 import { host } from "../host"
-import { webBookFiles } from "./web-book-files"
+import { webBookFiles } from "./book-files"
 
 // The server cannot take a position while offline, so a downloaded book keeps it: the book shows and resumes from it,
 // and the next fetch of the book sends it before reading the server's copy. The position is kept before it is sent,

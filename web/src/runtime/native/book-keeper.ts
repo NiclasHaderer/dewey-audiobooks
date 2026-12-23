@@ -1,9 +1,9 @@
 import { usePlayback } from "@dewey/playback/playback-store"
 import type { BookKeeper } from "../book-keeper"
 import { host } from "../host"
-import { nativeAudioOutput, playingNatively, sleepNatively } from "./native-audio-output"
+import { nativeAudioOutput, playingNatively, sleepNatively } from "./audio-output"
 
-export const appKeeper: BookKeeper = {
+export const nativeBookKeeper: BookKeeper = {
   connect: () => {
     const disconnect = [
       nativeAudioOutput.on("synced", () => void host().library.refreshContinueListening()),

@@ -1,7 +1,7 @@
 import { DeweyApiError } from "@dewey/client/api-error"
 import { readyEntry, replaceEntry } from "@dewey/downloads/download-entries"
 import type { PlayStates } from "../app-runtime"
-import { native } from "./native-plugins"
+import { native } from "./plugins"
 
 export const nativePlayStates: PlayStates = {
   setPosition: async ({ libraryId, id }, positionMs) =>

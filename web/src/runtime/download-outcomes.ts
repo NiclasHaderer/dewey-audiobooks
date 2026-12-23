@@ -1,4 +1,4 @@
-import type { StoredBook } from "./offline-book-files"
+import type { StoredBook } from "./book-files"
 
 export type DownloadOutcome<R> = { dir: string } & (
   { type: "ready"; record: R } | { type: "failed"; error: string } | { type: "cancelled" }

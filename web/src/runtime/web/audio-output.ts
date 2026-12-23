@@ -69,7 +69,7 @@ const show = (positionMs: number, autoplay: boolean) => {
 
 const positionMs = () => trackStartMs(tracks, trackIndex) + media().currentTime * 1000
 
-export const htmlAudioOutput: AudioOutput = {
+export const webAudioOutput: AudioOutput = {
   positionMs,
   setPlaying: (shouldPlay: boolean) => {
     if (!shouldPlay) return media().pause()

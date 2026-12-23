@@ -1,6 +1,6 @@
+import type { BookDownloader, RunningDownload, StoredBook } from "../book-files"
 import { DownloadOutcome, downloadOutcomes } from "../download-outcomes"
 import { host } from "../host"
-import type { BookDownloader, RunningDownload, StoredBook } from "../offline-book-files"
 import { DOWNLOADS, DownloadJob, jobKey, JOBS } from "./background-download-protocol"
 import { planDownload, writing } from "./opfs-book-storage"
 

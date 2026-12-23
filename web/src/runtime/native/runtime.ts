@@ -1,13 +1,13 @@
 import type { AppRuntime } from "../app-runtime"
 import { setHost } from "../host"
-import { appKeeper } from "./app-keeper"
 import { registerAppWorker } from "./app-worker"
 import { COVER_CACHE } from "./app-worker-protocol"
-import { connectNativeAudio, nativeAudioOutput } from "./native-audio-output"
-import { nativeBookFiles } from "./native-book-files"
-import { followNativePlayStates, nativePlayStates } from "./native-play-states"
-import { native } from "./native-plugins"
-import { nativeStorage } from "./native-storage"
+import { connectNativeAudio, nativeAudioOutput } from "./audio-output"
+import { nativeBookFiles } from "./book-files"
+import { nativeBookKeeper } from "./book-keeper"
+import { followNativePlayStates, nativePlayStates } from "./play-states"
+import { native } from "./plugins"
+import { nativeStorage } from "./storage"
 
 export const nativeRuntime: AppRuntime = {
   start: async host => {
@@ -17,7 +17,7 @@ export const nativeRuntime: AppRuntime = {
   },
   storage: nativeStorage,
   audio: nativeAudioOutput,
-  keeper: appKeeper,
+  keeper: nativeBookKeeper,
   bookFiles: nativeBookFiles,
   playStates: nativePlayStates,
   localNetwork: native.localNetwork,

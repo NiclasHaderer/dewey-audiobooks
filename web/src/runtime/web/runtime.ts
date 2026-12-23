@@ -1,10 +1,10 @@
 import type { AppRuntime } from "../app-runtime"
 import { setHost } from "../host"
 import { registerAppUpdates } from "./app-update"
-import { htmlAudioOutput } from "./html-audio-output"
-import { pageKeeper } from "./page-keeper"
-import { webBookFiles } from "./web-book-files"
-import { webPlayStates } from "./web-play-states"
+import { webAudioOutput } from "./audio-output"
+import { webBookFiles } from "./book-files"
+import { webBookKeeper } from "./book-keeper"
+import { webPlayStates } from "./play-states"
 
 const granted = () => Promise.resolve({ granted: true })
 
@@ -15,8 +15,8 @@ export const webRuntime: AppRuntime = {
     return Promise.resolve()
   },
   storage: localStorage,
-  audio: htmlAudioOutput,
-  keeper: pageKeeper,
+  audio: webAudioOutput,
+  keeper: webBookKeeper,
   bookFiles: webBookFiles,
   playStates: webPlayStates,
   localNetwork: { isGranted: granted, request: granted },

@@ -1,5 +1,5 @@
 import type { UUID } from "@dewey/client"
-import type { BookRecord, LocalUrls, OfflineBookFiles } from "@dewey/runtime/offline-book-files"
+import type { BookRecord, LocalUrls, OfflineBookFiles } from "@dewey/runtime/book-files"
 import { BookDownload, ReadyDownload, useBookDownloads } from "./book-downloads-store"
 
 export const replaceEntry = (entry: BookDownload, urls: LocalUrls = {}) =>

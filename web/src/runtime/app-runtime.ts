@@ -1,7 +1,7 @@
 import type { AudioOutput } from "./audio-output"
+import type { BookRef, OfflineBookFiles } from "./book-files"
 import type { BookKeeper } from "./book-keeper"
 import type { Host } from "./host"
-import type { BookRef, OfflineBookFiles } from "./offline-book-files"
 
 export type AppStorage = Pick<Storage, "getItem" | "setItem" | "removeItem">
 

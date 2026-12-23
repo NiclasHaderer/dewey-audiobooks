@@ -1,6 +1,6 @@
 import type { Track, UUID } from "@dewey/client"
 import { coverPath, trackPath } from "@dewey/client/media-paths"
-import type { BookRecord, FileToFetch, PlannedDownload, StoredBook } from "@dewey/runtime/offline-book-files"
+import type { BookRecord, FileToFetch, PlannedDownload, StoredBook } from "@dewey/runtime/book-files"
 import { slug } from "@dewey/utils/utils"
 
 // The Android player finds a downloaded track or cover by the id at the end of its file name.

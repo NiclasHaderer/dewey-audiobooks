@@ -7,9 +7,9 @@ import { PlayingBook, usePlayback } from "@dewey/playback/playback-store"
 import { locateChapter } from "@dewey/playback/sections"
 import type { BookKeeper } from "../book-keeper"
 import { host } from "../host"
-import { htmlAudioOutput } from "./html-audio-output"
+import { webAudioOutput } from "./audio-output"
 import { connectMediaSession } from "./media-session"
-import { webPlayStates } from "./web-play-states"
+import { webPlayStates } from "./play-states"
 
 const PERSIST_INTERVAL = 15_000
 
@@ -23,7 +23,7 @@ const usePlaybackResume = create<{ resume: Resume | null }>()(
   persist((): { resume: Resume | null } => ({ resume: null }), { name: persistKey("playback-resume"), version: 1 })
 )
 
-const bookPositionMs = () => Math.round(htmlAudioOutput.positionMs())
+const bookPositionMs = () => Math.round(webAudioOutput.positionMs())
 
 const writeResume = (book: PlayingBook) =>
   usePlaybackResume.setState({ resume: { libraryId: book.libraryId, bookId: book.id, positionMs: bookPositionMs() } })
@@ -79,7 +79,7 @@ const sleepCountdown = () =>
       if (!endsAt) return () => {}
       const timer = setTimeout(
         () => {
-          htmlAudioOutput.setPlaying(false)
+          webAudioOutput.setPlaying(false)
           host().playback.cancelSleep()
         },
         Math.max(0, endsAt - Date.now())
@@ -99,7 +99,7 @@ const sleepAtChapterEnd = () =>
     const step = positionMs - previous.positionMs
     if (step <= 0 || step > NATURAL_STEP_MS) return
     if (locateChapter(book, positionMs).index === locateChapter(book, previous.positionMs).index) return
-    htmlAudioOutput.setPlaying(false)
+    webAudioOutput.setPlaying(false)
     host().playback.cancelSleep()
   })
 
@@ -122,16 +122,16 @@ const restore = async () => {
   return false
 }
 
-export const pageKeeper: BookKeeper = {
+export const webBookKeeper: BookKeeper = {
   connect: () => {
     const disconnect = [
       persistWhilePlaying(),
       sleepCountdown(),
       sleepAtChapterEnd(),
       connectMediaSession(),
-      htmlAudioOutput.on("pause", persistNow),
-      htmlAudioOutput.on("seeked", persistNow),
-      htmlAudioOutput.on("ended", onEnded),
+      webAudioOutput.on("pause", persistNow),
+      webAudioOutput.on("seeked", persistNow),
+      webAudioOutput.on("ended", onEnded),
     ]
     window.addEventListener("pagehide", persistNow)
     return () => {

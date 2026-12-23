@@ -2,7 +2,7 @@ import type { Api, BookDetailed, useSession } from "@dewey/client"
 import type { serverOrigin, serverUrl } from "@dewey/client/server"
 import type { authorizationHeader, authorizedFetch } from "@dewey/client/session"
 import type { playback } from "@dewey/playback"
-import type { BookRef } from "./offline-book-files"
+import type { BookRef } from "./book-files"
 
 // What the runtime needs from code that is built on the runtime. Importing more than its types would crash the app at
 // startup, because such code already reads the runtime while its modules load, for example the login from the storage.

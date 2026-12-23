@@ -1,9 +1,9 @@
 import { Capacitor } from "@capacitor/core"
 import { planFiles } from "@dewey/downloads/download-plan"
+import type { OfflineBookFiles, RunningDownload, StoredBook } from "../book-files"
 import { downloadOutcomes } from "../download-outcomes"
 import { host } from "../host"
-import type { OfflineBookFiles, RunningDownload, StoredBook } from "../offline-book-files"
-import { native } from "./native-plugins"
+import { native } from "./plugins"
 
 const BookFiles = native.bookFiles
 

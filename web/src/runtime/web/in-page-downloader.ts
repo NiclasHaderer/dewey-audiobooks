@@ -1,6 +1,6 @@
 import { DeweyApiError } from "@dewey/client/api-error"
+import type { BookDownloader } from "../book-files"
 import { host } from "../host"
-import type { BookDownloader } from "../offline-book-files"
 import { booksDir, writeFile } from "./book-folder"
 import { opfsBookStorage, planDownload, writing } from "./opfs-book-storage"
 
