@@ -185,10 +185,8 @@ class TagLibFile(
     }
 
     private companion object {
-        /**
-         * tag_c goes through all tags again for each one it is asked for, so without a limit a file of a few hundred
-         * kilobytes takes minutes to read. An Ogg file with 1000 chapters has two tags for each of them.
-         */
+        // tag_c goes through all tags again for each one it is asked for, so without a limit a small file can take minutes.
+        // An Ogg file with 1000 chapters has 2000 tags for them.
         const val MAX_PROPERTIES = 2_500
 
         /** The Xiph chapter extension numbers chapters `000` to `999`. */

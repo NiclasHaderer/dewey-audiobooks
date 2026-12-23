@@ -35,7 +35,6 @@ class DeweyPrincipalImpl(
 
 // A level above the user's drops to the user's, a library the user cannot reach stays out
 internal fun UserPermissions.limitedTo(token: AccessTokenPermissions): UserPermissions {
-    // An admin has every library, so a token with admin rights has them too, whatever libraries it lists
     if (isAdmin && token.isAdmin) return this
     val allowed = token.libraries?.associate { it.id to it.permissions }
     return UserPermissions(

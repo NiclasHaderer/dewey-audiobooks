@@ -9,12 +9,11 @@ import io.ktor.util.AttributeKey
 @PublishedApi
 internal val PrincipalAfterBodyKey = AttributeKey<Any>("openapi.principalAfterBody")
 
-/** The caller's principal as of when the request had arrived completely. Read this instead of Ktor's `principal()`. */
+/** Read this instead of Ktor's `principal()`, which is from before the body arrived. */
 inline fun <reified T : Any> ApplicationCall.currentPrincipal(): T? =
     (attributes.getOrNull(PrincipalAfterBodyKey) ?: principal<T>()) as? T
 
-// Ktor authenticates once the headers are in, but the client decides when it sends the rest. A request held back until
-// its login or its rights were revoked must not go through with what it was allowed when it started.
+// Ktor authenticates once the headers are in, but a client can hold back the body until its rights are revoked
 @PublishedApi
 internal suspend fun AuthenticationProvider.reauthorize(call: ApplicationCall) {
     val principal =

@@ -80,10 +80,7 @@ object NativeLoader {
             Files.size(file) == bytes.size.toLong() && Files.readAllBytes(file).contentEquals(bytes)
         }.getOrDefault(false)
 
-    /**
-     * Without a per-user cache every run leaves a copy behind in a new directory of its own. One with a fixed name in the shared temp
-     * directory could have been created by another user, who could swap the library after it was checked.
-     */
+    // A fixed name in the shared temp directory could belong to another user, who could swap the library once it is checked
     private fun cacheDirectory(digest: String): Path =
         runCatching { Files.createDirectories(userCacheRoot().resolve(digest)) }
             .getOrElse { Files.createTempDirectory("dewey-native") }

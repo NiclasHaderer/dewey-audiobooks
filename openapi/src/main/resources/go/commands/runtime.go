@@ -372,8 +372,7 @@ func (o Output) Wrap(text string, indent int) string {
 	return strings.Join(lines, "\n")
 }
 
-// Titles and descriptions come from the tags of audio files, and an escape sequence in one could write to the clipboard
-// or hide rows
+// The text can come from the tags of an audio file, and an escape sequence in it could write to the clipboard
 func (o Output) Printable(text string) string {
 	if !o.Terminal {
 		return text

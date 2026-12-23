@@ -116,8 +116,7 @@ internal fun imageClient(lookup: (host: String) -> Array<InetAddress> = InetAddr
             socketTimeoutMillis = 10_000
         }
         engine {
-            // The client connects to the address returned here. Checking the host before the request instead would leave
-            // the client to look it up again, and whoever owns the name could answer that with a private address.
+            // After a check outside of the client, it would look the host up again and could get a private address
             dnsResolver = { host -> publicAddresses(host, lookup) }
         }
     }
@@ -135,7 +134,7 @@ private suspend fun publicAddresses(
     if (addresses.any { !it.isPublic() }) {
         throw ErrorResponse.userError("Image URL must point at a public address")
     }
-    // The client only tries the first one, and a server without IPv6 is more common than one without IPv4
+    // The client only tries the first one, and not every server has IPv6
     return addresses.sortedBy { it is Inet6Address }.map { it.hostAddress }
 }
 

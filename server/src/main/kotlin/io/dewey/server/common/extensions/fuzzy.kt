@@ -4,7 +4,7 @@ import me.xdrop.fuzzywuzzy.FuzzySearch
 
 private const val MATCH_THRESHOLD = 80
 
-// The time a comparison takes grows with the query, and it is made for every book, author and series
+// Every book, author and series is compared with the query, which takes longer the longer it is
 private const val MAX_QUERY_LENGTH = 100
 
 // The fuzzy ratio penalizes a query that is much shorter than the value, so "ali" never reaches the threshold against

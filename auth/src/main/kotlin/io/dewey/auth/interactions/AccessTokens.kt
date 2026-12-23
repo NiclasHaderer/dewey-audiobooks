@@ -14,8 +14,7 @@ import io.ktor.server.routing.RoutingContext
 import kotlin.time.Instant
 import kotlin.uuid.Uuid
 
-// [block] runs under the lock a password change takes and only if none happened since the password was checked, so a
-// token created here cannot outlive a concurrent change that revokes every token of the user
+// Runs [block] under the lock a password change takes, so a token created in it cannot outlive a concurrent change
 suspend fun <T> RoutingContext.withConfirmedPassword(
     password: String,
     block: () -> T,

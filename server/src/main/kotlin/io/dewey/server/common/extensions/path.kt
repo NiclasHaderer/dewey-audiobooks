@@ -32,7 +32,6 @@ fun Path.relativeToBase(base: Path): Path? {
 
 private val OWNER_ONLY = setOf(PosixFilePermission.OWNER_READ, PosixFilePermission.OWNER_WRITE)
 
-/** Creates this file unless it exists, readable only by the user the server runs as. */
 fun Path.createOwnerOnly() {
     if (exists() || "posix" !in fileSystem.supportedFileAttributeViews()) return
     createFile(PosixFilePermissions.asFileAttribute(OWNER_ONLY))

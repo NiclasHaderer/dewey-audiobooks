@@ -24,8 +24,7 @@ private val ASSETS =
 internal class WebUiServer(
     private val config: WebUiConfig,
 ) {
-    // Only these names are ever looked up. The path of a request is not, because ".." in it would leave the folder of
-    // Swagger UI for any other folder on the classpath.
+    // Never look up the path of a request, because ".." in it reaches every folder on the classpath
     private val files: Map<String, WebUiResource> by lazy {
         ASSETS.associateWith { name ->
             val path = "/META-INF/resources/webjars/swagger-ui/${config.webUiVersion}/$name"

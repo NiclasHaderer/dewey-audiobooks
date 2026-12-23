@@ -15,8 +15,7 @@ interface TokenColumnsOptions {
 
 const day = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString() : "")
 
-// What the server lets a token reach: all of the user's libraries with admin rights or without a list, never above the
-// user's level
+// Has to match what the server lets a token reach
 const reachable = (token: AccessToken, { isAdmin, libraries }: UserPermissions): LibraryPermissions[] => {
   const granted = token.permissions.libraries
   if (granted === null || (isAdmin && token.permissions.isAdmin)) return libraries

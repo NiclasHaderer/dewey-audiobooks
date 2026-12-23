@@ -11,7 +11,6 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.uuid.Uuid
 
-/** A client decides when it sends the end of a body, so it can keep a request open until its rights are gone. */
 class HeldBackRequestTest : DeweyTest() {
     private val asAdmin = """{"permissions":{"isAdmin":true,"libraries":[]}}"""
     private val asUser = """{"permissions":{"isAdmin":false,"libraries":[]}}"""

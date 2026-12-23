@@ -47,7 +47,7 @@ fun Routing.audioRouting() {
                     ?: throw ErrorResponse.notFound("Track", id)
             }
         val path = Path.of(track)
-        // The scanner stores paths without links, so one on the way was put there since and can lead out of the library
+        // Stored paths have no links in them, and one put there after the scan can lead out of the library
         if (path.canonical() != path || !path.isRegularFile()) {
             throw ErrorResponse.notFound(
                 "File",

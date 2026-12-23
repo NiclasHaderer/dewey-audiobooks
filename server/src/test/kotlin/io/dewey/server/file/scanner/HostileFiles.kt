@@ -34,7 +34,6 @@ fun userText(
 
 fun picture(bytes: ByteArray) = frame("APIC", byteArrayOf(0) + "image/png".toByteArray() + 0 + 3 + 0 + bytes)
 
-/** A mp3 whose first ID3v2.3 tag holds exactly [frames], with or without real audio behind it. */
 fun hostileMp3(
     target: Path,
     vararg frames: ByteArray,
@@ -62,7 +61,6 @@ private fun littleEndian(value: Int) =
         .putInt(value)
         .array()
 
-/** A FLAC file without audio that holds exactly [comments], each spelled `KEY=value`. */
 fun hostileFlac(
     target: Path,
     comments: List<String>,

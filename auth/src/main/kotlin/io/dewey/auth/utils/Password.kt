@@ -6,8 +6,7 @@ import io.dewey.auth.models.DeweyDatabaseUser
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-// Every hash takes 64 MiB and tens of milliseconds. Anyone may ask for one by logging in, so only a few run at a time,
-// and none on the threads that answer the other requests.
+// Every hash takes 64 MiB, and anyone can ask for one by trying to log in
 private val hashing =
     Dispatchers.IO.limitedParallelism((Runtime.getRuntime().availableProcessors() / 2).coerceAtLeast(1))
 
@@ -25,7 +24,7 @@ internal suspend fun DeweyAuthConfig<*, *, *>.userForLogin(
 ): DeweyDatabaseUser? =
     loginThrottle.userWithPassword(PasswordThrottle.Key(username, network), getUserByUsername(username), password)
 
-/** [user] if the [password] is theirs. Takes as long without a user, or the time would tell which usernames exist. */
+// Hashes without a user too, or the time it takes would tell which usernames exist
 private suspend fun PasswordThrottle.userWithPassword(
     key: PasswordThrottle.Key,
     user: DeweyDatabaseUser?,

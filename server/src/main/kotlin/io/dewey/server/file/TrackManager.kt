@@ -160,8 +160,8 @@ class TrackManager : KoinComponent {
         TrackTable.remove(isUnder(path) and (TrackTable.library eq libraryId))
     }
 
-    // Rows hold normalised paths, and the separator keeps "/books/Dune" from also matching "/books/Dune 2". This is a
-    // range and not a LIKE, because LIKE ignores case in SQLite and "/books/dune" can be another folder.
+    // Rows hold normalised paths, and the separator keeps "/books/Dune" from also matching "/books/Dune 2". LIKE would
+    // also match "/books/dune", because it ignores case in SQLite.
     private fun isUnder(path: Path): Op<Boolean> {
         val target = path.canonicalString()
         return (TrackTable.path eq target) or

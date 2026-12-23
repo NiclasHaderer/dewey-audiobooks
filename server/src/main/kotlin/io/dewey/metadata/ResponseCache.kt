@@ -43,7 +43,6 @@ internal class ResponseCache(
         }
     }
 
-    // A provider answers only a few requests a minute, so one nobody waits for any more must not take the turn of others
     private fun abandon(
         key: String,
         entry: Entry,

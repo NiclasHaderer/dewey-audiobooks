@@ -70,6 +70,5 @@ fun <T> Repository<*, T, *, *>.page(
         offset = params.offset,
     )
 
-// Where the files lie on the server is for the admins who set the library up
 private fun RoutingContext.visible(library: Library): Library =
     if (deweyPrincipal().permissions.isAdmin) library else library.copy(folders = emptyList())

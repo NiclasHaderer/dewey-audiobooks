@@ -24,10 +24,9 @@ private val PUBLIC_V6 = AddressRange("2000::/3")
 
 private val RESERVED_V6 = listOf("2001::/23", "2001:db8::/32", "2002::/16").map(::AddressRange)
 
-// A network without IPv4 reaches the rest of the internet through these, which end in the IPv4 address they stand for
+// These end in the IPv4 address they stand for
 private val NAT64 = AddressRange("64:ff9b::/96")
 
-/** Whether anyone on the internet could reach this address, so that the server gives nothing away by connecting to it. */
 fun InetAddress.isPublic(): Boolean =
     when {
         address.size == 4 -> RESERVED_V4.none { this in it }

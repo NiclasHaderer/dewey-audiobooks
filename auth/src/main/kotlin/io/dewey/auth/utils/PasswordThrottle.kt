@@ -9,11 +9,6 @@ private const val MAX_FAILURES = 10
 private val WINDOW = 1.minutes
 private const val MAX_TRACKED = 10_000
 
-/**
- * Refuses to check more than [MAX_FAILURES] wrong passwords for one [Key] within [WINDOW].
- *
- * The network is part of the key, so that somebody guessing alice's password does not keep alice from logging in.
- */
 internal class PasswordThrottle {
     data class Key(
         val username: String,
@@ -31,7 +26,7 @@ internal class PasswordThrottle {
     /** Counts the attempt before its password is checked, so parallel guesses cannot all pass before the first fails. */
     @Synchronized
     fun begin(key: Key) {
-        // One character more than any username has, so cutting one that was only made up never mixes it up with a real one
+        // One more than any username has, so a cut one never equals a real one
         val bounded = key.copy(username = key.username.take(MAX_USERNAME_LENGTH + 1))
         if (attempts[bounded]?.let { it.since.elapsedNow() >= WINDOW } == true) attempts.remove(bounded)
         val current = attempts.getOrPut(bounded) { Attempts() }

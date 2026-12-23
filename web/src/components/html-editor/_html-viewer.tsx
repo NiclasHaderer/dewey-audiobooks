@@ -3,8 +3,7 @@ import { motion } from "motion/react"
 import { CSSProperties, FC, useLayoutEffect, useRef, useState } from "react"
 import { Button } from "@dewey/components/ui/button"
 
-// Anyone who can edit a book or tag an audio file writes this HTML, and DOMPurify on its own only stops scripts. With
-// styles, forms and images a description could still cover the app with a login form of its own.
+// DOMPurify on its own only stops scripts, so a description could still cover the app with a login form of its own
 const TEXT_ONLY: Config = {
   ALLOWED_TAGS: [
     ...["p", "br", "hr", "h1", "h2", "h3", "h4", "h5", "h6", "blockquote", "ul", "ol", "li", "div", "span"],

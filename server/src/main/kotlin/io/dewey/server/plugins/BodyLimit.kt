@@ -10,7 +10,6 @@ import io.ktor.utils.io.ByteReadChannel
 import io.ktor.utils.io.readRemaining
 import kotlinx.io.readByteArray
 
-/** Marks a route whose body may carry an image as a base64 data URL. */
 interface TakesImage
 
 private const val MAX_BODY_BYTES = 1024L * 1024
@@ -28,7 +27,7 @@ private val BodyLimit =
                 if (requestedType?.type == ByteReadChannel::class) return@transformBody channel
                 val announced = call.request.contentLength()
                 if (announced != null && announced > limit) throw ErrorResponse.payloadTooLarge(limit)
-                // The JSON decoder holds the whole body in memory anyway, so nothing is lost by reading it here
+                // The JSON decoder holds the whole body in memory anyway
                 val body = channel.readRemaining(limit + 1).readByteArray()
                 if (body.size > limit) throw ErrorResponse.payloadTooLarge(limit)
                 ByteReadChannel(body)

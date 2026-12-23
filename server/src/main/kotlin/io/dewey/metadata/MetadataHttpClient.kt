@@ -50,7 +50,6 @@ internal class MetadataHttpClient(
     val providerName: String,
     throttle: ThrottleConfig? = null,
     private val defaultHeaders: Headers = Headers.Empty,
-    /** Like [defaultHeaders], but left out when the provider redirects to another host. */
     private val credentials: Headers = Headers.Empty,
 ) {
     private val throttle = throttle?.let { RequestThrottle(it) }

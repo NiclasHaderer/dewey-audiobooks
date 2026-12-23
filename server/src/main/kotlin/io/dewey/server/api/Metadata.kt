@@ -25,7 +25,7 @@ import kotlin.uuid.Uuid
 private const val DEFAULT_SEARCH_RESULTS = 20
 private const val MAX_SEARCH_RESULTS = 100
 
-// All users share the few requests a provider allows, so nobody gets to fill the queue alone
+// All users share the few requests a provider allows
 private const val MAX_LOOKUPS_PER_USER = 10
 
 fun Routing.metadataRouting() {

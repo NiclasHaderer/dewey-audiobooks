@@ -111,7 +111,7 @@ class DeweyAuthConfig<PERMISSIONS, UPDATE_PERMISSIONS, TOKEN_PERMISSIONS>(
 ) {
     internal val loginThrottle = PasswordThrottle()
 
-    // Separate, so that a stranger guessing at the login does not keep the user from changing the password meanwhile
+    // Separate, so guesses at the login never stop a logged-in user from changing the password
     internal val confirmationThrottle = PasswordThrottle()
 
     // The signing keys are in memory, so tokens are verified directly instead of going through the JWKS endpoint
