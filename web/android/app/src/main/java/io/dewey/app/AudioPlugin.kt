@@ -5,12 +5,13 @@ import android.os.Handler
 import android.os.Looper
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
-import com.getcapacitor.JSObject
 import com.getcapacitor.Plugin
 import com.getcapacitor.PluginCall
 import com.getcapacitor.PluginMethod
 import com.getcapacitor.annotation.CapacitorPlugin
 import com.google.common.util.concurrent.ListenableFuture
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonElement
 
 @CapacitorPlugin(name = "Audio")
 class AudioPlugin : Plugin() {
@@ -21,7 +22,7 @@ class AudioPlugin : Plugin() {
 
     private val player get() = BookPlayer.get(context)
 
-    private val onChange: (JSObject) -> Unit = { change -> notifyListeners("change", change) }
+    private val onChange: (BookPlayer.Change) -> Unit = { change -> notifyListeners("change", toPage(change)) }
 
     override fun load() {
         main.post {
@@ -52,17 +53,23 @@ class AudioPlugin : Plugin() {
         }
     }
 
+    @Serializable
+    private class Current(
+        val snapshot: BookPlayer.Snapshot,
+        val pageBook: JsonElement? = null,
+    )
+
     @PluginMethod
     fun current(call: PluginCall) =
         main.post {
             player.resumeStored()
-            call.resolve(JSObject().put("snapshot", player.snapshot()).put("pageBook", player.pageBook))
+            call.resolve(toPage(Current(player.snapshot(), player.book?.pageBook)))
         }
 
     @PluginMethod
     fun load(call: PluginCall) =
         onMain(call) { player ->
-            player.load(call.getObject("book")!!, call.millis("positionMs")!!, call.getBoolean("autoplay")!!)
+            player.load(fromPage(call.getObject("book")!!), call.millis("positionMs")!!, call.getBoolean("autoplay")!!)
         }
 
     @PluginMethod

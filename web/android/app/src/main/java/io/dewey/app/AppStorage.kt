@@ -3,7 +3,6 @@ package io.dewey.app
 import android.content.Context
 import android.webkit.JavascriptInterface
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.Json
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
@@ -31,8 +30,6 @@ class AppStorage(
     fun wholeBookProgress(): Boolean = getItem("dewey.app-settings")?.let(::parseWholeBookProgress) ?: false
 }
 
-private val json = Json { ignoreUnknownKeys = true }
-
 @Serializable
 private class StoredLogin(
     val server: String,
@@ -40,7 +37,7 @@ private class StoredLogin(
 )
 
 internal fun parseLogin(stored: String): Login? {
-    val login = json.decodeFromString<StoredLogin>(stored)
+    val login = appJson.decodeFromString<StoredLogin>(stored)
     return Login(
         server = login.server.toHttpUrlOrNull() ?: return null,
         token = login.token ?: return null,
@@ -63,7 +60,7 @@ private class StoredSettings(
 }
 
 internal fun parseWholeBookProgress(stored: String): Boolean =
-    json
+    appJson
         .decodeFromString<StoredSettings>(stored)
         .state.settings
         ?.wholeBookProgress ?: false

@@ -23,11 +23,12 @@ import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.extractor.DefaultExtractorsFactory
-import com.getcapacitor.JSObject
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
-import org.json.JSONArray
-import org.json.JSONObject
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.Transient
+import kotlinx.serialization.json.JsonElement
 import java.io.File
 import java.time.Duration
 
@@ -113,7 +114,7 @@ class BookPlayer private constructor(
 
     val session = SessionPlayer(exo, this)
 
-    var onChange: ((JSObject) -> Unit)? = null
+    var onChange: ((Change) -> Unit)? = null
 
     var book: Book? = null
         private set
@@ -135,36 +136,38 @@ class BookPlayer private constructor(
 
     private val main = Handler(Looper.getMainLooper())
 
+    @Serializable
     class Track(
         val uri: String,
         val durationMs: Long,
     )
 
+    @Serializable
     class Chapter(
         val startMs: Long,
         val endMs: Long,
         val title: String,
     )
 
+    @Serializable
     class Book(
-        val json: JSONObject,
+        val libraryId: String,
+        val id: String,
+        val title: String,
+        val artist: String,
+        val artwork: String? = null,
+        val skipBackMs: Long,
+        val skipForwardMs: Long,
+        val restartMs: Long,
+        val tracks: List<Track>,
+        val chapters: List<Chapter>,
+        // The page's own copy, which the player only keeps for the next page to show.
+        val pageBook: JsonElement,
     ) {
-        val libraryId: String = json.getString("libraryId")
-        val id: String = json.getString("id")
-        val title: String = json.getString("title")
-        val artist: String = json.getString("artist")
-        val artwork: String? = json.optString("artwork").takeIf { it.isNotEmpty() }
-        val skipBackMs = json.getLong("skipBackMs")
-        val skipForwardMs = json.getLong("skipForwardMs")
-        val restartMs = json.getLong("restartMs")
-        val tracks =
-            objects(json.getJSONArray("tracks")).map { Track(it.getString("uri"), it.getLong("durationMs")) }
-        val chapters =
-            objects(json.getJSONArray("chapters")).map {
-                Chapter(it.getLong("startMs"), it.getLong("endMs"), it.getString("title"))
-            }
+        @Transient
         val durationMs = tracks.sumOf { it.durationMs }
-        val ref = PlayStates.Ref(libraryId, id)
+
+        val ref get() = PlayStates.Ref(libraryId, id)
 
         fun trackStartMs(index: Int) = tracks.take(index).sumOf { it.durationMs }
 
@@ -179,9 +182,54 @@ class BookPlayer private constructor(
             while (index < chapters.size - 1 && chapters[index + 1].startMs <= positionMs) index++
             return index
         }
-
-        private fun objects(array: JSONArray) = (0 until array.length()).map(array::getJSONObject)
     }
+
+    @Serializable
+    class ResumePoint(
+        val positionMs: Long,
+        val pausedAt: Long? = null,
+        val ended: Boolean,
+        val book: Book,
+    )
+
+    @Serializable
+    class Snapshot(
+        val positionMs: Long,
+        val paused: Boolean,
+        val loading: Boolean,
+        val volume: Float,
+        val speed: Float,
+        val asleepAt: Long?,
+        val asleepAfterChapter: Boolean,
+    )
+
+    @Serializable
+    enum class Event {
+        @SerialName("play")
+        PLAY,
+
+        @SerialName("pause")
+        PAUSE,
+
+        @SerialName("seeked")
+        SEEKED,
+
+        @SerialName("ended")
+        ENDED,
+
+        @SerialName("stopped")
+        STOPPED,
+
+        @SerialName("progress")
+        PROGRESS,
+    }
+
+    @Serializable
+    class Change(
+        val snapshot: Snapshot,
+        val event: Event? = null,
+        val progress: PlayStates.Outcome? = null,
+    )
 
     private class Sleep(
         val endsAt: Long?,
@@ -231,7 +279,7 @@ class BookPlayer private constructor(
                         if (heard) pausedAt = System.currentTimeMillis()
                         persist()
                     }
-                    emit(if (playWhenReady) "play" else "pause")
+                    emit(if (playWhenReady) Event.PLAY else Event.PAUSE)
                 }
 
                 // The end of the last file is the end of the book, which counts as paused, as it does for an <audio>
@@ -241,7 +289,7 @@ class BookPlayer private constructor(
                     if (state != Player.STATE_ENDED) return emit()
                     ended = true
                     exo.playWhenReady = false
-                    emit("ended")
+                    emit(Event.ENDED)
                 }
 
                 override fun onPositionDiscontinuity(
@@ -253,7 +301,7 @@ class BookPlayer private constructor(
                     pausedAt = null
                     ended = false
                     persist()
-                    emit("seeked")
+                    emit(Event.SEEKED)
                 }
 
                 override fun onIsPlayingChanged(isPlaying: Boolean) {
@@ -296,20 +344,19 @@ class BookPlayer private constructor(
 
     fun positionMs(): Long = book?.let { it.trackStartMs(exo.currentMediaItemIndex) + exo.currentPosition } ?: 0
 
-    val pageBook: JSONObject? get() = book?.json?.optJSONObject("pageBook")
+    fun snapshot() =
+        Snapshot(
+            positionMs = positionMs(),
+            paused = !exo.playWhenReady,
+            loading = exo.playWhenReady && exo.playbackState == Player.STATE_BUFFERING,
+            volume = exo.volume,
+            speed = exo.playbackParameters.speed,
+            asleepAt = sleep?.endsAt,
+            asleepAfterChapter = sleep?.afterChapter ?: false,
+        )
 
-    fun snapshot(): JSObject =
-        JSObject()
-            .put("positionMs", positionMs())
-            .put("paused", !exo.playWhenReady)
-            .put("loading", exo.playWhenReady && exo.playbackState == Player.STATE_BUFFERING)
-            .put("volume", exo.volume.toDouble())
-            .put("speed", exo.playbackParameters.speed.toDouble())
-            .put("asleepAt", sleep?.endsAt)
-            .put("asleepAfterChapter", sleep?.afterChapter ?: false)
-
-    private fun emit(event: String? = null) {
-        onChange?.invoke(JSObject().put("snapshot", snapshot()).put("event", event))
+    private fun emit(event: Event? = null) {
+        onChange?.invoke(Change(snapshot(), event))
         session.refresh()
     }
 
@@ -317,34 +364,25 @@ class BookPlayer private constructor(
         val playing = book ?: return
         // While playing, now is when the book was last heard, which is what a process that dies mid-play rewinds from.
         val heardAt = if (exo.playWhenReady) System.currentTimeMillis() else pausedAt
-        val resume =
-            JSONObject()
-                .put("positionMs", positionMs())
-                .put("pausedAt", heardAt)
-                .put("ended", ended)
-                .put("book", playing.json)
-        resumePoints.edit().putString(RESUME, resume.toString()).apply()
+        val resume = ResumePoint(positionMs(), heardAt, ended, playing)
+        resumePoints.edit().putString(RESUME, appJson.encodeToString(resume)).apply()
     }
 
     private fun persist() {
         val playing = book ?: return
         keepResumePoint()
         PlayStates.setPosition(context, playing.ref, positionMs()).whenComplete { outcome, _ ->
-            main.post {
-                onChange
-                    ?.invoke(JSObject().put("snapshot", snapshot()).put("event", "progress").put("progress", outcome))
-            }
+            main.post { onChange?.invoke(Change(snapshot(), Event.PROGRESS, outcome)) }
         }
     }
 
     fun load(
-        json: JSONObject,
+        next: Book,
         positionMs: Long,
         autoplay: Boolean,
         pausedAt: Long? = null,
         ended: Boolean = false,
     ) {
-        val next = Book(json)
         if (book?.id != next.id) persist()
         book = next
         heard = false
@@ -365,13 +403,14 @@ class BookPlayer private constructor(
 
     fun resumeStored(): Boolean {
         if (book != null) return true
-        val resume = resumePoints.getString(RESUME, null)?.let(::JSONObject) ?: return false
+        val stored = resumePoints.getString(RESUME, null) ?: return false
+        val resume = appJson.decodeFromString<ResumePoint>(stored)
         load(
-            resume.getJSONObject("book"),
-            resume.getLong("positionMs"),
+            resume.book,
+            resume.positionMs,
             autoplay = false,
-            pausedAt = if (resume.has("pausedAt")) resume.getLong("pausedAt") else null,
-            ended = resume.getBoolean("ended"),
+            pausedAt = resume.pausedAt,
+            ended = resume.ended,
         )
         return true
     }
@@ -387,7 +426,7 @@ class BookPlayer private constructor(
         exo.clearMediaItems()
         resumePoints.edit().remove(RESUME).apply()
         session.describe()
-        emit("stopped")
+        emit(Event.STOPPED)
     }
 
     fun setPlaying(playing: Boolean) {
