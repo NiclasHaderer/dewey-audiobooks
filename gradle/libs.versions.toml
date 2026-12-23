@@ -5,6 +5,7 @@ kotlinxSerialization = "1.13.0"
 kotlinxDatetime = "0.8.0"
 exposed = "1.6.1"
 sqlite = "3.55.0.0"
+twelvemonkeys = "3.15.3"
 hikari = "7.1.0"
 hoplite = "3.0.8"
 koin = "4.2.2"
@@ -49,6 +50,7 @@ ktor-server-data-conversion = { module = "io.ktor:ktor-server-data-conversion", 
 ktor-server-auth = { module = "io.ktor:ktor-server-auth", version.ref = "ktor" }
 ktor-server-auth-jvm = { module = "io.ktor:ktor-server-auth-jvm", version.ref = "ktor" }
 ktor-server-auth-jwt = { module = "io.ktor:ktor-server-auth-jwt", version.ref = "ktor" }
+imageio-webp = { module = "com.twelvemonkeys.imageio:imageio-webp", version.ref = "twelvemonkeys" }
 ktor-server-partial-content = { module = "io.ktor:ktor-server-partial-content", version.ref = "ktor" }
 ktor-server-call-logging = { module = "io.ktor:ktor-server-call-logging", version.ref = "ktor" }
 ktor-server-content-negotiation = { module = "io.ktor:ktor-server-content-negotiation", version.ref = "ktor" }

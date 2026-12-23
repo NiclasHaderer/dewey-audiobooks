@@ -8,6 +8,7 @@ import io.dewey.server.common.extensions.fuzzy
 import io.dewey.server.database.rows.AuthorRow
 import io.dewey.server.database.rows.BookRow
 import io.dewey.server.database.rows.SeriesRow
+import io.dewey.server.database.rows.authorsToModels
 import io.dewey.server.database.rows.bookAuthors
 import io.dewey.server.database.rows.bookSeries
 import io.dewey.server.database.rows.booksToModels
@@ -73,6 +74,7 @@ object SearchRepository {
         val seriesByBook: Map<Uuid, List<SeriesRow>>,
     )
 
+    context(_: Transaction)
     private fun everywhereAuthor(
         query: String,
         index: SearchIndex,
@@ -91,7 +93,7 @@ object SearchRepository {
                     ) + it.narrators.orEmpty()
                 }.take(limit)
                 .flatMap { index.authorsByBook[it.id].orEmpty() }
-        return (authors + bookAuthors).distinctBy { it.id }.take(limit).map { it.toModel() }
+        return authorsToModels((authors + bookAuthors).distinctBy { it.id }.take(limit))
     }
 
     context(_: Transaction)

@@ -28,7 +28,10 @@ import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.jdbc.insert
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
 import org.jetbrains.exposed.v1.jdbc.update
+import java.awt.image.BufferedImage
+import java.io.ByteArrayOutputStream
 import java.nio.file.Path
+import javax.imageio.ImageIO
 import kotlin.time.Instant
 import kotlin.uuid.Uuid
 
@@ -42,6 +45,14 @@ fun Path.copySettled(target: Path): Path {
 
 fun pngBytes(vararg payload: Byte): ByteArray =
     byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A) + payload
+
+fun jpegBytes(
+    width: Int,
+    height: Int,
+): ByteArray =
+    ByteArrayOutputStream()
+        .also { ImageIO.write(BufferedImage(width, height, BufferedImage.TYPE_INT_RGB), "jpeg", it) }
+        .toByteArray()
 
 fun newLibrary(
     name: String,

@@ -22,7 +22,7 @@ tasks.jar {
 
 tasks.shadowJar {
     archiveFileName = "dewey.jar"
-    // Hoplite's config parsers and Exposed's factories come from ServiceLoader, so their
+    // Hoplite's config parsers, Exposed's factories and the webp reader come from ServiceLoader, so their
     // META-INF/services entries must be concatenated, which needs the duplicates kept.
     duplicatesStrategy = DuplicatesStrategy.INCLUDE
     mergeServiceFiles()
@@ -36,6 +36,9 @@ dependencies {
 
     // Metadata
     implementation(libs.jsoup)
+
+    // Lets ImageIO read webp covers
+    runtimeOnly(libs.imageio.webp)
 
     // Database
     implementation(libs.bundles.exposed)

@@ -191,6 +191,7 @@ interface DeweyClient {
 
     suspend fun getImageFile(
         id: Uuid,
+        size: ImageSize? = null,
         headers: Headers = Headers.Empty,
         onBeforeRequest: OnBeforeRequest<Unit> = { _, _ -> },
         onAfterRequest: OnAfterRequest<Unit, ByteArrayInputStream> = { _, _ -> },

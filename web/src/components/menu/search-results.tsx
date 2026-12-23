@@ -1,11 +1,12 @@
 import { cn } from "cn"
 import { CircleArrowDownIcon } from "lucide-react"
 import { FC, ReactNode } from "react"
-import { LibrarySearchResult, NamedId, UUID } from "@dewey/client"
+import { ImagePreview, LibrarySearchResult, NamedId, UUID } from "@dewey/client"
 import { detailLabel } from "@dewey/components/detail/detail-layout"
-import { CoverPlaceholder, PlaceholderKind } from "@dewey/components/generic/cover-placeholder"
+import { CoverImage } from "@dewey/components/generic/cover-image"
+import { PlaceholderKind } from "@dewey/components/generic/cover-placeholder"
 import { Link } from "@dewey/components/link.tsx"
-import { useBookDownload, useCoverSrc } from "@dewey/downloads"
+import { useBookDownload } from "@dewey/downloads"
 import { entityHref } from "@dewey/lib/entity-href"
 
 const Highlight: FC<{ text: string; query: string }> = ({ text, query }) => {
@@ -35,12 +36,12 @@ const ResultRow: FC<{
   label: string
   query: string
   imageId: UUID | null
+  preview?: ImagePreview | null
   kind?: PlaceholderKind
   subtitle?: string
   trailing?: ReactNode
   onClose: () => void
-}> = ({ href, label, query, imageId, kind = "cover", subtitle, trailing, onClose }) => {
-  const cover = useCoverSrc()
+}> = ({ href, label, query, imageId, preview, kind = "cover", subtitle, trailing, onClose }) => {
   const shape = kind === "person" ? "rounded-full" : "rounded-md"
   return (
     <Link
@@ -49,11 +50,14 @@ const ResultRow: FC<{
       aria-label={label}
       className="no-touch:hover:bg-foreground/5 focus-visible:bg-foreground/5 active:bg-foreground/5 flex items-center gap-3 rounded-lg px-2 py-1.5 outline-none"
     >
-      {imageId ? (
-        <img className={cn("size-10 shrink-0 object-cover shadow-sm", shape)} src={cover(imageId)} alt="" />
-      ) : (
-        <CoverPlaceholder kind={kind} className={cn("size-10", shape)} iconClassName="size-4" />
-      )}
+      <CoverImage
+        id={imageId}
+        preview={preview}
+        kind={kind}
+        className={cn("size-10 shrink-0 shadow-sm", shape)}
+        iconClassName="size-4"
+        alt=""
+      />
       <span className="flex min-w-0 grow flex-col">
         <span className="truncate text-sm">
           <Highlight text={label} query={query} />
@@ -96,6 +100,7 @@ export const SearchResults: FC<{ search: LibrarySearchResult; query: string; onC
               label={book.title}
               query={query}
               imageId={book.coverID}
+              preview={book.coverPreview}
               subtitle={names(book.authors)}
               trailing={<DownloadDot bookId={book.id} />}
               onClose={onClose}
@@ -112,6 +117,7 @@ export const SearchResults: FC<{ search: LibrarySearchResult; query: string; onC
               label={author.name}
               query={query}
               imageId={author.imageID}
+              preview={author.imagePreview}
               kind="person"
               onClose={onClose}
             />
@@ -127,6 +133,7 @@ export const SearchResults: FC<{ search: LibrarySearchResult; query: string; onC
               label={series.title}
               query={query}
               imageId={series.bookCoverIDs[0] ?? null}
+              preview={series.bookCoverPreviews?.[0]}
               subtitle={names(series.authors)}
               onClose={onClose}
             />

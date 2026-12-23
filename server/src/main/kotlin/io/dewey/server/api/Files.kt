@@ -1,5 +1,6 @@
 package io.dewey.server.api
 
+import io.dewey.models.ImageSize
 import io.dewey.openapi.ktor.errors.ErrorResponse
 import io.dewey.openapi.ktor.get
 import io.dewey.openapi.ktor.responses.BinaryResponse
@@ -8,6 +9,7 @@ import io.dewey.openapi.ktor.responses.binaryResponse
 import io.dewey.openapi.ktor.responses.fileResponse
 import io.dewey.server.common.audioContentType
 import io.dewey.server.common.imageContentType
+import io.dewey.server.common.thumbnail
 import io.dewey.server.database.tables.AuthorTable
 import io.dewey.server.database.tables.BookTable
 import io.dewey.server.database.tables.ImageTable
@@ -66,30 +68,36 @@ fun Routing.audioRouting() {
 }
 
 fun Routing.imageRouting() {
-    get<Api.Files.Images.Id, BinaryResponse> { (id) ->
+    get<Api.Files.Images.Id, BinaryResponse> { (id, size) ->
         val allowed = deweyPrincipal().readableLibraries
         call.sandbox()
-        transaction {
-            val covers =
-                listOf(
-                    cover(BookTable, BookTable.coverId, id, allowed),
-                    cover(SeriesTable, SeriesTable.coverId, id, allowed),
-                    cover(AuthorTable, AuthorTable.imageId, id, allowed),
-                )
-            val image =
+        val original =
+            transaction {
+                val covers =
+                    listOf(
+                        cover(BookTable, BookTable.coverId, id, allowed),
+                        cover(SeriesTable, SeriesTable.coverId, id, allowed),
+                        cover(AuthorTable, AuthorTable.imageId, id, allowed),
+                    )
                 covers
                     .reduce { acc: AbstractQuery<*>, query -> acc.unionAll(query) }
                     .limit(1)
-                    .firstOrNull() ?: throw ErrorResponse.notFound("Image", id)
-            val bytes = image[ImageTable.image].bytes
-            binaryResponse(
-                bytes,
-                contentType = imageContentType(bytes) ?: ContentType.Application.OctetStream,
-                // A new row is created whenever the bytes change, so an id always maps to the same image
-                cacheControl = "private, max-age=$IMAGE_MAX_AGE_SECONDS, immutable",
-                etag = id.toString(),
-            )
-        }
+                    .firstOrNull()
+                    ?.get(ImageTable.image)
+                    ?.bytes ?: throw ErrorResponse.notFound("Image", id)
+            }
+        val bytes =
+            when (size) {
+                ImageSize.ORIGINAL -> original
+                ImageSize.SMALL -> thumbnail(original) ?: original
+            }
+        binaryResponse(
+            bytes,
+            contentType = imageContentType(bytes) ?: ContentType.Application.OctetStream,
+            // A new row is created whenever the bytes change, so an id always maps to the same image
+            cacheControl = "private, max-age=$IMAGE_MAX_AGE_SECONDS, immutable",
+            etag = if (size == ImageSize.ORIGINAL) "$id" else "$id-$size",
+        )
     }
 }
 

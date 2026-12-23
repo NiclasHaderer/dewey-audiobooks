@@ -11,6 +11,7 @@ data class Book(
     val asin: String? = null,
     val authors: List<NamedId>,
     val coverID: Uuid? = null,
+    val coverPreview: ImagePreview? = null,
     val description: String? = null,
     val durationMs: Long,
     val genres: List<String>,

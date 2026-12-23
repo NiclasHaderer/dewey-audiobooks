@@ -5,17 +5,19 @@ package models
 import "time"
 
 type Series struct {
-	ID           UUID          `json:"id"`
-	LibraryID    UUID          `json:"libraryId"`
-	Authors      List[NamedID] `json:"authors"`
-	Title        string        `json:"title"`
-	Provider     *string       `json:"provider"`
-	ProviderID   *string       `json:"providerID"`
-	TotalBooks   *int32        `json:"totalBooks"`
-	PrimaryWorks *int32        `json:"primaryWorks"`
-	CoverID      *UUID         `json:"coverID"`
-	Description  *string       `json:"description"`
-	Genres       List[string]  `json:"genres"`
-	BookCoverIDs List[UUID]    `json:"bookCoverIDs"`
-	AddedAt      time.Time     `json:"addedAt"`
+	ID                UUID                `json:"id"`
+	LibraryID         UUID                `json:"libraryId"`
+	Authors           List[NamedID]       `json:"authors"`
+	Title             string              `json:"title"`
+	Provider          *string             `json:"provider"`
+	ProviderID        *string             `json:"providerID"`
+	TotalBooks        *int32              `json:"totalBooks"`
+	PrimaryWorks      *int32              `json:"primaryWorks"`
+	CoverID           *UUID               `json:"coverID"`
+	CoverPreview      *ImagePreview       `json:"coverPreview"`
+	Description       *string             `json:"description"`
+	Genres            List[string]        `json:"genres"`
+	BookCoverIDs      List[UUID]          `json:"bookCoverIDs"`
+	BookCoverPreviews List[*ImagePreview] `json:"bookCoverPreviews"`
+	AddedAt           time.Time           `json:"addedAt"`
 }

@@ -12,7 +12,6 @@ import { PreviewGridSkeleton } from "@dewey/components/generic/preview-skeleton"
 import { ResourceActions } from "@dewey/components/generic/resource-actions"
 import { useEditOpener } from "@dewey/components/settings/settings-edit"
 import { QueryError } from "@dewey/components/status-page.tsx"
-import { useCoverSrc } from "@dewey/downloads"
 import { useEntityPage } from "@dewey/hooks/use-entity-page"
 import { href } from "@dewey/hrefs"
 import { entityEditHref, entityHref } from "@dewey/lib/entity-href"
@@ -23,7 +22,6 @@ export const SeriesDetails: FC<{ seriesId: UUID; libraryId: UUID }> = ({ seriesI
   const { data: series, error, refetch, isLoadingError, isPending } = useSeries(libraryId, seriesId)
   const autoMatchSeries = useAutoMatchSeries()
   const openEdit = useEditOpener()
-  const cover = useCoverSrc()
   useEntityPage("series", libraryId, seriesId, series?.title)
 
   if (isLoadingError) return <QueryError error={error} onRetry={refetch} />
@@ -44,7 +42,7 @@ export const SeriesDetails: FC<{ seriesId: UUID; libraryId: UUID }> = ({ seriesI
   return (
     <DetailLayout
       title={series.title}
-      image={cover(series.coverID)}
+      image={series.coverID ? { id: series.coverID, preview: series.coverPreview } : undefined}
       placeholder="series"
       subtitle={
         series.authors.length > 0 ? (

@@ -14,6 +14,7 @@ open class Author(
     val providerID: String?,
     val biography: String?,
     val imageID: Uuid?,
+    val imagePreview: ImagePreview?,
     val website: String?,
     val bornIn: String?,
     val birthDate: LocalDate?,
