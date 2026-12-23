@@ -45,8 +45,10 @@ class ImageDownloaderTest {
     }
 
     @Test
-    fun `a broken cover does not fail a match`() {
-        assertNull(runBlocking { downloader.downloadOrNull(dataUrl(byteArrayOf(1, 2, 3, 4))) })
+    fun `a url the http client cannot use is rejected`() {
+        assertFailsWith<ErrorResponse> { download("https://example.com/cover.jpg?size={500}") }
+        assertFailsWith<ErrorResponse> { download("https://my_cdn.example.com/cover.jpg") }
+        assertFailsWith<ErrorResponse> { download("https://example.com:abc/cover.jpg") }
     }
 
     @Test

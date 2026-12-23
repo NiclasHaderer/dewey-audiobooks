@@ -136,6 +136,23 @@ class MetadataWriteTest : DeweyTest() {
     }
 
     @Test
+    fun `a book is matched even if its cover is broken`() {
+        val brokenCover = "data:image/png;base64,AQIDBA=="
+        useAgent(
+            FakeMetadataAgent(
+                resolveAsin = { testBook(it).copy(description = "From the agent", coverURL = brokenCover) },
+            ),
+        )
+        trackManager.insert(scan(asin = "B017V4IM1G"), libId)
+
+        runBlocking { bookRepository.autoMatch(userId, bookId(), libId) }
+
+        val book = bookRepository.raw(bookId(), libId)
+        assertEquals("From the agent", book.description)
+        assertEquals(null, book.coverID)
+    }
+
+    @Test
     fun `unlocking keeps the value until the next scan writes the field`() {
         trackManager.insert(scan(description = "From the tags"), libId)
         val id = bookId()

@@ -41,11 +41,10 @@ class ReadonlyFileTaggerTest {
     }
 
     @Test
-    fun `takes the front cover even if another picture comes first`() {
-        assertEquals(
-            ContentType.Image.JPEG,
-            imageContentType(ReadonlyFileTagger(taglibFixture("two-pictures.mp3")).cover!!),
-        )
+    fun `takes the front cover a browser can show`() {
+        // An unsupported tiff front cover, a png of something else and a jpeg front cover
+        val cover = ReadonlyFileTagger(taglibFixture("pictures.mp3")).cover!!
+        assertEquals(ContentType.Image.JPEG, imageContentType(cover))
     }
 
     @Test
