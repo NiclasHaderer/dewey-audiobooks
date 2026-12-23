@@ -12,12 +12,6 @@
     "app-background.ts",
     "capacitor.config.ts"
   ],
-  "exclude": [
-    "src/runtime/sw.ts",
-    "src/runtime/web/background-downloads.sw.ts",
-    "src/runtime/native/app-worker.sw.ts",
-    "src/background-fetch.sw.d.ts",
-    "src/components/ui"
-  ],
+  "exclude": ["src/runtime/sw.ts", "src/runtime/native/app-worker.sw.ts", "src/components/ui"],
   "references": [{ "path": "./tsconfig.ui.json" }]
 }

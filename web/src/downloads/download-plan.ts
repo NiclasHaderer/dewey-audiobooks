@@ -27,8 +27,7 @@ export const planFiles = (record: BookRecord, serverUrl: (path: string) => strin
       size: track.sizeBytes,
     })),
   ]
-  // A cancelled background download clears its folder only once the worker gets to it, which can be after the book
-  // was downloaded again, so each attempt writes a folder of its own, which also names its background fetch.
+  // A cancelled download can still be writing when the book is downloaded again, so each attempt gets its own folder.
   const stored: StoredBook = {
     ...record,
     files: {

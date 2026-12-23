@@ -5,12 +5,6 @@
     "lib": ["WebWorker", "ESNext"],
     "types": []
   },
-  "include": [
-    "src/runtime/sw.ts",
-    "src/runtime/web/background-downloads.sw.ts",
-    "src/runtime/native/app-worker.sw.ts",
-    "src/background-fetch.d.ts",
-    "src/background-fetch.sw.d.ts"
-  ],
+  "include": ["src/runtime/sw.ts", "src/runtime/native/app-worker.sw.ts"],
   "exclude": []
 }

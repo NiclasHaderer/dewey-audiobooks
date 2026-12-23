@@ -65,9 +65,4 @@ export interface OfflineBookFiles {
   availableBytes: () => Promise<number>
 }
 
-export type BookDownloader = Pick<OfflineBookFiles, "download" | "running"> & {
-  supported: boolean
-  cancelAll: () => Promise<void>
-}
-
 export type BookStorage = Omit<OfflineBookFiles, "download" | "running">

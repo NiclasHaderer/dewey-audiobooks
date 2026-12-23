@@ -1,5 +1,5 @@
 import { DeweyApiError } from "@dewey/client/api-error"
-import type { BookDownloader } from "../book-files"
+import type { OfflineBookFiles } from "../book-files"
 import { host } from "../host"
 import { booksDir, writeFile } from "./book-folder"
 import { opfsBookStorage, planDownload, writing } from "./opfs-book-storage"
@@ -26,9 +26,7 @@ const downloadFile = async (
   await writeFile(dir, name, response.body.pipeThrough(counted))
 }
 
-export const inPageDownloader: BookDownloader = {
-  supported: true,
-
+export const inPageDownloader: Pick<OfflineBookFiles, "download" | "running"> = {
   download: async (record, onProgress, signal) => {
     const { stored, files, total } = await planDownload(record)
     return writing(stored.files.dir, async () => {
@@ -49,6 +47,4 @@ export const inPageDownloader: BookDownloader = {
   },
 
   running: () => Promise.resolve([]),
-
-  cancelAll: async () => {},
 }
