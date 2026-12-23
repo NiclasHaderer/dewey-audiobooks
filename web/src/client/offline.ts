@@ -1,4 +1,5 @@
 import { isNetworkError } from "./api-error"
+import { appStorage } from "./app-storage"
 import { persistKey } from "./persistence"
 
 // Answers locally when the server cannot be reached; rethrows when there is no local answer.
@@ -15,7 +16,9 @@ export const orOffline = async <T>(
   }
 }
 
-const LAST_KNOWN = persistKey("last-known.")
+const LAST_KNOWN = persistKey("last-known")
+
+const storedAnswers = () => JSON.parse(appStorage.getItem(LAST_KNOWN) ?? "{}") as Record<string, unknown>
 
 // Keeps the latest answer of a small response the app shell needs, such as the libraries, so it still renders
 // offline. Only for data that is safe to show a little out of date.
@@ -25,16 +28,10 @@ export const lastKnown =
     orOffline(
       async () => {
         const value = await fetch()
-        localStorage.setItem(LAST_KNOWN + name, JSON.stringify(value))
+        appStorage.setItem(LAST_KNOWN, JSON.stringify({ ...storedAnswers(), [name]: value }))
         return value
       },
-      () => {
-        const saved = localStorage.getItem(LAST_KNOWN + name)
-        return saved === null ? undefined : (JSON.parse(saved) as T)
-      }
+      () => storedAnswers()[name] as T | undefined
     )
 
-export const forgetLastKnown = () => {
-  const keys = Array.from({ length: localStorage.length }, (_, index) => localStorage.key(index))
-  for (const key of keys) if (key?.startsWith(LAST_KNOWN)) localStorage.removeItem(key)
-}
+export const forgetLastKnown = () => appStorage.removeItem(LAST_KNOWN)

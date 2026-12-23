@@ -48,8 +48,7 @@ public class MainActivity extends BridgeActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         SplashScreen.installSplashScreen(this);
-        registerPlugin(AppStorePlugin.class);
-        registerPlugin(SessionPlugin.class);
+        registerPlugin(AppStoragePlugin.class);
         registerPlugin(LocalNetworkPlugin.class);
         registerPlugin(BookFilesPlugin.class);
         registerPlugin(AudioPlugin.class);

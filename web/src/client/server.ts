@@ -1,5 +1,4 @@
 import { isNativeApp } from "@dewey/runtime/native-plugins"
-import { appStorage } from "./app-storage"
 import type { ApiCallData, ApiSocketData } from "./generated/client"
 import { authorizedFetch, storedLogin } from "./session"
 
@@ -9,14 +8,12 @@ const BEARER_SUBPROTOCOL = "dewey.bearer"
 
 // The app's pages are served from http://localhost, so the server is only known from what was entered at login. On
 // the web the pages come from the server itself and every path stays relative.
-export const serverOrigin = (): string => (isNativeApp ? (appStorage.getItem(SERVER_KEY) ?? "") : "")
+export const serverOrigin = (): string => storedLogin().server
 
 // Accepts full URLs as well as bare addresses, which get https so a password is never sent in plain text unless the
 // user typed http:// themselves.
 export const parseServerAddress = (address: string): string | undefined =>
   URL.parse(/^https?:\/\//.test(address) ? address : `https://${address}`)?.origin
-
-export const setServerOrigin = (origin: string) => appStorage.setItem(SERVER_KEY, origin)
 
 export const serverUrl = (path: string): string => serverOrigin() + path
 

@@ -1,4 +1,3 @@
-import type { StoredValues } from "@dewey/client/app-storage"
 import type { BookRef, OfflineBookFiles } from "@dewey/downloads/offline-book-files"
 import type { AudioOutput } from "@dewey/playback/audio-output"
 
@@ -8,15 +7,11 @@ export interface PlayStates {
   flush: (book: BookRef) => Promise<void>
 }
 
-export type Renewal = { accessToken: string } | "failed" | "offline"
-
 // Everything that works differently in the browser and in the app.
 export interface AppRuntime {
-  // Runs before anything reads the stores.
+  // Runs before the page is shown.
   start: () => Promise<void>
-  storage: StoredValues
   audio: AudioOutput
   bookFiles: OfflineBookFiles
   playStates: PlayStates
-  renewSession: () => Promise<Renewal>
 }

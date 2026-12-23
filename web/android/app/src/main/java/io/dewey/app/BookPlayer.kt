@@ -473,7 +473,8 @@ class BookPlayer private constructor(
             val book = player.book ?: return null
             val index = book.chapterAt(player.positionMs())
             val chapter = book.chapters.getOrNull(index)
-            if (wholeBook(player.context) || chapter == null) return Span(index, 0, book.durationMs, chapter?.title)
+            val wholeBook = AppStorage(player.context).wholeBookProgress()
+            if (wholeBook || chapter == null) return Span(index, 0, book.durationMs, chapter?.title)
             return Span(index, chapter.startMs, chapter.endMs - chapter.startMs, chapter.title)
         }
 
@@ -596,8 +597,5 @@ class BookPlayer private constructor(
         }
 
         private fun resumePoints(context: Context) = context.getSharedPreferences("player", Context.MODE_PRIVATE)
-
-        private fun wholeBook(context: Context) =
-            AppStore.state(context, AppStore.APP_SETTINGS)?.optJSONObject("settings")?.optBoolean("wholeBookProgress") ?: false
     }
 }

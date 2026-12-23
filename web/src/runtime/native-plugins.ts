@@ -3,15 +3,8 @@ import type { UUID } from "@dewey/client"
 import type { DownloadOutcome } from "@dewey/downloads/background-download-protocol"
 import type { StoredBook } from "@dewey/downloads/offline-book-files"
 import type { PlayingBook } from "@dewey/playback/playback-store"
-import type { Renewal } from "./app-runtime"
 
 export const isNativeApp = Capacitor.isNativePlatform()
-
-interface AppStorePlugin {
-  load: () => Promise<{ entries: Record<string, string> }>
-  set: (options: { key: string; value: string | null }) => Promise<void>
-  addListener(event: "change", listener: (change: { key: string; value: string | null }) => void): Promise<unknown>
-}
 
 export interface NativeTrack {
   uri: string
@@ -99,19 +92,13 @@ interface BookFilesPlugin {
   ): Promise<unknown>
 }
 
-interface SessionPlugin {
-  renew: () => Promise<{ accessToken: string } | { failed: Exclude<Renewal, object> }>
-}
-
 interface LocalNetworkPlugin {
   isGranted: () => Promise<{ granted: boolean }>
   request: () => Promise<{ granted: boolean }>
 }
 
 export const native = {
-  appStore: registerPlugin<AppStorePlugin>("AppStore"),
   audio: registerPlugin<AudioPlugin>("Audio"),
   bookFiles: registerPlugin<BookFilesPlugin>("BookFiles"),
-  session: registerPlugin<SessionPlugin>("Session"),
   localNetwork: registerPlugin<LocalNetworkPlugin>("LocalNetwork"),
 }

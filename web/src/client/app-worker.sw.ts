@@ -29,7 +29,7 @@ const askPage = async (clientId: string): Promise<ServerAuthorization | undefine
 }
 
 // The page is slow to answer while it loads, so don't ask it for the token on every cover. Keep the token until the
-// page says it changed, or the server rejects it.
+// page says it changed.
 let authorization: Promise<ServerAuthorization | undefined> | undefined
 
 const currentAuthorization = (clientId: string) =>
@@ -47,14 +47,6 @@ const send = (url: string, authorization: ServerAuthorization | undefined) =>
     credentials: "omit",
   })
 
-const authorized = async (event: FetchEvent): Promise<Response> => {
-  const asked = currentAuthorization(event.clientId)
-  const response = await send(event.request.url, await asked)
-  if (response.status !== 401) return response
-  if (authorization === asked) authorization = undefined
-  return send(event.request.url, await currentAuthorization(event.clientId))
-}
-
 // Because of the token header, Chromium sends a CORS preflight before it loads a cover. It forgets the answer when the
 // app closes, so after a restart even covers in the HTTP cache would have to wait for the server. So covers are kept
 // here. They can't be outdated, because a changed cover gets a new ID.
@@ -62,7 +54,7 @@ const loadCover = async (event: FetchEvent): Promise<Response> => {
   const cache = await caches.open(COVER_CACHE)
   const kept = await cache.match(event.request.url)
   if (kept) return kept
-  const response = await authorized(event)
+  const response = await send(event.request.url, await currentAuthorization(event.clientId))
   if (response.status === 200) event.waitUntil(cache.put(event.request.url, response.clone()))
   return response
 }

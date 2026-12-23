@@ -41,47 +41,26 @@ class ServerLoginTest {
     @AfterEach
     fun stop() = socket.close()
 
-    private fun get(
-        server: String = origin,
-        token: String?,
-        renewed: String? = null,
-    ): Int {
-        val login = ServerLogin({ server.toHttpUrl() }, { token }, { renewed })
-        val client = OkHttpClient
-            .Builder()
-            .addInterceptor(login)
-            .authenticator(login)
-            .build()
+    private fun get(login: Login?): Int {
+        val client = OkHttpClient.Builder().addInterceptor(ServerLogin { login }).build()
         return client.newCall(Request.Builder().url("$origin/track").build()).execute().use { it.code }
     }
 
     @Test
     fun `sends the login to the server`() {
-        assertEquals(200, get(token = "good"))
+        assertEquals(200, get(Login(origin.toHttpUrl(), "good")))
         assertEquals(listOf<String?>("Bearer good"), seen)
     }
 
     @Test
     fun `sends no login to another server`() {
-        assertEquals(401, get(server = "http://127.0.0.1:1", token = "good", renewed = "good"))
+        assertEquals(401, get(Login("http://127.0.0.1:1".toHttpUrl(), "good")))
         assertEquals(listOf(null), seen)
     }
 
     @Test
-    fun `renews a refused login and sends the request again`() {
-        assertEquals(200, get(token = "old", renewed = "good"))
-        assertEquals(listOf<String?>("Bearer old", "Bearer good"), seen)
-    }
-
-    @Test
-    fun `gives up when the renewed login is refused too`() {
-        assertEquals(401, get(token = "old", renewed = "bad"))
-        assertEquals(listOf<String?>("Bearer old", "Bearer bad"), seen)
-    }
-
-    @Test
-    fun `gives up when the session is over`() {
-        assertEquals(401, get(token = "old"))
-        assertEquals(listOf<String?>("Bearer old"), seen)
+    fun `sends no login when nobody is logged in`() {
+        assertEquals(401, get(login = null))
+        assertEquals(listOf(null), seen)
     }
 }

@@ -1,5 +1,4 @@
 import { Api, DeweyApiError } from "@dewey/client"
-import { OFFLINE } from "@dewey/client/session"
 import type { PlayStates } from "@dewey/runtime/app-runtime"
 import { native } from "@dewey/runtime/native-plugins"
 import { readyEntry, replaceEntry, updateRecord } from "./download-entries"
@@ -41,7 +40,8 @@ export const nativePlayStates: PlayStates = {
 
   flush: ({ libraryId, id }) =>
     native.bookFiles.flushPosition({ libraryId, bookId: id }).catch((error: unknown) => {
-      throw (error as { code?: string }).code === "offline" ? new DeweyApiError(OFFLINE) : error
+      const offline = (error as { code?: string }).code === "offline"
+      throw offline ? new DeweyApiError({ success: false, error: "You are offline" }) : error
     }),
 }
 

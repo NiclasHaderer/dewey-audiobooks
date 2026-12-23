@@ -1,4 +1,6 @@
-import { persistedStore } from "@dewey/client/app-storage"
+import { create } from "zustand"
+import { persist } from "zustand/middleware"
+import { persisted } from "@dewey/client/app-storage"
 
 export const themes = ["system", "light", "dark"] as const
 export type Theme = (typeof themes)[number]
@@ -14,10 +16,11 @@ interface Preferences {
   accent: Accent
 }
 
-export const usePreferences = persistedStore(
-  "preferences",
-  (): Preferences => ({ volume: 1, playbackSpeed: 1, sideMenuCollapsed: false, theme: "system", accent: "rust" }),
-  { version: 1 }
+export const usePreferences = create<Preferences>()(
+  persist(
+    (): Preferences => ({ volume: 1, playbackSpeed: 1, sideMenuCollapsed: false, theme: "system", accent: "rust" }),
+    persisted("preferences")
+  )
 )
 
 export const preferences = {

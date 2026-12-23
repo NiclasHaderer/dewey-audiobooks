@@ -9,7 +9,8 @@
     <link href="./src/styles/globals.css" rel="stylesheet" />
     <script>
       // Runs before the first paint, so a stored theme or accent does not flash in after the app loads.
-      const { theme, accent } = JSON.parse(localStorage.getItem("dewey.preferences") ?? "{}").state ?? {}
+      const { theme, accent } =
+        JSON.parse((window.appStorage ?? localStorage).getItem("dewey.preferences") ?? "{}").state ?? {}
       if (theme) document.documentElement.dataset.theme = theme
       if (accent) document.documentElement.dataset.accent = accent
       // An iOS home screen app draws white status bar text over the page with black-translucent, which is unreadable

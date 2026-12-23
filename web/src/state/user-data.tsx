@@ -1,5 +1,6 @@
 import { FC, ReactNode, useEffect, useState } from "react"
 import { publicApi, useSession } from "@dewey/client"
+import { appStorage } from "@dewey/client/app-storage"
 import { COVER_CACHE } from "@dewey/client/app-worker-protocol"
 import type { DeweyLoginUser } from "@dewey/client/generated/models"
 import { forgetLastKnown } from "@dewey/client/offline"
@@ -13,17 +14,17 @@ import { decodeJWT } from "@dewey/utils/jwt"
 
 const RESET_PENDING = persistKey("reset-pending")
 
-const resetPending = () => localStorage.getItem(RESET_PENDING) !== null
+const resetPending = () => appStorage.getItem(RESET_PENDING) !== null
 
 // Deleting the downloads is not atomic, so the mark outlives a tab that dies mid-reset and the next start finishes it.
 const resetUserData = async () => {
-  localStorage.setItem(RESET_PENDING, "1")
+  appStorage.setItem(RESET_PENDING, "1")
   forgetLastKnown()
   appSettings.reset()
   await globalThis.caches?.delete(COVER_CACHE)
   await bookDownloads
     .reset()
-    .then(() => localStorage.removeItem(RESET_PENDING))
+    .then(() => appStorage.removeItem(RESET_PENDING))
     .catch(() => undefined)
 }
 

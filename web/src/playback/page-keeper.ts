@@ -1,6 +1,8 @@
 import { QueryKey } from "@tanstack/react-query"
+import { create } from "zustand"
+import { persist } from "zustand/middleware"
 import { DeweyApiError, UUID } from "@dewey/client"
-import { persistedStore } from "@dewey/client/app-storage"
+import { persisted } from "@dewey/client/app-storage"
 import { invalidate, queryClient } from "@dewey/client/query-client"
 import { bookDownloads } from "@dewey/downloads"
 import { invalidates, queries } from "@dewey/queries/query-definitions"
@@ -19,9 +21,9 @@ interface Resume {
   positionMs: number
 }
 
-const usePlaybackResume = persistedStore("playback-resume", (): { resume: Resume | null } => ({ resume: null }), {
-  version: 1,
-})
+const usePlaybackResume = create<{ resume: Resume | null }>()(
+  persist((): { resume: Resume | null } => ({ resume: null }), persisted("playback-resume"))
+)
 
 const writeResume = (book: PlayingBook) =>
   usePlaybackResume.setState({ resume: { libraryId: book.libraryId, bookId: book.id, positionMs: bookPositionMs() } })
