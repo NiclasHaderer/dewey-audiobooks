@@ -3,7 +3,7 @@ import { ChevronUpIcon, Volume1Icon, Volume2Icon, VolumeXIcon } from "lucide-rea
 import { AnimatePresence, motion, useMotionValue, useMotionValueEvent } from "motion/react"
 import { FC, PropsWithChildren, useRef, useState } from "react"
 import { BookByline, FullscreenPlayer } from "@dewey/components/fullscreen-player"
-import { CoverPlaceholder } from "@dewey/components/generic/cover-placeholder"
+import { CoverImage } from "@dewey/components/generic/cover-image"
 import { PlayerButton } from "@dewey/components/player-button"
 import {
   LoadingRing,
@@ -16,7 +16,6 @@ import {
 } from "@dewey/components/player-icons"
 import { ProgressBar } from "@dewey/components/progress-bar"
 import { Slider } from "@dewey/components/ui/slider"
-import { useCoverSrc } from "@dewey/downloads"
 import { FullscreenPlayerController } from "@dewey/hooks/use-fullscreen-player"
 import { useBreakpoint } from "@dewey/hooks/use-media-query"
 import { glide, useGlideStyle } from "@dewey/lib/glide"
@@ -99,14 +98,15 @@ const SwipeDock: FC<
   )
 }
 
-const Cover: FC<{ book: PlayingBook }> = ({ book }) => {
-  const cover = useCoverSrc()
-  return book.coverID ? (
-    <img className="size-12 rounded-md object-cover md:size-16" alt={book.title} src={cover(book.coverID)} />
-  ) : (
-    <CoverPlaceholder className="size-12 rounded-md md:size-16" iconClassName="size-5" />
-  )
-}
+const Cover: FC<{ book: PlayingBook }> = ({ book }) => (
+  <CoverImage
+    id={book.coverID}
+    preview={book.coverPreview}
+    className="size-12 shrink-0 rounded-md md:size-16"
+    iconClassName="size-5"
+    alt={book.title}
+  />
+)
 
 const VolumeIcon: FC<{ level: number; className?: string }> = ({ level, className }) => {
   const Icon = level === 0 ? VolumeXIcon : level < 0.5 ? Volume1Icon : Volume2Icon

@@ -16,6 +16,7 @@ export const AuthorPreview = forwardRef<HTMLDivElement, AuthorProps>(
         libraryId={author.libraryId}
         id={author.id}
         imageId={author.imageID}
+        imagePreview={author.imagePreview}
         ref={ref}
         type="authors"
         round={true}

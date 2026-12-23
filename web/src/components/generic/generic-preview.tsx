@@ -1,11 +1,10 @@
 import { CheckIcon, ImageOffIcon, PlayIcon } from "lucide-react"
 import { FC, forwardRef, ReactNode } from "react"
-import { UUID } from "@dewey/client"
-import { CoverPlaceholder } from "@dewey/components/generic/cover-placeholder"
+import { ImagePreview, UUID } from "@dewey/client"
+import { CoverImage } from "@dewey/components/generic/cover-image"
 import { CoverProgress } from "@dewey/components/generic/cover-progress"
 import { ContextMenuTarget } from "@dewey/components/generic/resource-actions"
 import { Link } from "@dewey/components/link.tsx"
-import { useCoverSrc } from "@dewey/downloads"
 import { entityHref, EntityType } from "@dewey/lib/entity-href"
 import { getSizing } from "@dewey/utils/responsive-sizing.ts"
 
@@ -15,7 +14,9 @@ interface GenericPreviewProps {
   label: string
   subtitle?: ReactNode
   imageId?: UUID | null
+  imagePreview?: ImagePreview | null
   stackImageIds?: UUID[]
+  stackPreviews?: (ImagePreview | null)[]
   type: EntityType
   size: "small" | "normal"
   round?: boolean
@@ -38,35 +39,33 @@ const STACK_PLACEHOLDER_BG = [
   "bg-[color-mix(in_oklab,var(--background),black_6%)] dark:bg-[color-mix(in_oklab,var(--background),black_25%)]",
 ]
 
-const CoverStack: FC<{ ids: UUID[]; alt: string }> = ({ ids, alt }) => {
-  const cover = useCoverSrc()
-  return (
-    <>
-      {[2, 1, 0].map(index =>
-        ids[index] ? (
-          <img
-            key={index}
-            className={`absolute rounded-lg object-cover shadow-md ring-1 ring-black/40 transition-[filter] duration-200 ${STACK_POSITIONS[index]} ${STACK_DIMMING[index]} ${
-              index === 0 ? "group-focus-visible:brightness-110 group-active:brightness-110" : ""
-            }`}
-            src={cover(ids[index])}
-            alt={index === 0 ? alt : ""}
-          />
-        ) : (
-          <div
-            key={index}
-            aria-hidden={index !== 0}
-            className={`absolute rounded-lg shadow-[0_1px_5px_rgba(0,0,0,0.4)] ring-1 ring-black/5 dark:ring-white/10 ${STACK_POSITIONS[index]} ${STACK_PLACEHOLDER_BG[index]}`}
-          >
-            {index === 0 ? (
-              <ImageOffIcon className="text-muted-foreground absolute top-1/2 left-1/2 h-6 w-6 -translate-x-1/2 -translate-y-1/2" />
-            ) : null}
-          </div>
-        )
-      )}
-    </>
-  )
-}
+const CoverStack: FC<{ ids: UUID[]; previews?: (ImagePreview | null)[]; alt: string }> = ({ ids, previews, alt }) => (
+  <>
+    {[2, 1, 0].map(index =>
+      ids[index] ? (
+        <CoverImage
+          key={index}
+          id={ids[index]}
+          preview={previews?.[index]}
+          className={`absolute rounded-lg shadow-md ring-1 ring-black/40 transition-[filter] duration-200 ${STACK_POSITIONS[index]} ${STACK_DIMMING[index]} ${
+            index === 0 ? "group-focus-visible:brightness-110 group-active:brightness-110" : ""
+          }`}
+          alt={index === 0 ? alt : ""}
+        />
+      ) : (
+        <div
+          key={index}
+          aria-hidden={index !== 0}
+          className={`absolute rounded-lg shadow-[0_1px_5px_rgba(0,0,0,0.4)] ring-1 ring-black/5 dark:ring-white/10 ${STACK_POSITIONS[index]} ${STACK_PLACEHOLDER_BG[index]}`}
+        >
+          {index === 0 ? (
+            <ImageOffIcon className="text-muted-foreground absolute top-1/2 left-1/2 h-6 w-6 -translate-x-1/2 -translate-y-1/2" />
+          ) : null}
+        </div>
+      )
+    )}
+  </>
+)
 
 export const GenericPreview = forwardRef<HTMLDivElement, GenericPreviewProps>(
   (
@@ -86,7 +85,6 @@ export const GenericPreview = forwardRef<HTMLDivElement, GenericPreviewProps>(
     },
     ref
   ) => {
-    const cover = useCoverSrc()
     const { containerClasses, widthClasses, heightClasses } = getSizing(size)
     const roundedClasses = round ? "rounded-full" : "rounded-xl"
     const labelCenter = round ? "text-center" : "text-left"
@@ -111,22 +109,22 @@ export const GenericPreview = forwardRef<HTMLDivElement, GenericPreviewProps>(
               >
                 {stack ? (
                   <>
-                    <CoverStack ids={stack} alt={item.label} />
+                    <CoverStack ids={stack} previews={item.stackPreviews} alt={item.label} />
                     <div
                       aria-hidden
                       className="ring-primary pointer-events-none absolute inset-0 rounded-xl opacity-0 ring-2 transition-opacity duration-200 group-focus-within:opacity-100 group-active:opacity-100"
                     />
                   </>
-                ) : imageId ? (
-                  <img
-                    className={`h-full w-full object-cover transition-[filter] duration-200 ${
+                ) : (
+                  <CoverImage
+                    id={imageId}
+                    preview={item.imagePreview}
+                    kind={item.type === "authors" ? "person" : "cover"}
+                    className={`size-full transition-[filter] duration-200 ${
                       onPlay ? "" : "group-focus-visible:brightness-110 group-active:brightness-110"
                     }`}
-                    src={cover(imageId)}
                     alt={item.label}
                   />
-                ) : (
-                  <CoverPlaceholder kind={item.type === "authors" ? "person" : "cover"} className="size-full" />
                 )}
                 {onPlay ? (
                   <div className="pointer-events-none absolute inset-0 bg-black/30 opacity-0 transition-opacity duration-200 group-focus-within:opacity-100 group-active:opacity-100 dark:bg-black/45" />

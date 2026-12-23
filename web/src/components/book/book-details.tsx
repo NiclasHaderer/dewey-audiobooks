@@ -25,14 +25,14 @@ import { DownloadBadge } from "@dewey/components/book/book-download"
 import { UserRating } from "@dewey/components/book/book-rating"
 import { MobileDetailHeader } from "@dewey/components/detail/detail-layout"
 import { DetailSkeleton } from "@dewey/components/detail/detail-skeleton"
-import { CoverPlaceholder } from "@dewey/components/generic/cover-placeholder"
+import { CoverImage } from "@dewey/components/generic/cover-image"
 import { CoverProgress } from "@dewey/components/generic/cover-progress"
 import { pageAction } from "@dewey/components/generic/resource-actions"
 import { HtmlViewer } from "@dewey/components/html-editor"
 import { AudibleIcon } from "@dewey/components/icons/audible"
 import { QueryError } from "@dewey/components/status-page.tsx"
 import { Button } from "@dewey/components/ui/button"
-import { useCanPlay, useCoverSrc } from "@dewey/downloads"
+import { useCanPlay } from "@dewey/downloads"
 import { useEntityPage } from "@dewey/hooks/use-entity-page"
 import { useBreakpoint } from "@dewey/hooks/use-media-query"
 import { href } from "@dewey/hrefs"
@@ -102,23 +102,18 @@ const CoverIndicators: FC<{ book: Book }> = ({ book }) => {
   )
 }
 
-const Cover: FC<CoverProps> = ({ book, className }) => {
-  const cover = useCoverSrc()
-  return (
-    <div className={cn("relative overflow-hidden rounded-lg", className)}>
-      {book.coverID ? (
-        <img
-          className="border-border w-full rounded-lg border object-cover shadow-lg shadow-black/25"
-          alt={book.title}
-          src={cover(book.coverID)}
-        />
-      ) : (
-        <CoverPlaceholder className="aspect-square w-full rounded-lg shadow-[0_1px_5px_rgba(0,0,0,0.4)]" />
-      )}
-      <CoverIndicators book={book} />
-    </div>
-  )
-}
+const Cover: FC<CoverProps> = ({ book, className }) => (
+  <div className={cn("relative overflow-hidden rounded-lg", className)}>
+    <CoverImage
+      id={book.coverID}
+      preview={book.coverPreview}
+      size="ORIGINAL"
+      className="border-border w-full rounded-lg border"
+      alt={book.title}
+    />
+    <CoverIndicators book={book} />
+  </div>
+)
 
 interface MetaProps {
   book: Book
@@ -239,12 +234,10 @@ const DesktopHeader: FC<HeaderProps> = ({ book, libraryId, runtime, actions }) =
 )
 
 const MobileHeader: FC<HeaderProps> = ({ book, libraryId, runtime, chaptersLabel, actions }) => {
-  const cover = useCoverSrc()
-
   return (
     <MobileDetailHeader
       title={book.title}
-      backdrop={cover(book.coverID)}
+      backdrop={book.coverID ? { id: book.coverID, preview: book.coverPreview } : undefined}
       art={<Cover book={book} className="w-full" />}
       actions={actions}
       revealTop={

@@ -11,7 +11,6 @@ import { PreviewGridSkeleton } from "@dewey/components/generic/preview-skeleton"
 import { ResourceActions } from "@dewey/components/generic/resource-actions"
 import { useEditOpener } from "@dewey/components/settings/settings-edit"
 import { QueryError } from "@dewey/components/status-page.tsx"
-import { useCoverSrc } from "@dewey/downloads"
 import { useEntityPage } from "@dewey/hooks/use-entity-page"
 import { entityEditHref } from "@dewey/lib/entity-href"
 
@@ -21,7 +20,6 @@ export const AuthorDetails: FC<{ authorId: UUID; libraryId: UUID }> = ({ authorI
   const { data: author, error, refetch, isLoadingError, isPending } = useAuthor(libraryId, authorId)
   const autoMatchAuthor = useAutoMatchAuthor()
   const openEdit = useEditOpener()
-  const cover = useCoverSrc()
   useEntityPage("authors", libraryId, authorId, author?.name)
   if (isLoadingError) return <QueryError error={error} onRetry={refetch} />
   if (isPending)
@@ -53,7 +51,7 @@ export const AuthorDetails: FC<{ authorId: UUID; libraryId: UUID }> = ({ authorI
   return (
     <DetailLayout
       title={author.name}
-      image={cover(author.imageID)}
+      image={author.imageID ? { id: author.imageID, preview: author.imagePreview } : undefined}
       placeholder="person"
       round
       subtitle={lifespan}

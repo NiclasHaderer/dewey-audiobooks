@@ -40,6 +40,7 @@ import type {
   FileSystemItem,
   Genre,
   GenreDetailed,
+  ImageSize,
   JobChanges,
   Library,
   LibrarySearchResult,
@@ -462,12 +463,12 @@ export const createApi = (
       )
     },
     getImageFile: (
-      { id }: { id: UUID },
+      { size, id }: { size?: ImageSize; id: UUID },
       headers: HeadersInit = {},
       interceptors: ApiInterceptor[] = []
     ): Promise<ApiResponse<Blob>> => {
       return _request(
-        `/api/stream/images/${id}`,
+        _createUrl(`/api/stream/images/${id}`, { size }),
         "GET",
         "blob",
         _mergeHeaders(defaultHeadersImpl, headers),

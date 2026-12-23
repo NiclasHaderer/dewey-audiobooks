@@ -22,6 +22,7 @@ type BookDetailed struct {
 	Isbn           *string           `json:"isbn"`
 	Asin           *string           `json:"asin"`
 	CoverID        *UUID             `json:"coverID"`
+	CoverPreview   *ImagePreview     `json:"coverPreview"`
 	CoverSizeBytes *int64            `json:"coverSizeBytes"`
 	Genres         List[string]      `json:"genres"`
 	DurationMs     int64             `json:"durationMs"`

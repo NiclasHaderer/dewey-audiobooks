@@ -16,6 +16,7 @@ export const SeriesPreview = forwardRef<HTMLDivElement, SeriesPreviewProps>(
         id={series.id}
         size={size}
         stackImageIds={series.bookCoverIDs}
+        stackPreviews={series.bookCoverPreviews}
         type="series"
         ref={ref}
         className={className}

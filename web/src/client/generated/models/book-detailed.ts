@@ -1,6 +1,7 @@
 import type { BookField } from "./book-field"
 import type { BookSeries } from "./book-series"
 import type { Chapter } from "./chapter"
+import type { ImagePreview } from "./image-preview"
 import type { MetadataLanguage } from "./metadata-language"
 import type { NamedId } from "./named-id"
 import type { PlayStatus } from "./play-status"
@@ -13,6 +14,7 @@ export interface BookDetailed {
   authors: Array<NamedId>
   chapters: Array<Chapter>
   coverID: UUID | null
+  coverPreview: ImagePreview | null
   coverSizeBytes: number | null
   description: string | null
   durationMs: number

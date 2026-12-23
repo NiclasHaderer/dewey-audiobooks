@@ -566,6 +566,7 @@ abstract class DeweyClientImpl(
 
     override suspend fun getImageFile(
         id: Uuid,
+        size: ImageSize?,
         headers: Headers,
         onBeforeRequest: OnBeforeRequest<Unit>,
         onAfterRequest: OnAfterRequest<Unit, ByteArrayInputStream>,
@@ -579,6 +580,7 @@ abstract class DeweyClientImpl(
                     body = Unit,
                     shouldLogin = true,
                     securitySchema = "media",
+                    queryParameters = mapOf("size" to size),
                 ),
                 typeInfo<Unit>(),
                 typeInfo<ByteArrayInputStream>(),

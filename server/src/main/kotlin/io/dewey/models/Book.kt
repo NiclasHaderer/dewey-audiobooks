@@ -25,6 +25,7 @@ open class Book(
     val isbn: String?,
     val asin: String?,
     val coverID: Uuid?,
+    val coverPreview: ImagePreview?,
     val genres: List<String>,
     val durationMs: Long,
     val positionMs: Long,

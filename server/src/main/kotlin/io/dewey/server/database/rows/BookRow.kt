@@ -7,6 +7,7 @@ import io.dewey.models.ChangeType
 import io.dewey.models.ChapterMark
 import io.dewey.models.NamedId
 import io.dewey.models.PlayStatus
+import io.dewey.server.database.access.imagePreviews
 import io.dewey.server.database.tables.AuthorBookTable
 import io.dewey.server.database.tables.AuthorTable
 import io.dewey.server.database.tables.BookField
@@ -136,6 +137,7 @@ fun booksToModels(
     val durations = bookDurations(ids)
     val progress = bookProgress(userId, ids)
     val ratings = bookRatings(userId, ids)
+    val previews = imagePreviews(rows.map { it.coverID })
     return rows.map { row ->
         val bookProgress = progress[row.id]
         Book(
@@ -148,6 +150,7 @@ fun booksToModels(
             providerRating = row.providerRating,
             userRating = ratings[row.id],
             coverID = row.coverID,
+            coverPreview = previews[row.coverID],
             releaseDate = row.releaseDate,
             narrators = row.narrators.orEmpty(),
             isbn = row.isbn,

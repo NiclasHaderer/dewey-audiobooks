@@ -2,14 +2,21 @@ import { cn } from "cn"
 import { ChevronDownIcon } from "lucide-react"
 import { motion } from "motion/react"
 import { FC, ReactNode, useState } from "react"
+import { ImagePreview, UUID } from "@dewey/client"
 import { BlurredCover } from "@dewey/components/blurred-cover"
-import { CoverPlaceholder, PlaceholderKind } from "@dewey/components/generic/cover-placeholder"
+import { CoverImage } from "@dewey/components/generic/cover-image"
+import { PlaceholderKind } from "@dewey/components/generic/cover-placeholder"
 import { useBreakpoint } from "@dewey/hooks/use-media-query"
+
+interface DetailImage {
+  id: UUID
+  preview: ImagePreview | null | undefined
+}
 
 export interface DetailLayoutProps {
   title: string
   titleClassName?: string
-  image?: string
+  image?: DetailImage
   placeholder?: PlaceholderKind
   round?: boolean
   subtitle?: ReactNode
@@ -51,7 +58,7 @@ const ArtFrame: FC<{ expanded: boolean; onClick?: () => void; children: ReactNod
 export interface MobileDetailHeaderProps {
   title: string
   titleClassName?: string
-  backdrop?: string
+  backdrop?: DetailImage
   art?: ReactNode
   stats?: ReactNode
   revealTop?: ReactNode
@@ -84,7 +91,7 @@ export const MobileDetailHeader: FC<MobileDetailHeaderProps> = ({
     <div className="relative">
       {backdrop ? (
         <div aria-hidden className="pointer-events-none absolute -inset-x-5 -top-24 h-96 overflow-hidden">
-          <BlurredCover src={backdrop} className="h-full w-full scale-125 object-cover opacity-45 saturate-150" />
+          <BlurredCover {...backdrop} className="h-full w-full scale-125 object-cover opacity-45 saturate-150" />
           <div className="to-background absolute inset-0 bg-gradient-to-b from-transparent" />
         </div>
       ) : null}
@@ -148,21 +155,19 @@ export const DetailLayout: FC<DetailLayoutProps> = ({
   const artSize = "w-60 shrink-0"
 
   const art = (sizeClass: string) =>
-    image ? (
-      <img
+    image || placeholder ? (
+      <CoverImage
+        id={image?.id}
+        preview={image?.preview}
+        size="ORIGINAL"
+        kind={placeholder}
         className={cn(
-          "border-border border object-cover shadow-xl shadow-black/25",
+          image ? "border-border border shadow-xl shadow-black/25" : "shadow-[0_1px_5px_rgba(0,0,0,0.4)]",
           round && "aspect-square",
           artShape,
           sizeClass
         )}
         alt={title}
-        src={image}
-      />
-    ) : placeholder ? (
-      <CoverPlaceholder
-        kind={placeholder}
-        className={cn("aspect-square shadow-[0_1px_5px_rgba(0,0,0,0.4)]", artShape, sizeClass)}
       />
     ) : null
 

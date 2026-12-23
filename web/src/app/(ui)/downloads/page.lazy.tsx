@@ -3,7 +3,7 @@ import { ArrowDownToLineIcon, RotateCcwIcon, TrashIcon, XIcon } from "lucide-rea
 import { FC } from "react"
 import { BookActionsMenu, BookContextMenu } from "@dewey/components/book/book-actions"
 import { confirmRemoveDownload, percent, startDownload } from "@dewey/components/book/book-download"
-import { CoverPlaceholder } from "@dewey/components/generic/cover-placeholder"
+import { CoverImage } from "@dewey/components/generic/cover-image"
 import { useOnlineOnly } from "@dewey/components/generic/online-only"
 import { Progress, ProgressValue } from "@dewey/components/generic/progress"
 import { Link } from "@dewey/components/link.tsx"
@@ -21,7 +21,7 @@ import {
   ItemMedia,
   ItemTitle,
 } from "@dewey/components/ui/item"
-import { BookDownload, bookDownloads, useAvailableBytes, useBookDownloads, useCoverSrc } from "@dewey/downloads"
+import { BookDownload, bookDownloads, useAvailableBytes, useBookDownloads } from "@dewey/downloads"
 import { entityHref } from "@dewey/lib/entity-href"
 import { useBook } from "@dewey/queries/resource-queries"
 import { formatGigabytes, pluralize } from "@dewey/utils/utils"
@@ -79,7 +79,6 @@ const DownloadStatus: FC<{ entry: BookDownload }> = ({ entry }) => {
 }
 
 const DownloadRow: FC<{ entry: BookDownload }> = ({ entry }) => {
-  const cover = useCoverSrc()
   // Fetching the book also refreshes the entry, which otherwise waits for the periodic refresh; the menu needs the play
   // state as it is right now.
   const book = useBook(entry.book.libraryId, entry.book.id).data ?? entry.book
@@ -90,11 +89,13 @@ const DownloadRow: FC<{ entry: BookDownload }> = ({ entry }) => {
     <div role="listitem" className="-mx-3 select-none [-webkit-touch-callout:none]">
       <Item className="no-touch:hover:bg-muted has-[a:active]:bg-muted has-[a:focus-visible]:ring-ring/50 relative has-[a:focus-visible]:ring-3">
         <ItemMedia variant="image" className="relative size-14 rounded-lg">
-          {book.coverID ? (
-            <img src={cover(book.coverID)} alt="" />
-          ) : (
-            <CoverPlaceholder className="size-full" iconClassName="size-5" />
-          )}
+          <CoverImage
+            id={book.coverID}
+            preview={book.coverPreview}
+            className="size-full"
+            iconClassName="size-5"
+            alt=""
+          />
         </ItemMedia>
 
         <ItemContent className="min-w-0">

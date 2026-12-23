@@ -38,6 +38,7 @@ export const BookPreview = forwardRef<HTMLDivElement, BookPreviewProps>(
         libraryId={book.libraryId}
         id={book.id}
         imageId={book.coverID}
+        imagePreview={book.coverPreview}
         ref={ref}
         className={className}
         type="books"

@@ -1,3 +1,4 @@
+import type { ImagePreview } from "./image-preview"
 import type { UUID } from "./uuid"
 
 export interface Author {
@@ -8,6 +9,7 @@ export interface Author {
   deathDate: string | null
   id: UUID
   imageID: UUID | null
+  imagePreview: ImagePreview | null
   libraryId: UUID
   name: string
   provider: string | null
