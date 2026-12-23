@@ -52,10 +52,14 @@ class FakeFolder {
   hasOpenFile = (): boolean =>
     [...this.children.values()].some(child => (child instanceof FakeFile ? child.open : child.hasOpenFile()))
 
-  // Like a browser, which refuses to remove a folder while a file in it is still being written.
-  removeEntry = (name: string) => {
+  // Like a browser, which refuses to remove a folder with content unless asked to, or while a file in it is still being
+  // written.
+  removeEntry = (name: string, options?: { recursive?: boolean }) => {
     const child = this.children.get(name)
     if (!child) return Promise.reject(notFound())
+    if (child instanceof FakeFolder && child.children.size > 0 && !options?.recursive) {
+      return Promise.reject(new DOMException("The folder is not empty", "InvalidModificationError"))
+    }
     if (child instanceof FakeFolder && child.hasOpenFile()) {
       return Promise.reject(new DOMException("A file is open", "NoModificationAllowedError"))
     }
