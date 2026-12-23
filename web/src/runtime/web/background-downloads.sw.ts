@@ -1,5 +1,6 @@
 import { href } from "@dewey/hrefs"
-import { DOWNLOADS, DownloadJob, DownloadOutcome, jobKey, JOBS } from "./background-download-protocol"
+import type { DownloadOutcome } from "../download-outcomes"
+import { DOWNLOADS, DownloadJob, jobKey, JOBS } from "./background-download-protocol"
 import { booksDir, writeFile, writeRecord } from "./book-folder"
 
 declare const self: ServiceWorkerGlobalScope

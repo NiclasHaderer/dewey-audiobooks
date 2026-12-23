@@ -4,7 +4,7 @@ import { toast } from "sonner"
 import { Redirect, useSearch } from "wouter"
 import { useSession } from "@dewey/client"
 import { useLocalNetworkAccess } from "@dewey/client/local-network"
-import { isNativeApp, parseServerAddress, serverOrigin } from "@dewey/client/server"
+import { parseServerAddress, serverOrigin } from "@dewey/client/server"
 import { Logo } from "@dewey/components/icons/logo"
 import { FieldGroup, WIDE_LABEL } from "@dewey/components/input/field-line"
 import { ManagedInput } from "@dewey/components/input/managed-input"
@@ -13,6 +13,7 @@ import { Link } from "@dewey/components/link.tsx"
 import { Button } from "@dewey/components/ui/button"
 import { Form, useForm } from "@dewey/hooks/use-form"
 import { href } from "@dewey/hrefs"
+import { runtime } from "@dewey/runtime"
 import { login, register } from "@dewey/state/user-data"
 
 export const LoginRegister: FC<{ type: "register" | "login"; redirectPath?: string }> = ({ type, redirectPath }) => {
@@ -32,7 +33,7 @@ export const LoginRegister: FC<{ type: "register" | "login"; redirectPath?: stri
       keepWhitespace: ["password", "confirmPassword"],
       validate: {
         server: value => {
-          if (!isNativeApp) return true
+          if (!runtime.asksForServer) return true
           if (value.length === 0) return "Server address is required"
           return parseServerAddress(value) !== undefined || "Not a valid address"
         },
@@ -65,7 +66,7 @@ export const LoginRegister: FC<{ type: "register" | "login"; redirectPath?: stri
   }: (typeof form)["fields"]) => {
     setSubmitting(true)
     try {
-      await (isRegister ? register : login)(isNativeApp ? parseServerAddress(server)! : "", credentials)
+      await (isRegister ? register : login)(runtime.asksForServer ? parseServerAddress(server)! : "", credentials)
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Something went wrong")
     } finally {
@@ -86,7 +87,7 @@ export const LoginRegister: FC<{ type: "register" | "login"; redirectPath?: stri
       <Form form={form} onSubmit={loginOrRegister}>
         <div className="md:bg-card flex w-full flex-col gap-3 md:max-w-sm md:rounded-xl md:p-6">
           <FieldGroup>
-            {isNativeApp ? (
+            {runtime.asksForServer ? (
               <ManagedInput
                 name="server"
                 label="Server"

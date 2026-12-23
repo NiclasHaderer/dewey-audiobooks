@@ -1,4 +1,4 @@
-import type { AuthorDetailed, BookDetailed, SeriesDetailed, UUID } from "@dewey/client"
+import type { AuthorDetailed, BookDetailed, SeriesDetailed, UUID } from "@dewey/client/generated/models"
 
 export type LocalUrls = Record<UUID, string>
 

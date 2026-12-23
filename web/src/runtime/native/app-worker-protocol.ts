@@ -1,4 +1,4 @@
-import { persistKey } from "./persistence"
+import { persistKey } from "@dewey/client/persistence"
 
 export const APP_WORKER_PARAM = "app"
 

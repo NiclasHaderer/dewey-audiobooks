@@ -1,8 +1,9 @@
-import { useSession } from "@dewey/client/session"
-import { native } from "@dewey/runtime/native-plugins"
-import { downloadOutcomes } from "./download-outcomes"
-import { planFiles } from "./download-plan"
-import type { OfflineBookFiles, RunningDownload, StoredBook } from "./offline-book-files"
+import { Capacitor } from "@capacitor/core"
+import { planFiles } from "@dewey/downloads/download-plan"
+import { downloadOutcomes } from "../download-outcomes"
+import { host } from "../host"
+import type { OfflineBookFiles, RunningDownload, StoredBook } from "../offline-book-files"
+import { native } from "./native-plugins"
 
 const BookFiles = native.bookFiles
 
@@ -13,7 +14,7 @@ const outcomes = downloadOutcomes()
 let listening: Promise<unknown> | undefined
 
 const retryAfterLogin = () =>
-  useSession.subscribe((session, previous) => {
+  host().server.onSessionChange((session, previous) => {
     if (session.loggedIn && !previous.loggedIn) void BookFiles.retryWaiting()
   })
 
@@ -35,7 +36,7 @@ export const nativeBookFiles: OfflineBookFiles = {
 
   download: async (record, onProgress, signal) => {
     await listen()
-    const { stored, files } = planFiles(record)
+    const { stored, files } = planFiles(record, host().server.url)
     const { dir } = stored.files
     signal.throwIfAborted()
     progressListeners.set(dir, onProgress)
@@ -67,7 +68,9 @@ export const nativeBookFiles: OfflineBookFiles = {
 
   open: async ({ dir, names }) => {
     const { paths, bytes } = await BookFiles.open({ dir, names })
-    const urls = Object.fromEntries(Object.entries(paths).map(([id, path]) => [id, `file://${path}`]))
+    const urls = Object.fromEntries(
+      Object.entries(paths).map(([id, path]) => [id, Capacitor.convertFileSrc(`file://${path}`)])
+    )
     return { urls, bytes }
   },
 

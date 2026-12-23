@@ -1,5 +1,8 @@
-import type { DownloadOutcome } from "./background-download-protocol"
 import type { StoredBook } from "./offline-book-files"
+
+export type DownloadOutcome<R> = { dir: string } & (
+  { type: "ready"; record: R } | { type: "failed"; error: string } | { type: "cancelled" }
+)
 
 type Outcome = DownloadOutcome<StoredBook>
 

@@ -1,7 +1,6 @@
-import { UUID } from "@dewey/client"
-import { runtime } from "@dewey/runtime"
+import type { UUID } from "@dewey/client"
+import type { BookRecord, LocalUrls, OfflineBookFiles } from "@dewey/runtime/offline-book-files"
 import { BookDownload, ReadyDownload, useBookDownloads } from "./book-downloads-store"
-import type { BookRecord, LocalUrls } from "./offline-book-files"
 
 export const replaceEntry = (entry: BookDownload, urls: LocalUrls = {}) =>
   useBookDownloads.setState(state => ({
@@ -20,10 +19,14 @@ export const readyEntries = (libraryId?: UUID) =>
       entry.state === "ready" && (libraryId === undefined || entry.book.libraryId === libraryId)
   )
 
-export const updateRecord = (entry: ReadyDownload, patch: Partial<BookRecord>): ReadyDownload => {
+export const updateRecord = (
+  bookFiles: OfflineBookFiles,
+  entry: ReadyDownload,
+  patch: Partial<BookRecord>
+): ReadyDownload => {
   const updated = { ...entry, ...patch }
   replaceEntry(updated)
   const { book, files, authors, series, deletedOnServer, unsyncedPositionMs } = updated
-  runtime.bookFiles.save({ book, files, authors, series, deletedOnServer, unsyncedPositionMs }).catch(() => undefined)
+  bookFiles.save({ book, files, authors, series, deletedOnServer, unsyncedPositionMs }).catch(() => undefined)
   return updated
 }

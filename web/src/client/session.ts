@@ -1,6 +1,6 @@
 import { create } from "zustand"
+import { runtime } from "@dewey/runtime"
 import { decodeJWT } from "@dewey/utils/jwt"
-import { appStorage } from "./app-storage"
 import type { UUID } from "./generated/models"
 import { persistKey } from "./persistence"
 
@@ -14,7 +14,7 @@ interface Login {
   token?: string
 }
 
-export const storedLogin = (): Login => JSON.parse(appStorage.getItem(LOGIN) ?? '{"server":""}') as Login
+export const storedLogin = (): Login => JSON.parse(runtime.storage.getItem(LOGIN) ?? '{"server":""}') as Login
 
 interface Session {
   loggedIn: boolean
@@ -28,7 +28,7 @@ const sessionOf = ({ userId, token }: Login): Session =>
 export const useSession = create<Session>()(() => sessionOf(storedLogin()))
 
 export const storeLogin = (login: Login) => {
-  appStorage.setItem(LOGIN, JSON.stringify(login))
+  runtime.storage.setItem(LOGIN, JSON.stringify(login))
   useSession.setState(sessionOf(login), true)
 }
 

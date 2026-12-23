@@ -7,7 +7,6 @@ import { isOnline } from "@dewey/hooks/online-status"
 import { queries } from "@dewey/queries/query-definitions"
 import { runtime } from "@dewey/runtime"
 import { preferences } from "@dewey/state/preferences"
-import { keeper } from "./book-keeper"
 import { RESTART_THRESHOLD, SKIP_BACK, SKIP_FORWARD } from "./playback-constants"
 import { NO_SLEEP, PlayingBook, SleepTimer, usePlayback } from "./playback-store"
 import { locateChapter, locateTrack } from "./sections"
@@ -50,10 +49,10 @@ const load = (book: PlayingBook, positionMs: number, autoplay: boolean) => {
   }
   const previous = usePlayback.getState().book
   const changed = previous?.id !== book.id
-  if (changed) keeper.stopped(previous, true)
+  if (changed) runtime.keeper.stopped(previous, true)
   runtime.audio.load(book, positionMs, autoplay)
   usePlayback.setState({ book, positionMs })
-  if (changed) keeper.started(book)
+  if (changed) runtime.keeper.started(book)
 }
 
 // Reads the audio itself, which is ahead of the store's copy between two position updates.
@@ -119,7 +118,7 @@ const skip = (seconds: number) => seekBook(bookPositionMs() + seconds * 1000)
 // Without sync the stored position stays untouched. The server derives the finished flag from the
 // position, so a write here would immediately undo a mark-as-played for the same book.
 const stop = ({ sync = true }: { sync?: boolean } = {}) => {
-  keeper.stopped(usePlayback.getState().book, sync)
+  runtime.keeper.stopped(usePlayback.getState().book, sync)
   usePlayback.setState({ book: null, positionMs: 0 })
   runtime.audio.unload(sync)
 }
@@ -127,13 +126,13 @@ const stop = ({ sync = true }: { sync?: boolean } = {}) => {
 const reset = () => {
   runtime.audio.unload(false)
   usePlayback.setState(usePlayback.getInitialState(), true)
-  keeper.reset()
+  runtime.keeper.reset()
 }
 
 const setSleep = (sleep: Partial<SleepTimer>) => {
   const timer = { ...NO_SLEEP, ...sleep }
   usePlayback.setState({ sleep: timer })
-  keeper.sleep(timer)
+  runtime.keeper.sleep(timer)
 }
 
 export const playback = {

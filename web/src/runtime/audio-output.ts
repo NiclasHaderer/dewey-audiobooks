@@ -1,4 +1,4 @@
-import type { PlayingBook, SleepTimer } from "./playback-store"
+import type { PlayingBook, SleepTimer } from "@dewey/playback/playback-store"
 
 // Positions are the book's, across all of its files.
 export interface PlaybackSnapshot {
@@ -12,13 +12,6 @@ export interface PlaybackSnapshot {
 }
 
 export type PlaybackEvent = "play" | "pause" | "seeked" | "ended" | "stopped" | "synced" | "kept"
-
-export interface MediaControls {
-  setActionHandler: (action: MediaSessionAction, handler: MediaSessionActionHandler | null) => void
-  setMetadata: (metadata: MediaMetadataInit | null) => void
-  setPlaybackState: (state: MediaSessionPlaybackState) => void
-  setPositionState: (state: MediaPositionState) => void
-}
 
 export interface AudioOutput {
   positionMs: () => number

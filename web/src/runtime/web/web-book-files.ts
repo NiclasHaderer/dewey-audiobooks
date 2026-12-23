@@ -1,6 +1,6 @@
+import type { OfflineBookFiles } from "../offline-book-files"
 import { backgroundDownloader } from "./background-downloads"
 import { inPageDownloader } from "./in-page-downloader"
-import type { OfflineBookFiles } from "./offline-book-files"
 import { opfsBookStorage } from "./opfs-book-storage"
 
 // In order of preference. The in-page downloader is always supported, so one is always found.

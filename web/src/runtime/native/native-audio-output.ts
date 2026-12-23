@@ -1,9 +1,10 @@
-import { coverStreamUrl, trackStreamUrl } from "@dewey/client/media-urls"
-import { native, NativeBook, NativeSnapshot } from "@dewey/runtime/native-plugins"
-import type { AudioOutput, PlaybackEvent, PlaybackSnapshot } from "./audio-output"
-import { RESTART_THRESHOLD, SKIP_BACK, SKIP_FORWARD } from "./playback-constants"
-import { NO_SLEEP, PlayingBook, SleepTimer } from "./playback-store"
-import { chapterTitle } from "./sections"
+import { coverPath, trackPath } from "@dewey/client/media-paths"
+import { RESTART_THRESHOLD, SKIP_BACK, SKIP_FORWARD } from "@dewey/playback/playback-constants"
+import { NO_SLEEP, PlayingBook, SleepTimer } from "@dewey/playback/playback-store"
+import { chapterTitle } from "@dewey/playback/sections"
+import type { AudioOutput, PlaybackEvent, PlaybackSnapshot } from "../audio-output"
+import { host } from "../host"
+import { native, NativeBook, NativeSnapshot } from "./native-plugins"
 
 // The minutes are the page's choice, which the player only knows as the time they run out.
 let sleepMinutes: number | null = null
@@ -51,11 +52,11 @@ const nativeBook = (book: PlayingBook): NativeBook => ({
   id: book.id,
   title: book.title,
   artist: book.authors.map(author => author.name).join(", "),
-  artwork: book.coverID ? coverStreamUrl(book.coverID) : undefined,
+  artwork: book.coverID ? host().server.url(coverPath(book.coverID)) : undefined,
   skipBackMs: SKIP_BACK * 1000,
   skipForwardMs: SKIP_FORWARD * 1000,
   restartMs: RESTART_THRESHOLD * 1000,
-  tracks: book.tracks.map(({ id, durationMs }) => ({ uri: trackStreamUrl(id), durationMs })),
+  tracks: book.tracks.map(({ id, durationMs }) => ({ uri: host().server.url(trackPath(id)), durationMs })),
   chapters: book.chapters.map((chapter, index) => ({
     startMs: chapter.startMs,
     endMs: chapter.endMs,

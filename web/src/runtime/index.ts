@@ -1,8 +1,8 @@
+import { Capacitor } from "@capacitor/core"
 import type { AppRuntime } from "./app-runtime"
-import { isNativeApp } from "./native-plugins"
-import { nativeRuntime } from "./native-runtime"
-import { webRuntime } from "./web-runtime"
+import { nativeRuntime } from "./native/native-runtime"
+import { webRuntime } from "./web/web-runtime"
 
-export type { AppRuntime, PlayStates } from "./app-runtime"
+export type { Host } from "./host"
 
-export const runtime: AppRuntime = isNativeApp ? nativeRuntime : webRuntime
+export const runtime: AppRuntime = Capacitor.isNativePlatform() ? nativeRuntime : webRuntime

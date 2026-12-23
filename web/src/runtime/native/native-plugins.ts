@@ -1,10 +1,9 @@
-import { Capacitor, registerPlugin } from "@capacitor/core"
+import { registerPlugin } from "@capacitor/core"
 import type { UUID } from "@dewey/client"
-import type { DownloadOutcome } from "@dewey/downloads/background-download-protocol"
-import type { StoredBook } from "@dewey/downloads/offline-book-files"
 import type { PlayingBook } from "@dewey/playback/playback-store"
-
-export const isNativeApp = Capacitor.isNativePlatform()
+import type { LocalNetwork } from "../app-runtime"
+import type { DownloadOutcome } from "../download-outcomes"
+import type { StoredBook } from "../offline-book-files"
 
 export interface NativeTrack {
   uri: string
@@ -92,13 +91,8 @@ interface BookFilesPlugin {
   ): Promise<unknown>
 }
 
-interface LocalNetworkPlugin {
-  isGranted: () => Promise<{ granted: boolean }>
-  request: () => Promise<{ granted: boolean }>
-}
-
 export const native = {
   audio: registerPlugin<AudioPlugin>("Audio"),
   bookFiles: registerPlugin<BookFilesPlugin>("BookFiles"),
-  localNetwork: registerPlugin<LocalNetworkPlugin>("LocalNetwork"),
+  localNetwork: registerPlugin<LocalNetwork>("LocalNetwork"),
 }

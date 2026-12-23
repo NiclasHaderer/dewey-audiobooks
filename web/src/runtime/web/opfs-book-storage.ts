@@ -1,7 +1,8 @@
-import { UUID } from "@dewey/client"
+import type { UUID } from "@dewey/client"
+import { planFiles } from "@dewey/downloads/download-plan"
+import { host } from "../host"
+import type { BookRecord, BookStorage, OpenedFiles, PlannedDownload, StoredBook } from "../offline-book-files"
 import { BOOKS_DIR as ROOT, booksDir, RECORD, RECORD_COPY, writeRecord } from "./book-folder"
-import { planFiles } from "./download-plan"
-import type { BookRecord, BookStorage, OpenedFiles, PlannedDownload, StoredBook } from "./offline-book-files"
 
 const supported =
   typeof navigator !== "undefined" &&
@@ -29,7 +30,7 @@ export const planDownload = async (record: BookRecord): Promise<PlannedDownload>
   if (!supported) throw new Error("Downloads are not supported in this browser")
   // Otherwise the browser may evict downloads when storage runs low. Asking again once decided is a no-op.
   await navigator.storage.persist().catch(() => false)
-  return planFiles(record)
+  return planFiles(record, host().server.url)
 }
 
 // Writes of one record queue, so an older one cannot land after a newer one.

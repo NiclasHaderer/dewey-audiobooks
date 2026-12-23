@@ -9,10 +9,6 @@ export interface DownloadJob<R> {
   record: R
 }
 
-export type DownloadOutcome<R> = { dir: string } & (
-  { type: "ready"; record: R } | { type: "failed"; error: string } | { type: "cancelled" }
-)
-
 export const JOBS = "dewey-download-jobs"
 
 export const jobKey = (dir: string) => `/background-downloads/${dir}`

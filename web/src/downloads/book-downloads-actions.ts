@@ -1,9 +1,9 @@
 import { Api, AuthorDetailed, BookDetailed, isNetworkError, isNotFoundError, UUID } from "@dewey/client"
 import { runtime } from "@dewey/runtime"
+import type { BookPeople, BookRef, StoredBook } from "@dewey/runtime/offline-book-files"
 import { useBookDownloads } from "./book-downloads-store"
 import type { ReadyDownload } from "./book-downloads-store"
 import { readyEntries, readyEntry, replaceEntry, updateRecord } from "./download-entries"
-import type { BookPeople, BookRef, StoredBook } from "./offline-book-files"
 
 // The server derives the status from the position it stores, so until it has the kept one, its status is stale too.
 const localBook = ({ book, unsyncedPositionMs: positionMs }: ReadyDownload): BookDetailed => {
@@ -178,12 +178,18 @@ export const bookDownloads = {
       if (!entry) return book
       const { coverID, tracks } = entry.book
       return localBook(
-        updateRecord(entry, { ...people, book: { ...book, coverID, tracks }, deletedOnServer: undefined })
+        updateRecord(runtime.bookFiles, entry, {
+          ...people,
+          book: { ...book, coverID, tracks },
+          deletedOnServer: undefined,
+        })
       )
     } catch (error) {
       const entry = readyEntry(id)
       if (!entry || !(isNetworkError(error) || isNotFoundError(error))) throw error
-      return localBook(isNotFoundError(error) ? updateRecord(entry, { deletedOnServer: true }) : entry)
+      return localBook(
+        isNotFoundError(error) ? updateRecord(runtime.bookFiles, entry, { deletedOnServer: true }) : entry
+      )
     }
   },
 

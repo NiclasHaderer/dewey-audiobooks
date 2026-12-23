@@ -1,5 +1,5 @@
+import { runtime } from "@dewey/runtime"
 import { isNetworkError } from "./api-error"
-import { appStorage } from "./app-storage"
 import { persistKey } from "./persistence"
 
 // Answers locally when the server cannot be reached; rethrows when there is no local answer.
@@ -18,7 +18,7 @@ export const orOffline = async <T>(
 
 const LAST_KNOWN = persistKey("last-known")
 
-const storedAnswers = () => JSON.parse(appStorage.getItem(LAST_KNOWN) ?? "{}") as Record<string, unknown>
+const storedAnswers = () => JSON.parse(runtime.storage.getItem(LAST_KNOWN) ?? "{}") as Record<string, unknown>
 
 // Keeps the latest answer of a small response the app shell needs, such as the libraries, so it still renders
 // offline. Only for data that is safe to show a little out of date.
@@ -28,10 +28,10 @@ export const lastKnown =
     orOffline(
       async () => {
         const value = await fetch()
-        appStorage.setItem(LAST_KNOWN, JSON.stringify({ ...storedAnswers(), [name]: value }))
+        runtime.storage.setItem(LAST_KNOWN, JSON.stringify({ ...storedAnswers(), [name]: value }))
         return value
       },
       () => storedAnswers()[name] as T | undefined
     )
 
-export const forgetLastKnown = () => appStorage.removeItem(LAST_KNOWN)
+export const forgetLastKnown = () => runtime.storage.removeItem(LAST_KNOWN)

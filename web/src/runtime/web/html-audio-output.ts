@@ -1,8 +1,9 @@
 import type { Track } from "@dewey/client"
-import { trackStreamUrl } from "@dewey/client/media-urls"
+import { trackPath } from "@dewey/client/media-paths"
 import { localUrl } from "@dewey/downloads/book-downloads-store"
-import type { AudioOutput, PlaybackEvent, PlaybackSnapshot } from "./audio-output"
-import { locateTrack, trackStartMs } from "./sections"
+import { locateTrack, trackStartMs } from "@dewey/playback/sections"
+import type { AudioOutput, PlaybackEvent, PlaybackSnapshot } from "../audio-output"
+import { host } from "../host"
 
 const EVENTS = [
   "timeupdate",
@@ -28,7 +29,7 @@ let tracks: Track[] = []
 let trackIndex = 0
 
 // Looked up each time, because a download can finish or be removed while the book plays.
-const srcOf = ({ id }: Track) => localUrl(id) ?? trackStreamUrl(id)
+const srcOf = ({ id }: Track) => localUrl(id) ?? host().server.url(trackPath(id))
 
 const clamp01 = (value: number) => Math.min(1, Math.max(0, value))
 

@@ -1,4 +1,4 @@
-import { Chapter, Track } from "@dewey/client"
+import type { Chapter, Track } from "@dewey/client"
 
 export interface Section {
   number: number

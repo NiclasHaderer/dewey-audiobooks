@@ -29,7 +29,7 @@ export default defineConfig({
       registerType: "prompt",
       injectRegister: false,
       strategies: "injectManifest",
-      srcDir: "src",
+      srcDir: "src/runtime",
       filename: "sw.ts",
       injectManifest: { globPatterns: ["**/*.{js,css,html,svg,woff2,json}"] },
       manifest: {

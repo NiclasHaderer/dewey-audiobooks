@@ -1,8 +1,5 @@
-import { isNativeApp } from "@dewey/runtime/native-plugins"
 import type { ApiCallData, ApiSocketData } from "./generated/client"
 import { authorizedFetch, storedLogin } from "./session"
-
-export { isNativeApp }
 
 const BEARER_SUBPROTOCOL = "dewey.bearer"
 

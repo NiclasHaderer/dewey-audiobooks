@@ -1,20 +1,19 @@
-import { invalidate, queryClient } from "@dewey/client/query-client"
-import { invalidates, queries } from "@dewey/queries/query-definitions"
-import type { BookKeeper } from "./book-keeper"
+import { usePlayback } from "@dewey/playback/playback-store"
+import type { BookKeeper } from "../book-keeper"
+import { host } from "../host"
 import { nativeAudioOutput, playingNatively, sleepNatively } from "./native-audio-output"
-import { usePlayback } from "./playback-store"
 
 export const appKeeper: BookKeeper = {
   connect: () => {
     const disconnect = [
-      nativeAudioOutput.on("synced", () => void invalidate(invalidates.continueListening)),
+      nativeAudioOutput.on("synced", () => void host().library.refreshContinueListening()),
       nativeAudioOutput.on("kept", () => {
         const { book } = usePlayback.getState()
-        if (book) void invalidate([queries.books.detail(book.libraryId, book.id).queryKey])
+        if (book) void host().library.refreshBook(book)
       }),
       nativeAudioOutput.on("stopped", () => {
         usePlayback.setState({ book: null, positionMs: 0 })
-        void invalidate(invalidates.playState)
+        void host().library.refreshPlayState()
       }),
     ]
     return () => disconnect.forEach(off => off())
@@ -24,7 +23,9 @@ export const appKeeper: BookKeeper = {
     if (!book) return false
     usePlayback.setState({ book, ...nativeAudioOutput.snapshot() })
     // The player's copy may be outdated. followBookEdits picks up the server's answer.
-    queryClient.query({ ...queries.books.detail(book.libraryId, book.id), staleTime: 0 }).catch(() => undefined)
+    host()
+      .library.book(book, { fresh: true })
+      .catch(() => undefined)
     return true
   },
   started: () => {},

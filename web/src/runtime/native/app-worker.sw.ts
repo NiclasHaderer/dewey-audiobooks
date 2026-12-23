@@ -1,6 +1,6 @@
 import { registerRoute } from "workbox-routing"
+import { coverPath } from "@dewey/client/media-paths"
 import { AUTHORIZATION_CHANGED, AUTHORIZATION_REQUEST, COVER_CACHE, ServerAuthorization } from "./app-worker-protocol"
-import { coverPath } from "./media-paths"
 
 declare const self: ServiceWorkerGlobalScope
 

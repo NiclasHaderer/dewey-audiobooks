@@ -1,6 +1,6 @@
 import { create } from "zustand"
 import { persist } from "zustand/middleware"
-import { persisted } from "@dewey/client/app-storage"
+import { persisted } from "./persisted"
 
 export const themes = ["system", "light", "dark"] as const
 export type Theme = (typeof themes)[number]

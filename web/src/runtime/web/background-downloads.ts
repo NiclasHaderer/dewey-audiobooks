@@ -1,7 +1,7 @@
-import { authorizationHeader } from "@dewey/client/session"
-import { DOWNLOADS, DownloadJob, DownloadOutcome, jobKey, JOBS } from "./background-download-protocol"
-import { downloadOutcomes } from "./download-outcomes"
-import type { BookDownloader, RunningDownload, StoredBook } from "./offline-book-files"
+import { DownloadOutcome, downloadOutcomes } from "../download-outcomes"
+import { host } from "../host"
+import type { BookDownloader, RunningDownload, StoredBook } from "../offline-book-files"
+import { DOWNLOADS, DownloadJob, jobKey, JOBS } from "./background-download-protocol"
 import { planDownload, writing } from "./opfs-book-storage"
 
 type Job = DownloadJob<StoredBook>
@@ -53,7 +53,7 @@ export const backgroundDownloader: BookDownloader = {
         signal.addEventListener("abort", () => reject(new Error("The download was cancelled")), { once: true })
       )
       const { backgroundFetch } = await Promise.race([navigator.serviceWorker.ready, cancelled])
-      const authorization = authorizationHeader() ?? ""
+      const authorization = host().server.authorization() ?? ""
       const requests = files.map(({ url }) => new Request(url, { headers: { Authorization: authorization } }))
       const job: Job = {
         dir,

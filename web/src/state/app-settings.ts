@@ -1,8 +1,8 @@
 import { create } from "zustand"
 import { persist } from "zustand/middleware"
 import { Api, AppSettings, AppSettingsUpdate, isNetworkError } from "@dewey/client"
-import { persisted } from "@dewey/client/app-storage"
 import { orOffline } from "@dewey/client/offline"
+import { persisted } from "./persisted"
 
 interface StoredSettings {
   settings: AppSettings | null

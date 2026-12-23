@@ -1,17 +1,15 @@
-import { QueryKey } from "@tanstack/react-query"
 import { create } from "zustand"
 import { persist } from "zustand/middleware"
-import { DeweyApiError, UUID } from "@dewey/client"
-import { persisted } from "@dewey/client/app-storage"
-import { invalidate, queryClient } from "@dewey/client/query-client"
-import { bookDownloads } from "@dewey/downloads"
-import { invalidates, queries } from "@dewey/queries/query-definitions"
-import { runtime } from "@dewey/runtime"
-import type { BookKeeper } from "./book-keeper"
+import type { UUID } from "@dewey/client"
+import { isNotFoundError } from "@dewey/client/api-error"
+import { persistKey } from "@dewey/client/persistence"
+import { PlayingBook, usePlayback } from "@dewey/playback/playback-store"
+import { locateChapter } from "@dewey/playback/sections"
+import type { BookKeeper } from "../book-keeper"
+import { host } from "../host"
+import { htmlAudioOutput } from "./html-audio-output"
 import { connectMediaSession } from "./media-session"
-import { bookPositionMs, playback } from "./playback-actions"
-import { PlayingBook, usePlayback } from "./playback-store"
-import { locateChapter } from "./sections"
+import { webPlayStates } from "./web-play-states"
 
 const PERSIST_INTERVAL = 15_000
 
@@ -22,8 +20,10 @@ interface Resume {
 }
 
 const usePlaybackResume = create<{ resume: Resume | null }>()(
-  persist((): { resume: Resume | null } => ({ resume: null }), persisted("playback-resume"))
+  persist((): { resume: Resume | null } => ({ resume: null }), { name: persistKey("playback-resume"), version: 1 })
 )
+
+const bookPositionMs = () => Math.round(htmlAudioOutput.positionMs())
 
 const writeResume = (book: PlayingBook) =>
   usePlaybackResume.setState({ resume: { libraryId: book.libraryId, bookId: book.id, positionMs: bookPositionMs() } })
@@ -31,10 +31,10 @@ const writeResume = (book: PlayingBook) =>
 const clearResume = () => usePlaybackResume.setState({ resume: null })
 
 // Refetch only after the write lands: the server derives the play state from the stored position.
-const syncProgress = async (book: PlayingBook, stale: readonly QueryKey[]) => {
-  const outcome = await bookDownloads.setPosition(book, bookPositionMs()).catch(() => undefined)
-  if (outcome === "sent") await invalidate(stale)
-  if (outcome === "kept") await invalidate([queries.books.detail(book.libraryId, book.id).queryKey])
+const syncProgress = async (book: PlayingBook, refresh: () => Promise<void>) => {
+  const outcome = await webPlayStates.setPosition(book, bookPositionMs()).catch(() => undefined)
+  if (outcome === "sent") await refresh()
+  if (outcome === "kept") await host().library.refreshBook(book)
 }
 
 // While a book plays, only continue listening follows its position. The rest of the library catches up when the book
@@ -43,7 +43,7 @@ const persistNow = () => {
   const { book } = usePlayback.getState()
   if (!book) return
   writeResume(book)
-  void syncProgress(book, invalidates.continueListening)
+  void syncProgress(book, host().library.refreshContinueListening)
 }
 
 const timerWhile = <T>(
@@ -79,8 +79,8 @@ const sleepCountdown = () =>
       if (!endsAt) return () => {}
       const timer = setTimeout(
         () => {
-          playback.setPlaying(false)
-          playback.cancelSleep()
+          htmlAudioOutput.setPlaying(false)
+          host().playback.cancelSleep()
         },
         Math.max(0, endsAt - Date.now())
       )
@@ -99,25 +99,25 @@ const sleepAtChapterEnd = () =>
     const step = positionMs - previous.positionMs
     if (step <= 0 || step > NATURAL_STEP_MS) return
     if (locateChapter(book, positionMs).index === locateChapter(book, previous.positionMs).index) return
-    playback.setPlaying(false)
-    playback.cancelSleep()
+    htmlAudioOutput.setPlaying(false)
+    host().playback.cancelSleep()
   })
 
 const onEnded = () => {
-  if (usePlayback.getState().sleep.afterChapter) playback.cancelSleep()
+  if (usePlayback.getState().sleep.afterChapter) host().playback.cancelSleep()
 }
 
 const restore = async () => {
   const stored = usePlaybackResume.getState().resume
   if (!stored) return false
-  const book = await queryClient
-    .query(queries.books.detail(stored.libraryId, stored.bookId))
+  const book = await host()
+    .library.book({ libraryId: stored.libraryId, id: stored.bookId })
     .catch((error: unknown) => {
-      if (error instanceof DeweyApiError && error.status === 404) clearResume()
+      if (isNotFoundError(error)) clearResume()
       return undefined
     })
   if (!book) return false
-  if (await playback.play(book, { at: stored.positionMs, autoplay: false })) return true
+  if (await host().playback.play(book, { at: stored.positionMs, autoplay: false })) return true
   clearResume()
   return false
 }
@@ -129,9 +129,9 @@ export const pageKeeper: BookKeeper = {
       sleepCountdown(),
       sleepAtChapterEnd(),
       connectMediaSession(),
-      runtime.audio.on("pause", persistNow),
-      runtime.audio.on("seeked", persistNow),
-      runtime.audio.on("ended", onEnded),
+      htmlAudioOutput.on("pause", persistNow),
+      htmlAudioOutput.on("seeked", persistNow),
+      htmlAudioOutput.on("ended", onEnded),
     ]
     window.addEventListener("pagehide", persistNow)
     return () => {
@@ -144,10 +144,10 @@ export const pageKeeper: BookKeeper = {
   // seen it once. Sync right away instead of waiting out the interval.
   started: book => {
     writeResume(book)
-    void syncProgress(book, invalidates.playState)
+    void syncProgress(book, host().library.refreshPlayState)
   },
   stopped: (book, sync) => {
-    if (book && sync) void syncProgress(book, invalidates.playState)
+    if (book && sync) void syncProgress(book, host().library.refreshPlayState)
     clearResume()
   },
   sleep: () => {},
