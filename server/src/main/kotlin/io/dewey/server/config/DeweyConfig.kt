@@ -16,6 +16,10 @@ data class DeweyConfig(
     val webDir: Path? = null,
     // Only marks the auth cookies as secure, the server itself never terminates TLS
     val tls: Boolean = false,
+    // How many reverse proxies a request passes on its way here, each of which has to append to X-Forwarded-For. Behind a
+    // proxy, 0 makes all clients look like one, so somebody guessing a password keeps its owner from logging in. A number
+    // that is too high lets a client make up its address and guess without limit.
+    val trustedProxies: Int = 0,
     val allowNewSignups: Boolean = true,
     val fullScanCron: Cron = "0 2 * * *".toCron(),
     // 0 derives it from the CPU count. Keep low, if you have hdds if you have SSDs go wild

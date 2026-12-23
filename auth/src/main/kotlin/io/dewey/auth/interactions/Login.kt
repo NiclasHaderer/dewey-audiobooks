@@ -3,6 +3,7 @@ package io.dewey.auth.interactions
 import io.dewey.auth.deweyAuthConfig
 import io.dewey.auth.models.DeweyAccessToken
 import io.dewey.auth.models.DeweyLoginUser
+import io.dewey.auth.utils.clientNetwork
 import io.dewey.auth.utils.startSession
 import io.dewey.auth.utils.userForLogin
 import io.dewey.auth.withUserMutation
@@ -19,7 +20,7 @@ suspend fun RoutingContext.loginUser(
 
     // Never reveal whether the username or the password was wrong
     val user =
-        config.userForLogin(loginUser.username, loginUser.password)
+        config.userForLogin(loginUser.username, loginUser.password, call.clientNetwork(config.trustedProxies))
             ?: throw ErrorResponse.userError("Could not login user")
 
     val token =

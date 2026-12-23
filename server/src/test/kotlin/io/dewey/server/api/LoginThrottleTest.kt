@@ -11,6 +11,8 @@ import io.dewey.server.deweyServer
 import io.dewey.server.login
 import io.dewey.server.register
 import io.dewey.server.userId
+import io.ktor.http.Headers
+import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.testing.ApplicationTestBuilder
 import kotlin.test.Test
@@ -23,7 +25,12 @@ class LoginThrottleTest : DeweyTest() {
     private suspend fun ApplicationTestBuilder.tryLogin(
         username: String,
         password: String,
-    ) = api.loginUser(DeweyLoginUser(password = password, username = username)).status
+        forwardedFor: String? = null,
+    ) = api
+        .loginUser(
+            DeweyLoginUser(password = password, username = username),
+            Headers.build { forwardedFor?.let { append(HttpHeaders.XForwardedFor, it) } },
+        ).status
 
     @Test
     fun `guessing a password is stopped, for that user only`() =
@@ -84,5 +91,14 @@ class LoginThrottleTest : DeweyTest() {
             val change = DeweyChangePassword(currentPassword = TEST_PASSWORD, newPassword = "another-password")
 
             assertEquals(HttpStatusCode.NoContent, api.updatePassword(adminId, change, session).status)
+        }
+
+    @Test
+    fun `without a trusted proxy a client cannot make up another address`() =
+        deweyServer {
+            register("alice")
+            val guesses = List(30) { tryLogin("alice", "wrong-$it", forwardedFor = "8.8.8.$it") }
+
+            assertEquals(HttpStatusCode.TooManyRequests, guesses.last())
         }
 }

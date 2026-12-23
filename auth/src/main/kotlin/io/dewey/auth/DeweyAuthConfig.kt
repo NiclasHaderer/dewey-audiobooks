@@ -84,6 +84,7 @@ private val JWT_VALIDATION_FAILED = AttributeKey<ErrorResponse>("JWT_VALIDATION_
 
 class DeweyAuthConfig<PERMISSIONS, UPDATE_PERMISSIONS, TOKEN_PERMISSIONS>(
     val ssl: Boolean = true,
+    val trustedProxies: Int = 0,
     val firstUserIsAdmin: Boolean = true,
     val realm: String? = null,
     val keyPairs: Map<KeyId, KeyPair>,
@@ -167,6 +168,7 @@ class DeweyAuthConfig<PERMISSIONS, UPDATE_PERMISSIONS, TOKEN_PERMISSIONS>(
 
 class DeweyAuthConfigBuilder<PERMISSIONS, UPDATE_PERMISSIONS, TOKEN_PERMISSIONS> {
     var ssl = true
+    var trustedProxies = 0
 
     // Default user settings
     var firstUserIsAdmin = true
@@ -259,6 +261,7 @@ class DeweyAuthConfigBuilder<PERMISSIONS, UPDATE_PERMISSIONS, TOKEN_PERMISSIONS>
 
         return DeweyAuthConfig(
             ssl = ssl,
+            trustedProxies = trustedProxies,
             firstUserIsAdmin = firstUserIsAdmin,
             realm = realm,
             keyPairs = keyPairs,
