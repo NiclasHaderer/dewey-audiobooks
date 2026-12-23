@@ -107,21 +107,20 @@ class BookFilesPlugin : Plugin() {
         }
     }
 
-    // The progress notification is all a download shows while the app is closed, so it asks once. A download runs
-    // either way.
+    // The progress notification is all a download shows while the app is closed, so it asks once. The download does not
+    // wait for the answer, because it runs either way, and Capacitor forgets the call when the page reloads meanwhile.
     @PluginMethod
     fun download(call: PluginCall) {
+        enqueue(call)
         val asked =
             Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
                 getPermissionState("notifications") != PermissionState.PROMPT
-        if (asked) enqueue(call) else requestPermissionForAlias("notifications", call, "afterNotificationPrompt")
+        if (!asked) requestPermissionForAlias("notifications", call, "afterNotificationPrompt")
     }
 
-    // Capacitor forgets its calls when the page reloads, so there is none left if that happens while the prompt is open.
+    // Capacitor only asks for a permission when there is a callback for the answer.
     @PermissionCallback
-    private fun afterNotificationPrompt(call: PluginCall?) {
-        if (call != null) enqueue(call)
-    }
+    private fun afterNotificationPrompt(call: PluginCall?) = Unit
 
     private fun enqueue(call: PluginCall) =
         onDisk(call) {
