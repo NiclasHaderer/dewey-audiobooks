@@ -11,7 +11,7 @@ import { useDeleteUser, useUsers } from "@dewey/queries/user-queries"
 const userHref = (user: UserRow) => href("/settings/users/:userId", { userId: user.id })
 
 export const UserManager = () => {
-  const loggedInUserId = useSession(s => s.accessToken?.payload.sub)
+  const loggedInUserId = useSession(s => s.userId)
   const { data: users } = useUsers()
   const { mutate: deleteUser } = useDeleteUser()
   const edit = useEdit(userHref)

@@ -48,7 +48,7 @@ interface AccessTokenRepository {
     fun getTokenPermissions(tokenId: Uuid): AccessTokenPermissions?
 }
 
-private val LAST_USED_RESOLUTION = 1.minutes
+internal val LAST_USED_RESOLUTION = 1.minutes
 
 private fun duplicateName(name: String) = "You already have an access token named $name"
 

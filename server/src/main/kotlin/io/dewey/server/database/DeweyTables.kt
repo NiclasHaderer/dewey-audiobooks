@@ -10,6 +10,7 @@ import io.dewey.server.database.tables.LibraryUserTable
 import io.dewey.server.database.tables.ProgressLogTable
 import io.dewey.server.database.tables.SeriesBookTable
 import io.dewey.server.database.tables.SeriesTable
+import io.dewey.server.database.tables.SessionTable
 import io.dewey.server.database.tables.TrackTable
 import io.dewey.server.database.tables.UserBookProgressTable
 import io.dewey.server.database.tables.UserBookRatingTable
@@ -30,6 +31,7 @@ val DEWEY_TABLES: Array<Table> =
         ProgressLogTable,
         SeriesTable,
         SeriesBookTable,
+        SessionTable,
         TrackTable,
         UserTable,
         UserBookProgressTable,

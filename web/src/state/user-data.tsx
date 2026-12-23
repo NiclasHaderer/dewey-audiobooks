@@ -1,46 +1,64 @@
 import { FC, ReactNode, useEffect, useState } from "react"
-import { session, useSession } from "@dewey/client"
+import { publicApi, useSession } from "@dewey/client"
 import { COVER_CACHE } from "@dewey/client/app-worker-protocol"
+import type { DeweyLoginUser } from "@dewey/client/generated/models"
 import { forgetLastKnown } from "@dewey/client/offline"
 import { persistKey } from "@dewey/client/persistence"
 import { queryClient } from "@dewey/client/query-client"
+import { bearerHeader, storedLogin, storeLogin } from "@dewey/client/session"
 import { bookDownloads } from "@dewey/downloads"
 import { playback } from "@dewey/playback"
 import { appSettings } from "@dewey/state/app-settings"
+import { decodeJWT } from "@dewey/utils/jwt"
 
 const RESET_PENDING = persistKey("reset-pending")
-
-let resetting: Promise<void> | undefined
 
 const resetPending = () => localStorage.getItem(RESET_PENDING) !== null
 
 // Deleting the downloads is not atomic, so the mark outlives a tab that dies mid-reset and the next start finishes it.
-const resetUserData = () =>
-  (resetting ??= (async () => {
-    localStorage.setItem(RESET_PENDING, "1")
-    playback.reset()
-    queryClient.clear()
-    forgetLastKnown()
-    appSettings.reset()
-    await globalThis.caches?.delete(COVER_CACHE)
-    await bookDownloads
-      .reset()
-      .then(() => localStorage.removeItem(RESET_PENDING))
-      .catch(() => undefined)
-  })().finally(() => (resetting = undefined)))
-
-// Ending the session starts the reset synchronously (UserDataProvider listens for sign-out), so it is already running here.
-export const logout = async (): Promise<void> => {
-  await session.end()
-  await resetting
+const resetUserData = async () => {
+  localStorage.setItem(RESET_PENDING, "1")
+  forgetLastKnown()
+  appSettings.reset()
+  await globalThis.caches?.delete(COVER_CACHE)
+  await bookDownloads
+    .reset()
+    .then(() => localStorage.removeItem(RESET_PENDING))
+    .catch(() => undefined)
 }
 
-// Covers both a deliberate logout and a session the client gave up on, so neither leaves the user's data behind.
-const useResetOnSignOut = () => {
+export const login = async (server: string, credentials: DeweyLoginUser): Promise<void> => {
+  const { accessToken } = await publicApi(server).loginUser(credentials)
+  const { sub: userId } = decodeJWT(accessToken)
+  const owner = storedLogin().userId
+  if (resetPending() || (owner !== undefined && owner !== userId)) await resetUserData()
+  storeLogin({ server, userId, token: accessToken })
+}
+
+export const register = async (server: string, credentials: DeweyLoginUser): Promise<void> => {
+  await publicApi(server).registerUser(credentials)
+  await login(server, credentials)
+}
+
+export const logout = async (): Promise<void> => {
+  const { server, token } = storedLogin()
+  storeLogin({ server })
+  await Promise.all([
+    resetUserData(),
+    token &&
+      publicApi(server)
+        .logoutUser({ Authorization: bearerHeader(token) })
+        .catch(() => undefined),
+  ])
+}
+
+const useForgetEndedSession = () => {
   useEffect(
     () =>
       useSession.subscribe((current, previous) => {
-        if (previous.loggedIn && !current.loggedIn) void resetUserData()
+        if (current.id === previous.id) return
+        playback.reset()
+        queryClient.clear()
       }),
     []
   )
@@ -57,6 +75,6 @@ const useFinishPendingReset = () => {
 }
 
 export const UserDataProvider: FC<{ children: ReactNode }> = ({ children }) => {
-  useResetOnSignOut()
+  useForgetEndedSession()
   return useFinishPendingReset() ? children : null
 }

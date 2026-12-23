@@ -9,7 +9,7 @@ import (
 	"net/url"
 )
 
-const APIVersion = "0.0.7"
+const APIVersion = "0.0.8"
 
 func (c *Client) AutoMatchAuthor(ctx context.Context, libraryID models.UUID, id models.UUID) (models.Author, error) {
 	r := request{
@@ -109,6 +109,15 @@ func (c *Client) DeleteUser(ctx context.Context, id models.UUID) error {
 	r := request{
 		method:  "DELETE",
 		path:    "/api/auth/user/" + pathValue(id),
+		secured: true,
+	}
+	return c.json(ctx, r, nil)
+}
+
+func (c *Client) EndSession(ctx context.Context, id models.UUID) error {
+	r := request{
+		method:  "DELETE",
+		path:    "/api/auth/user/sessions/" + pathValue(id),
 		secured: true,
 	}
 	return c.json(ctx, r, nil)
@@ -776,6 +785,17 @@ func (c *Client) ListSeriesInAllLibraries(ctx context.Context, opts *ListSeriesI
 	return out, err
 }
 
+func (c *Client) ListSessions(ctx context.Context) (models.List[models.LoginSession], error) {
+	r := request{
+		method:  "GET",
+		path:    "/api/auth/user/sessions",
+		secured: true,
+	}
+	var out models.List[models.LoginSession]
+	err := c.json(ctx, r, &out)
+	return out, err
+}
+
 func (c *Client) ListThirdPartyLicenses(ctx context.Context) (models.List[models.ThirdPartyLicense], error) {
 	r := request{
 		method:  "GET",
@@ -827,17 +847,6 @@ func (c *Client) PingServer(ctx context.Context) error {
 		secured: false,
 	}
 	return c.json(ctx, r, nil)
-}
-
-func (c *Client) RefreshAccessToken(ctx context.Context) (models.DeweyAccessToken, error) {
-	r := request{
-		method:  "POST",
-		path:    "/api/auth/user/refresh",
-		secured: false,
-	}
-	var out models.DeweyAccessToken
-	err := c.json(ctx, r, &out)
-	return out, err
 }
 
 func (c *Client) RegisterUser(ctx context.Context, body models.DeweyRegisterUser) (models.DeweyUser, error) {

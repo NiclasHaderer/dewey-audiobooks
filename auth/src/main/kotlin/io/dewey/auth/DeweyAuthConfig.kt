@@ -3,7 +3,7 @@ package io.dewey.auth
 import com.auth0.jwt.JWT
 import com.auth0.jwt.JWTVerifier
 import com.auth0.jwt.algorithms.Algorithm
-import io.dewey.auth.interactions.ACCESS_COOKIE
+import io.dewey.auth.interactions.SESSION_COOKIE
 import io.dewey.auth.models.DeweyDatabaseUser
 import io.dewey.auth.models.DeweyJwtTypes
 import io.dewey.auth.models.DeweyRegisteredUser
@@ -24,7 +24,6 @@ import io.ktor.server.routing.RoutingContext
 import io.ktor.util.AttributeKey
 import java.security.KeyPair
 import java.security.interfaces.RSAPublicKey
-import java.util.concurrent.TimeUnit
 import kotlin.uuid.Uuid
 
 internal typealias KeyId = String
@@ -64,7 +63,7 @@ val bearerFromHeader: AuthHeaderProvider =
 // Falls back to a cookie so browser-native requests (<img src>, <audio src>) that can't set headers still authenticate.
 val bearerFromHeaderOrCookie: AuthHeaderProvider =
     { call ->
-        bearerFromHeader(call) ?: call.request.cookies[ACCESS_COOKIE]?.let { HttpAuthHeader.Single("Bearer", it) }
+        bearerFromHeader(call) ?: call.request.cookies[SESSION_COOKIE]?.let { HttpAuthHeader.Single("Bearer", it) }
     }
 
 internal val PLUGIN_CONFIG_KEY = AttributeKey<DeweyAuthConfig<*, *, *>>("DeweyAuthPlugin")
@@ -85,13 +84,10 @@ class DeweyAuthConfig<PERMISSIONS, UPDATE_PERMISSIONS, TOKEN_PERMISSIONS>(
     val ssl: Boolean = true,
     val firstUserIsAdmin: Boolean = true,
     val realm: String? = null,
-    val accessTokenExpiryTime: Long,
-    val refreshTokenExpiryTime: Long,
     val keyPairs: Map<KeyId, KeyPair>,
     val activeKeyId: KeyId,
     val issuer: String,
-    val accessCookiePath: String,
-    val refreshCookiePath: String,
+    val sessionCookiePath: String,
     val guards: Map<String, GetPrincipal<TOKEN_PERMISSIONS>>,
     val guardAuthHeaders: Map<String, AuthHeaderProvider>,
     val getUserByUsername: (username: String) -> DeweyDatabaseUser?,
@@ -102,12 +98,13 @@ class DeweyAuthConfig<PERMISSIONS, UPDATE_PERMISSIONS, TOKEN_PERMISSIONS>(
     val listAllUsers: () -> List<DeweyDatabaseUser>,
     val deleteUser: (user: DeweyDatabaseUser) -> Unit,
     val renameUser: (user: DeweyDatabaseUser, newName: String) -> DeweyDatabaseUser,
-    val updatePassword: (user: DeweyDatabaseUser, newPassword: String) -> DeweyDatabaseUser,
+    val updatePassword: (user: DeweyDatabaseUser, newPassword: String, keptSession: Uuid?) -> DeweyDatabaseUser,
     val updateUserPermissions: (user: DeweyDatabaseUser, newPermissions: UPDATE_PERMISSIONS) -> DeweyDatabaseUser,
     val passwordMeetsRequirements: (password: String) -> Pair<Boolean, String?>,
     val usernameMeetsRequirements: (username: String) -> Pair<Boolean, String?>,
     val getUserPermissions: RoutingContext.(user: DeweyDatabaseUser) -> PERMISSIONS,
     private val getAccessToken: (tokenId: Uuid) -> TOKEN_PERMISSIONS?,
+    internal val sessions: DeweySessions,
 ) {
     // The signing keys are in memory, so tokens are verified directly instead of going through the JWKS endpoint
     internal fun verifierFor(keyId: KeyId?): JWTVerifier? {
@@ -115,7 +112,6 @@ class DeweyAuthConfig<PERMISSIONS, UPDATE_PERMISSIONS, TOKEN_PERMISSIONS>(
         return JWT
             .require(Algorithm.RSA256(keyPair.public as RSAPublicKey, null))
             .withIssuer(issuer)
-            .acceptLeeway(3)
             .build()
     }
 
@@ -134,7 +130,7 @@ class DeweyAuthConfig<PERMISSIONS, UPDATE_PERMISSIONS, TOKEN_PERMISSIONS>(
                         verifierFor(runCatching { JWT.decode(token).keyId }.getOrNull())
                     }
 
-                    // The access JWT of a login, or an access token the user created for a script
+                    // The token of a login session, or an access token the user created for a script
                     validate { jwtCredential ->
                         fun invalid(): Nothing? {
                             attributes.put(JWT_VALIDATION_FAILED, ErrorResponse.unauthorized("JWT is not valid"))
@@ -143,7 +139,7 @@ class DeweyAuthConfig<PERMISSIONS, UPDATE_PERMISSIONS, TOKEN_PERMISSIONS>(
 
                         val payload = jwtCredential.payload
                         val tokenId = accessTokenId(payload)
-                        val type = if (tokenId == null) DeweyJwtTypes.SessionAccess else DeweyJwtTypes.AccessToken
+                        val type = if (tokenId == null) DeweyJwtTypes.Session else DeweyJwtTypes.AccessToken
                         val user = userForToken(payload, type) ?: return@validate invalid()
                         val accessToken =
                             tokenId?.let { id ->
@@ -169,12 +165,6 @@ class DeweyAuthConfigBuilder<PERMISSIONS, UPDATE_PERMISSIONS, TOKEN_PERMISSIONS>
     var firstUserIsAdmin = true
     var realm: String? = null
 
-    // Token expiry times
-    var accessTokenExpiryTime = TimeUnit.DAYS.toMillis(1)
-
-    // Slides forward on every refresh, so only a client that goes quiet for the whole window has to log in again
-    var refreshTokenExpiryTime = TimeUnit.DAYS.toMillis(30)
-
     // Key pairs
     val keyPairs: MutableMap<KeyId, KeyPair> = mutableMapOf()
     lateinit var activeKeyId: KeyId
@@ -182,9 +172,8 @@ class DeweyAuthConfigBuilder<PERMISSIONS, UPDATE_PERMISSIONS, TOKEN_PERMISSIONS>
     // Application paths
     lateinit var issuer: String
 
-    // The narrowest paths that cover every route reading each cookie, so neither is sent anywhere else
-    lateinit var accessCookiePath: String
-    lateinit var refreshCookiePath: String
+    // The narrowest path that covers every route reading the cookie, so it is sent nowhere else
+    lateinit var sessionCookiePath: String
 
     // Functionality
     private lateinit var getUserByUsername: (username: String) -> DeweyDatabaseUser?
@@ -195,7 +184,8 @@ class DeweyAuthConfigBuilder<PERMISSIONS, UPDATE_PERMISSIONS, TOKEN_PERMISSIONS>
     private lateinit var listAllUsers: () -> List<DeweyDatabaseUser>
     private lateinit var deleteUser: (user: DeweyDatabaseUser) -> Unit
     private lateinit var renameUser: (user: DeweyDatabaseUser, newName: String) -> DeweyDatabaseUser
-    private lateinit var updatePassword: (user: DeweyDatabaseUser, newPassword: String) -> DeweyDatabaseUser
+    private lateinit var updatePassword:
+        (user: DeweyDatabaseUser, newPassword: String, keptSession: Uuid?) -> DeweyDatabaseUser
     private lateinit var updateUserPermissions:
         (user: DeweyDatabaseUser, newPermissions: UPDATE_PERMISSIONS) -> DeweyDatabaseUser
     private lateinit var getUserPermissions: RoutingContext.(user: DeweyDatabaseUser) -> PERMISSIONS
@@ -216,6 +206,7 @@ class DeweyAuthConfigBuilder<PERMISSIONS, UPDATE_PERMISSIONS, TOKEN_PERMISSIONS>
         }
     }
     private lateinit var getAccessToken: (tokenId: Uuid) -> TOKEN_PERMISSIONS?
+    lateinit var sessions: DeweySessions
 
     // Guards
     private val guards = mutableMapOf<String, GetPrincipal<TOKEN_PERMISSIONS>>()
@@ -261,13 +252,10 @@ class DeweyAuthConfigBuilder<PERMISSIONS, UPDATE_PERMISSIONS, TOKEN_PERMISSIONS>
             ssl = ssl,
             firstUserIsAdmin = firstUserIsAdmin,
             realm = realm,
-            accessTokenExpiryTime = accessTokenExpiryTime,
-            refreshTokenExpiryTime = refreshTokenExpiryTime,
             keyPairs = keyPairs,
             activeKeyId = activeKeyId,
             issuer = issuer,
-            accessCookiePath = accessCookiePath,
-            refreshCookiePath = refreshCookiePath,
+            sessionCookiePath = sessionCookiePath,
             guards = guards.toMap(),
             guardAuthHeaders = guardAuthHeaders.toMap(),
             getUserByUsername = getUserByUsername,
@@ -284,6 +272,7 @@ class DeweyAuthConfigBuilder<PERMISSIONS, UPDATE_PERMISSIONS, TOKEN_PERMISSIONS>
             usernameMeetsRequirements = usernameMeetsRequirements,
             getUserPermissions = getUserPermissions,
             getAccessToken = getAccessToken,
+            sessions = sessions,
         )
     }
 
@@ -325,7 +314,10 @@ class DeweyAuthConfigBuilder<PERMISSIONS, UPDATE_PERMISSIONS, TOKEN_PERMISSIONS>
         this.renameUser = renameUser
     }
 
-    fun updatePassword(updatePassword: (user: DeweyDatabaseUser, newPassword: String) -> DeweyDatabaseUser) {
+    /** Has to end every session of the user except the kept one, and revoke their access tokens. */
+    fun updatePassword(
+        updatePassword: (user: DeweyDatabaseUser, newPassword: String, keptSession: Uuid?) -> DeweyDatabaseUser,
+    ) {
         this.updatePassword = updatePassword
     }
 

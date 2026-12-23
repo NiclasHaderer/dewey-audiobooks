@@ -116,7 +116,9 @@ class BookDownloadWorker(
                 // Only the page can renew the token. If it expires while the app is closed, the download can't continue
                 // until the app is opened again and passes on a new one.
                 HttpURLConnection.HTTP_UNAUTHORIZED -> throw IOException("The session expired")
+
                 in 400..499 -> throw DownloadFailed("The server answered with $status")
+
                 !in 200..299 -> throw IOException("The server answered with $status")
             }
             val append = status == HttpURLConnection.HTTP_PARTIAL
@@ -144,7 +146,9 @@ class BookDownloadWorker(
     ): ForegroundInfo {
         val manager = applicationContext.getSystemService(NotificationManager::class.java)
         manager.createNotificationChannel(
-            NotificationChannel(CHANNEL, "Downloads", NotificationManager.IMPORTANCE_DEFAULT).apply { setSound(null, null) },
+            NotificationChannel(CHANNEL, "Downloads", NotificationManager.IMPORTANCE_DEFAULT).apply {
+                setSound(null, null)
+            },
         )
         val notification =
             NotificationCompat

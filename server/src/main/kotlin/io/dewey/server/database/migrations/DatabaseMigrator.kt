@@ -5,6 +5,7 @@ import io.dewey.server.database.migrations.history.`02_ADD_USER_SETTINGS`
 import io.dewey.server.database.migrations.history.`03_ADD_TRACK_SIZE`
 import io.dewey.server.database.migrations.history.`04_ADD_USER_RATING`
 import io.dewey.server.database.migrations.history.`05_ADD_CREATED_AT`
+import io.dewey.server.database.migrations.history.`06_ADD_SESSION`
 import io.github.oshai.kotlinlogging.KotlinLogging.logger
 import org.jetbrains.exposed.v1.core.SortOrder
 import org.jetbrains.exposed.v1.jdbc.SchemaUtils
@@ -52,6 +53,7 @@ class DatabaseMigrator {
                 `03_ADD_TRACK_SIZE`(),
                 `04_ADD_USER_RATING`(),
                 `05_ADD_CREATED_AT`(),
+                `06_ADD_SESSION`(),
             ).map {
                 val versionMatch =
                     classNameMatcher.matchEntire(it.javaClass.simpleName)

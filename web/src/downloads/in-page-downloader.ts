@@ -1,4 +1,5 @@
-import { authorizationHeader, DeweyApiError, renewedAuthorizationHeader, unwrap } from "@dewey/client"
+import { DeweyApiError } from "@dewey/client"
+import { authorizedFetch } from "@dewey/client/session"
 import { booksDir, writeFile } from "./book-folder"
 import type { BookDownloader } from "./offline-book-files"
 import { opfsBookStorage, planDownload, writing } from "./opfs-book-storage"
@@ -12,12 +13,7 @@ const downloadFile = async (
   onChunk: (bytes: number) => void,
   signal: AbortSignal
 ): Promise<void> => {
-  const fetchWith = (authorization: string) => fetch(url, { headers: { Authorization: authorization }, signal })
-  let response = await fetchWith(await unwrap(authorizationHeader()))
-  if (response.status === 401) {
-    await response.body?.cancel()
-    response = await fetchWith(await unwrap(renewedAuthorizationHeader()))
-  }
+  const response = await authorizedFetch(url, { signal })
   if (response.status === 401) throw new DeweyApiError({ success: false, error: "Session expired", status: 401 })
   if (!response.ok || !response.body) throw new Error(`The server answered with ${response.status}`)
 

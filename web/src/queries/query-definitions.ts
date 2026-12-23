@@ -130,6 +130,11 @@ export const queries = {
     queryFn: () => Api.listUsers(),
     meta: { action: "load users" },
   }),
+  sessions: queryOptions({
+    queryKey: ["sessions"] as const,
+    queryFn: () => Api.listSessions(),
+    meta: { action: "load the devices you are logged in on" },
+  }),
   accessTokens: queryOptions({
     queryKey: ["access-tokens"] as const,
     queryFn: () => Api.listAccessTokens(),
@@ -287,5 +292,6 @@ export const invalidates = {
   playState: [...contentKeys, queries.continueListening.queryKey],
   continueListening: [queries.continueListening.queryKey],
   membership: [queries.libraries.queryKey, queries.currentUser.queryKey, queries.users.queryKey],
+  sessions: [queries.sessions.queryKey],
   accessTokens: [queries.accessTokens.queryKey],
 }

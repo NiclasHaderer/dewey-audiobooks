@@ -228,6 +228,29 @@ abstract class DeweyClientImpl(
             )
         }
 
+    override suspend fun endSession(
+        id: Uuid,
+        headers: Headers,
+        onBeforeRequest: OnBeforeRequest<Unit>,
+        onAfterRequest: OnAfterRequest<Unit, Unit>,
+    ): OpenApiHttpResponse<Unit> =
+        run {
+            makeRequest(
+                RequestMetadata(
+                    path = "/api/auth/user/sessions/$id",
+                    method = HttpMethod("DELETE"),
+                    headers = headers,
+                    body = Unit,
+                    shouldLogin = true,
+                    securitySchema = "normal-login",
+                ),
+                typeInfo<Unit>(),
+                typeInfo<Unit>(),
+                onBeforeRequest = onBeforeRequest,
+                onAfterRequest = onAfterRequest,
+            )
+        }
+
     override suspend fun getApiVersion(
         headers: Headers,
         onBeforeRequest: OnBeforeRequest<Unit>,
@@ -1156,6 +1179,28 @@ abstract class DeweyClientImpl(
             )
         }
 
+    override suspend fun listSessions(
+        headers: Headers,
+        onBeforeRequest: OnBeforeRequest<Unit>,
+        onAfterRequest: OnAfterRequest<Unit, List<LoginSession>>,
+    ): OpenApiHttpResponse<List<LoginSession>> =
+        run {
+            makeRequest(
+                RequestMetadata(
+                    path = "/api/auth/user/sessions",
+                    method = HttpMethod("GET"),
+                    headers = headers,
+                    body = Unit,
+                    shouldLogin = true,
+                    securitySchema = "normal-login",
+                ),
+                typeInfo<Unit>(),
+                typeInfo<List<LoginSession>>(),
+                onBeforeRequest = onBeforeRequest,
+                onAfterRequest = onAfterRequest,
+            )
+        }
+
     override suspend fun listThirdPartyLicenses(
         headers: Headers,
         onBeforeRequest: OnBeforeRequest<Unit>,
@@ -1282,28 +1327,6 @@ abstract class DeweyClientImpl(
                 ),
                 typeInfo<Unit>(),
                 typeInfo<Unit>(),
-                onBeforeRequest = onBeforeRequest,
-                onAfterRequest = onAfterRequest,
-            )
-        }
-
-    override suspend fun refreshAccessToken(
-        headers: Headers,
-        onBeforeRequest: OnBeforeRequest<Unit>,
-        onAfterRequest: OnAfterRequest<Unit, DeweyAccessToken>,
-    ): OpenApiHttpResponse<DeweyAccessToken> =
-        run {
-            makeRequest(
-                RequestMetadata(
-                    path = "/api/auth/user/refresh",
-                    method = HttpMethod("POST"),
-                    headers = headers,
-                    body = Unit,
-                    shouldLogin = false,
-                    securitySchema = "null",
-                ),
-                typeInfo<Unit>(),
-                typeInfo<DeweyAccessToken>(),
                 onBeforeRequest = onBeforeRequest,
                 onAfterRequest = onAfterRequest,
             )

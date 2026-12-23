@@ -3,8 +3,9 @@ package io.dewey.auth.interactions
 import io.dewey.auth.deweyAuthConfig
 import io.dewey.auth.models.DeweyAccessToken
 import io.dewey.auth.models.DeweyLoginUser
-import io.dewey.auth.utils.generateJwtPairForUser
 import io.dewey.auth.utils.passwordMatches
+import io.dewey.auth.utils.startSession
+import io.dewey.auth.withUserMutation
 import io.dewey.openapi.ktor.errors.ErrorResponse
 import io.ktor.server.routing.RoutingContext
 
@@ -23,8 +24,12 @@ fun RoutingContext.loginUser(
         throw ErrorResponse.userError("Could not login user")
     }
 
-    val keyPair = generateJwtPairForUser(user, config)
-    call.appendAuthCookies(keyPair, config)
+    val token =
+        withUserMutation {
+            requirePasswordUnchanged(user, config)
+            call.startSession(user, config)
+        }
+    call.setSessionCookie(token, config)
 
-    return DeweyAccessToken(keyPair.accessToken)
+    return DeweyAccessToken(token)
 }

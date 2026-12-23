@@ -1,4 +1,4 @@
-import { renewedAuthorizationHeader, unwrap } from "@dewey/client"
+import { authorizationHeader } from "@dewey/client/session"
 import { DOWNLOADS, DownloadJob, DownloadOutcome, jobKey, JOBS } from "./background-download-protocol"
 import { downloadOutcomes } from "./download-outcomes"
 import type { BookDownloader, RunningDownload, StoredBook } from "./offline-book-files"
@@ -53,7 +53,7 @@ export const backgroundDownloader: BookDownloader = {
         signal.addEventListener("abort", () => reject(new Error("The download was cancelled")), { once: true })
       )
       const { backgroundFetch } = await Promise.race([navigator.serviceWorker.ready, cancelled])
-      const authorization = await unwrap(renewedAuthorizationHeader())
+      const authorization = authorizationHeader() ?? ""
       const requests = files.map(({ url }) => new Request(url, { headers: { Authorization: authorization } }))
       const job: Job = {
         dir,

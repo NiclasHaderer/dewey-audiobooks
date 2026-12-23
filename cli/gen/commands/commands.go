@@ -1651,7 +1651,7 @@ func listUsersCommand(api API) *cobra.Command {
 func loginUserCommand(api API) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:     "login",
-		Short:   "Log in with a username and password and get a short-lived access JWT",
+		Short:   "Log in with a username and password and get a session token",
 		Args:    Args(),
 		Example: "$ dewey sessions login --body '{\"username\": \"...\", \"password\": \"...\"}'",
 		Annotations: map[string]string{

@@ -124,7 +124,11 @@ class BookPlayer private constructor(
     ) {
         // After an error the player still has its file, but it is idle and has to be prepared again.
         val loaded = exo.playbackState != Player.STATE_IDLE
-        if (loaded && exo.currentMediaItem?.localConfiguration?.uri?.toString() == uri) {
+        if (loaded && exo.currentMediaItem
+                ?.localConfiguration
+                ?.uri
+                ?.toString() == uri
+        ) {
             exo.seekTo(seekMs)
             if (autoplay) exo.play()
             return
@@ -225,13 +229,29 @@ class BookPlayer private constructor(
             when (seekCommand) {
                 // Pressing play on a finished book seeks to the start of the current file. The player can do that
                 // itself.
-                Player.COMMAND_SEEK_TO_DEFAULT_POSITION -> return super.handleSeek(mediaItemIndex, positionMs, seekCommand)
-                Player.COMMAND_SEEK_BACK -> onAction?.invoke("seekbackward", null)
-                Player.COMMAND_SEEK_FORWARD -> onAction?.invoke("seekforward", null)
-                Player.COMMAND_SEEK_TO_PREVIOUS, Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM ->
+                Player.COMMAND_SEEK_TO_DEFAULT_POSITION -> {
+                    return super.handleSeek(mediaItemIndex, positionMs, seekCommand)
+                }
+
+                Player.COMMAND_SEEK_BACK -> {
+                    onAction?.invoke("seekbackward", null)
+                }
+
+                Player.COMMAND_SEEK_FORWARD -> {
+                    onAction?.invoke("seekforward", null)
+                }
+
+                Player.COMMAND_SEEK_TO_PREVIOUS, Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM -> {
                     onAction?.invoke("previoustrack", null)
-                Player.COMMAND_SEEK_TO_NEXT, Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM -> onAction?.invoke("nexttrack", null)
-                else -> onAction?.invoke("seekto", positionMs / 1000.0)
+                }
+
+                Player.COMMAND_SEEK_TO_NEXT, Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM -> {
+                    onAction?.invoke("nexttrack", null)
+                }
+
+                else -> {
+                    onAction?.invoke("seekto", positionMs / 1000.0)
+                }
             }
             return Futures.immediateVoidFuture()
         }

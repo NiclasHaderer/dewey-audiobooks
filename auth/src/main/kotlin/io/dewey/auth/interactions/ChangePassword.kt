@@ -4,9 +4,9 @@ import io.dewey.auth.deweyAuthConfig
 import io.dewey.auth.models.DeweyChangePassword
 import io.dewey.auth.utils.DeweyPrincipal
 import io.dewey.auth.utils.deweyPrincipal
-import io.dewey.auth.utils.generateJwtPairForUser
 import io.dewey.auth.utils.hashPassword
 import io.dewey.auth.utils.passwordMatches
+import io.dewey.auth.utils.sessionId
 import io.dewey.auth.withUserMutation
 import io.dewey.openapi.ktor.errors.ErrorResponse
 import io.ktor.server.routing.RoutingContext
@@ -39,11 +39,12 @@ fun RoutingContext.changeUserPassword(
     }
 
     val newPassword = hashPassword(passwordChange.newPassword)
-    val updated = withUserMutation { config.updatePassword(user, newPassword) }
-    check(updated.tokenVersion != user.tokenVersion) {
-        "updatePassword must increment the user's tokenVersion, otherwise tokens issued before the change stay valid"
+    val keptSession = if (principal.userId == params.id) call.sessionId(config) else null
+    withUserMutation {
+        if (principal.userId == params.id) requirePasswordUnchanged(user, config)
+        val updated = config.updatePassword(user, newPassword, keptSession)
+        check(updated.tokenVersion != user.tokenVersion) {
+            "updatePassword must increment the user's tokenVersion, otherwise a login that checked the old password succeeds"
+        }
     }
-
-    // The bump invalidated every token of this user, including the one used for this request
-    if (principal.userId == params.id) call.appendAuthCookies(generateJwtPairForUser(updated, config), config)
 }
