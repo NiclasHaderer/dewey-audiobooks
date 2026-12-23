@@ -7,6 +7,7 @@ import androidx.work.Constraints
 import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import androidx.work.workDataOf
 import com.getcapacitor.JSArray
@@ -18,8 +19,7 @@ import com.getcapacitor.PluginMethod
 import com.getcapacitor.annotation.CapacitorPlugin
 import com.getcapacitor.annotation.Permission
 import com.getcapacitor.annotation.PermissionCallback
-import org.json.JSONObject
-import java.io.File
+import kotlinx.serialization.json.Json
 import java.io.IOException
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
@@ -34,12 +34,16 @@ class BookFilesPlugin : Plugin() {
 
     private val work get() = WorkManager.getInstance(context)
 
+    private val listener: (String, JSObject, Boolean) -> Unit = { event, data, retain -> notifyListeners(event, data, retain) }
+
     override fun load() {
-        BookFolders.listener = { event, data, retain -> notifyListeners(event, data, retain) }
+        BookFolders.listener = listener
     }
 
+    // When the app is reopened, the new activity can start before the old one is destroyed. Don't remove the new
+    // activity's listener then.
     override fun handleOnDestroy() {
-        BookFolders.listener = null
+        if (BookFolders.listener === listener) BookFolders.listener = null
     }
 
     private fun onDisk(
@@ -67,31 +71,33 @@ class BookFilesPlugin : Plugin() {
     private fun enqueue(call: PluginCall) =
         onDisk(call) {
             val dir = BookFolders.folder(context, call.getString("dir")!!).apply { mkdirs() }
-            val job =
-                JSONObject()
-                    .put("title", call.getString("title"))
-                    .put("record", call.getString("record"))
-                    .put("files", call.getArray("files"))
-                    .put("authorization", call.getString("authorization"))
-            // Parsed once here, so a job the worker could not read fails this call instead of the download.
-            BookFolders.Job(job)
-            File(dir, BookFolders.JOB).writeText(job.toString())
             val request =
-                OneTimeWorkRequestBuilder<BookDownloadWorker>()
-                    .setInputData(workDataOf(BookDownloadWorker.DIR to dir.name))
-                    .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
-                    .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS)
-                    .addTag(BookDownloadWorker.TAG)
-                    .addTag(DIR_TAG + dir.name)
-                    .build()
-            work.enqueueUniqueWork(dir.name, ExistingWorkPolicy.KEEP, request)
+                BookFolders.DownloadRequest(
+                    title = call.getString("title")!!,
+                    record = call.getString("record")!!,
+                    files = Json.decodeFromString(call.getArray("files")!!.toString()),
+                    authorization = call.getString("authorization")!!,
+                )
+            BookFolders.writeRequest(dir, request)
+            work.enqueueUniqueWork(dir.name, ExistingWorkPolicy.KEEP, workRequest(dir.name))
             null
         }
 
-    private fun runningDownloads(): List<String> =
+    private fun workRequest(name: String) =
+        OneTimeWorkRequestBuilder<BookDownloadWorker>()
+            .setInputData(workDataOf(BookDownloadWorker.DIR to name))
+            .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+            .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS)
+            .addTag(BookDownloadWorker.TAG)
+            .addTag(DIR_TAG + name)
+            .build()
+
+    private fun runningWork(): List<Pair<String, WorkInfo>> =
         work.getWorkInfosByTag(BookDownloadWorker.TAG).get().filter { !it.state.isFinished }.mapNotNull { info ->
-            info.tags.firstOrNull { it.startsWith(DIR_TAG) }?.removePrefix(DIR_TAG)
+            info.tags.firstOrNull { it.startsWith(DIR_TAG) }?.removePrefix(DIR_TAG)?.let { it to info }
         }
+
+    private fun runningDownloads(): List<String> = runningWork().map { it.first }
 
     // Progress comes from the files on disk, because a download waiting for the network or a retry has none of its own.
     @PluginMethod
@@ -100,15 +106,32 @@ class BookFilesPlugin : Plugin() {
             val downloads = JSArray()
             for (name in runningDownloads()) {
                 val dir = BookFolders.folder(context, name)
-                val job = runCatching { BookFolders.readJob(dir) }.getOrNull() ?: continue
+                val request = runCatching { BookFolders.readRequest(dir) }.getOrNull() ?: continue
                 downloads.put(
                     JSObject()
                         .put("dir", name)
-                        .put("record", job.record)
-                        .put("progress", job.downloaded(dir).toDouble() / job.total),
+                        .put("record", request.record)
+                        .put("progress", request.downloaded(dir).toDouble() / request.total),
                 )
             }
             JSObject().put("downloads", downloads)
+        }
+
+    @PluginMethod
+    fun authorize(call: PluginCall) =
+        onDisk(call) {
+            val authorization = call.getString("authorization")!!
+            for ((name, info) in runningWork()) {
+                val dir = BookFolders.folder(context, name)
+                val request = runCatching { BookFolders.readRequest(dir) }.getOrNull() ?: continue
+                BookFolders.writeRequest(dir, request.copy(authorization = authorization))
+                // After a failure, WorkManager can wait hours before it tries again. The new token may be all the
+                // download needs, so start it right away.
+                if (info.state == WorkInfo.State.ENQUEUED && info.runAttemptCount > 0) {
+                    work.enqueueUniqueWork(name, ExistingWorkPolicy.REPLACE, workRequest(name))
+                }
+            }
+            null
         }
 
     @PluginMethod
@@ -177,6 +200,9 @@ class BookFilesPlugin : Plugin() {
             BookFolders.root(context).deleteRecursively()
             null
         }
+
+    @PluginMethod
+    fun available(call: PluginCall) = onDisk(call) { JSObject().put("bytes", context.filesDir.usableSpace) }
 
     private companion object {
         const val DIR_TAG = "dir:"

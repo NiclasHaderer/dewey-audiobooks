@@ -4,14 +4,30 @@ import android.Manifest;
 import android.content.pm.PackageManager;
 import android.os.Build;
 import android.os.Bundle;
+import android.webkit.RenderProcessGoneDetail;
+import android.webkit.WebView;
 import android.widget.Toast;
 import androidx.activity.EdgeToEdge;
+import androidx.activity.OnBackPressedCallback;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.core.splashscreen.SplashScreen;
+import androidx.lifecycle.Lifecycle;
 import com.getcapacitor.BridgeActivity;
+import com.getcapacitor.WebViewListener;
 
 public class MainActivity extends BridgeActivity {
+
+    private boolean rendererGone = false;
+
+    @Override
+    public void onStart() {
+        super.onStart();
+        if (rendererGone) {
+            rendererGone = false;
+            recreate();
+        }
+    }
 
     // The page starts talking to the server before the answer comes, so it is loaded again once access is granted.
     private final ActivityResultLauncher<String> askForLocalNetwork = registerForActivityResult(
@@ -32,13 +48,33 @@ public class MainActivity extends BridgeActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         SplashScreen.installSplashScreen(this);
+        WebBuildPluginKt.forgetBuildsOfEarlierInstalls(this);
         registerPlugin(WebBuildPlugin.class);
         registerPlugin(LocalNetworkPlugin.class);
         registerPlugin(BookFilesPlugin.class);
+        registerPlugin(AudioPlugin.class);
         super.onCreate(savedInstanceState);
-        bridge.setWebViewClient(new MediaWebViewClient(bridge));
         // Until the page paints, the WebView shows its own background, which is not the page's.
         bridge.getWebView().setBackgroundColor(getColor(R.color.app_background));
+        // Android can kill the page's renderer to free memory while the app is in the background. If we don't handle
+        // that, the whole app dies.
+        //
+        // The WebView can't be used after that, so the activity is recreated with a new one. In the background this
+        // waits until the app is shown again. Plugins don't answer a page in a stopped activity, and a new page would
+        // take back the memory Android just freed.
+        bridge.addWebViewListener(
+            new WebViewListener() {
+                @Override
+                public boolean onRenderProcessGone(WebView webView, RenderProcessGoneDetail detail) {
+                    if (getLifecycle().getCurrentState().isAtLeast(Lifecycle.State.STARTED)) {
+                        recreate();
+                    } else {
+                        rendererGone = true;
+                    }
+                    return true;
+                }
+            }
+        );
         EdgeToEdge.enable(this);
         // From Android 17 on, an app needs this to reach anything on the local network, and a server at home usually is.
         if (
@@ -46,6 +82,19 @@ public class MainActivity extends BridgeActivity {
             checkSelfPermission(Manifest.permission.ACCESS_LOCAL_NETWORK) != PackageManager.PERMISSION_GRANTED
         ) {
             askForLocalNetwork.launch(Manifest.permission.ACCESS_LOCAL_NETWORK);
+        }
+        // Before Android 12, the back button closes the activity, and that stops the book. Newer versions only move the
+        // app to the background, so do the same here.
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
+            getOnBackPressedDispatcher().addCallback(
+                this,
+                new OnBackPressedCallback(true) {
+                    @Override
+                    public void handleOnBackPressed() {
+                        moveTaskToBack(true);
+                    }
+                }
+            );
         }
     }
 }

@@ -1,4 +1,5 @@
 apply plugin: 'com.android.application'
+apply plugin: 'org.jetbrains.kotlin.plugin.serialization'
 
 android {
     namespace = "io.dewey.app"
@@ -27,6 +28,9 @@ dependencies {
     implementation libs.androidx.core.splashscreen
     implementation project(':capacitor-android')
     implementation libs.androidx.work.runtime
+    implementation libs.androidx.media3.exoplayer
+    implementation libs.androidx.media3.session
+    implementation libs.kotlinx.serialization.json
 }
 
 apply from: 'capacitor.build.gradle'

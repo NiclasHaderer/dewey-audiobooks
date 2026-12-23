@@ -1,5 +1,6 @@
 import { FC, ReactNode, useEffect, useState } from "react"
 import { session, useSession } from "@dewey/client"
+import { COVER_CACHE } from "@dewey/client/app-worker-protocol"
 import { forgetLastKnown } from "@dewey/client/offline"
 import { persistKey } from "@dewey/client/persistence"
 import { queryClient } from "@dewey/client/query-client"
@@ -21,6 +22,7 @@ const resetUserData = () =>
     queryClient.clear()
     forgetLastKnown()
     appSettings.reset()
+    await globalThis.caches?.delete(COVER_CACHE)
     await bookDownloads
       .reset()
       .then(() => localStorage.removeItem(RESET_PENDING))

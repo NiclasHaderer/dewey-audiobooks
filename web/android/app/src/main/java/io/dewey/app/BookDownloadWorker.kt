@@ -20,9 +20,11 @@ import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 
-// Runs one book's download in WorkManager, so it carries on when the app is closed and resumes after the process was
-// killed or the network dropped. What is already on disk is kept, so a retry only fetches the rest. Only network and
-// disk errors are retried. Anything else, such as a track the server no longer has, fails the download for good.
+// Downloads one book. WorkManager keeps this running when the app is closed, and restarts it after a crash or a lost
+// connection. A retry keeps what is already on disk and only fetches the rest.
+//
+// Network errors, disk errors and an expired session are retried. Any other error ends the download, for example when
+// the server no longer has a track.
 class BookDownloadWorker(
     context: Context,
     params: WorkerParameters,
@@ -32,10 +34,11 @@ class BookDownloadWorker(
 
     override suspend fun doWork(): Result =
         withContext(Dispatchers.IO) {
-            // Only cancelling takes the job away, and that tells the page itself.
-            val job = runCatching { BookFolders.readJob(dir) }.getOrNull() ?: return@withContext Result.failure()
+            // Only cancelling takes the request away, and that tells the page itself.
+            val request =
+                runCatching { BookFolders.readRequest(dir) }.getOrNull() ?: return@withContext Result.failure()
             try {
-                download(job)
+                download(request)
                 Result.success()
             } catch (e: CancellationException) {
                 throw e
@@ -47,35 +50,36 @@ class BookDownloadWorker(
             }
         }
 
-    private suspend fun download(job: BookFolders.Job) {
-        var downloaded = job.downloaded(dir)
-        var reported = downloaded.toFloat() / job.total
-        report(job, reported)
-        for (file in job.files) {
+    private suspend fun download(request: BookFolders.DownloadRequest) {
+        val total = request.total
+        var downloaded = request.downloaded(dir)
+        var reported = downloaded.toFloat() / total
+        report(request, reported)
+        for (file in request.files) {
             val target = BookFolders.file(dir, file.name)
             if (target.length() > file.size) target.delete()
             if (target.length() == file.size) continue
-            fetch(job, file.url, target) { bytes ->
+            fetch(request, file.url, target) { bytes ->
                 downloaded += bytes
-                val progress = downloaded.toFloat() / job.total
+                val progress = downloaded.toFloat() / total
                 if (progress - reported >= PROGRESS_STEP) {
                     reported = progress
-                    report(job, progress)
+                    report(request, progress)
                 }
             }
         }
         // A cancel deletes the folder without waiting for this run to stop, so it must not write the record after.
         currentCoroutineContext().ensureActive()
-        BookFolders.writeRecord(dir, job.record)
-        File(dir, BookFolders.JOB).delete()
-        BookFolders.emitOutcome(dir.name, "ready", record = job.record)
+        BookFolders.writeRecord(dir, request.record)
+        File(dir, BookFolders.REQUEST).delete()
+        BookFolders.emitOutcome(dir.name, "ready", record = request.record)
     }
 
     private suspend fun report(
-        job: BookFolders.Job,
+        request: BookFolders.DownloadRequest,
         progress: Float,
     ) {
-        showNotification(job.title, progress)
+        showNotification(request.title, progress)
         BookFolders.emitProgress(dir.name, progress)
     }
 
@@ -95,7 +99,7 @@ class BookDownloadWorker(
     // Continues a file a killed or retried run left halfway. A server that ignores the range sends it whole, and the
     // part already counted is taken back.
     private suspend fun fetch(
-        job: BookFolders.Job,
+        request: BookFolders.DownloadRequest,
         url: String,
         target: File,
         onBytes: suspend (Long) -> Unit,
@@ -104,12 +108,14 @@ class BookDownloadWorker(
         val connection = URL(url).openConnection() as HttpURLConnection
         connection.connectTimeout = TIMEOUT_MS
         connection.readTimeout = TIMEOUT_MS
-        connection.setRequestProperty("Authorization", job.authorization)
+        connection.setRequestProperty("Authorization", request.authorization)
         if (have > 0) connection.setRequestProperty("Range", "bytes=$have-")
         try {
             val status = connection.responseCode
             when (status) {
-                HttpURLConnection.HTTP_UNAUTHORIZED -> throw DownloadFailed("Session expired, log in again to download")
+                // Only the page can renew the token. If it expires while the app is closed, the download can't continue
+                // until the app is opened again and passes on a new one.
+                HttpURLConnection.HTTP_UNAUTHORIZED -> throw IOException("The session expired")
                 in 400..499 -> throw DownloadFailed("The server answered with $status")
                 !in 200..299 -> throw IOException("The server answered with $status")
             }
@@ -138,7 +144,7 @@ class BookDownloadWorker(
     ): ForegroundInfo {
         val manager = applicationContext.getSystemService(NotificationManager::class.java)
         manager.createNotificationChannel(
-            NotificationChannel(CHANNEL, "Downloads", NotificationManager.IMPORTANCE_LOW),
+            NotificationChannel(CHANNEL, "Downloads", NotificationManager.IMPORTANCE_DEFAULT).apply { setSound(null, null) },
         )
         val notification =
             NotificationCompat
@@ -147,7 +153,7 @@ class BookDownloadWorker(
                 .setContentTitle(title)
                 .setProgress(100, (progress * 100).toInt(), false)
                 .setOngoing(true)
-                .setSilent(true)
+                .setOnlyAlertOnce(true)
                 .build()
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             ForegroundInfo(notificationId, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
@@ -163,7 +169,7 @@ class BookDownloadWorker(
     companion object {
         const val DIR = "dir"
         const val TAG = "book-download"
-        private const val CHANNEL = "downloads"
+        private const val CHANNEL = "book-downloads"
         private const val PROGRESS_STEP = 0.01f
         private const val TIMEOUT_MS = 30_000
     }

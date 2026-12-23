@@ -9,6 +9,13 @@ export interface PlaybackSnapshot {
 
 export type PlaybackEvent = "timeupdate" | "play" | "pause" | "seeked" | "ended"
 
+export interface MediaControls {
+  setActionHandler: (action: MediaSessionAction, handler: MediaSessionActionHandler | null) => void
+  setMetadata: (metadata: MediaMetadataInit | null) => void
+  setPlaybackState: (state: MediaSessionPlaybackState) => void
+  setPositionState: (state: MediaPositionState) => void
+}
+
 export interface AudioOutput {
   currentTime: () => number
   duration: () => number

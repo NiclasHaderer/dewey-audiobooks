@@ -27,6 +27,7 @@ androidCompileSdk = "37"
 androidxAppCompat = "1.8.0"
 androidxSplashScreen = "1.2.0"
 androidxWork = "2.12.0"
+androidxMedia3 = "1.11.1"
 
 [libraries]
 # Kotlin
@@ -102,9 +103,13 @@ slf4j-jdk14 = { module = "org.slf4j:slf4j-jdk14", version.ref = "slf4j" }
 
 # Android app
 android-gradle-plugin = { module = "com.android.tools.build:gradle", version.ref = "androidGradlePlugin" }
+kotlin-gradle-plugin = { module = "org.jetbrains.kotlin:kotlin-gradle-plugin", version.ref = "kotlin" }
+kotlin-serialization-gradle-plugin = { module = "org.jetbrains.kotlin:kotlin-serialization", version.ref = "kotlin" }
 androidx-appcompat = { module = "androidx.appcompat:appcompat", version.ref = "androidxAppCompat" }
 androidx-core-splashscreen = { module = "androidx.core:core-splashscreen", version.ref = "androidxSplashScreen" }
 androidx-work-runtime = { module = "androidx.work:work-runtime-ktx", version.ref = "androidxWork" }
+androidx-media3-exoplayer = { module = "androidx.media3:media3-exoplayer", version.ref = "androidxMedia3" }
+androidx-media3-session = { module = "androidx.media3:media3-session", version.ref = "androidxMedia3" }
 
 [bundles]
 exposed = ["exposed-core", "exposed-json", "exposed-jdbc", "exposed-kotlin-datetime", "exposed-migration-jdbc"]

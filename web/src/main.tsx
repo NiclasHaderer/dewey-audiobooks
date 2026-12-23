@@ -4,6 +4,7 @@ import { RouterProvider } from "react-aria-components"
 import { createRoot } from "react-dom/client"
 import { navigate } from "wouter/use-browser-location"
 import { registerAppUpdates } from "@dewey/client/app-update"
+import { registerAppWorker } from "@dewey/client/app-worker"
 import { queryClient } from "@dewey/client/query-client"
 import { Toaster } from "@dewey/components/ui/sonner.tsx"
 import { Routes } from "@dewey/routes.tsx"
@@ -11,6 +12,7 @@ import { followAppearance } from "@dewey/state/preferences"
 import { UserDataProvider } from "@dewey/state/user-data"
 
 registerAppUpdates()
+registerAppWorker()
 followAppearance()
 
 createRoot(document.getElementById("root")!).render(

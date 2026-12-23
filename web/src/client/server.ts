@@ -19,21 +19,25 @@ export const parseServerAddress = (address: string): string | undefined =>
 
 export const setServerOrigin = (origin: string) => localStorage.setItem(SERVER_KEY, origin)
 
-// Capacitor's fetch patch sends requests to another origin through the native HTTP stack, whose cookie jar keeps the
-// SameSite=Strict auth cookies that a cross-site request from the WebView would drop.
 export const serverUrl = (path: string): string => serverOrigin() + path
 
-// <img> and <audio> load without fetch, so the patch never sees them. The app's media route (MediaWebViewClient.kt)
-// fetches them natively, caches what the server allows, and passes Range headers on for seeking.
-export const mediaUrl = (path: string): string =>
-  isNativeApp ? `/_dewey_media_?u=${encodeURIComponent(serverUrl(path))}` : path
-
-export const serverFetch = (callData: ApiCallData) =>
-  fetch(serverUrl(callData.route), {
+const fetchWith = (send: typeof fetch) => (callData: ApiCallData) =>
+  send(serverUrl(callData.route), {
     method: callData.method,
     headers: callData.headers,
     body: callData.bodySerializer(callData.body),
   })
+
+// In the app, Capacitor replaces fetch with its own native HTTP client. Session requests need that client, because the
+// refresh cookie is SameSite=Strict and the WebView would not send it to the server. It also hides the cookie from the
+// page.
+export const sessionFetch = fetchWith(fetch)
+
+// All other requests send the token and don't need the cookie. They use the WebView's original fetch, which Capacitor
+// keeps as CapacitorWebFetch, because it supports HTTP/2 and caching and the native client doesn't.
+export const webFetch: typeof fetch = (window as { CapacitorWebFetch?: typeof fetch }).CapacitorWebFetch ?? fetch
+
+export const serverFetch = fetchWith(webFetch)
 
 // A WebSocket cannot carry headers and the server takes no cookie on a socket, so the token goes over as a subprotocol.
 export const serverSocket =
