@@ -62,6 +62,9 @@ type BookRef = { libraryId: UUID; bookId: UUID }
 
 type DownloadProgress = { dir: string; progress: number; waiting?: string }
 
+// The app keeps the position itself, so it comes next to the page's record instead of in it.
+export type NativeStoredBook = { record: string; unsyncedPositionMs?: number }
+
 interface BookFilesPlugin {
   download: (options: {
     dir: string
@@ -71,11 +74,11 @@ interface BookFilesPlugin {
     wifiOnly: boolean
   }) => Promise<void>
   running: () => Promise<{ downloads: (DownloadProgress & { record: string })[] }>
-  settled: (options: { dir: string }) => Promise<{ record: string }>
+  settled: (options: { dir: string }) => Promise<NativeStoredBook>
   restart: (options: { wifiOnly: boolean }) => Promise<void>
   cancel: (options: { dir: string }) => Promise<void>
   save: (options: { dir: string; record: string }) => Promise<void>
-  load: () => Promise<{ records: string[] }>
+  load: () => Promise<{ books: NativeStoredBook[] }>
   open: (options: {
     dir: string
     names: Record<UUID, string>
