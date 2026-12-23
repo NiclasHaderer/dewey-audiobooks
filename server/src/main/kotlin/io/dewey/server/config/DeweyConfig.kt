@@ -26,6 +26,8 @@ data class DeweyConfig(
     val batchQuietMillis: Long = 1000,
     // Progress older than this drops out of "continue listening", but stays resumable
     val continueListeningWeeks: Int = 8,
+    // The git tag, set by the image of a release
+    val release: String = "dev",
 ) {
     val importThreads: Int
         get() = if (scanThreads > 0) scanThreads else (Runtime.getRuntime().availableProcessors() - 1).coerceIn(2, 6)

@@ -4,5 +4,6 @@ import kotlinx.serialization.Serializable
 
 @Serializable
 data class ApiVersion(
+    val release: String,
     val version: String,
 )

@@ -5,7 +5,7 @@ on:
 
 jobs:
   build:
-    name: Test
+    name: Lint, test and build
     runs-on: ubuntu-latest
     steps:
       - name: Check out
@@ -36,5 +36,20 @@ jobs:
         working-directory: web
         run: npm ci
 
+      - name: Lint
+        run: just lint-android
+
       - name: Run the unit tests
         run: just test-android
+
+      - name: Build
+        run: just build-android
+
+      - name: Upload the APK
+        if: github.event_name == 'pull_request'
+        uses: actions/upload-artifact@v7
+        with:
+          name: app-debug
+          path: web/android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 7

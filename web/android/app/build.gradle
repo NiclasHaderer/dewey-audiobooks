@@ -1,5 +1,29 @@
+plugins {
+    alias(libs.plugins.ktlint)
+}
+
 apply plugin: 'com.android.application'
 apply plugin: 'org.jetbrains.kotlin.plugin.serialization'
+
+ktlint {
+    version = libs.versions.ktlint.get()
+}
+
+// A release passes its git tag, the one version the server's image, the CLI and the app share. Android refuses to replace
+// an app with one of a lower version code, so the code has to grow with the tag. Local builds are not released and keep a
+// fixed one.
+def releaseVersion = { String tag ->
+    def parts = tag =~ /^v(\d{1,3})\.(\d{1,3})\.(\d{1,3})(?:-rc([1-9]))?$/
+    // The last digit is 0 to 8 for the nine release candidates and 9 for the final release, which comes after them. Play
+    // allows codes up to 2,100,000,000, which leaves room for majors up to 209.
+    def (major, minor, patch, candidate) = parts ? parts[0].drop(1).collect { it?.toInteger() } : [null] * 4
+    if (!parts || major > 209) {
+        throw new GradleException("The release tag has to be vX.Y.Z or vX.Y.Z-rcN with X up to 209, Y and Z up to 999 " +
+            "and N from 1 to 9, not ${tag}")
+    }
+    [name: tag, code: major * 10_000_000 + minor * 10_000 + patch * 10 + (candidate ? candidate - 1 : 9)]
+}
+def appVersion = project.hasProperty('releaseTag') ? releaseVersion(project.property('releaseTag')) : [name: 'dev', code: 2]
 
 android {
     namespace = "io.dewey.app"
@@ -7,16 +31,31 @@ android {
     defaultConfig {
         applicationId "io.dewey.app"
         minSdkVersion rootProject.ext.minSdkVersion
-        versionCode 2
-        versionName "1.0"
+        versionCode appVersion.code
+        versionName appVersion.name
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
              // Default: https://android.googlesource.com/platform/frameworks/base/+/282e181b58cf72b6ca770dc7ca5f91f135444502/tools/aapt/AaptAssets.cpp#61
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    lint {
+        // Lint places a warning about build.gradle inside capacitor.build.gradle, which it applies, and the SARIF
+        // report then reads past the end of that shorter file and fails the build. Only the text report is read here.
+        sarifReport = false
+    }
+    signingConfigs {
+        release {
+            storeFile = System.getenv('ANDROID_KEYSTORE')?.with { file(it) }
+            storePassword = System.getenv('ANDROID_KEYSTORE_PASSWORD')
+            keyAlias = 'dewey'
+            keyPassword = storePassword
+        }
+    }
     buildTypes {
         release {
+            // Without the key, the APK stays unsigned, which Android refuses to install.
+            signingConfig = signingConfigs.release.storeFile ? signingConfigs.release : null
             minifyEnabled true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt')
         }

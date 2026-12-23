@@ -6,6 +6,8 @@ import { SettingsSection } from "@dewey/components/settings/settings-section"
 import { QueryView } from "@dewey/components/status-page"
 import { Switch } from "@dewey/components/ui/switch"
 import { useAppSettings, useUpdateAppSettings } from "@dewey/queries/app-settings-queries"
+import { useServerVersion } from "@dewey/queries/system-queries"
+import { RELEASE } from "@dewey/release"
 import { Accent, accents, preferences, Theme, usePreferences } from "@dewey/state/preferences"
 
 const themeOptions: Record<Theme, { label: string; Icon: LucideIcon }> = {
@@ -14,12 +16,9 @@ const themeOptions: Record<Theme, { label: string; Icon: LucideIcon }> = {
   dark: { label: "Dark", Icon: MoonIcon },
 }
 
-const Group: FC<{ title: string; description: string; children: ReactNode }> = ({ title, description, children }) => (
+const Group: FC<{ title: string; children: ReactNode }> = ({ title, children }) => (
   <section className="flex flex-col gap-2">
-    <div className="flex flex-col gap-0.5 px-1">
-      <h3 className="text-sm font-medium">{title}</h3>
-      <p className="text-muted-foreground text-sm">{description}</p>
-    </div>
+    <h3 className="px-1 text-sm font-medium">{title}</h3>
     <div className="bg-card flex flex-col divide-y rounded-xl">{children}</div>
   </section>
 )
@@ -51,7 +50,7 @@ const Appearance = () => {
   const theme = usePreferences(state => state.theme)
   const accent = usePreferences(state => state.accent)
   return (
-    <Group title="Appearance" description="Only on this device.">
+    <Group title="Appearance">
       <Row label="Theme">
         {labelId => (
           <RadioGroup
@@ -59,7 +58,7 @@ const Appearance = () => {
             orientation="horizontal"
             value={theme}
             onChange={value => preferences.setTheme(value as Theme)}
-            className="bg-muted flex rounded-lg p-0.5"
+            className="bg-muted mx-auto flex rounded-lg p-0.5"
           >
             {Object.entries(themeOptions).map(([value, { label, Icon }]) => (
               <Radio
@@ -81,7 +80,7 @@ const Appearance = () => {
             orientation="horizontal"
             value={accent}
             onChange={value => preferences.setAccent(value as Accent)}
-            className="flex gap-2"
+            className="mx-auto flex gap-2"
           >
             {accents.map(value => (
               <Radio
@@ -103,14 +102,14 @@ const Playback = () => {
   const update = useUpdateAppSettings()
   const wholeBookId = useId()
   return (
-    <Group title="Playback" description="Shared by every device you sign in on.">
+    <Group title="Playback">
       <QueryView query={useAppSettings()}>
         {saved => {
           const settings = update.isPending ? { ...saved, ...update.variables } : saved
           return (
             <Row
               label="Whole book progress"
-              description="The seek bar and its times span the whole book instead of the current chapter."
+              description="The seek bar spans the whole book instead of the current chapter."
               htmlFor={wholeBookId}
             >
               {() => (
@@ -128,11 +127,26 @@ const Playback = () => {
   )
 }
 
+const Version: FC<{ label: string; children: ReactNode }> = ({ label, children }) => (
+  <Row label={label}>{() => <span className="text-muted-foreground text-sm">{children}</span>}</Row>
+)
+
+const Versions = () => {
+  const server = useServerVersion()
+  return (
+    <Group title="Versions">
+      <Version label="This app">{RELEASE}</Version>
+      <Version label="Server">{server.data?.release ?? (server.isError ? "Not reachable" : null)}</Version>
+    </Group>
+  )
+}
+
 export const SettingsAppOutlet = () => (
   <SettingsSection title="App">
     <div className="flex flex-col gap-8">
       <Appearance />
       <Playback />
+      <Versions />
     </div>
   </SettingsSection>
 )

@@ -1,6 +1,6 @@
 name: Docker
 
-# Every push to main publishes the image as :main and :<commit>, which release.yml tags with the release
+# Every push to main publishes the image as :main and :<commit>, which release.yml builds the release on
 on:
   workflow_call:
 
@@ -68,8 +68,8 @@ jobs:
             --push
 
       # Once :main moves on, a commit's image is tagged only with its sha, and goes after a week together with its
-      # per-platform images. An image with any other tag (main, a release) is never touched. Bash's pipefail aborts
-      # the step before any delete if listing or inspecting fails.
+      # per-platform images. An image with any other tag (main, <commit>-released) is never touched. Bash's pipefail
+      # aborts the step before any delete if listing or inspecting fails.
       - name: Delete commit images older than a week
         shell: bash
         env:

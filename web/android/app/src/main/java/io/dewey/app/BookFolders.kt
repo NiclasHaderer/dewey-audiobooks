@@ -33,7 +33,9 @@ object BookFolders {
         bookId: String,
     ): Pair<File, JSONObject>? =
         root(context).listFiles().orEmpty().firstNotNullOfOrNull { dir ->
-            readRecord(dir)?.let(::JSONObject)?.takeIf { it.getJSONObject("book").getString("id") == bookId }?.let { dir to it }
+            readRecord(dir)?.let(::JSONObject)?.takeIf { it.getJSONObject("book").getString("id") == bookId }?.let {
+                dir to it
+            }
         }
 
     // The page ends every file name in the id of its track or cover.
@@ -86,7 +88,8 @@ object BookFolders {
         val total get() = files.sumOf { it.size }.coerceAtLeast(1)
 
         // A file longer than planned is fetched anew, so it counts as nothing.
-        fun downloaded(dir: File) = files.sumOf { file -> file(dir, file.name).length().takeIf { it <= file.size } ?: 0 }
+        fun downloaded(dir: File) =
+            files.sumOf { file -> file(dir, file.name).length().takeIf { it <= file.size } ?: 0 }
     }
 
     // A download can be older than the installed app, whose requests may no longer have all of its fields.

@@ -160,7 +160,9 @@ class BookPlayer private constructor(
         val tracks =
             objects(json.getJSONArray("tracks")).map { Track(it.getString("uri"), it.getLong("durationMs")) }
         val chapters =
-            objects(json.getJSONArray("chapters")).map { Chapter(it.getLong("startMs"), it.getLong("endMs"), it.getString("title")) }
+            objects(json.getJSONArray("chapters")).map {
+                Chapter(it.getLong("startMs"), it.getLong("endMs"), it.getString("title"))
+            }
         val durationMs = tracks.sumOf { it.durationMs }
         val ref = PlayStates.Ref(libraryId, id)
 
@@ -329,7 +331,8 @@ class BookPlayer private constructor(
         keepResumePoint()
         PlayStates.setPosition(context, playing.ref, positionMs()).whenComplete { outcome, _ ->
             main.post {
-                onChange?.invoke(JSObject().put("snapshot", snapshot()).put("event", "progress").put("progress", outcome))
+                onChange
+                    ?.invoke(JSObject().put("snapshot", snapshot()).put("event", "progress").put("progress", outcome))
             }
         }
     }
@@ -506,8 +509,13 @@ class BookPlayer private constructor(
             val item =
                 MediaItemData
                     .Builder(book.id)
-                    .setMediaItem(MediaItem.Builder().setMediaId(book.id).setMediaMetadata(metadata).build())
-                    .setMediaMetadata(metadata)
+                    .setMediaItem(
+                        MediaItem
+                            .Builder()
+                            .setMediaId(book.id)
+                            .setMediaMetadata(metadata)
+                            .build(),
+                    ).setMediaMetadata(metadata)
                     .setDurationUs(span.durationMs * 1000)
                     .setIsSeekable(true)
                     .build()
@@ -522,7 +530,8 @@ class BookPlayer private constructor(
                 .setSeekForwardIncrementMs(book.skipForwardMs)
                 .setContentPositionMs { (player.positionMs() - span.startMs).coerceIn(0, span.durationMs) }
                 .setContentBufferedPositionMs {
-                    (book.trackStartMs(exo.currentMediaItemIndex) + exo.bufferedPosition - span.startMs).coerceIn(0, span.durationMs)
+                    (book.trackStartMs(exo.currentMediaItemIndex) + exo.bufferedPosition - span.startMs)
+                        .coerceIn(0, span.durationMs)
                 }.build()
         }
 
