@@ -8,7 +8,8 @@ import kotlin.time.Duration.Companion.days
 
 const val SESSION_COOKIE = "dewey_session"
 
-// The session decides how long a login lasts, so the cookie stays for as long as browsers allow
+// The cookie is only set at login, so it has to outlive a session that is in constant use. The server refuses it once the
+// session has ended. Chrome and Firefox cut any longer lifetime down to 400 days.
 private val COOKIE_LIFETIME = 400.days
 
 // Clearing a cookie only works if every attribute matches the one that set it, so both go through here.
