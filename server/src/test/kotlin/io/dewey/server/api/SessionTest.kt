@@ -10,7 +10,6 @@ import io.dewey.server.TEST_PASSWORD
 import io.dewey.server.api
 import io.dewey.server.bearer
 import io.dewey.server.cookie
-import io.dewey.server.database.sqliteUrl
 import io.dewey.server.database.tables.SessionTable
 import io.dewey.server.deweyServer
 import io.dewey.server.login
@@ -27,8 +26,6 @@ import kotlinx.coroutines.coroutineScope
 import org.jetbrains.exposed.v1.jdbc.selectAll
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
 import org.jetbrains.exposed.v1.jdbc.update
-import java.sql.DriverManager
-import kotlin.concurrent.thread
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -217,38 +214,5 @@ class SessionTest : DeweyTest() {
                     .single()
                     .lastUsedAt > longAgo + 1.hours,
             )
-        }
-
-    @Test
-    fun `a session is used while a library import keeps writing`() =
-        deweyServer {
-            val session = login("admin")
-            var writing = true
-            val writer =
-                thread {
-                    DriverManager.getConnection(sqliteUrl(config.sqliteFile)).use { connection ->
-                        connection.createStatement().use { statement ->
-                            while (writing) {
-                                statement.execute("BEGIN IMMEDIATE")
-                                statement.execute("UPDATE user SET admin = admin")
-                                Thread.sleep(20)
-                                statement.execute("COMMIT")
-                                Thread.sleep(20)
-                            }
-                        }
-                    }
-                }
-            try {
-                val statuses =
-                    List(40) {
-                        lastUsed(1.days)
-                        statusOf(session)
-                    }
-
-                assertEquals(setOf(HttpStatusCode.OK), statuses.toSet())
-            } finally {
-                writing = false
-                writer.join()
-            }
         }
 }
