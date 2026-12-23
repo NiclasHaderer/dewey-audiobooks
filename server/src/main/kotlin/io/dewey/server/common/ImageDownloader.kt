@@ -1,6 +1,7 @@
 package io.dewey.server.common
 
 import io.dewey.openapi.ktor.errors.ErrorResponse
+import io.github.oshai.kotlinlogging.KotlinLogging.logger
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.request.prepareGet
@@ -10,8 +11,11 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.http.URLBuilder
 import io.ktor.http.takeFrom
 import io.ktor.utils.io.readAvailable
+import java.io.IOException
 import java.net.InetAddress
 import java.util.Base64
+
+private val log = logger {}
 
 private const val MAX_IMAGE_BYTES = 16 * 1024 * 1024
 private const val MAX_REDIRECTS = 5
@@ -41,6 +45,18 @@ class ImageDownloader(
         }
         return bytes
     }
+
+    /** For a cover that comes along with other metadata, which is worth having without it. */
+    suspend fun downloadOrNull(source: String?): ByteArray? =
+        try {
+            download(source)
+        } catch (e: ErrorResponse) {
+            log.warn { "Ignoring the cover at $source: ${e.message}" }
+            null
+        } catch (e: IOException) {
+            log.warn { "Ignoring the cover at $source: ${e.message}" }
+            null
+        }
 
     private fun decodeDataUrl(dataUrl: String): ByteArray {
         val separator = dataUrl.indexOf(',')

@@ -11,13 +11,12 @@ fun imageContentType(bytes: ByteArray): ContentType? =
 
         bytes.startsWith("GIF8") -> ContentType.Image.GIF
 
-        bytes.startsWith("RIFF") && bytes.startsWith("WEBP", offset = 8) -> ContentType("image", "webp")
+        bytes.startsWith("RIFF") && bytes.startsWith("WEBP", offset = 8) -> ContentType.Image.WEBP
 
-        bytes.startsWith("ftypavif", offset = 4) -> ContentType("image", "avif")
+        // avis is an animated avif.
+        bytes.startsWith("ftypavif", offset = 4) || bytes.startsWith("ftypavis", offset = 4) -> ContentType.Image.AVIF
 
-        bytes.startsWith("ftypavis", offset = 4) -> ContentType("image", "avif")
-
-        bytes.startsWith("BM") -> ContentType("image", "bmp")
+        bytes.startsWith("BM") -> ContentType.Image.BMP
 
         else -> null
     }

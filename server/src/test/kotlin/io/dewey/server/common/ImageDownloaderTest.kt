@@ -45,6 +45,11 @@ class ImageDownloaderTest {
     }
 
     @Test
+    fun `a broken cover does not fail a match`() {
+        assertNull(runBlocking { downloader.downloadOrNull(dataUrl(byteArrayOf(1, 2, 3, 4))) })
+    }
+
+    @Test
     fun `a data url that is not base64 is rejected`() {
         assertFailsWith<ErrorResponse> { download("data:image/svg+xml,<svg/>") }
         assertFailsWith<ErrorResponse> { download("data:image/png;base64,not valid base64!") }
