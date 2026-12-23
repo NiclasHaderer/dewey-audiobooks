@@ -8,6 +8,7 @@ import { nativeBookKeeper } from "./book-keeper"
 import { followNativePlayStates, nativePlayStates } from "./play-states"
 import { native } from "./plugins"
 import { repaintOnReturn } from "./repaint-on-return"
+import { checkServerVersion } from "./server-version"
 import { nativeStorage } from "./storage"
 
 export const nativeRuntime: AppRuntime = {
@@ -15,6 +16,7 @@ export const nativeRuntime: AppRuntime = {
     setHost(host)
     registerAppWorker()
     repaintOnReturn()
+    checkServerVersion()
     await Promise.all([connectNativeAudio(), followNativePlayStates()])
   },
   onRendered: () => void native.launchScreen.hide(),

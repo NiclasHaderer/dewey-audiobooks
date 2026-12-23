@@ -16,6 +16,8 @@ export const runtimeHost: Host = {
     fetch: authorizedFetch,
     onSessionChange: useSession.subscribe,
     setBookProgress: Api.setBookProgress,
+    apiVersion: Api.apiVersion,
+    getApiVersion: Api.getApiVersion,
   },
   playback,
   timeline: {
