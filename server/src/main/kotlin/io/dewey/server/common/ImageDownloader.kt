@@ -1,11 +1,14 @@
 package io.dewey.server.common
 
 import io.dewey.openapi.ktor.errors.ErrorResponse
+import io.github.oshai.kotlinlogging.KotlinLogging.logger
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.URLBuilder
 import io.ktor.http.Url
 import io.ktor.http.takeFrom
 import java.util.Base64
+
+private val log = logger {}
 
 /**
  * Fetches cover art from a URL which is untrusted input pointing at an unknown host
@@ -27,6 +30,15 @@ class ImageDownloader {
         }
         return bytes
     }
+
+    /** For a cover that comes along with other metadata, which is worth having without it. */
+    suspend fun downloadOrNull(source: String?): ByteArray? =
+        try {
+            download(source)
+        } catch (e: ErrorResponse) {
+            log.warn { "Ignoring the cover at $source: ${e.message}" }
+            null
+        }
 
     private fun decodeDataUrl(dataUrl: String): ByteArray {
         val separator = dataUrl.indexOf(',')

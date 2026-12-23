@@ -1,5 +1,7 @@
 package io.dewey.server.file.tagger
 
+import io.dewey.server.common.imageContentType
+import io.ktor.http.ContentType
 import java.nio.file.Path
 import kotlin.io.path.exists
 import kotlin.test.Test
@@ -36,6 +38,14 @@ class ReadonlyFileTaggerTest {
         assertEquals("Kingdom of the Wicked", tags.book)
         assertEquals(listOf("Derek Landy"), tags.authors)
         assertEquals(listOf("Prologue"), tags.chapters.map { it.title })
+    }
+
+    @Test
+    fun `takes the front cover even if another picture comes first`() {
+        assertEquals(
+            ContentType.Image.JPEG,
+            imageContentType(ReadonlyFileTagger(taglibFixture("two-pictures.mp3")).cover!!),
+        )
     }
 
     @Test
