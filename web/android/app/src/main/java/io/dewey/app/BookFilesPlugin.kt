@@ -117,8 +117,11 @@ class BookFilesPlugin : Plugin() {
         if (asked) enqueue(call) else requestPermissionForAlias("notifications", call, "afterNotificationPrompt")
     }
 
+    // Capacitor forgets its calls when the page reloads, so there is none left if that happens while the prompt is open.
     @PermissionCallback
-    private fun afterNotificationPrompt(call: PluginCall) = enqueue(call)
+    private fun afterNotificationPrompt(call: PluginCall?) {
+        if (call != null) enqueue(call)
+    }
 
     private fun enqueue(call: PluginCall) =
         onDisk(call) {
