@@ -52,6 +52,8 @@ jobs:
             echo "::error::There is no image for $GITHUB_SHA. Main's images are deleted after a week, so tag a commit main built in the last week, or rerun the CI run of this commit first."
             exit 1
           fi
+          # Keeps docker.yml from deleting the image, so a release candidate's commit can become the final release later
+          docker buildx imagetools create -t "$image:$GITHUB_SHA-released" "$image:$GITHUB_SHA"
           docker buildx create --use
           docker buildx build web/dist \
             --file - \
