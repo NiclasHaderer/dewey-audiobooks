@@ -113,9 +113,7 @@ class BookDownloadWorker(
             val status = response.code
             when (status) {
                 HttpURLConnection.HTTP_UNAUTHORIZED -> throw IOException("The session expired")
-
                 in 400..499 -> throw DownloadFailed("The server answered with $status")
-
                 !in 200..299 -> throw IOException("The server answered with $status")
             }
             val append = status == HttpURLConnection.HTTP_PARTIAL
