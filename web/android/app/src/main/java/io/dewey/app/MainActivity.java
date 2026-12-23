@@ -4,6 +4,7 @@ import android.Manifest;
 import android.content.pm.PackageManager;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.SystemClock;
 import android.webkit.RenderProcessGoneDetail;
 import android.webkit.WebView;
 import android.widget.Toast;
@@ -18,7 +19,11 @@ import com.getcapacitor.WebViewListener;
 
 public class MainActivity extends BridgeActivity {
 
+    private static final long LAUNCH_SCREEN_MAX_MS = 10_000;
+
     private boolean rendererGone = false;
+
+    boolean pageDrawable = false;
 
     @Override
     public void onStart() {
@@ -47,7 +52,13 @@ public class MainActivity extends BridgeActivity {
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
-        SplashScreen.installSplashScreen(this);
+        // Without this the launch screen goes away seconds before the page has rendered, and the screen is empty until
+        // then. A page that fails to render must not hide behind the launch screen for good, so the wait is limited.
+        long giveUpAt = SystemClock.uptimeMillis() + LAUNCH_SCREEN_MAX_MS;
+        SplashScreen.installSplashScreen(this).setKeepOnScreenCondition(
+            () -> !pageDrawable && SystemClock.uptimeMillis() < giveUpAt
+        );
+        registerPlugin(LaunchScreenPlugin.class);
         registerPlugin(AppStoragePlugin.class);
         registerPlugin(LocalNetworkPlugin.class);
         registerPlugin(BookFilesPlugin.class);

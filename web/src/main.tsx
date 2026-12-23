@@ -1,5 +1,5 @@
 import { QueryClientProvider } from "@tanstack/react-query"
-import { StrictMode } from "react"
+import { FC, StrictMode, useEffect } from "react"
 import { RouterProvider } from "react-aria-components"
 import { createRoot } from "react-dom/client"
 import { navigate } from "wouter/use-browser-location"
@@ -13,10 +13,16 @@ import { UserDataProvider } from "@dewey/state/user-data"
 
 followAppearance()
 
+const NoteRendered: FC = () => {
+  useEffect(() => runtime.onRendered(), [])
+  return null
+}
+
 void runtime.start(runtimeHost).then(() =>
   createRoot(document.getElementById("root")!).render(
     <StrictMode>
       <UserDataProvider>
+        <NoteRendered />
         <QueryClientProvider client={queryClient}>
           <RouterProvider navigate={to => navigate(to)}>
             <Routes />

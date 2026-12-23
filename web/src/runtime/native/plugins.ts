@@ -91,7 +91,12 @@ interface BookFilesPlugin {
   ): Promise<unknown>
 }
 
+interface LaunchScreenPlugin {
+  hide: () => Promise<void>
+}
+
 export const native = {
+  launchScreen: registerPlugin<LaunchScreenPlugin>("LaunchScreen"),
   audio: registerPlugin<AudioPlugin>("Audio"),
   bookFiles: registerPlugin<BookFilesPlugin>("BookFiles"),
   localNetwork: registerPlugin<LocalNetwork>("LocalNetwork"),

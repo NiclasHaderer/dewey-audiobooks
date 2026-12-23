@@ -20,6 +20,8 @@ export interface LocalNetwork {
 export interface AppRuntime {
   // Runs before the page is shown. Only the storage can be used before.
   start: (host: Host) => Promise<void>
+  // Runs once the page is on the screen for the first time.
+  onRendered: () => void
   storage: AppStorage
   audio: AudioOutput
   keeper: BookKeeper
