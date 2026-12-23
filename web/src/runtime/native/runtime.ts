@@ -14,10 +14,9 @@ import { nativeStorage } from "./storage"
 export const nativeRuntime: AppRuntime = {
   start: async host => {
     setHost(host)
-    registerAppWorker()
     repaintOnReturn()
     checkServerVersion()
-    await Promise.all([connectNativeAudio(), followNativePlayStates()])
+    await Promise.all([registerAppWorker(), connectNativeAudio(), followNativePlayStates()])
   },
   onRendered: () => void native.launchScreen.hide(),
   storage: nativeStorage,
