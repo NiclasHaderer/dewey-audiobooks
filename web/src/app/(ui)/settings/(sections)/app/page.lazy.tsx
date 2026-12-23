@@ -132,7 +132,7 @@ const Downloads = () => {
   const wifiOnly = usePreferences(state => state.downloadOnWifiOnly)
   const wifiOnlyId = useId()
   return (
-    <Group title="Downloads" description="Only on this device.">
+    <Group title="Downloads">
       <Row
         label="Only on Wi-Fi"
         description="Downloads wait while the phone uses mobile data or a metered hotspot."
