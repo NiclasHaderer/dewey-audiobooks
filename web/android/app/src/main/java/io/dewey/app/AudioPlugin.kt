@@ -16,38 +16,27 @@ import com.google.common.util.concurrent.ListenableFuture
 class AudioPlugin : Plugin() {
     private val main = Handler(Looper.getMainLooper())
 
-    // Nothing calls this controller. Connecting it is what starts PlaybackService, which shows the notification.
+    // Media3 only runs the playback service, and with it the notification, while something is connected to it.
     private var controller: ListenableFuture<MediaController>? = null
 
     private val player get() = BookPlayer.get(context)
 
     private val onChange: (JSObject) -> Unit = { change -> notifyListeners("change", change) }
 
-    private val onAction: (String, Double?) -> Unit = { action, seekTime ->
-        notifyListeners("action", JSObject().put("action", action).put("seekTime", seekTime))
-    }
-
-    // A new page resumes its book by itself, so stop whatever the previous page left playing.
     override fun load() {
         main.post {
-            if (player.onChange != null) player.unload()
             player.onChange = onChange
-            player.session.onAction = onAction
+            val token = SessionToken(context, ComponentName(context, PlaybackService::class.java))
+            controller = MediaController.Builder(context, token).buildAsync()
         }
     }
 
-    // Without a page, nothing loads the next file or saves the progress, so playback stops with it.
-    //
-    // When the app is reopened, the new activity can start before the old one is destroyed. The player then already
-    // belongs to the new page, so leave it alone.
     override fun handleOnDestroy() {
         main.post {
             controller?.let(MediaController::releaseFuture)
             controller = null
-            if (player.onChange !== onChange) return@post
-            player.unload()
-            player.onChange = null
-            player.session.onAction = null
+            // When the app is reopened, the new activity can start before the old one is destroyed.
+            if (player.onChange === onChange) player.onChange = null
         }
     }
 
@@ -64,24 +53,26 @@ class AudioPlugin : Plugin() {
     }
 
     @PluginMethod
-    fun load(call: PluginCall) =
-        onMain(call) { player ->
-            controller ?: run {
-                val token = SessionToken(context, ComponentName(context, PlaybackService::class.java))
-                controller = MediaController.Builder(context, token).buildAsync()
-            }
-            call.getString("authorization")?.let(player::authorize)
-            player.load(call.getString("src")!!, (call.getDouble("seek")!! * 1000).toLong(), call.getBoolean("autoplay")!!)
+    fun current(call: PluginCall) =
+        main.post {
+            player.resumeStored()
+            call.resolve(JSObject().put("snapshot", player.snapshot()).put("pageBook", player.pageBook))
         }
 
     @PluginMethod
-    fun unload(call: PluginCall) = onMain(call) { it.unload() }
+    fun load(call: PluginCall) =
+        onMain(call) { player ->
+            player.load(call.getObject("book")!!, call.millis("positionMs")!!, call.getBoolean("autoplay")!!)
+        }
+
+    @PluginMethod
+    fun unload(call: PluginCall) = onMain(call) { it.unload(call.getBoolean("sync")!!) }
 
     @PluginMethod
     fun setPlaying(call: PluginCall) = onMain(call) { it.setPlaying(call.getBoolean("playing")!!) }
 
     @PluginMethod
-    fun seek(call: PluginCall) = onMain(call) { it.seek((call.getDouble("seconds")!! * 1000).toLong()) }
+    fun seek(call: PluginCall) = onMain(call) { it.seek(call.millis("positionMs")!!) }
 
     @PluginMethod
     fun setSpeed(call: PluginCall) = onMain(call) { it.setSpeed(call.getFloat("speed")!!) }
@@ -90,8 +81,10 @@ class AudioPlugin : Plugin() {
     fun setVolume(call: PluginCall) = onMain(call) { it.setVolume(call.getFloat("volume")!!) }
 
     @PluginMethod
-    fun describe(call: PluginCall) = onMain(call) { it.session.describe(call.getObject("metadata")?.let(BookPlayer::metadata)) }
+    fun sleep(call: PluginCall) =
+        onMain(call) { it.sleep(call.millis("endsAt"), call.getBoolean("afterChapter")!!) }
 
-    @PluginMethod
-    fun place(call: PluginCall) = onMain(call) { it.session.place(call.getObject("timeline")) }
+    // A JavaScript number arrives as an Integer, a Long or a Double depending on its value, and each of PluginCall's
+    // getters reads only some of them.
+    private fun PluginCall.millis(name: String) = (data.opt(name) as? Number)?.toLong()
 }

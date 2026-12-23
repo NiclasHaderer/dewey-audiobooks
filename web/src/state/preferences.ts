@@ -1,6 +1,6 @@
 import { create } from "zustand"
 import { persist } from "zustand/middleware"
-import { persistKey } from "@dewey/client/persistence"
+import { persisted } from "./persisted"
 
 export const themes = ["system", "light", "dark"] as const
 export type Theme = (typeof themes)[number]
@@ -19,7 +19,7 @@ interface Preferences {
 export const usePreferences = create<Preferences>()(
   persist(
     (): Preferences => ({ volume: 1, playbackSpeed: 1, sideMenuCollapsed: false, theme: "system", accent: "rust" }),
-    { name: persistKey("preferences"), version: 1 }
+    persisted("preferences")
   )
 )
 

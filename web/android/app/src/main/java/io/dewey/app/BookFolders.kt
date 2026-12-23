@@ -7,6 +7,8 @@ import kotlinx.serialization.json.Json
 import org.json.JSONObject
 import java.io.File
 import java.io.IOException
+import java.util.concurrent.ExecutorService
+import java.util.concurrent.Executors
 
 // Each downloaded book is a folder of its own. The record is written once every file is in, so a folder without one
 // is a download that never finished. While a download runs, its request file holds what the worker needs.
@@ -20,7 +22,30 @@ object BookFolders {
     @Volatile
     var listener: ((event: String, data: JSObject, retain: Boolean) -> Unit)? = null
 
+    // File work stays off the bridge thread, and in one queue, so a remove cannot overtake the save before it, and the
+    // player's position cannot overtake the page's record.
+    val disk: ExecutorService = Executors.newSingleThreadExecutor()
+
     fun root(context: Context) = File(context.filesDir, "books")
+
+    fun findRecord(
+        context: Context,
+        bookId: String,
+    ): Pair<File, JSONObject>? =
+        root(context).listFiles().orEmpty().firstNotNullOfOrNull { dir ->
+            readRecord(dir)?.let(::JSONObject)?.takeIf { it.getJSONObject("book").getString("id") == bookId }?.let { dir to it }
+        }
+
+    // The page ends every file name in the id of its track or cover.
+    fun findFile(
+        root: File,
+        id: String,
+    ): File? =
+        root
+            .listFiles()
+            .orEmpty()
+            .filter { File(it, RECORD).isFile }
+            .firstNotNullOfOrNull { dir -> dir.listFiles().orEmpty().find { it.name.endsWith("--$id") } }
 
     // Folder and file names come from the page, which comes from whatever server was entered, so none may leave the
     // books folder.
@@ -57,7 +82,6 @@ object BookFolders {
         val title: String,
         val record: String,
         val files: List<DownloadFile>,
-        val authorization: String,
     ) {
         val total get() = files.sumOf { it.size }.coerceAtLeast(1)
 
@@ -65,7 +89,10 @@ object BookFolders {
         fun downloaded(dir: File) = files.sumOf { file -> file(dir, file.name).length().takeIf { it <= file.size } ?: 0 }
     }
 
-    fun readRequest(dir: File): DownloadRequest = Json.decodeFromString(File(dir, REQUEST).readText())
+    // A download can be older than the installed app, whose requests may no longer have all of its fields.
+    private val lenient = Json { ignoreUnknownKeys = true }
+
+    fun readRequest(dir: File): DownloadRequest = lenient.decodeFromString(File(dir, REQUEST).readText())
 
     fun writeRequest(
         dir: File,

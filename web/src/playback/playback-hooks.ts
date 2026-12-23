@@ -4,7 +4,7 @@ import { Book } from "@dewey/client"
 import { useAppSettings } from "@dewey/queries/app-settings-queries"
 import { wholeBookProgress } from "@dewey/state/app-settings"
 import { playback, previousChapter } from "./playback-actions"
-import { PlaybackState, playingPositionMs, usePlayback } from "./playback-store"
+import { PlaybackState, usePlayback } from "./playback-store"
 import { locateChapter } from "./sections"
 import { seekTimeline, timeline } from "./timeline"
 
@@ -12,7 +12,7 @@ const useWholeBook = () => wholeBookProgress(useAppSettings().data)
 
 // The playing book's chapter the position is in, -1 while nothing plays.
 export const usePlayingChapter = (): number =>
-  usePlayback(s => (s.book ? locateChapter(s.book, playingPositionMs(s)).index : -1))
+  usePlayback(s => (s.book ? locateChapter(s.book, s.positionMs).index : -1))
 
 export const useHasNextChapter = (): boolean => {
   const count = usePlayback(s => s.book?.chapters.length ?? 0)
@@ -20,7 +20,7 @@ export const useHasNextChapter = (): boolean => {
 }
 
 export const useCanGoPrevious = (): boolean =>
-  usePlayback(s => !!s.book && previousChapter(s.book, playingPositionMs(s)) !== undefined)
+  usePlayback(s => !!s.book && previousChapter(s.book, s.positionMs) !== undefined)
 
 // Scrubbable progress and its times as motion values, sampled per frame instead of per timeupdate. While scrubbing,
 // the elapsed time follows the thumb, so it shows where letting go will seek to.
@@ -79,7 +79,7 @@ const playing = (s: PlaybackState, book: Book) => s.book?.id === book.id && s.bo
 export const useBookProgress = (book: Book) => {
   const isCurrent = usePlayback(s => playing(s, book))
   const positionMs = usePlayback(s =>
-    s.book && playing(s, book) ? Math.floor(playingPositionMs(s) / 1000) * 1000 : book.positionMs
+    s.book && playing(s, book) ? Math.floor(s.positionMs / 1000) * 1000 : book.positionMs
   )
   const finished = book.status === "FINISHED"
 

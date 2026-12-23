@@ -1,7 +1,7 @@
 import { Component, FC, ReactNode, Suspense, lazy, useCallback, useEffect, useState } from "react"
-import { isNativeApp } from "@dewey/client/server"
 import { Button } from "@dewey/components/ui/button"
 import { isOnline, subscribeOnline } from "@dewey/hooks/online-status"
+import { runtime } from "@dewey/runtime"
 
 export type Loader<P> = () => Promise<{ default: FC<P> }>
 
@@ -9,9 +9,7 @@ export type Loader<P> = () => Promise<{ default: FC<P> }>
 // on every mount and make React hold back the reveal for its 300ms Suspense throttle on each navigation.
 const resident = new WeakMap<object, FC<never>>()
 
-// A page the service worker controls gets every module from its precache, and the app has them on disk, so only an
-// uncontrolled web page has to wait for the network.
-const reachable = () => isNativeApp || isOnline() || navigator.serviceWorker?.controller != null
+const reachable = () => isOnline() || runtime.hasPagesOffline()
 
 export const preloadView = (load: Loader<never>) => {
   if (resident.has(load) || !reachable()) return

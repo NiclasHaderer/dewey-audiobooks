@@ -23,6 +23,7 @@ jobs:
       server: ${{ steps.filter.outputs.server }}
       web: ${{ steps.filter.outputs.web }}
       cli: ${{ steps.filter.outputs.cli }}
+      android: ${{ steps.filter.outputs.android }}
     steps:
       - name: Check out
         uses: actions/checkout@v7
@@ -39,6 +40,16 @@ jobs:
           echo "server=$(echo "$files" | grep -qv '^web/' && echo true || echo false)" >> "$GITHUB_OUTPUT"
           echo "web=$(echo "$files" | grep -qE '^(web|\.github)/' && echo true || echo false)" >> "$GITHUB_OUTPUT"
           echo "cli=$(echo "$files" | grep -qE '^(cli|\.github)/' && echo true || echo false)" >> "$GITHUB_OUTPUT"
+          # The pages the app bundles are the web's build, which the web job checks, so only what builds the app counts
+          android=$(echo "$files" | grep -qE \
+            -e '^web/android/' \
+            -e '^web/(package\.json|package-lock\.json|\.node-version)$' \
+            -e '^web/(capacitor\.config\.ts|gen-android-resources\.ts|public/favicon\.svg)$' \
+            -e '^gradle/' \
+            -e '^(justfile|\.editorconfig)$' \
+            -e '^\.github/' \
+            && echo true || echo false)
+          echo "android=$android" >> "$GITHUB_OUTPUT"
 
   server:
     name: Server
@@ -59,6 +70,12 @@ jobs:
     needs: [changes, server]
     if: needs.changes.outputs.cli == 'true'
     uses: ./.github/workflows/cli.yml
+
+  android:
+    name: Android
+    needs: changes
+    if: needs.changes.outputs.android == 'true'
+    uses: ./.github/workflows/android.yml
 
   docker:
     name: Docker
@@ -94,7 +111,7 @@ jobs:
 
   ci:
     name: CI
-    needs: [changes, server, web, cli, docker]
+    needs: [changes, server, web, cli, android, docker]
     if: always()
     runs-on: ubuntu-latest
     steps:

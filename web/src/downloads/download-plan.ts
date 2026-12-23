@@ -1,14 +1,14 @@
-import { Track, UUID } from "@dewey/client"
+import type { Track, UUID } from "@dewey/client"
 import { coverPath, trackPath } from "@dewey/client/media-paths"
-import { serverUrl } from "@dewey/client/server"
+import type { BookRecord, FileToFetch, PlannedDownload, StoredBook } from "@dewey/runtime/book-files"
 import { slug } from "@dewey/utils/utils"
-import type { BookRecord, FileToFetch, PlannedDownload, StoredBook } from "./offline-book-files"
 
+// The Android player finds a downloaded track or cover by the id at the end of its file name.
 const nameFor = (label: string, id: UUID) => `${slug(label)}--${id}`
 
 const trackFileName = (track: Track) => nameFor(`${String(track.trackNr).padStart(2, "0")} ${track.title}`, track.id)
 
-export const planFiles = (record: BookRecord): PlannedDownload => {
+export const planFiles = (record: BookRecord, serverUrl: (path: string) => string): PlannedDownload => {
   const { book, authors } = record
   const image = (label: string, id: UUID, size: number) => ({
     id,

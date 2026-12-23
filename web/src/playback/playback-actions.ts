@@ -2,19 +2,16 @@ import { hashKey } from "@tanstack/react-query"
 import { toast } from "sonner"
 import { BookDetailed, UUID } from "@dewey/client"
 import { queryClient } from "@dewey/client/query-client"
-import { localUrl, trackSrc } from "@dewey/downloads"
+import { localUrl } from "@dewey/downloads"
 import { isOnline } from "@dewey/hooks/online-status"
 import { queries } from "@dewey/queries/query-definitions"
+import { runtime } from "@dewey/runtime"
 import { preferences } from "@dewey/state/preferences"
-import { audio } from "./active-audio-output"
-import { bookPositionMs, bookStarted, bookStopped, clearResume } from "./playback-progress"
-import { usePlaybackResume } from "./playback-resume"
+import { RESTART_THRESHOLD, SKIP_BACK, SKIP_FORWARD } from "./playback-constants"
 import { NO_SLEEP, PlayingBook, SleepTimer, usePlayback } from "./playback-store"
 import { locateChapter, locateTrack } from "./sections"
 
-export const RESTART_THRESHOLD = 5
-export const SKIP_BACK = 15
-export const SKIP_FORWARD = 30
+export { RESTART_THRESHOLD, SKIP_BACK, SKIP_FORWARD }
 
 export interface PlayOptions {
   // Book-level position; defaults to the stored progress when the book is in progress.
@@ -22,7 +19,7 @@ export interface PlayOptions {
   autoplay?: boolean
 }
 
-const toPlayingBook = (book: BookDetailed): PlayingBook => ({
+export const toPlayingBook = (book: BookDetailed): PlayingBook => ({
   libraryId: book.libraryId,
   id: book.id,
   title: book.title,
@@ -34,7 +31,7 @@ const toPlayingBook = (book: BookDetailed): PlayingBook => ({
 })
 
 // The player holds a copy of the book it started, so an edit, like new chapters, only reaches it through the
-// refetched detail. The tracks stay because trackIndex and the loaded audio point into them.
+// refetched detail. The tracks stay because the loaded audio points into them.
 export const followBookEdits = () =>
   queryClient.getQueryCache().subscribe(event => {
     const { book } = usePlayback.getState()
@@ -43,29 +40,32 @@ export const followBookEdits = () =>
     usePlayback.setState({ book: { ...toPlayingBook(event.query.state.data as BookDetailed), tracks: book.tracks } })
   })
 
-const load = (book: PlayingBook, index: number, offsetMs: number, autoplay: boolean) => {
-  const track = book.tracks[index]
+const load = (book: PlayingBook, positionMs: number, autoplay: boolean) => {
+  const track = book.tracks[locateTrack(book.tracks, positionMs).index]
   if (!isOnline() && !localUrl(track.id)) {
     const message = `${book.title} is not downloaded and unavailable offline`
     toast.error(message, { id: message })
     return
   }
-  const previous = usePlayback.getState()
-  const changed = previous.book?.id !== book.id
-  if (changed) void bookStopped(previous)
-  audio.load(trackSrc(track), offsetMs / 1000, autoplay)
-  usePlayback.setState({ book, trackIndex: index, currentTime: offsetMs / 1000 })
-  if (changed) void bookStarted()
+  const previous = usePlayback.getState().book
+  const changed = previous?.id !== book.id
+  if (changed) runtime.keeper.stopped(previous, true)
+  runtime.audio.load(book, positionMs, autoplay)
+  usePlayback.setState({ book, positionMs })
+  if (changed) runtime.keeper.started(book)
 }
 
-// Picking the qplaying book again only resumes it: its cached position is behind the audio.
+// Reads the audio itself, which is ahead of the store's copy between two position updates.
+export const bookPositionMs = (): number => Math.round(runtime.audio.positionMs())
+
+// Picking the playing book again only resumes it, because its cached position is behind the audio.
 const play = async (
   target: BookDetailed | { libraryId: UUID; bookId: UUID },
   { at, autoplay = true }: PlayOptions = {}
 ): Promise<boolean> => {
   const id = "bookId" in target ? target.bookId : target.id
   if (usePlayback.getState().book?.id === id && at === undefined) {
-    audio.setPlaying(autoplay)
+    runtime.audio.setPlaying(autoplay)
     return true
   }
 
@@ -75,8 +75,7 @@ const play = async (
       : target
   if (!book || book.tracks.length === 0) return false
   const resumeAt = book.status === "IN_PROGRESS" ? book.positionMs : 0
-  const { index, offsetMs } = locateTrack(book.tracks, at ?? resumeAt)
-  load(toPlayingBook(book), index, offsetMs, autoplay)
+  load(toPlayingBook(book), at ?? resumeAt, autoplay)
   return true
 }
 
@@ -84,8 +83,8 @@ const jumpTo = (chapterIndex: number) => {
   const { book } = usePlayback.getState()
   const chapter = book?.chapters[chapterIndex]
   if (!book || !chapter) return
-  const { index, offsetMs } = locateTrack(book.tracks, chapter.startMs)
-  load(book, index, offsetMs, true)
+  seekBook(chapter.startMs)
+  runtime.audio.setPlaying(true)
 }
 
 const next = () => {
@@ -108,17 +107,10 @@ const previous = () => {
   else jumpTo(target.index)
 }
 
-const nextTrack = () => {
-  const { book, trackIndex } = usePlayback.getState()
-  if (book?.tracks[trackIndex + 1]) load(book, trackIndex + 1, 0, true)
-}
-
 const seekBook = (positionMs: number) => {
-  const { book, trackIndex, paused } = usePlayback.getState()
-  if (!book) return
-  const { index, offsetMs } = locateTrack(book.tracks, positionMs)
-  if (index === trackIndex) audio.seek(offsetMs / 1000)
-  else load(book, index, offsetMs, !paused)
+  if (!usePlayback.getState().book) return
+  runtime.audio.seek(positionMs)
+  usePlayback.setState({ positionMs })
 }
 
 const skip = (seconds: number) => seekBook(bookPositionMs() + seconds * 1000)
@@ -126,29 +118,30 @@ const skip = (seconds: number) => seekBook(bookPositionMs() + seconds * 1000)
 // Without sync the stored position stays untouched. The server derives the finished flag from the
 // position, so a write here would immediately undo a mark-as-played for the same book.
 const stop = ({ sync = true }: { sync?: boolean } = {}) => {
-  if (sync) void bookStopped(usePlayback.getState())
-  usePlayback.setState({ book: null, trackIndex: 0 })
-  audio.unload()
-  clearResume()
+  runtime.keeper.stopped(usePlayback.getState().book, sync)
+  usePlayback.setState({ book: null, positionMs: 0 })
+  runtime.audio.unload(sync)
 }
 
 const reset = () => {
-  audio.unload()
+  runtime.audio.unload(false)
   usePlayback.setState(usePlayback.getInitialState(), true)
-  usePlaybackResume.setState(usePlaybackResume.getInitialState(), true)
-  usePlaybackResume.persist.clearStorage()
+  runtime.keeper.reset()
 }
 
-const setSleep = (sleep: Partial<SleepTimer>) => usePlayback.setState({ sleep: { ...NO_SLEEP, ...sleep } })
+const setSleep = (sleep: Partial<SleepTimer>) => {
+  const timer = { ...NO_SLEEP, ...sleep }
+  usePlayback.setState({ sleep: timer })
+  runtime.keeper.sleep(timer)
+}
 
 export const playback = {
   play,
-  toggle: () => audio.setPlaying(usePlayback.getState().paused),
-  setPlaying: audio.setPlaying,
+  toggle: () => runtime.audio.setPlaying(usePlayback.getState().paused),
+  setPlaying: (playing: boolean) => runtime.audio.setPlaying(playing),
   jumpTo,
   next,
   previous,
-  nextTrack,
   skip,
   seekBook,
   setSpeed: preferences.setPlaybackSpeed,

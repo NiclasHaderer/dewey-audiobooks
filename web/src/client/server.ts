@@ -1,8 +1,5 @@
-import { Capacitor } from "@capacitor/core"
 import type { ApiCallData, ApiSocketData } from "./generated/client"
 import { authorizedFetch, storedLogin } from "./session"
-
-export const isNativeApp = Capacitor.isNativePlatform()
 
 const BEARER_SUBPROTOCOL = "dewey.bearer"
 

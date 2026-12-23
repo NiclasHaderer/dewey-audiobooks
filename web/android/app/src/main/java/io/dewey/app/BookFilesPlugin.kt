@@ -20,6 +20,7 @@ import com.getcapacitor.annotation.CapacitorPlugin
 import com.getcapacitor.annotation.Permission
 import com.getcapacitor.annotation.PermissionCallback
 import kotlinx.serialization.json.Json
+import org.json.JSONObject
 import java.io.IOException
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
@@ -29,8 +30,13 @@ import java.util.concurrent.TimeUnit
     permissions = [Permission(alias = "notifications", strings = [Manifest.permission.POST_NOTIFICATIONS])],
 )
 class BookFilesPlugin : Plugin() {
-    // File work stays off the bridge thread, and in one queue, so a remove cannot overtake the save before it.
-    private val disk = Executors.newSingleThreadExecutor()
+    private val disk = BookFolders.disk
+
+    private val waits = Executors.newCachedThreadPool()
+
+    private val onPlayState: (String, Long?) -> Unit = { bookId, positionMs ->
+        notifyListeners("position", JSObject().put("bookId", bookId).put("unsyncedPositionMs", positionMs ?: JSONObject.NULL))
+    }
 
     private val work get() = WorkManager.getInstance(context)
 
@@ -38,12 +44,14 @@ class BookFilesPlugin : Plugin() {
 
     override fun load() {
         BookFolders.listener = listener
+        PlayStates.onChange = onPlayState
     }
 
     // When the app is reopened, the new activity can start before the old one is destroyed. Don't remove the new
     // activity's listener then.
     override fun handleOnDestroy() {
         if (BookFolders.listener === listener) BookFolders.listener = null
+        if (PlayStates.onChange === onPlayState) PlayStates.onChange = null
     }
 
     private fun onDisk(
@@ -76,7 +84,6 @@ class BookFilesPlugin : Plugin() {
                     title = call.getString("title")!!,
                     record = call.getString("record")!!,
                     files = Json.decodeFromString(call.getArray("files")!!.toString()),
-                    authorization = call.getString("authorization")!!,
                 )
             BookFolders.writeRequest(dir, request)
             work.enqueueUniqueWork(dir.name, ExistingWorkPolicy.KEEP, workRequest(dir.name))
@@ -117,16 +124,11 @@ class BookFilesPlugin : Plugin() {
             JSObject().put("downloads", downloads)
         }
 
+    // A failed download can wait hours for its next try, so a login starts it again right away.
     @PluginMethod
-    fun authorize(call: PluginCall) =
+    fun retryWaiting(call: PluginCall) =
         onDisk(call) {
-            val authorization = call.getString("authorization")!!
             for ((name, info) in runningWork()) {
-                val dir = BookFolders.folder(context, name)
-                val request = runCatching { BookFolders.readRequest(dir) }.getOrNull() ?: continue
-                BookFolders.writeRequest(dir, request.copy(authorization = authorization))
-                // After a failure, WorkManager can wait hours before it tries again. The new token may be all the
-                // download needs, so start it right away.
                 if (info.state == WorkInfo.State.ENQUEUED && info.runAttemptCount > 0) {
                     work.enqueueUniqueWork(name, ExistingWorkPolicy.REPLACE, workRequest(name))
                 }
@@ -151,7 +153,7 @@ class BookFilesPlugin : Plugin() {
             // Only into a folder that still exists, so a save that lands after the folder was removed fails instead
             // of bringing it back.
             if (!dir.isDirectory) throw IOException("${dir.name} was removed")
-            BookFolders.writeRecord(dir, call.getString("record")!!)
+            BookFolders.writeRecord(dir, PlayStates.keepUnsynced(dir, JSONObject(call.getString("record")!!)).toString())
             null
         }
 
@@ -201,10 +203,33 @@ class BookFilesPlugin : Plugin() {
             null
         }
 
+    private fun ref(call: PluginCall) = PlayStates.Ref(call.getString("libraryId")!!, call.getString("bookId")!!)
+
+    @PluginMethod
+    fun setPosition(call: PluginCall) =
+        waits.execute {
+            runCatching { PlayStates.setPosition(context, ref(call), (call.data.get("positionMs") as Number).toLong()).get() }
+                .onSuccess { call.resolve(JSObject().put("outcome", it)) }
+                .onFailure { call.reject(it.cause?.message ?: it.message, it as? Exception) }
+        }
+
+    @PluginMethod
+    fun flushPosition(call: PluginCall) =
+        waits.execute {
+            runCatching { PlayStates.flush(context, ref(call)).get() }
+                .onSuccess { call.resolve() }
+                .onFailure {
+                    val cause = it.cause ?: it
+                    call.reject(cause.message, if (cause is IOException && cause !is ServerApi.Failed) OFFLINE else null)
+                }
+        }
+
     @PluginMethod
     fun available(call: PluginCall) = onDisk(call) { JSObject().put("bytes", context.filesDir.usableSpace) }
 
     private companion object {
         const val DIR_TAG = "dir:"
+
+        const val OFFLINE = "offline"
     }
 }

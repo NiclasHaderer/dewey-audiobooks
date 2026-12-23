@@ -10,13 +10,12 @@
     "gen-licenses.ts",
     "gen-android-resources.ts",
     "app-background.ts",
-    "build-manifest.ts",
     "capacitor.config.ts"
   ],
   "exclude": [
-    "src/sw.ts",
-    "src/downloads/background-downloads.sw.ts",
-    "src/client/app-worker.sw.ts",
+    "src/runtime/sw.ts",
+    "src/runtime/web/background-downloads.sw.ts",
+    "src/runtime/native/app-worker.sw.ts",
     "src/background-fetch.sw.d.ts",
     "src/components/ui"
   ],

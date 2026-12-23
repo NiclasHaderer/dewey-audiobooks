@@ -1,70 +1,14 @@
 import { Api, AuthorDetailed, BookDetailed, isNetworkError, isNotFoundError, UUID } from "@dewey/client"
-import { isNativeApp } from "@dewey/client/server"
-import { backgroundDownloader } from "./background-downloads"
-import { BookDownload, ReadyDownload, useBookDownloads } from "./book-downloads-store"
-import { inPageDownloader } from "./in-page-downloader"
-import { nativeBookFiles } from "./native-book-files"
-import type {
-  BookPeople,
-  BookRecord,
-  LocalUrls,
-  OfflineBookFiles,
-  PlayState,
-  PlayStateChange,
-  StoredBook,
-} from "./offline-book-files"
-import { opfsBookStorage } from "./opfs-book-storage"
+import { runtime } from "@dewey/runtime"
+import type { BookPeople, BookRef, StoredBook } from "@dewey/runtime/book-files"
+import { useBookDownloads } from "./book-downloads-store"
+import type { ReadyDownload } from "./book-downloads-store"
+import { readyEntries, readyEntry, replaceEntry, updateRecord } from "./download-entries"
 
-const webBookFiles = (): OfflineBookFiles => {
-  // In order of preference. The in-page downloader is always supported, so one is always found.
-  const downloader = [backgroundDownloader, inPageDownloader].find(({ supported }) => supported)!
-  // Whether downloads work at all is the storage's call, so its supported wins.
-  return {
-    ...downloader,
-    ...opfsBookStorage,
-    // A background fetch still running would write its book back into the cleared folder.
-    clearAll: async () => {
-      await downloader.cancelAll()
-      await opfsBookStorage.clearAll()
-    },
-  }
-}
-
-const offlineBookFiles = isNativeApp ? nativeBookFiles : webBookFiles()
-
-type BookRef = { libraryId: UUID; id: UUID }
-
-const replaceEntry = (entry: BookDownload, urls: LocalUrls = {}) =>
-  useBookDownloads.setState(state => ({
-    entries: { ...state.entries, [entry.book.id]: entry },
-    urls: { ...state.urls, ...urls },
-  }))
-
-const readyEntry = (id: UUID) => {
-  const entry = useBookDownloads.getState().entries[id]
-  return entry?.state === "ready" ? entry : undefined
-}
-
-const readyEntries = (libraryId?: UUID) =>
-  Object.values(useBookDownloads.getState().entries).filter(
-    (entry): entry is ReadyDownload =>
-      entry.state === "ready" && (libraryId === undefined || entry.book.libraryId === libraryId)
-  )
-
-// The server derives the status from what it stores, so until it has the kept play state, its status is stale too.
-const localBook = ({ book, unsynced }: ReadyDownload): BookDetailed => {
-  if (!unsynced) return book
-  const positionMs = unsynced.positionMs ?? book.positionMs
-  const status = unsynced.finished ? "FINISHED" : positionMs > 0 ? "IN_PROGRESS" : "UNPLAYED"
-  return { ...book, positionMs, status }
-}
-
-const updateRecord = (entry: ReadyDownload, patch: Partial<BookRecord>): ReadyDownload => {
-  const updated = { ...entry, ...patch }
-  replaceEntry(updated)
-  const { book, files, authors, series, deletedOnServer, unsynced } = updated
-  offlineBookFiles.save({ book, files, authors, series, deletedOnServer, unsynced }).catch(() => undefined)
-  return updated
+// The server derives the status from the position it stores, so until it has the kept one, its status is stale too.
+const localBook = ({ book, unsyncedPositionMs: positionMs }: ReadyDownload): BookDetailed => {
+  if (positionMs === undefined) return book
+  return { ...book, positionMs, status: positionMs > 0 ? "IN_PROGRESS" : "UNPLAYED" }
 }
 
 // A snapshot that fails to load keeps its previous version, so a refresh that loses the connection loses nothing.
@@ -113,7 +57,7 @@ const sharedCopies = async ({ book, files }: ReadyDownload) => {
   return Promise.all(
     others.map(async other => ({
       bookId: other.book.id,
-      urls: (await offlineBookFiles.open(other.files).catch(() => undefined))?.urls ?? {},
+      urls: (await runtime.bookFiles.open(other.files).catch(() => undefined))?.urls ?? {},
     }))
   )
 }
@@ -132,8 +76,8 @@ const begin = (bookId: UUID) => {
 const finish = async (book: BookDetailed, done: Promise<StoredBook>, signal: AbortSignal): Promise<void> => {
   try {
     const stored = await done
-    const { urls, bytes } = await offlineBookFiles.open(stored.files)
-    if (signal.aborted) return offlineBookFiles.remove(stored.files)
+    const { urls, bytes } = await runtime.bookFiles.open(stored.files)
+    if (signal.aborted) return runtime.bookFiles.remove(stored.files)
     replaceEntry({ ...stored, state: "ready", bytes }, urls)
   } catch (error) {
     if (signal.aborted) return
@@ -156,7 +100,7 @@ let restoring: Promise<void> | undefined
 // Downloads still running go first: until they are known, their folders look like downloads that never finished.
 const restore = (): Promise<void> =>
   (restoring ??= (async () => {
-    for (const { record, progress, done, cancel } of await offlineBookFiles.running(showProgress).catch(() => [])) {
+    for (const { record, progress, done, cancel } of await runtime.bookFiles.running(showProgress).catch(() => [])) {
       const { book } = record
       useBookDownloads.setState(state => ({
         entries: { [book.id]: { state: "downloading", book, progress }, ...state.entries },
@@ -165,8 +109,8 @@ const restore = (): Promise<void> =>
       signal.addEventListener("abort", cancel)
       finish(book, done, signal).catch(() => undefined)
     }
-    for (const stored of await offlineBookFiles.load().catch(() => [])) {
-      const opened = await offlineBookFiles.open(stored.files).catch(() => undefined)
+    for (const stored of await runtime.bookFiles.load().catch(() => [])) {
+      const opened = await runtime.bookFiles.open(stored.files).catch(() => undefined)
       const entry: ReadyDownload = { ...stored, state: "ready", bytes: opened?.bytes }
       useBookDownloads.setState(state => ({
         entries: { [stored.book.id]: entry, ...state.entries },
@@ -175,30 +119,14 @@ const restore = (): Promise<void> =>
     }
   })())
 
-// The server keeps the position and the finished mark apart: marking a book keeps its position, and writing a position
-// clears the mark. So a position replaces what is pending, and a mark is added to it.
-const merge = (pending: PlayState | undefined, change: PlayStateChange): PlayState =>
-  "positionMs" in change ? change : { ...pending, ...change }
-
-// The position goes first, since writing it clears the finished mark.
-const send = async (ref: BookRef, { positionMs, finished }: PlayState) => {
-  if (positionMs !== undefined) await Api.setBookProgress(ref, { positionMs })
-  if (finished !== undefined) await Api.setBookFinished(ref, { finished })
-}
-
-const flush = async (ref: BookRef) => {
-  const pending = readyEntry(ref.id)?.unsynced
-  if (!pending) return
-  await send(ref, pending)
-  // A newer change may have come in while this one was on its way.
-  const entry = readyEntry(ref.id)
-  if (entry?.unsynced === pending) updateRecord(entry, { unsynced: undefined })
-}
+const flush = (ref: BookRef) => runtime.playStates.flush(ref)
 
 export const bookDownloads = {
-  supported: offlineBookFiles.supported,
+  get supported() {
+    return runtime.bookFiles.supported
+  },
   localBook,
-  availableBytes: () => offlineBookFiles.availableBytes(),
+  availableBytes: () => runtime.bookFiles.availableBytes(),
 
   download: async (book: BookDetailed): Promise<void> => {
     useBookDownloads.setState(state => ({
@@ -206,7 +134,7 @@ export const bookDownloads = {
     }))
     const signal = begin(book.id)
     const stored = fetchPeople(book).then(people =>
-      offlineBookFiles.download({ book, ...people }, progress => showProgress(book.id, progress), signal)
+      runtime.bookFiles.download({ book, ...people }, progress => showProgress(book.id, progress), signal)
     )
     await finish(book, stored, signal)
   },
@@ -224,27 +152,15 @@ export const bookDownloads = {
       return { entries, urls }
     })
     if (entry.state === "downloading") attempts.get(bookId)?.abort()
-    if (entry.state === "ready") await offlineBookFiles.remove(entry.files)
+    if (entry.state === "ready") await runtime.bookFiles.remove(entry.files)
   },
 
-  // The server cannot take a position or finished mark while offline, so a downloaded book keeps it: the book shows
-  // and resumes from it, and the next fetch of the book sends it before reading the server's copy.
-  // The change is pending before it is sent, so one that fails later cannot overwrite a newer one.
-  changePlayState: async (book: BookRef, change: PlayStateChange): Promise<"sent" | "kept"> => {
-    const entry = readyEntry(book.id)
-    if (!entry) {
-      await send(book, change)
-      return "sent"
-    }
-    replaceEntry({ ...entry, unsynced: merge(entry.unsynced, change) })
-    try {
-      await flush(book)
-      return "sent"
-    } catch {
-      const kept = readyEntry(book.id)
-      if (kept) updateRecord(kept, {})
-      return "kept"
-    }
+  setPosition: (book: BookRef, positionMs: number) => runtime.playStates.setPosition(book, positionMs),
+
+  // Only positions wait offline. A finished mark goes after the book's kept position, which would clear it otherwise.
+  setFinished: async (book: BookRef, finished: boolean) => {
+    await flush(book)
+    await Api.setBookFinished(book, { finished })
   },
 
   // A downloaded book stays playable without the server: offline, or after the server deleted it, the downloaded copy
@@ -262,12 +178,18 @@ export const bookDownloads = {
       if (!entry) return book
       const { coverID, tracks } = entry.book
       return localBook(
-        updateRecord(entry, { ...people, book: { ...book, coverID, tracks }, deletedOnServer: undefined })
+        updateRecord(runtime.bookFiles, entry, {
+          ...people,
+          book: { ...book, coverID, tracks },
+          deletedOnServer: undefined,
+        })
       )
     } catch (error) {
       const entry = readyEntry(id)
       if (!entry || !(isNetworkError(error) || isNotFoundError(error))) throw error
-      return localBook(isNotFoundError(error) ? updateRecord(entry, { deletedOnServer: true }) : entry)
+      return localBook(
+        isNotFoundError(error) ? updateRecord(runtime.bookFiles, entry, { deletedOnServer: true }) : entry
+      )
     }
   },
 
@@ -284,6 +206,6 @@ export const bookDownloads = {
   reset: async (): Promise<void> => {
     for (const attempt of attempts.values()) attempt.abort()
     useBookDownloads.setState(useBookDownloads.getInitialState(), true)
-    await offlineBookFiles.clearAll()
+    await runtime.bookFiles.clearAll()
   },
 }

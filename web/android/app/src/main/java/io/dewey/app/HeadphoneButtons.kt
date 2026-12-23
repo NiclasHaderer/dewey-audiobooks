@@ -13,7 +13,7 @@ import androidx.media3.session.MediaSession
 // Makes a double press on headphones skip forward a bit instead of a whole chapter. Many Bluetooth headphones turn a
 // double press into "next track" and a triple press into "previous track". Others, mostly wired ones, just send the
 // play button twice.
-class HeadphoneButtons(
+open class HeadphoneButtons(
     private val player: Player,
 ) : MediaSession.Callback {
     private val main = Handler(Looper.getMainLooper())
@@ -40,6 +40,9 @@ class HeadphoneButtons(
     }
 
     // Media3 can tell a double press apart too, but it always goes to the next chapter then.
+    //
+    // Only pausing waits to see whether a second press follows, because a double press means to keep playing. Starting
+    // does not wait, as a second press then just skips forward in the book that is already playing.
     private fun pressPlay() {
         val first = firstPress
         if (first != null) {
@@ -48,10 +51,12 @@ class HeadphoneButtons(
             player.seekForward()
             return
         }
+        val starting = Util.shouldShowPlayButton(player)
+        if (starting) Util.handlePlayButtonAction(player)
         val press =
             Runnable {
                 firstPress = null
-                Util.handlePlayPauseButtonAction(player)
+                if (!starting) Util.handlePauseButtonAction(player)
             }
         firstPress = press
         main.postDelayed(press, ViewConfiguration.getDoubleTapTimeout().toLong())
