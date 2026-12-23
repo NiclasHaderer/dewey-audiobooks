@@ -5,6 +5,7 @@ const config: CapacitorConfig = {
   appId: "io.dewey.app",
   appName: APP_NAME,
   webDir: "dist",
+  appendUserAgent: "Dewey",
   // An https page may not open ws:// sockets, which a self-hosted server without TLS only offers. http://localhost
   // still counts as a secure context, so OPFS and the other secure-only APIs keep working.
   server: { androidScheme: "http" },

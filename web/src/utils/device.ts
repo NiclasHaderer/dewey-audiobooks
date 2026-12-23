@@ -1,8 +1,11 @@
-export type DeviceKind = "phone" | "tablet" | "computer" | "unknown"
+export type DeviceKind = "app" | "phone" | "tablet" | "computer" | "unknown"
+
+const DEWEY_APP = "Dewey app"
 
 // Most browsers also carry the names of the ones they descend from, so the more specific name comes first
 const APPS: [RegExp, string][] = [
-  [/; wv\)/, "Dewey app"],
+  // Added to the WebView's own user agent by capacitor.config.ts
+  [/ Dewey$/, DEWEY_APP],
   [/Edg/, "Edge"],
   [/OPR\//, "Opera"],
   [/Firefox\/|FxiOS\//, "Firefox"],
@@ -25,5 +28,5 @@ export const describeDevice = (userAgent: string | null): { name: string; kind: 
   if (!userAgent) return { name: "Unknown device", kind: "unknown" }
   const app = APPS.find(([pattern]) => pattern.test(userAgent))?.[1]
   const [, system, kind = "unknown"] = SYSTEMS.find(([pattern]) => pattern.test(userAgent)) ?? []
-  return { name: [app, system].filter(Boolean).join(" on ") || userAgent, kind }
+  return { name: [app, system].filter(Boolean).join(" on ") || userAgent, kind: app === DEWEY_APP ? "app" : kind }
 }

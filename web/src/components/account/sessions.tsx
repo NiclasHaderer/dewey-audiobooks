@@ -1,8 +1,9 @@
 import { cn } from "cn"
-import { LucideIcon, MonitorIcon, SmartphoneIcon, TabletIcon, TerminalIcon } from "lucide-react"
+import { MonitorIcon, SmartphoneIcon, TabletIcon, TerminalIcon } from "lucide-react"
 import { FC } from "react"
 import { toast } from "sonner"
 import { LoginSession, useSession } from "@dewey/client"
+import { AppIcon } from "@dewey/components/icons/logo"
 import { SettingsGroup, settingsRowPadding } from "@dewey/components/settings/settings-edit"
 import { Badge } from "@dewey/components/ui/badge"
 import { Button } from "@dewey/components/ui/button"
@@ -10,7 +11,8 @@ import { useEndSession, useSessions } from "@dewey/queries/session-queries"
 import { describeDevice, DeviceKind } from "@dewey/utils/device"
 import { timeAgo } from "@dewey/utils/utils"
 
-const ICONS: Record<DeviceKind, LucideIcon> = {
+const ICONS: Record<DeviceKind, FC<{ className?: string }>> = {
+  app: AppIcon,
   phone: SmartphoneIcon,
   tablet: TabletIcon,
   computer: MonitorIcon,
