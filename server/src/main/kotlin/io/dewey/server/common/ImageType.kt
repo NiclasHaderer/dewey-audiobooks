@@ -1,28 +1,26 @@
 package io.dewey.server.common
 
 import io.ktor.http.ContentType
-import java.io.ByteArrayInputStream
-import java.net.URLConnection
 
-private val WEBP = ContentType("image", "webp")
-private val AVIF = ContentType("image", "avif")
-private val BMP = ContentType("image", "bmp")
+fun imageContentType(bytes: ByteArray): ContentType? =
+    when {
+        // Any segment can follow the start marker, so only these three bytes are the same in every jpeg.
+        bytes.startsWith("\u00FF\u00D8\u00FF") -> ContentType.Image.JPEG
 
-private val SUPPORTED_IMAGES =
-    setOf(ContentType.Image.PNG, ContentType.Image.JPEG, ContentType.Image.GIF, WEBP, AVIF, BMP)
+        bytes.startsWith("\u0089PNG\r\n\u001A\n") -> ContentType.Image.PNG
 
-fun imageContentType(bytes: ByteArray): ContentType? {
-    // The JDK sniffer only knows the classic formats. It reports webp as audio/x-wav, because webp and wav
-    // share the RIFF container, and it does not know avif or bmp at all.
-    val type =
-        when {
-            bytes.startsWith("RIFF") && bytes.startsWith("WEBP", offset = 8) -> WEBP
-            bytes.startsWith("ftyp", offset = 4) && bytes.startsWith("avif", offset = 8) -> AVIF
-            bytes.startsWith("BM") -> BMP
-            else -> URLConnection.guessContentTypeFromStream(ByteArrayInputStream(bytes))?.let(ContentType::parse)
-        }
-    return type?.takeIf { it in SUPPORTED_IMAGES }
-}
+        bytes.startsWith("GIF8") -> ContentType.Image.GIF
+
+        bytes.startsWith("RIFF") && bytes.startsWith("WEBP", offset = 8) -> ContentType("image", "webp")
+
+        bytes.startsWith("ftypavif", offset = 4) -> ContentType("image", "avif")
+
+        bytes.startsWith("ftypavis", offset = 4) -> ContentType("image", "avif")
+
+        bytes.startsWith("BM") -> ContentType("image", "bmp")
+
+        else -> null
+    }
 
 private fun ByteArray.startsWith(
     magic: String,
