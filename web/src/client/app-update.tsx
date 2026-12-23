@@ -4,7 +4,6 @@ import { toast } from "sonner"
 import { registerSW } from "virtual:pwa-register"
 import { Button } from "@dewey/components/ui/button"
 import { isNativeApp } from "./server"
-import { watchServerBuild } from "./server-build"
 
 const UpdateToast: FC<{ onReload: () => void; onLater: () => void }> = ({ onReload, onLater }) => (
   <div className="bg-popover text-popover-foreground flex w-full items-center gap-3 rounded-xl border p-4 shadow-lg">
@@ -26,6 +25,6 @@ const showUpdateToast = (reload: () => void) =>
 
 // Switching to a new build reloads the page, which would cut off a book that is playing, so it waits for a tap.
 export const registerAppUpdates = () => {
-  if (isNativeApp) return watchServerBuild(showUpdateToast)
+  if (isNativeApp) return
   const update = registerSW({ onNeedRefresh: () => showUpdateToast(() => void update()) })
 }

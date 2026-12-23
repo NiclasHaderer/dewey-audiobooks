@@ -5,7 +5,6 @@ import path from "node:path"
 import { defineConfig } from "vite"
 import { VitePWA } from "vite-plugin-pwa"
 import { APP_BACKGROUND } from "./app-background.ts"
-import { buildManifestPlugin } from "./build-manifest.ts"
 import { buildRoutesPlugin } from "./build-routes.ts"
 import { APP_NAME } from "./src/const.ts"
 
@@ -51,7 +50,6 @@ export default defineConfig({
         },
       },
     }),
-    buildManifestPlugin(),
   ],
   server: {
     host: "0.0.0.0",

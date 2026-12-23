@@ -1,6 +1,5 @@
 import { Capacitor, registerPlugin } from "@capacitor/core"
 import type { UUID } from "@dewey/client"
-import type { BuildManifest } from "@dewey/const"
 import type { DownloadOutcome } from "@dewey/downloads/background-download-protocol"
 import type { StoredBook } from "@dewey/downloads/offline-book-files"
 import type { PlayingBook } from "@dewey/playback/playback-store"
@@ -104,10 +103,6 @@ interface SessionPlugin {
   renew: () => Promise<{ accessToken: string } | { failed: Exclude<Renewal, object> }>
 }
 
-interface WebBuildPlugin {
-  install: (options: { origin: string } & BuildManifest) => Promise<{ path: string }>
-}
-
 interface LocalNetworkPlugin {
   isGranted: () => Promise<{ granted: boolean }>
   request: () => Promise<{ granted: boolean }>
@@ -118,6 +113,5 @@ export const native = {
   audio: registerPlugin<AudioPlugin>("Audio"),
   bookFiles: registerPlugin<BookFilesPlugin>("BookFiles"),
   session: registerPlugin<SessionPlugin>("Session"),
-  webBuild: registerPlugin<WebBuildPlugin>("WebBuild"),
   localNetwork: registerPlugin<LocalNetworkPlugin>("LocalNetwork"),
 }
