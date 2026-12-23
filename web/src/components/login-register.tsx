@@ -5,7 +5,6 @@ import { Redirect, useSearch } from "wouter"
 import { useSession } from "@dewey/client"
 import { useLocalNetworkAccess } from "@dewey/client/local-network"
 import { parseServerAddress, serverOrigin } from "@dewey/client/server"
-import { warnOnServerVersionMismatch } from "@dewey/client/server-version"
 import { Logo } from "@dewey/components/icons/logo"
 import { FieldGroup, WIDE_LABEL } from "@dewey/components/input/field-line"
 import { ManagedInput } from "@dewey/components/input/managed-input"
@@ -68,7 +67,6 @@ export const LoginRegister: FC<{ type: "register" | "login"; redirectPath?: stri
     setSubmitting(true)
     try {
       await (isRegister ? register : login)(runtime.asksForServer ? parseServerAddress(server)! : "", credentials)
-      void warnOnServerVersionMismatch().catch(() => undefined)
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Something went wrong")
     } finally {

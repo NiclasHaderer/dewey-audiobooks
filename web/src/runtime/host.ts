@@ -14,6 +14,9 @@ export interface Host {
     fetch: typeof authorizedFetch
     onSessionChange: typeof useSession.subscribe
     setBookProgress: typeof Api.setBookProgress
+    // The one this build is made for.
+    apiVersion: typeof Api.apiVersion
+    getApiVersion: typeof Api.getApiVersion
   }
   playback: typeof playback
   // What the lock screen shows as its seek bar, in seconds.
