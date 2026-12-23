@@ -190,6 +190,11 @@ export const queries = {
       meta: { action: "load folders" },
     }),
 
+  serverVersion: queryOptions({
+    queryKey: ["server-version"] as const,
+    queryFn: () => Api.getApiVersion(),
+    meta: { action: "load the server's version" },
+  }),
   serverLicenses: queryOptions({
     queryKey: ["licenses", "server"] as const,
     queryFn: () => Api.listThirdPartyLicenses(),

@@ -6,6 +6,8 @@ import { SettingsSection } from "@dewey/components/settings/settings-section"
 import { QueryView } from "@dewey/components/status-page"
 import { Switch } from "@dewey/components/ui/switch"
 import { useAppSettings, useUpdateAppSettings } from "@dewey/queries/app-settings-queries"
+import { useServerVersion } from "@dewey/queries/system-queries"
+import { RELEASE } from "@dewey/release"
 import { Accent, accents, preferences, Theme, usePreferences } from "@dewey/state/preferences"
 
 const themeOptions: Record<Theme, { label: string; Icon: LucideIcon }> = {
@@ -128,11 +130,26 @@ const Playback = () => {
   )
 }
 
+const Version: FC<{ label: string; children: ReactNode }> = ({ label, children }) => (
+  <Row label={label}>{() => <span className="text-muted-foreground text-sm">{children}</span>}</Row>
+)
+
+const Versions = () => {
+  const server = useServerVersion()
+  return (
+    <Group title="Versions" description="They can differ until the older one is updated.">
+      <Version label="This app">{RELEASE}</Version>
+      <Version label="Server">{server.data?.release ?? (server.isError ? "Not reachable" : null)}</Version>
+    </Group>
+  )
+}
+
 export const SettingsAppOutlet = () => (
   <SettingsSection title="App">
     <div className="flex flex-col gap-8">
       <Appearance />
       <Playback />
+      <Versions />
     </div>
   </SettingsSection>
 )

@@ -309,11 +309,11 @@ func getApiVersionCommand(api API) *cobra.Command {
 		Short: "Show the API version of the server",
 		Args:  Args(),
 		Annotations: map[string]string{
-			"JSON FIELDS": "version  string",
+			"JSON FIELDS": "version  string\nrelease  string",
 		},
 	}
 	flags := cmd.Flags()
-	jsonFlag, jqFlag := outputFlags(flags, "version", ".version", "version")
+	jsonFlag, jqFlag := outputFlags(flags, "version,release", ".version", "version", "release")
 	cmd.RunE = func(cmd *cobra.Command, args []string) error {
 		c, err := api()
 		if err != nil {

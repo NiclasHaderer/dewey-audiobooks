@@ -21,7 +21,7 @@ def releaseVersion = { String tag ->
         throw new GradleException("The release tag has to be vX.Y.Z or vX.Y.Z-rcN with X up to 209, Y and Z up to 999 " +
             "and N from 1 to 9, not ${tag}")
     }
-    [name: tag.substring(1), code: major * 10_000_000 + minor * 10_000 + patch * 10 + (candidate ? candidate - 1 : 9)]
+    [name: tag, code: major * 10_000_000 + minor * 10_000 + patch * 10 + (candidate ? candidate - 1 : 9)]
 }
 def appVersion = project.hasProperty('releaseTag') ? releaseVersion(project.property('releaseTag')) : [name: 'dev', code: 2]
 

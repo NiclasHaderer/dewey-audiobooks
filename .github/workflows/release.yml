@@ -1,6 +1,7 @@
 name: Release
 
-# The image main already built for the tagged commit gets the tag, so a release does not build the server again
+# A release takes the server from the image main already built for the tagged commit. Only the web app contains the
+# version, so only it is built again.
 on:
   push:
     tags: ['v[0-9]+.[0-9]+.[0-9]+', 'v[0-9]+.[0-9]+.[0-9]+-rc[1-9]']
@@ -10,24 +11,58 @@ permissions:
 
 jobs:
   image:
-    name: Tag the image
+    name: Publish the image
     runs-on: ubuntu-latest
     permissions:
+      contents: read
       packages: write
     steps:
+      - name: Check out
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Set up Node
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: web/.node-version
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Set up just
+        uses: extractions/setup-just@v4
+
+      - name: Install dependencies
+        working-directory: web
+        run: npm ci
+
+      - name: Build the web app with the version
+        run: just build-web "$GITHUB_REF_NAME"
+
       - name: Log in to the registry
         run: echo "$GITHUB_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
         env:
           GITHUB_TOKEN: ${{ github.token }}
 
-      - name: Tag the commit's image
+      # Nothing runs in this build, so it needs no emulation for the other platform
+      - name: Add the version to the commit's image
         run: |
           image="ghcr.io/${GITHUB_REPOSITORY,,}"
           if ! docker buildx imagetools inspect "$image:$GITHUB_SHA" > /dev/null; then
             echo "::error::There is no image for $GITHUB_SHA. Main's images are deleted after a week, so tag a commit main built in the last week, or rerun the CI run of this commit first."
             exit 1
           fi
-          docker buildx imagetools create -t "$image:$GITHUB_REF_NAME" "$image:$GITHUB_SHA"
+          docker buildx create --use
+          docker buildx build web/dist \
+            --file - \
+            --platform linux/amd64,linux/arm64 \
+            --provenance=false \
+            --tag "$image:$GITHUB_REF_NAME" \
+            --push <<EOF
+          FROM $image:$GITHUB_SHA
+          COPY . /opt/dewey/web
+          ENV DEWEY_RELEASE=$GITHUB_REF_NAME
+          EOF
 
   cli:
     name: Publish the CLI

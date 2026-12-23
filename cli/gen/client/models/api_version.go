@@ -4,4 +4,5 @@ package models
 
 type ApiVersion struct {
 	Version string `json:"version"`
+	Release string `json:"release"`
 }
