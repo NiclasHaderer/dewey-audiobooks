@@ -12,7 +12,7 @@ import io.ktor.server.routing.RoutingContext
 
 interface DeweyRegisterParams
 
-fun RoutingContext.registerUser(
+suspend fun RoutingContext.registerUser(
     params: DeweyRegisterParams,
     user: DeweyRegisterUser,
 ): DeweyUser {

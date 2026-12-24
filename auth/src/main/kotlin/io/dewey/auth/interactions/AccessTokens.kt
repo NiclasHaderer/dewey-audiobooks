@@ -14,19 +14,20 @@ import io.ktor.server.routing.RoutingContext
 import kotlin.time.Instant
 import kotlin.uuid.Uuid
 
-// Runs under the lock a password change takes, so a token created here cannot slip in between the check and a
-// concurrent change that revokes every token of the user
-fun <T> RoutingContext.withConfirmedPassword(
+// Runs [block] under the lock a password change takes, so a token created in it cannot outlive a concurrent change
+suspend fun <T> RoutingContext.withConfirmedPassword(
     password: String,
     block: () -> T,
-): T =
-    withUserMutation {
-        val principal = deweyPrincipal<DeweyPrincipal>()
-        val user = deweyAuthConfig<Any, Any>().getUserById(principal.userId)
-            ?: throw ErrorResponse.notFound("User", principal.userId)
-        if (!passwordMatches(password, user)) throw ErrorResponse.userError("Wrong password")
+): T {
+    val principal = deweyPrincipal<DeweyPrincipal>()
+    val config = deweyAuthConfig<Any, Any>()
+    val user = config.getUserById(principal.userId) ?: throw ErrorResponse.notFound("User", principal.userId)
+    if (!config.passwordMatches(password, user)) throw ErrorResponse.userError("Wrong password")
+    return withUserMutation {
+        requirePasswordUnchanged(user, config)
         block()
     }
+}
 
 // A password is checked outside the lock that a change of it takes, so whatever is handed out for it checks again inside
 internal fun requirePasswordUnchanged(
