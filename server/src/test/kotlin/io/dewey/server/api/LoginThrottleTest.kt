@@ -2,6 +2,7 @@ package io.dewey.server.api
 
 import io.dewey.client.models.DeweyChangePassword
 import io.dewey.client.models.DeweyLoginUser
+import io.dewey.client.models.DeweyRenameUser
 import io.dewey.client.models.PasswordConfirmation
 import io.dewey.server.DeweyTest
 import io.dewey.server.TEST_PASSWORD
@@ -66,6 +67,25 @@ class LoginThrottleTest : DeweyTest() {
             val guesses =
                 List(30) { api.revokeAccessToken(Uuid.random(), PasswordConfirmation("wrong-$it"), session).status }
             assertEquals(HttpStatusCode.TooManyRequests, guesses.last())
+        }
+
+    @Test
+    fun `renaming the user does not allow more guesses`() =
+        deweyServer {
+            val session = bearer(login("admin"))
+            val adminId = userId("admin")
+            repeat(30) {
+                tryLogin("admin", "wrong-$it")
+                api.revokeAccessToken(Uuid.random(), PasswordConfirmation("wrong-$it"), session)
+            }
+
+            assertEquals(HttpStatusCode.OK, api.updateUsername(adminId, DeweyRenameUser("renamed"), session).status)
+
+            assertEquals(HttpStatusCode.TooManyRequests, tryLogin("renamed", "wrong"))
+            assertEquals(
+                HttpStatusCode.TooManyRequests,
+                api.revokeAccessToken(Uuid.random(), PasswordConfirmation("wrong"), session).status,
+            )
         }
 
     @Test

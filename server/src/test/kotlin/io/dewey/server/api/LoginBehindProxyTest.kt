@@ -56,6 +56,16 @@ class LoginBehindProxyTest : DeweyTest() {
         }
 
     @Test
+    fun `the port a proxy adds to an address does not count`() =
+        deweyServer {
+            val ipv4 = List(30) { tryLogin("wrong-$it", "8.8.8.8:${50_000 + it}, 10.0.0.1") }
+            val ipv6 = List(30) { tryLogin("wrong-$it", "[2a01:4f8:1:2::1]:${50_000 + it}, 10.0.0.1") }
+
+            assertEquals(HttpStatusCode.TooManyRequests, ipv4.last())
+            assertEquals(HttpStatusCode.TooManyRequests, ipv6.last())
+        }
+
+    @Test
     fun `calls that did not pass every proxy count as one client`() =
         deweyServer {
             val guesses = List(30) { tryLogin("wrong-$it", "1.1.1.$it") }

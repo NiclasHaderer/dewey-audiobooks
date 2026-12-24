@@ -15,14 +15,17 @@ private val hashOfNobody by lazy { Argon2id.hash("") }
 internal suspend fun DeweyAuthConfig<*, *, *>.passwordMatches(
     password: String,
     user: DeweyDatabaseUser,
-): Boolean = confirmationThrottle.userWithPassword(PasswordThrottle.Key(user.username), user, password) != null
+): Boolean = confirmationThrottle.userWithPassword(PasswordThrottle.Key(user.id.toString()), user, password) != null
 
 internal suspend fun DeweyAuthConfig<*, *, *>.userForLogin(
     username: String,
     password: String,
     network: String,
-): DeweyDatabaseUser? =
-    loginThrottle.userWithPassword(PasswordThrottle.Key(username, network), getUserByUsername(username), password)
+): DeweyDatabaseUser? {
+    val user = getUserByUsername(username)
+    val key = PasswordThrottle.Key(user?.id?.toString() ?: username, network)
+    return loginThrottle.userWithPassword(key, user, password)
+}
 
 // Hashes without a user too, or the time it takes would tell which usernames exist
 private suspend fun PasswordThrottle.userWithPassword(

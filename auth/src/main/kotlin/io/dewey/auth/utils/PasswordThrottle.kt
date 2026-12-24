@@ -10,8 +10,9 @@ private val WINDOW = 1.minutes
 private const val MAX_TRACKED = 10_000
 
 internal class PasswordThrottle {
+    /** [account] is the id of a user that exists, because a name can be changed to start over. */
     data class Key(
-        val username: String,
+        val account: String,
         val network: String? = null,
     )
 
@@ -26,8 +27,7 @@ internal class PasswordThrottle {
     /** Counts the attempt before its password is checked, so parallel guesses cannot all pass before the first fails. */
     @Synchronized
     fun begin(key: Key) {
-        // One more than any username has, so a cut one never equals a real one
-        val bounded = key.copy(username = key.username.take(MAX_USERNAME_LENGTH + 1))
+        val bounded = key.copy(account = key.account.take(MAX_USERNAME_LENGTH))
         if (attempts[bounded]?.let { it.since.elapsedNow() >= WINDOW } == true) attempts.remove(bounded)
         val current = attempts.getOrPut(bounded) { Attempts() }
         if (current.count >= MAX_FAILURES) {
