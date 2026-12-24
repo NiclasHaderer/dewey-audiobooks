@@ -1,20 +1,31 @@
 import { cn } from "cn"
 import { motion, MotionStyle, useMotionValue, useTransform } from "motion/react"
-import { FC, ReactNode, useCallback, useEffect, useRef, useState } from "react"
+import { FC, memo, ReactNode, useCallback, useEffect, useRef, useState } from "react"
 import { DialogHost } from "@dewey/components/dialogs"
+import { swipePages } from "@dewey/components/menu/library-nav"
 import { MobileTabBar } from "@dewey/components/menu/mobile-tab-bar"
 import { SideMenuHost } from "@dewey/components/menu/side-menu"
 import { AppBar } from "@dewey/components/menu/top-bar"
 import { MiniPlayer } from "@dewey/components/mini-player"
+import { PagePager } from "@dewey/components/page-pager"
 import { RequireLogin } from "@dewey/components/require-login"
 import { BookDownloadsProvider } from "@dewey/downloads"
+import { useActiveLibraryId } from "@dewey/hooks/use-current-library"
 import { useEvent } from "@dewey/hooks/use-event"
 import { useFullscreenPlayer } from "@dewey/hooks/use-fullscreen-player"
+import { useBreakpoint } from "@dewey/hooks/use-media-query"
 import { useGlideStyle } from "@dewey/lib/glide"
 import { PlaybackProvider } from "@dewey/playback"
 
 const NAV_HEIGHT = 56
 const MINI_SHRINK = 520
+
+// The layout renders again whenever the player opens or closes, which must not take the pages along.
+const SwipeablePages: FC<{ children: ReactNode }> = memo(({ children }) => {
+  const isDesktop = useBreakpoint("md")
+  const libraryId = useActiveLibraryId()
+  return <PagePager pages={isDesktop ? [] : swipePages(libraryId)}>{children}</PagePager>
+})
 
 export const UiLayout: FC<{ children: ReactNode }> = ({ children }) => {
   const playerRef = useRef<HTMLDivElement>(null)
@@ -74,9 +85,9 @@ export const UiLayout: FC<{ children: ReactNode }> = ({ children }) => {
             <motion.div
               data-scroll-area
               style={{ "--bottom-height": bottomHeightPx } as MotionStyle}
-              className="flex min-h-0 min-w-0 grow flex-col overflow-y-auto max-md:-mb-(--bottom-height) max-md:pb-(--bottom-height)"
+              className="relative flex min-h-0 min-w-0 grow flex-col overflow-y-auto max-md:-mb-(--bottom-height) max-md:pb-(--bottom-height)"
             >
-              {children}
+              <SwipeablePages>{children}</SwipeablePages>
             </motion.div>
           </SideMenuHost>
           <div ref={bottomRef} className={cn("relative z-40 shrink-0", player.expanded && "pointer-events-none")}>

@@ -11,6 +11,7 @@ import { sectionHref } from "@dewey/components/menu/library-nav"
 import { librariesItem } from "@dewey/components/menu/settings-nav"
 import { SheetTrigger } from "@dewey/components/ui/sheet"
 import { useSwitchLibraryHref } from "@dewey/hooks/use-current-library"
+import { useEvent } from "@dewey/hooks/use-event"
 import { rowInteraction } from "@dewey/lib/interaction-styles"
 import { useCurrentUser } from "@dewey/queries/current-user-queries"
 import { useLibraries } from "@dewey/queries/library-queries"
@@ -26,6 +27,8 @@ export const LibraryPicker: FC<{ libraryId: UUID; name: string; className?: stri
   const isAdmin = useCurrentUser().data?.permissions.isAdmin ?? false
   const [isOpen, setIsOpen] = useState(false)
   const switchHref = useSwitchLibraryHref()
+  // The page stays mounted when Back leaves it, and the sheet would stay open on top of the next one.
+  useEvent(window, "popstate", () => setIsOpen(false))
   const manage = useOnlineOnlyNav(librariesItem)
 
   if (libraries.length <= 1) {

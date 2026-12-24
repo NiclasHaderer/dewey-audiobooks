@@ -306,29 +306,19 @@ const buildRoutes = (paths: Path) => {
     }
   }
 
-  const resolveAllPossibleChildPaths = (baseUrl: string, p: Path, topLevel = true): string[] => {
-    let possibleUrls: string[] = []
+  const pagesBelow = (path: Path, base = ""): string[] =>
+    Object.values(path.children).flatMap(child => {
+      const childPath = joinUrlPaths(base, child)
+      return [...(child.page ? [childPath] : []), ...pagesBelow(child, childPath)]
+    })
 
-    if (topLevel && p.page) {
-      possibleUrls.push(cleanupPath(`^(${baseUrl})$`))
-    }
-
-    for (const [, child] of Object.entries(p.children)) {
-      const childPath = joinUrlPaths(baseUrl, child)
-      if (child.page) {
-        possibleUrls.push(cleanupPath(`^(${childPath})$`))
-      }
-      possibleUrls.push(...resolveAllPossibleChildPaths(childPath, child, false))
-    }
-
-    if (topLevel) {
-      if (possibleUrls.length === 0) {
-        possibleUrls.push(cleanupPath(`^${baseUrl}$`))
-      }
-      possibleUrls = [...new Set(possibleUrls)]
-    }
-
-    return possibleUrls
+  // Captures the layout's own parameters only. wouter hands a route's parameters down to every route inside it, so one
+  // that belongs to a page would render the layout and all its mounted pages again for each navigation.
+  const layoutPattern = (baseUrl: string, path: Path) => {
+    const isRoot = baseUrl === "/"
+    const pages = [...(path.page ? [isRoot ? "/" : ""] : []), ...pagesBelow(path)]
+    const alternatives = [...new Set(pages)].map(page => page.replaceAll(/\(\?<\w+>/g, "(?:"))
+    return cleanupPath(`^${isRoot ? "" : baseUrl}(?:${alternatives.join("|")})$`)
   }
 
   const lazyRoutes: string[] = []
@@ -339,7 +329,7 @@ const buildRoutes = (paths: Path) => {
     let parentsLayoutClose: string[] = []
     if (path.layout) {
       content.push(
-        `<Route path={/${resolveAllPossibleChildPaths(baseUrl, path).join("|")}/}>`,
+        `<Route path={/${layoutPattern(baseUrl, path)}/}>`,
         `{(params: ${resolveParamTypes(path)})=> (`,
         `<${path.layout.export} {...params}>`
       )
