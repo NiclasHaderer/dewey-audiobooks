@@ -68,6 +68,7 @@ dependencies {
     implementation(libs.cron.utils)
 
     // Ktor
+    implementation(libs.ktor.server.compression)
     implementation(libs.ktor.server.partial.content)
     implementation(libs.ktor.server.data.conversion)
     implementation(libs.ktor.server.call.logging)
