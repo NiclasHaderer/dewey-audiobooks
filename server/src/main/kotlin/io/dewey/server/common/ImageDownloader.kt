@@ -2,6 +2,7 @@ package io.dewey.server.common
 
 import io.dewey.openapi.ktor.errors.ErrorResponse
 import io.ktor.client.HttpClient
+import io.ktor.client.engine.cio.CIO
 import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.request.prepareGet
 import io.ktor.client.statement.bodyAsChannel
@@ -10,10 +11,16 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.http.URLBuilder
 import io.ktor.http.takeFrom
 import io.ktor.utils.io.readAvailable
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+import java.net.Inet6Address
 import java.net.InetAddress
+import java.net.UnknownHostException
 import java.util.Base64
+import kotlin.time.Duration.Companion.minutes
 
-private const val MAX_IMAGE_BYTES = 16 * 1024 * 1024
+private val DOWNLOAD_TIMEOUT = 1.minutes
 private const val MAX_REDIRECTS = 5
 
 /**
@@ -22,20 +29,16 @@ private const val MAX_REDIRECTS = 5
  * * may not read more than [MAX_IMAGE_BYTES].
  */
 class ImageDownloader(
-    private val client: HttpClient =
-        HttpClient {
-            followRedirects = false
-            expectSuccess = false
-            install(HttpTimeout) {
-                requestTimeoutMillis = 30_000
-                connectTimeoutMillis = 10_000
-                socketTimeoutMillis = 10_000
-            }
-        },
+    private val client: HttpClient = imageClient(),
 ) {
     suspend fun download(source: String?): ByteArray? {
         if (source == null) return null
-        val bytes = if (source.startsWith("data:")) decodeDataUrl(source) else fetch(source)
+        val bytes = if (source.startsWith("data:")) {
+            decodeDataUrl(source)
+        } else {
+            withTimeoutOrNull(DOWNLOAD_TIMEOUT) { fetch(source) }
+                ?: throw ErrorResponse.userError("Image URL did not answer in time")
+        }
         if (imageContentType(bytes) == null) {
             throw ErrorResponse.userError("Image is not a png, jpeg, gif, webp, avif or bmp")
         }
@@ -71,7 +74,7 @@ class ImageDownloader(
     }
 
     private suspend fun requestOnce(target: String): Outcome {
-        val url = publicHttpUrl(target)
+        val url = httpUrl(target)
         return client.prepareGet(url).execute { response ->
             val location = response.headers[HttpHeaders.Location]
             when {
@@ -103,6 +106,38 @@ class ImageDownloader(
     }
 }
 
+internal fun imageClient(lookup: (host: String) -> Array<InetAddress> = InetAddress::getAllByName) =
+    HttpClient(CIO) {
+        followRedirects = false
+        expectSuccess = false
+        install(HttpTimeout) {
+            requestTimeoutMillis = 30_000
+            connectTimeoutMillis = 10_000
+            socketTimeoutMillis = 10_000
+        }
+        engine {
+            // After a check outside of the client, it would look the host up again and could get a private address
+            dnsResolver = { host -> publicAddresses(host, lookup) }
+        }
+    }
+
+private suspend fun publicAddresses(
+    host: String,
+    lookup: (host: String) -> Array<InetAddress>,
+): List<String> {
+    val addresses =
+        try {
+            withContext(Dispatchers.IO) { lookup(host) }
+        } catch (_: UnknownHostException) {
+            throw ErrorResponse.userError("Image URL host cannot be resolved")
+        }
+    if (addresses.any { !it.isPublic() }) {
+        throw ErrorResponse.userError("Image URL must point at a public address")
+    }
+    // The client only tries the first one, and not every server has IPv6
+    return addresses.sortedBy { it is Inet6Address }.map { it.hostAddress }
+}
+
 private fun HttpStatusCode.isRedirect(): Boolean = value in 301..308 && value != 304 && value != 305
 
 // A Content-Length can lie or be absent, so the cap is enforced on what actually arrives
@@ -120,8 +155,7 @@ private suspend fun io.ktor.utils.io.ByteReadChannel.readCapped(): ByteArray {
 
 private fun imageTooLarge() = ErrorResponse.userError("Image is larger than ${MAX_IMAGE_BYTES / (1024 * 1024)} MiB")
 
-// Rejects everything that is not an ordinary public http(s) endpoint
-private fun publicHttpUrl(target: String): String {
+private fun httpUrl(target: String): String {
     // java.net.URI would reject special characters, the ktor parser does the parsing and normalises them
     val url =
         try {
@@ -133,32 +167,6 @@ private fun publicHttpUrl(target: String): String {
     if (scheme != "http" && scheme != "https") {
         throw ErrorResponse.userError("Image URL must be http or https")
     }
-    val host = url.host.ifEmpty { throw ErrorResponse.userError("Image URL has no host") }
-
-    val addresses =
-        try {
-            InetAddress.getAllByName(host)
-        } catch (_: Exception) {
-            throw ErrorResponse.userError("Image URL host cannot be resolved")
-        }
-    if (addresses.any { it.isPrivate() }) {
-        throw ErrorResponse.userError("Image URL must point at a public address")
-    }
+    if (url.host.isEmpty()) throw ErrorResponse.userError("Image URL has no host")
     return url.toString()
-}
-
-private fun InetAddress.isPrivate(): Boolean {
-    if (isAnyLocalAddress || isLoopbackAddress || isLinkLocalAddress || isSiteLocalAddress || isMulticastAddress) {
-        return true
-    }
-    val bytes = address
-    return when (bytes.size) {
-        // 100.64.0.0/10 carrier grade NAT, and 0.0.0.0/8 "this network"
-        4 -> (bytes[0].toInt() and 0xFF == 100 && (bytes[1].toInt() and 0xC0) == 64) || bytes[0].toInt() == 0
-
-        // fc00::/7 unique local addresses, which isSiteLocalAddress does not cover
-        16 -> (bytes[0].toInt() and 0xFE) == 0xFC
-
-        else -> false
-    }
 }

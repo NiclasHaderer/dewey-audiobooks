@@ -39,7 +39,6 @@ import io.dewey.server.database.tables.create
 import io.dewey.server.schedules.AutoMatchRequest
 import io.dewey.server.schedules.AutoMatcher
 import io.dewey.server.schedules.MatchableEntity
-import kotlinx.coroutines.runBlocking
 import org.jetbrains.exposed.v1.core.*
 import org.jetbrains.exposed.v1.core.SortOrder
 import org.jetbrains.exposed.v1.core.and
@@ -257,7 +256,7 @@ class AuthorServiceImpl :
             )
         }
 
-    override fun modify(
+    override suspend fun modify(
         userId: Uuid,
         id: Uuid,
         libraryId: Uuid,
@@ -265,9 +264,7 @@ class AuthorServiceImpl :
     ): Author {
         val currentImage = raw(id, libraryId).imageID
         val newImage =
-            runBlocking {
-                imageDownloader.download(partial.image.orElse(null)?.takeUnless { it == currentImage?.toString() })
-            }
+            imageDownloader.download(partial.image.orElse(null)?.takeUnless { it == currentImage?.toString() })
         return transaction {
             val author = raw(id, libraryId)
             val edit = UserEdit(author.locked, partial.unlock)

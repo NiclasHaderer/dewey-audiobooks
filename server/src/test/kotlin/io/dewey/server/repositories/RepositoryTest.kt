@@ -14,6 +14,7 @@ import io.dewey.server.database.tables.BookTable
 import io.dewey.server.database.tables.SeriesTable
 import io.dewey.server.database.tables.TrackTable
 import io.dewey.server.file.scanner.LibraryCleanup
+import io.dewey.server.modifyBlocking
 import io.dewey.server.newAuthor
 import io.dewey.server.newBook
 import io.dewey.server.newLibrary
@@ -103,7 +104,7 @@ class RepositoryTest : DeweyTest() {
         )
 
         val book = newBook("Mort", libId)
-        bookRepository.modify(userId, book, libId, bookAssignedTo(series = listOf(series)))
+        bookRepository.modifyBlocking(userId, book, libId, bookAssignedTo(series = listOf(series)))
 
         assertEquals(
             listOf(series),
@@ -116,14 +117,14 @@ class RepositoryTest : DeweyTest() {
     fun `an author the last book was taken away from is hidden again`() {
         val author = authorRepository.createManual("Terry Pratchett", libId).id
         val book = newBook("Mort", libId)
-        bookRepository.modify(userId, book, libId, bookAssignedTo(authors = listOf(author)))
+        bookRepository.modifyBlocking(userId, book, libId, bookAssignedTo(authors = listOf(author)))
         assertEquals(
             listOf(author),
             authorRepository.getAll(userId, listOf(libId), SortOrder.ASC).map { it.id },
             "sanity: visible with a book",
         )
 
-        bookRepository.modify(userId, book, libId, bookAssignedTo(authors = emptyList()))
+        bookRepository.modifyBlocking(userId, book, libId, bookAssignedTo(authors = emptyList()))
 
         assertEquals(emptyList(), authorRepository.getAll(userId, listOf(libId), SortOrder.ASC))
     }
@@ -134,7 +135,7 @@ class RepositoryTest : DeweyTest() {
         val chosen = newAuthor("Chosen Author", libId)
         val book = newBook("Mort", libId, authors = listOf(tagged))
 
-        bookRepository.modify(userId, book, libId, bookAssignedTo(authors = listOf(chosen)))
+        bookRepository.modifyBlocking(userId, book, libId, bookAssignedTo(authors = listOf(chosen)))
 
         assertEquals(
             listOf(chosen),
@@ -154,7 +155,7 @@ class RepositoryTest : DeweyTest() {
         val chosen = newSeries("Chosen Series", libId)
         val book = newBook("Mort", libId, authors = listOf(newAuthor("Pratchett")), series = listOf(tagged))
 
-        bookRepository.modify(userId, book, libId, bookAssignedTo(series = listOf(chosen)))
+        bookRepository.modifyBlocking(userId, book, libId, bookAssignedTo(series = listOf(chosen)))
 
         assertEquals(
             listOf("Mort"),
@@ -236,7 +237,7 @@ class RepositoryTest : DeweyTest() {
     @Test
     fun `renaming an author leaves the name the next scan matches on untouched`() {
         val id = newAuthor("Terry Pratchet")
-        val renamed = authorRepository.modify(userId, id, libId, authorRenamedTo("Terry Pratchett"))
+        val renamed = authorRepository.modifyBlocking(userId, id, libId, authorRenamedTo("Terry Pratchett"))
 
         assertEquals("Terry Pratchett", renamed.name, "the API must show the new name")
         assertEquals(
@@ -252,7 +253,7 @@ class RepositoryTest : DeweyTest() {
         val id = newAuthor("Unknown Author")
         // Search only turns up visible authors, so this one needs a book
         newBook("Discworld", libId, authors = listOf(id))
-        authorRepository.modify(userId, id, libId, authorRenamedTo("Terry Pratchett"))
+        authorRepository.modifyBlocking(userId, id, libId, authorRenamedTo("Terry Pratchett"))
 
         assertEquals(listOf("Terry Pratchett"), authorRepository.search(userId, "Pratchett", libId).map { it.name })
         assertEquals(
@@ -265,7 +266,7 @@ class RepositoryTest : DeweyTest() {
     @Test
     fun `a scan whose tags carry the renamed author reuses it`() {
         val id = newAuthor("Terry Pratchet")
-        authorRepository.modify(userId, id, libId, authorRenamedTo("Terry Pratchett"))
+        authorRepository.modifyBlocking(userId, id, libId, authorRenamedTo("Terry Pratchett"))
 
         // The tags on disk were corrected too, so the scan now sees the name the user gave, not the tagged one
         assertEquals(id, authorRepository.getOrCreate("Terry Pratchett", libId).id)
@@ -275,7 +276,7 @@ class RepositoryTest : DeweyTest() {
     @Test
     fun `renaming a series keeps it matchable under both titles`() {
         val id = seriesRepository.create("Diskworld", libId).id
-        val renamed = seriesRepository.modify(userId, id, libId, seriesRenamedTo("Discworld"))
+        val renamed = seriesRepository.modifyBlocking(userId, id, libId, seriesRenamedTo("Discworld"))
 
         assertEquals("Discworld", renamed.title, "the API must show the new title")
         assertEquals(id, seriesRepository.getOrCreate("Diskworld", libId).id)
@@ -286,7 +287,7 @@ class RepositoryTest : DeweyTest() {
     @Test
     fun `renaming a book keeps it matchable under both titles`() {
         val id = bookRepository.create("Guards Guards", libId, emptyList(), emptyList()).id
-        val renamed = bookRepository.modify(userId, id, libId, bookRenamedTo("Guards! Guards!"))
+        val renamed = bookRepository.modifyBlocking(userId, id, libId, bookRenamedTo("Guards! Guards!"))
 
         assertEquals("Guards! Guards!", renamed.title, "the API must show the new title")
         assertEquals(id, bookRepository.findByTaggedName("Guards Guards", emptyList(), libId)?.id)
@@ -338,7 +339,7 @@ class RepositoryTest : DeweyTest() {
         transaction { BookTable.update({ BookTable.id eq id }) { it[coverId] = cover } }
 
         val result =
-            bookRepository.modify(
+            bookRepository.modifyBlocking(
                 userId,
                 id,
                 libId,
@@ -354,7 +355,7 @@ class RepositoryTest : DeweyTest() {
         val foreignImage = transaction { getOrCreateImage(pngBytes(9, 9, 9), null)!! }
 
         assertFails("an image id that is not the book's own must not be linkable") {
-            bookRepository.modify(
+            bookRepository.modifyBlocking(
                 userId,
                 id,
                 libId,
