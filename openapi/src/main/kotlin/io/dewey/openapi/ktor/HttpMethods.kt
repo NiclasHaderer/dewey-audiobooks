@@ -27,6 +27,8 @@ suspend inline fun <reified BODY : Any> ApplicationCall.parseBody(): BODY =
     } else {
         try {
             receive()
+        } catch (e: ErrorResponse) {
+            throw e
         } catch (e: Exception) {
             val errors = mutableListOf<Exception>()
             errors.add(e)
