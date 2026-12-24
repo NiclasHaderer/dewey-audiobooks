@@ -47,12 +47,12 @@ export const AccessTokens: FC<{ user: User }> = ({ user }) => {
   const columns = useMemo(
     () =>
       tokenColumns({
-        libraries: user.permissions.libraries,
+        permissions: user.permissions,
         onEdit: edit.open,
         onShow: showing.open,
         onRevoke: revoking.open,
       }),
-    [user.permissions.libraries, edit.open, showing.open, revoking.open]
+    [user.permissions, edit.open, showing.open, revoking.open]
   )
 
   return (
@@ -220,6 +220,7 @@ export const TokenForm: FC<{ user: User; token?: AccessToken }> = ({ user, token
     }
   )
   const { expiryDays, isAdmin, everyLibrary, grants } = form.fields
+  const hasEveryLibrary = user.permissions.isAdmin && isAdmin
   const [secret, setSecret] = useState<string>()
 
   const submit = ({ name, password }: typeof form.fields) => {
@@ -271,18 +272,20 @@ export const TokenForm: FC<{ user: User; token?: AccessToken }> = ({ user, token
             />
           )}
           {user.permissions.isAdmin && <CheckboxLine name="isAdmin" label="Admin rights" labelClassName={WIDE_LABEL} />}
-          <SelectLine
-            name="everyLibrary"
-            label="Libraries"
-            labelClassName={WIDE_LABEL}
-            icon={<LibraryIcon />}
-            title="Libraries"
-            options={[
-              { value: true, label: "All of mine" },
-              { value: false, label: "Selected" },
-            ]}
-          />
-          {!everyLibrary && (
+          {!hasEveryLibrary && (
+            <SelectLine
+              name="everyLibrary"
+              label="Libraries"
+              labelClassName={WIDE_LABEL}
+              icon={<LibraryIcon />}
+              title="Libraries"
+              options={[
+                { value: true, label: "All of mine" },
+                { value: false, label: "Selected" },
+              ]}
+            />
+          )}
+          {!hasEveryLibrary && !everyLibrary && (
             <FieldRow label="" compound labelClassName={WIDE_LABEL}>
               <LibraryAccess
                 // A level above the user's own would be cut back by the server anyway

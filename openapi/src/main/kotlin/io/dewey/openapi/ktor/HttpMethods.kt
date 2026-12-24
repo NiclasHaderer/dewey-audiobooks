@@ -8,6 +8,7 @@ import io.dewey.openapi.ktor.responses.BaseResponse
 import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.ApplicationCall
+import io.ktor.server.auth.AuthenticationProvider
 import io.ktor.server.request.receive
 import io.ktor.server.resources.resource
 import io.ktor.server.response.respond
@@ -45,9 +46,14 @@ suspend inline fun <PARAMS : Any, reified BODY : Any, reified RESPONSE> RoutingC
     noinline callback: suspend RoutingContext.(params: PARAMS, body: BODY) -> RESPONSE,
     params: PARAMS,
     status: HttpStatusCode,
+    guard: AuthenticationProvider?,
 ) {
     runBeforeBodyParsing(params)
     val parsedBody: BODY = call.parseBody()
+    if (guard != null && BODY::class != Unit::class) {
+        guard.reauthorize(call)
+        runBeforeBodyParsing(params)
+    }
     if (parsedBody is ValidateObject) parsedBody.run { validateBody() }
     if (params is AfterBodyParsing) params.run { afterBodyParsing() }
     val response: RESPONSE = this.callback(params, parsedBody)
@@ -78,12 +84,14 @@ inline fun <reified PARAMS : Any, reified BODY : Any, reified RESPONSE> Route.wr
     routeCollector.addRoute(openApiRoute)
     val status = openApiRoute.responseStatusCode
 
+    val guard = openApiRoute.secured?.let { application.authenticationProvider(it.name) }
+
     guarded(openApiRoute) {
         if (PARAMS::class == Unit::class) {
-            method(method) { handle { wrapHandler(callback, Unit as PARAMS, status) } }
+            method(method) { handle { wrapHandler(callback, Unit as PARAMS, status, guard) } }
         } else {
             resource<PARAMS> {
-                method(method) { resourceHandle<PARAMS> { params -> wrapHandler(callback, params, status) } }
+                method(method) { resourceHandle<PARAMS> { params -> wrapHandler(callback, params, status, guard) } }
             }
         }
     }
