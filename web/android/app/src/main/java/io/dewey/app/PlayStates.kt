@@ -1,52 +1,63 @@
 package io.dewey.app
 
 import android.content.Context
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
 import org.json.JSONObject
-import java.io.File
 import java.io.IOException
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.Executors
 
-// Sends positions to the server. A downloaded book keeps its position in its record until the server has it, and until
-// then the record wins over the server's copy.
+// Sends positions to the server. A downloaded book keeps its position in its folder until the server has it, and until
+// then that position wins over the server's copy.
 object PlayStates {
     @Volatile
     var onChange: ((bookId: String, unsyncedPositionMs: Long?) -> Unit)? = null
-
-    private const val UNSYNCED = "unsyncedPositionMs"
 
     class Ref(
         val libraryId: String,
         val bookId: String,
     )
 
+    @Serializable
+    enum class Outcome {
+        // The server has the position.
+        @SerialName("sent")
+        SENT,
+
+        // A downloaded book waits to send it.
+        @SerialName("kept")
+        KEPT,
+    }
+
     // Not the disk queue, because a slow server would block the downloads. One thread keeps the positions in order.
     private val network = Executors.newSingleThreadExecutor()
 
-    // A book without a record has nowhere to keep its position, so it waits here until its send has been tried once.
-    private val unrecorded = HashMap<String, Long>()
+    // A book that is not downloaded has no folder to keep its position in, so it waits here until its send has been
+    // tried once.
+    private val notDownloaded = HashMap<String, Long>()
 
     // One waiting send per book, which sends the newest position once it runs.
     private val queued = HashMap<String, CompletableFuture<Unit>>()
 
-    // "sent" once the server has the position, "kept" while a downloaded book waits to send it.
     fun setPosition(
         context: Context,
         ref: Ref,
         positionMs: Long,
-    ): CompletableFuture<String> {
-        val outcome = CompletableFuture<String>()
+    ): CompletableFuture<Outcome> {
+        val outcome = CompletableFuture<Outcome>()
         BookFolders.disk.execute {
-            val found = BookFolders.findRecord(context, ref.bookId)
-            if (found == null) {
-                synchronized(unrecorded) { unrecorded[ref.bookId] = positionMs }
+            val dir = findBook(context, ref)
+            if (dir == null) {
+                synchronized(notDownloaded) { notDownloaded[ref.bookId] = positionMs }
             } else {
-                write(found.first, found.second, positionMs, ref.bookId)
+                BookFolders.writeUnsyncedPosition(dir, positionMs)
+                onChange?.invoke(ref.bookId, positionMs)
             }
             flush(context, ref).whenComplete { _, error ->
                 when {
-                    error == null -> outcome.complete("sent")
-                    found != null && error is IOException -> outcome.complete("kept")
+                    error == null -> outcome.complete(Outcome.SENT)
+                    dir != null && error is IOException -> outcome.complete(Outcome.KEPT)
                     else -> outcome.completeExceptionally(error)
                 }
             }
@@ -73,33 +84,29 @@ object PlayStates {
             sent
         }
 
-    // The page saves a record from its own copy, whose position may be older than the one written here.
-    fun keepUnsynced(
-        dir: File,
-        record: JSONObject,
-    ): JSONObject {
-        val kept = BookFolders.readRecord(dir)?.let(::JSONObject)?.unsynced()
-        return record.apply { if (kept == null) remove(UNSYNCED) else put(UNSYNCED, kept) }
-    }
-
-    private fun JSONObject.unsynced(): Long? = if (has(UNSYNCED)) getLong(UNSYNCED) else null
-
     private fun flushNow(
         context: Context,
         ref: Ref,
     ) {
-        val kept = onDisk { BookFolders.findRecord(context, ref.bookId)?.second?.unsynced() }
+        val kept = onDisk { findBook(context, ref)?.let(BookFolders::readUnsyncedPosition) }
         if (kept == null) {
-            val pending = synchronized(unrecorded) { unrecorded.remove(ref.bookId) } ?: return
+            val pending = synchronized(notDownloaded) { notDownloaded.remove(ref.bookId) } ?: return
             return send(context, ref, pending)
         }
         send(context, ref, kept)
-        // A newer position may have come in while this one was on its way.
         onDisk {
-            val (dir, current) = BookFolders.findRecord(context, ref.bookId) ?: return@onDisk
-            if (current.unsynced() == kept) write(dir, current, null, ref.bookId)
+            val dir = findBook(context, ref) ?: return@onDisk
+            // A newer position may have come in while this one was on its way.
+            if (BookFolders.readUnsyncedPosition(dir) != kept) return@onDisk
+            BookFolders.clearUnsyncedPosition(dir)
+            onChange?.invoke(ref.bookId, null)
         }
     }
+
+    private fun findBook(
+        context: Context,
+        ref: Ref,
+    ) = BookFolders.findBook(BookFolders.root(context), ref.bookId)
 
     private fun <T> onDisk(task: () -> T): T = BookFolders.disk.submit<T>(task).get()
 
@@ -112,15 +119,4 @@ object PlayStates {
         "/api/libraries/${ref.libraryId}/books/${ref.bookId}/progress",
         JSONObject().put("positionMs", positionMs),
     )
-
-    private fun write(
-        dir: File,
-        record: JSONObject,
-        positionMs: Long?,
-        bookId: String,
-    ) {
-        if (positionMs == null) record.remove(UNSYNCED) else record.put(UNSYNCED, positionMs)
-        BookFolders.writeRecord(dir, record.toString())
-        onChange?.invoke(bookId, positionMs)
-    }
 }
