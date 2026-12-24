@@ -4,9 +4,6 @@ import me.xdrop.fuzzywuzzy.FuzzySearch
 
 private const val MATCH_THRESHOLD = 80
 
-// Every book, author and series is compared with the query, which takes longer the longer it is
-private const val MAX_QUERY_LENGTH = 100
-
 // The fuzzy ratio penalizes a query that is much shorter than the value, so "ali" never reaches the threshold against
 // "Alice's Adventures in Wonderland". A literal substring therefore always matches, ranked above every fuzzy match and
 // prefixes first.
@@ -24,7 +21,7 @@ fun <T> Iterable<T>.fuzzy(
     query: String,
     getValues: (T) -> List<String>,
 ): List<T> {
-    val needle = query.trim().take(MAX_QUERY_LENGTH)
+    val needle = query.trim()
     if (needle.isEmpty()) return emptyList()
     return this
         .map { item -> item to getValues(item).maxOfOrNull { score(needle, it) } }
