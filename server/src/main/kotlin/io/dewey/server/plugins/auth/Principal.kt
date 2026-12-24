@@ -7,11 +7,11 @@ import io.dewey.models.LibraryPermissionLevel
 import io.dewey.models.LibraryPermissions
 import io.dewey.models.UserPermissions
 import io.dewey.openapi.ktor.RouteParamsKey
-import io.dewey.openapi.ktor.currentPrincipal
 import io.dewey.openapi.ktor.errors.ErrorResponse
 import io.dewey.server.database.tables.LibraryTable
 import io.dewey.server.database.tables.LibraryUserTable
 import io.ktor.http.HttpMethod
+import io.ktor.server.auth.principal
 import io.ktor.server.request.httpMethod
 import io.ktor.server.routing.RoutingContext
 import org.jetbrains.exposed.v1.core.eq
@@ -79,7 +79,7 @@ fun RoutingContext.deweyPrincipal(): DeweyPrincipalImpl =
     deweyPrincipalOrNull()
         ?: throw ErrorResponse.internalError("Could not get principal. Route has to be guarded with one of the Guards")
 
-fun RoutingContext.deweyPrincipalOrNull(): DeweyPrincipalImpl? = call.currentPrincipal()
+fun RoutingContext.deweyPrincipalOrNull(): DeweyPrincipalImpl? = call.principal()
 
 /**
  * Marks a route whose writes only ever touch the calling user's own state - listening progress and
