@@ -20,6 +20,7 @@ import io.dewey.server.jobqueue.JobKind
 import io.dewey.server.jobqueue.JobQueue
 import io.dewey.server.jobqueue.JobStatus
 import io.dewey.server.jobqueue.ScanReason
+import io.dewey.server.modifyBlocking
 import io.dewey.server.newLibrary
 import io.dewey.server.newUser
 import io.dewey.server.repositories.BookRepository
@@ -216,10 +217,10 @@ class LibraryImportPipelineTest : DeweyTest() {
         val bookId = transaction { BookTable.selectAll().single()[BookTable.id].value }
         val books = getKoin().get<BookRepository>()
         val userId = newUser("test-user", admin = true)
-        books.modify(userId, bookId, id, BookUpdate(title = Patch.Set("Mine")))
+        books.modifyBlocking(userId, bookId, id, BookUpdate(title = Patch.Set("Mine")))
         assertEquals(listOf("Mine"), titles())
 
-        books.modify(userId, bookId, id, BookUpdate(unlock = Patch.Set(listOf(BookField.TITLE))))
+        books.modifyBlocking(userId, bookId, id, BookUpdate(unlock = Patch.Set(listOf(BookField.TITLE))))
 
         eventually(describe = { "the title of the files to come back, titles are ${titles()}" }) {
             titles() == listOf("A Book")
