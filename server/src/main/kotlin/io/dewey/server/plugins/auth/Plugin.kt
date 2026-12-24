@@ -55,6 +55,7 @@ fun Application.configureAuthentication() {
 
     install(DeweyAuthenticationPlugin.build<UserPermissions, UpdateUserPermissions, AccessTokenPermissions>()) {
         ssl = deweyConfig.tls
+        trustedProxies = deweyConfig.trustedProxies
         issuer = "dewey.io"
         sessionCookiePath = href(ResourcesFormat(), Api())
         keyPairs["dewey"] = keyPair

@@ -1,5 +1,6 @@
 package io.dewey.server.api
 
+import io.dewey.client.models.DeweyLoginUser
 import io.dewey.client.models.DeweyRegisterUser
 import io.dewey.client.models.DeweyRenameUser
 import io.dewey.server.DeweyTest
@@ -25,5 +26,22 @@ class AuthTest : DeweyTest() {
 
             val renamed = api.updateUsername(userId("listener"), DeweyRenameUser("admin"), bearer(login("admin")))
             assertEquals(HttpStatusCode.Conflict, renamed.status)
+        }
+
+    @Test
+    fun `a username is at most as long as the database keeps`() =
+        deweyServer {
+            val longest = "a".repeat(255)
+            val tooLong = "a".repeat(256)
+            register(longest)
+            val session = bearer(login(longest))
+
+            val registered = api.registerUser(DeweyRegisterUser(password = TEST_PASSWORD, username = tooLong))
+            val loggedIn = api.loginUser(DeweyLoginUser(password = TEST_PASSWORD, username = tooLong))
+            val renamed = api.updateUsername(userId(longest), DeweyRenameUser(tooLong), session)
+
+            assertEquals(HttpStatusCode.BadRequest, registered.status)
+            assertEquals(HttpStatusCode.BadRequest, loggedIn.status)
+            assertEquals(HttpStatusCode.BadRequest, renamed.status)
         }
 }
