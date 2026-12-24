@@ -8,8 +8,8 @@ import { Switch } from "@dewey/components/ui/switch"
 import { useAppSettings, useUpdateAppSettings } from "@dewey/queries/app-settings-queries"
 import { useServerVersion } from "@dewey/queries/system-queries"
 import { RELEASE } from "@dewey/release"
-import { runtime } from "@dewey/runtime"
-import { Accent, accents, preferences, Theme, usePreferences } from "@dewey/state/preferences"
+import { runtime, type Theme } from "@dewey/runtime"
+import { Accent, accents, preferences, usePreferences } from "@dewey/state/preferences"
 
 const themeOptions: Record<Theme, { label: string; Icon: LucideIcon }> = {
   system: { label: "System", Icon: MonitorIcon },

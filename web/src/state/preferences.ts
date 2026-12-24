@@ -1,9 +1,7 @@
 import { create } from "zustand"
 import { persist } from "zustand/middleware"
+import { runtime, type Theme } from "@dewey/runtime"
 import { persisted } from "./persisted"
-
-export const themes = ["system", "light", "dark"] as const
-export type Theme = (typeof themes)[number]
 
 export const accents = ["rust", "blue", "green", "violet", "pink", "amber"] as const
 export type Accent = (typeof accents)[number]
@@ -43,9 +41,7 @@ export const preferences = {
 const applyAppearance = ({ theme, accent }: Preferences) => {
   document.documentElement.dataset.theme = theme
   document.documentElement.dataset.accent = accent
-  document
-    .querySelector('meta[name="theme-color"]')
-    ?.setAttribute("content", getComputedStyle(document.body).backgroundColor)
+  runtime.showTheme(theme)
 }
 
 /** index.html sets the same attributes before the first paint; this keeps them, and the browser bar, up to date. */

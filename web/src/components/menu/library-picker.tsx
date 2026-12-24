@@ -15,7 +15,7 @@ import { useEvent } from "@dewey/hooks/use-event"
 import { rowInteraction } from "@dewey/lib/interaction-styles"
 import { useCurrentUser } from "@dewey/queries/current-user-queries"
 import { useLibraries } from "@dewey/queries/library-queries"
-import { setLastLibraryId } from "@dewey/state/last-library"
+import { chooseLibrary } from "@dewey/state/last-library"
 import { pluralize } from "@dewey/utils/utils"
 
 export const LibraryPicker: FC<{ libraryId: UUID; name: string; className?: string }> = ({
@@ -62,7 +62,7 @@ export const LibraryPicker: FC<{ libraryId: UUID; name: string; className?: stri
                 onClick={event => {
                   if (!href) {
                     event.preventDefault()
-                    setLastLibraryId(entry.id)
+                    chooseLibrary(entry.id)
                   }
                   setIsOpen(false)
                 }}

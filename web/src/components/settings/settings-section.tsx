@@ -6,6 +6,7 @@ import { DeweyUserWithPermissions, UserPermissions } from "@dewey/client"
 import { Link } from "@dewey/components/link"
 import { usePageTitle } from "@dewey/hooks/use-page-title"
 import { href } from "@dewey/hrefs"
+import { runtime } from "@dewey/runtime"
 
 export const SettingsUserContext = createContext<DeweyUserWithPermissions<UserPermissions> | null>(null)
 
@@ -32,7 +33,7 @@ export const SectionLayout: FC<{ aside?: ReactNode; children: ReactNode }> = ({ 
 export const useBack = (fallback: string) => {
   const [, navigate] = useLocation()
   return useCallback(() => {
-    if ("navigation" in window && navigation.canGoBack) history.back()
+    if (runtime.navigation.canGoBack()) runtime.navigation.back()
     else navigate(fallback, { replace: true })
   }, [fallback, navigate])
 }
@@ -64,13 +65,7 @@ export const SettingsSection: FC<{
   return (
     <>
       <header className="bg-background/75 touch:bg-background no-touch:backdrop-blur-xl sticky top-0 z-10 -mx-4 mb-4 flex h-14 shrink-0 items-center gap-2 px-2 sm:-mx-8 sm:mb-8 sm:px-6 md:hidden">
-        {back ? (
-          <BackLink back={back} className="rounded-md p-2" />
-        ) : (
-          <Link href={href("/you")} aria-label="Back to all settings" className="rounded-md p-2">
-            <ArrowLeftIcon className="size-5" />
-          </Link>
-        )}
+        <BackLink back={back ?? href("/you")} className="rounded-md p-2" />
         <h1 className="truncate text-lg font-medium">{title}</h1>
       </header>
       <div className={cn("flex items-center gap-2 max-md:hidden", description ? "mb-1" : "mb-4")}>

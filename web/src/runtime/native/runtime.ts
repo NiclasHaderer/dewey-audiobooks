@@ -3,8 +3,10 @@ import { setHost } from "../host"
 import { registerAppWorker } from "./app-worker"
 import { COVER_CACHE } from "./app-worker-protocol"
 import { connectNativeAudio, nativeAudioOutput } from "./audio-output"
+import { connectBackButton } from "./back-button"
 import { nativeBookFiles } from "./book-files"
 import { nativeBookKeeper } from "./book-keeper"
+import { nativeNavigation } from "./navigation"
 import { followNativePlayStates, nativePlayStates } from "./play-states"
 import { native } from "./plugins"
 import { repaintOnReturn } from "./repaint-on-return"
@@ -16,10 +18,17 @@ export const nativeRuntime: AppRuntime = {
     setHost(host)
     repaintOnReturn()
     checkServerVersion()
-    await Promise.all([registerAppWorker(), connectNativeAudio(), followNativePlayStates()])
+    await Promise.all([
+      registerAppWorker(),
+      connectNativeAudio(),
+      followNativePlayStates(),
+      connectBackButton(nativeNavigation),
+    ])
   },
   onRendered: () => void native.launchScreen.hide(),
   storage: nativeStorage,
+  navigation: nativeNavigation,
+  showTheme: theme => void native.appearance.setTheme({ theme }),
   audio: nativeAudioOutput,
   keeper: nativeBookKeeper,
   bookFiles: nativeBookFiles,

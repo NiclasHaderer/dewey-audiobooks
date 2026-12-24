@@ -94,9 +94,24 @@ public class MainActivity extends BridgeActivity {
         );
         registerPlugin(LaunchScreenPlugin.class);
         registerPlugin(AppStoragePlugin.class);
+        registerPlugin(AppearancePlugin.class);
         registerPlugin(LocalNetworkPlugin.class);
         registerPlugin(BookFilesPlugin.class);
         registerPlugin(AudioPlugin.class);
+        // Before Android 12, the back button closes the activity, and that stops the book. The page handles back itself, but
+        // only once it has loaded. Until then, move the app to the background like newer versions do. Added before the
+        // plugins, because the callback added last goes first, and that has to be the one of the page.
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
+            getOnBackPressedDispatcher().addCallback(
+                this,
+                new OnBackPressedCallback(true) {
+                    @Override
+                    public void handleOnBackPressed() {
+                        moveTaskToBack(true);
+                    }
+                }
+            );
+        }
         super.onCreate(savedInstanceState);
         // Until the page paints, the WebView shows its own background, which is not the page's.
         bridge.getWebView().setBackgroundColor(getColor(R.color.app_background));
@@ -130,19 +145,6 @@ public class MainActivity extends BridgeActivity {
             checkSelfPermission(Manifest.permission.ACCESS_LOCAL_NETWORK) != PackageManager.PERMISSION_GRANTED
         ) {
             askForLocalNetwork.launch(Manifest.permission.ACCESS_LOCAL_NETWORK);
-        }
-        // Before Android 12, the back button closes the activity, and that stops the book. Newer versions only move the
-        // app to the background, so do the same here.
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
-            getOnBackPressedDispatcher().addCallback(
-                this,
-                new OnBackPressedCallback(true) {
-                    @Override
-                    public void handleOnBackPressed() {
-                        moveTaskToBack(true);
-                    }
-                }
-            );
         }
     }
 }

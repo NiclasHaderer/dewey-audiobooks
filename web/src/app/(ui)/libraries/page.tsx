@@ -20,7 +20,7 @@ export const LibrariesOutlet = () => {
     }
     // Only admins can create libraries (in settings). Regular users stay here
     // and get the contact-your-admin message below.
-    if (user?.permissions.isAdmin) navigate(librariesItem.href)
+    if (user?.permissions.isAdmin) navigate(librariesItem.href, { replace: true })
   }, [libraries, libraryId, user, navigate])
 
   if (!libraries || libraries.length > 0) return null
