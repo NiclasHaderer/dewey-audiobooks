@@ -2,7 +2,7 @@ package io.dewey.server.common
 
 import io.dewey.openapi.ktor.errors.ErrorResponse
 import io.ktor.client.HttpClient
-import io.ktor.client.engine.cio.CIO
+import io.ktor.client.engine.okhttp.OkHttp
 import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.request.prepareGet
 import io.ktor.client.statement.bodyAsChannel
@@ -11,13 +11,17 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.http.URLBuilder
 import io.ktor.http.takeFrom
 import io.ktor.utils.io.readAvailable
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
-import java.net.Inet6Address
+import okhttp3.Dns
+import java.io.IOException
 import java.net.InetAddress
+import java.net.InetSocketAddress
+import java.net.Proxy
+import java.net.Socket
+import java.net.SocketAddress
 import java.net.UnknownHostException
 import java.util.Base64
+import javax.net.SocketFactory
 import kotlin.time.Duration.Companion.minutes
 
 private val DOWNLOAD_TIMEOUT = 1.minutes
@@ -36,8 +40,14 @@ class ImageDownloader(
         val bytes = if (source.startsWith("data:")) {
             decodeDataUrl(source)
         } else {
-            withTimeoutOrNull(DOWNLOAD_TIMEOUT) { fetch(source) }
-                ?: throw ErrorResponse.userError("Image URL did not answer in time")
+            try {
+                withTimeoutOrNull(DOWNLOAD_TIMEOUT) { fetch(source) }
+                    ?: throw ErrorResponse.userError("Image URL did not answer in time")
+            } catch (_: UnknownHostException) {
+                throw ErrorResponse.userError("Image URL host cannot be resolved")
+            } catch (_: PrivateAddressException) {
+                throw ErrorResponse.userError("Image URL must point at a public address")
+            }
         }
         if (imageContentType(bytes) == null) {
             throw ErrorResponse.userError("Image is not a png, jpeg, gif, webp, avif or bmp")
@@ -107,7 +117,7 @@ class ImageDownloader(
 }
 
 internal fun imageClient(lookup: (host: String) -> Array<InetAddress> = InetAddress::getAllByName) =
-    HttpClient(CIO) {
+    HttpClient(OkHttp) {
         followRedirects = false
         expectSuccess = false
         install(HttpTimeout) {
@@ -116,26 +126,58 @@ internal fun imageClient(lookup: (host: String) -> Array<InetAddress> = InetAddr
             socketTimeoutMillis = 10_000
         }
         engine {
-            // After a check outside of the client, it would look the host up again and could get a private address
-            dnsResolver = { host -> publicAddresses(host, lookup) }
+            config {
+                dns(
+                    object : Dns {
+                        override fun lookup(hostname: String) = lookup(hostname).toList()
+                    },
+                )
+                socketFactory(PublicSocketFactory)
+                // A proxy would connect to the host itself, out of reach of the check in the socket
+                proxy(Proxy.NO_PROXY)
+            }
         }
     }
 
-private suspend fun publicAddresses(
-    host: String,
-    lookup: (host: String) -> Array<InetAddress>,
-): List<String> {
-    val addresses =
-        try {
-            withContext(Dispatchers.IO) { lookup(host) }
-        } catch (_: UnknownHostException) {
-            throw ErrorResponse.userError("Image URL host cannot be resolved")
+private class PrivateAddressException : IOException("Not a public address")
+
+// The address is checked as the socket connects, because a host can resolve to another one after any earlier check
+private object PublicSocketFactory : SocketFactory() {
+    override fun createSocket(): Socket =
+        object : Socket() {
+            override fun connect(
+                endpoint: SocketAddress,
+                timeout: Int,
+            ) {
+                if (!(endpoint as InetSocketAddress).address.isPublic()) throw PrivateAddressException()
+                super.connect(endpoint, timeout)
+            }
         }
-    if (addresses.any { !it.isPublic() }) {
-        throw ErrorResponse.userError("Image URL must point at a public address")
-    }
-    // The client only tries the first one, and not every server has IPv6
-    return addresses.sortedBy { it is Inet6Address }.map { it.hostAddress }
+
+    // OkHttp connects its sockets itself, so it never asks for a connected one
+    override fun createSocket(
+        host: String,
+        port: Int,
+    ) = throw UnsupportedOperationException()
+
+    override fun createSocket(
+        host: String,
+        port: Int,
+        localHost: InetAddress,
+        localPort: Int,
+    ) = throw UnsupportedOperationException()
+
+    override fun createSocket(
+        host: InetAddress,
+        port: Int,
+    ) = throw UnsupportedOperationException()
+
+    override fun createSocket(
+        address: InetAddress,
+        port: Int,
+        localAddress: InetAddress,
+        localPort: Int,
+    ) = throw UnsupportedOperationException()
 }
 
 private fun HttpStatusCode.isRedirect(): Boolean = value in 301..308 && value != 304 && value != 305
