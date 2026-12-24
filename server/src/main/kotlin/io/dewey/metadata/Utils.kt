@@ -81,8 +81,7 @@ internal fun httpsApiUrl(
     ).build()
 
 private val htmlLineBreak = Regex("(?i)<br\\s*/?>|</p\\s*>")
-private val htmlTag = Regex("<[^>]+>")
-private val paddedNewline = Regex("[^\\S\n]*\n[^\\S\n]*")
+private val htmlTag = Regex("<[^<>]+>")
 private val repeatedNewline = Regex("\n{3,}")
 
 /** Providers serve summaries as HTML fragments, while the metadata responses are plain text. */
@@ -91,7 +90,8 @@ internal fun htmlToText(html: String?): String? =
         ?.replace(htmlLineBreak, "\n")
         ?.replace(htmlTag, "")
         ?.let { Parser.unescapeEntities(it, false) }
-        ?.replace(paddedNewline, "\n")
+        ?.lines()
+        ?.joinToString("\n") { it.trim() }
         ?.replace(repeatedNewline, "\n\n")
         ?.trim()
         ?.ifEmpty { null }
