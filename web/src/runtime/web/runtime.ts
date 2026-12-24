@@ -4,6 +4,7 @@ import { registerAppUpdates } from "./app-update"
 import { webAudioOutput } from "./audio-output"
 import { webBookFiles } from "./book-files"
 import { webBookKeeper } from "./book-keeper"
+import { webNavigation } from "./navigation"
 import { webPlayStates } from "./play-states"
 
 const granted = () => Promise.resolve({ granted: true })
@@ -16,6 +17,11 @@ export const webRuntime: AppRuntime = {
   },
   onRendered: () => {},
   storage: localStorage,
+  navigation: webNavigation,
+  showTheme: () =>
+    document
+      .querySelector('meta[name="theme-color"]')
+      ?.setAttribute("content", getComputedStyle(document.body).backgroundColor),
   audio: webAudioOutput,
   keeper: webBookKeeper,
   bookFiles: webBookFiles,

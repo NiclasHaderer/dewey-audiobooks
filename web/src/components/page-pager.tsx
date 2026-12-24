@@ -17,12 +17,14 @@ import {
   useState,
 } from "react"
 import { BaseLocationHook, Router, useLocation } from "wouter"
-import { navigate } from "wouter/use-browser-location"
 import { PageScrollBar } from "@dewey/components/page-scroll-bar"
 import { useEvent } from "@dewey/hooks/use-event"
 import { PageTitleContext, showTitle } from "@dewey/hooks/use-page-title"
 import { Release, useSwipe } from "@dewey/hooks/use-swipe"
 import { glide, useGlideStyle } from "@dewey/lib/glide"
+import { runtime } from "@dewey/runtime"
+
+const { navigate } = runtime.navigation
 
 // A fast flick's velocity never overshoots.
 const SETTLE = { stiffness: 700, damping: 53 } as const
@@ -65,6 +67,7 @@ const Page: FC<PageProps> = memo(({ path, slot, active, visible, inert, x, width
   return (
     <div
       inert={inert}
+      data-pager-page
       data-inactive={active ? undefined : ""}
       style={{ left: `${slot * 100}%` }}
       className={cn(

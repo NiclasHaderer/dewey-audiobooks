@@ -14,6 +14,7 @@ import { useActiveLibraryId } from "@dewey/hooks/use-current-library"
 import { useEvent } from "@dewey/hooks/use-event"
 import { useFullscreenPlayer } from "@dewey/hooks/use-fullscreen-player"
 import { useBreakpoint } from "@dewey/hooks/use-media-query"
+import { usePagePosition } from "@dewey/hooks/use-page-position"
 import { useGlideStyle } from "@dewey/lib/glide"
 import { PlaybackProvider } from "@dewey/playback"
 
@@ -30,10 +31,13 @@ const SwipeablePages: FC<{ children: ReactNode }> = memo(({ children }) => {
 export const UiLayout: FC<{ children: ReactNode }> = ({ children }) => {
   const playerRef = useRef<HTMLDivElement>(null)
   const bottomRef = useRef<HTMLDivElement>(null)
+  const areaRef = useRef<HTMLDivElement>(null)
   const player = useFullscreenPlayer()
   const [miniBottom, setMiniBottom] = useState(0)
   const bottomHeight = useMotionValue(0)
   const bottomHeightPx = useTransform(bottomHeight, height => `${height}px`)
+
+  usePagePosition(areaRef)
 
   const measure = useCallback(() => {
     if (playerRef.current) setMiniBottom(playerRef.current.getBoundingClientRect().bottom)
@@ -83,6 +87,7 @@ export const UiLayout: FC<{ children: ReactNode }> = ({ children }) => {
           <DialogHost />
           <SideMenuHost>
             <motion.div
+              ref={areaRef}
               data-scroll-area
               style={{ "--bottom-height": bottomHeightPx } as MotionStyle}
               className="relative flex min-h-0 min-w-0 grow flex-col overflow-y-auto max-md:-mb-(--bottom-height) max-md:pb-(--bottom-height)"

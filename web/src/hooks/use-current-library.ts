@@ -14,9 +14,9 @@ export const useActiveLibraryId = (): UUID | undefined => {
   const currentLibraryId = useLibraryRoute()?.libraryId
   const lastLibraryId = useLastLibrary(state => state.lastLibraryId)
   const libraries = useLibraries().data
-  if (currentLibraryId) return currentLibraryId
-  if (!libraries) return lastLibraryId
-  return libraries.find(library => library.id === lastLibraryId)?.id ?? libraries[0]?.id
+  if (!libraries) return currentLibraryId ?? lastLibraryId
+  const exists = (id: UUID | undefined) => libraries.some(library => library.id === id)
+  return [currentLibraryId, lastLibraryId].find(exists) ?? libraries[0]?.id
 }
 
 // Switching keeps the section, but not the book or author open in it, which belongs to the old library. Outside a

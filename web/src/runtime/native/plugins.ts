@@ -1,7 +1,7 @@
 import { registerPlugin } from "@capacitor/core"
 import type { UUID } from "@dewey/client"
 import type { PlayingBook } from "@dewey/playback/playback-store"
-import type { LocalNetwork } from "../app-runtime"
+import type { LocalNetwork, Theme } from "../app-runtime"
 
 export interface NativeTrack {
   uri: string
@@ -96,7 +96,12 @@ interface LaunchScreenPlugin {
   hide: () => Promise<void>
 }
 
+interface AppearancePlugin {
+  setTheme: (options: { theme: Theme }) => Promise<void>
+}
+
 export const native = {
+  appearance: registerPlugin<AppearancePlugin>("Appearance"),
   launchScreen: registerPlugin<LaunchScreenPlugin>("LaunchScreen"),
   audio: registerPlugin<AudioPlugin>("Audio"),
   bookFiles: registerPlugin<BookFilesPlugin>("BookFiles"),

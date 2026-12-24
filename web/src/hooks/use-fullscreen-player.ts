@@ -4,6 +4,7 @@ import { useLocation, useSearch } from "wouter"
 import { useEvent } from "@dewey/hooks/use-event"
 import { glide } from "@dewey/lib/glide"
 import { usePlayback } from "@dewey/playback"
+import { runtime } from "@dewey/runtime"
 import { withoutSearchParam } from "@dewey/utils/utils"
 
 export const playerSpring = { stiffness: 420, damping: 38, mass: 0.8 } as const
@@ -83,7 +84,7 @@ export const useFullscreenPlayer = (): FullscreenPlayerController => {
   const close = () => {
     if (pushed.current) {
       pushed.current = false
-      history.back()
+      runtime.navigation.back()
     } else {
       navigate(pathWithoutPlayer(), { replace: true })
     }
