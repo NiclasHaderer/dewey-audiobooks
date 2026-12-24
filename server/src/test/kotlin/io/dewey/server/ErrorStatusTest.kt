@@ -3,6 +3,7 @@ package io.dewey.server
 import io.dewey.metadata.MetadataProviderUnavailableException
 import io.dewey.openapi.ktor.errors.ErrorResponse
 import io.ktor.client.request.get
+import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.plugins.BadRequestException
@@ -16,6 +17,13 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class ErrorStatusTest : DeweyTest() {
+    private suspend fun HttpResponse.errorText() =
+        Json
+            .parseToJsonElement(bodyAsText())
+            .jsonObject["error"]
+            ?.jsonPrimitive
+            ?.content
+
     private fun assertAnswer(
         failure: Throwable,
         expected: HttpStatusCode,
@@ -37,6 +45,20 @@ class ErrorStatusTest : DeweyTest() {
         assertAnswer(IllegalStateException("something else broke"), HttpStatusCode.InternalServerError)
 
     @Test
+    fun `an unexpected failure keeps its internal message to the log`() =
+        testApplication {
+            application {
+                plugins()
+                routing { get("/fails") { throw NoClassDefFoundError("io/dewey/server/Some\$Internal") } }
+            }
+
+            assertEquals(
+                "Something went wrong on the server, its log has the details",
+                client.get("/fails").errorText(),
+            )
+        }
+
+    @Test
     fun `a resource that refuses its parameters is answered with its own reason`() =
         testApplication {
             application {
@@ -54,14 +76,7 @@ class ErrorStatusTest : DeweyTest() {
             val response = client.get("/fails")
 
             assertEquals(HttpStatusCode.BadRequest, response.status)
-            assertEquals(
-                "Pass a query",
-                Json
-                    .parseToJsonElement(response.bodyAsText())
-                    .jsonObject["error"]
-                    ?.jsonPrimitive
-                    ?.content,
-            )
+            assertEquals("Pass a query", response.errorText())
         }
 
     @Test
@@ -72,13 +87,6 @@ class ErrorStatusTest : DeweyTest() {
                 routing { get("/fails") { throw BadRequestException("Malformed date") } }
             }
 
-            assertEquals(
-                "Malformed date",
-                Json
-                    .parseToJsonElement(client.get("/fails").bodyAsText())
-                    .jsonObject["error"]
-                    ?.jsonPrimitive
-                    ?.content,
-            )
+            assertEquals("Malformed date", client.get("/fails").errorText())
         }
 }

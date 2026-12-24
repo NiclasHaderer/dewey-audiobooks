@@ -2,8 +2,12 @@ package io.dewey.server.common.extensions
 
 import io.dewey.server.common.AUDIO_TYPES
 import java.nio.file.Path
+import java.nio.file.attribute.PosixFilePermission
+import java.nio.file.attribute.PosixFilePermissions
 import kotlin.io.path.absolute
 import kotlin.io.path.absolutePathString
+import kotlin.io.path.createFile
+import kotlin.io.path.exists
 import kotlin.io.path.extension
 import kotlin.io.path.getLastModifiedTime
 import kotlin.io.path.name
@@ -24,6 +28,13 @@ fun Path.relativeToBase(base: Path): Path? {
     val absBase = base.canonical()
     val absPath = canonical()
     return if (absPath.startsWith(absBase)) absBase.relativize(absPath) else null
+}
+
+private val OWNER_ONLY = setOf(PosixFilePermission.OWNER_READ, PosixFilePermission.OWNER_WRITE)
+
+fun Path.createOwnerOnly() {
+    if (exists() || "posix" !in fileSystem.supportedFileAttributeViews()) return
+    createFile(PosixFilePermissions.asFileAttribute(OWNER_ONLY))
 }
 
 fun Path.countParents(): Int {
