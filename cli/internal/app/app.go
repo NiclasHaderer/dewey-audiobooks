@@ -94,8 +94,8 @@ func report(out io.Writer, cmd *cobra.Command, err error, code int) {
 	var usage commands.UsageError
 	var apiError *client.APIError
 	var unreachable *url.Error
-	message := err.Error()
 	output := commands.OutputTo(out)
+	message := output.Printable(err.Error())
 	say := func(format string, args ...any) { fmt.Fprintln(out, output.Wrap(fmt.Sprintf(format, args...), 0)) }
 	switch {
 	case code == 2:
