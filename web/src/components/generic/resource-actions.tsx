@@ -1,6 +1,6 @@
 import { cn } from "cn"
 import { LoaderCircleIcon, MoreVerticalIcon, PencilIcon } from "lucide-react"
-import { ComponentProps, FC, ReactNode } from "react"
+import { ComponentProps, FC, ReactNode, useState } from "react"
 import { MenuTrigger, Pressable } from "react-aria-components"
 import { toast } from "sonner"
 import { UUID } from "@dewey/client"
@@ -8,6 +8,7 @@ import { useOnlineOnly } from "@dewey/components/generic/online-only"
 import { Button } from "@dewey/components/ui/button"
 import { ContextMenu, ContextMenuTrigger } from "@dewey/components/ui/context-menu"
 import { DropdownMenu, DropdownMenuItem } from "@dewey/components/ui/dropdown-menu"
+import { useEvent } from "@dewey/hooks/use-event"
 import { useBreakpoint } from "@dewey/hooks/use-media-query"
 
 export const menuItem = "gap-2.5 px-2.5 py-2 text-sm"
@@ -122,9 +123,14 @@ export const ResourceActions: FC<ResourceMenuProps & { onEdit: () => void; prima
 // link or button), which React Aria's Pressable requires. The children only mount while the menu is open.
 export type ContextMenuTarget = ComponentProps<typeof Pressable>["children"]
 
-export const ResourceContextMenu: FC<{ target: ContextMenuTarget; children: ReactNode }> = ({ target, children }) => (
-  <ContextMenuTrigger>
-    <Pressable>{target}</Pressable>
-    <ContextMenu className="w-48">{children}</ContextMenu>
-  </ContextMenuTrigger>
-)
+export const ResourceContextMenu: FC<{ target: ContextMenuTarget; children: ReactNode }> = ({ target, children }) => {
+  const [isOpen, setIsOpen] = useState(false)
+  // The page can stay mounted when Back leaves it, and the menu would stay open on top of the next one.
+  useEvent(window, "popstate", () => setIsOpen(false))
+  return (
+    <ContextMenuTrigger isOpen={isOpen} onOpenChange={setIsOpen}>
+      <Pressable>{target}</Pressable>
+      <ContextMenu className="w-48">{children}</ContextMenu>
+    </ContextMenuTrigger>
+  )
+}

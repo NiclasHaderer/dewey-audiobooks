@@ -29,7 +29,7 @@ type Tab = {
 }
 
 const scrollContentToTop = () => {
-  document.querySelector("main")?.scrollTo({ top: 0, behavior: "smooth" })
+  document.querySelector("main:not([data-inactive] main)")?.scrollTo({ top: 0, behavior: "smooth" })
   document.querySelector("[data-scroll-area]")?.scrollTo({ top: 0, behavior: "smooth" })
 }
 
