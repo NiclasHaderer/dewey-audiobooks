@@ -385,6 +385,37 @@ func (o Output) Printable(text string) string {
 	}, text)
 }
 
+// jq prints a string as it is, and its output also has the escape sequences of the colors, so the strings are cleaned
+// before they get there
+func (o Output) PrintableJSON(encoded []byte) ([]byte, error) {
+	if !o.Terminal {
+		return encoded, nil
+	}
+	decoder := json.NewDecoder(bytes.NewReader(encoded))
+	decoder.UseNumber()
+	var value any
+	if err := decoder.Decode(&value); err != nil {
+		return nil, err
+	}
+	return json.Marshal(o.printableIn(value))
+}
+
+func (o Output) printableIn(value any) any {
+	switch value := value.(type) {
+	case string:
+		return o.Printable(value)
+	case []any:
+		for i := range value {
+			value[i] = o.printableIn(value[i])
+		}
+	case map[string]any:
+		for key := range value {
+			value[key] = o.printableIn(value[key])
+		}
+	}
+	return value
+}
+
 func (o Output) Bold(text string) string { return o.style("\x1b[1m", text) }
 func (o Output) Dim(text string) string  { return o.style("\x1b[2m", text) }
 
@@ -627,7 +658,12 @@ func printFields(cmd *cobra.Command, value any, fields []string, filter string) 
 		pick := "{" + strings.Join(fields, ", ") + "}"
 		filter = fmt.Sprintf(`if type == "array" then map(%s) else %s end | %s`, pick, pick, cmp.Or(filter, "."))
 	}
-	return jq.EvaluateFormatted(bytes.NewReader(encoded), cmd.OutOrStdout(), filter, "  ", outputOf(cmd).Color)
+	output := outputOf(cmd)
+	encoded, err = output.PrintableJSON(encoded)
+	if err != nil {
+		return err
+	}
+	return jq.EvaluateFormatted(bytes.NewReader(encoded), cmd.OutOrStdout(), filter, "  ", output.Color)
 }
 
 const outputUsage = "Write the response to this `file` instead of stdout"
