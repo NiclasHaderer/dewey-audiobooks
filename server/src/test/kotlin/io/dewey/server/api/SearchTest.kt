@@ -5,9 +5,11 @@ import io.dewey.server.DeweyTest
 import io.dewey.server.api
 import io.dewey.server.bearer
 import io.dewey.server.deweyServer
+import io.dewey.server.login
 import io.dewey.server.newBook
 import io.dewey.server.newLibrary
 import io.dewey.server.registerWithAccess
+import io.ktor.http.HttpStatusCode
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -31,5 +33,17 @@ class SearchTest : DeweyTest() {
             assertEquals(listOf("Alice's Adventures in Wonderland"), titles("al"))
             assertEquals(listOf("Through the Looking-Glass"), titles("look"))
             assertEquals(emptyList(), titles(" "))
+        }
+
+    @Test
+    fun `a search has a length limit`() =
+        deweyServer {
+            val admin = bearer(login("admin"))
+
+            suspend fun search(length: Int) =
+                api.searchInAllLibraries(query = "a".repeat(length), headers = admin).status
+
+            assertEquals(HttpStatusCode.OK, search(100))
+            assertEquals(HttpStatusCode.BadRequest, search(101))
         }
 }
