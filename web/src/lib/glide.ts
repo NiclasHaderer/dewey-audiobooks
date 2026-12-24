@@ -12,14 +12,16 @@ export interface GlideOptions {
   stiffness: number
   damping: number
   mass?: number
+  // In units per second. Defaults to how fast the value is moving already.
+  velocity?: number
 }
 
 // Two samples per frame at 60 Hz, so the straight lines between them still look like a curve at 120 Hz.
 const SAMPLE_MS = 8
 const MAX_SAMPLES = 250
 
-const sampleSpring = (from: number, to: number, velocity: number, options: GlideOptions): number[] => {
-  const generator = spring({ keyframes: [from, to], velocity, ...options })
+const sampleSpring = (from: number, to: number, options: GlideOptions): number[] => {
+  const generator = spring({ keyframes: [from, to], ...options })
   const samples = [from]
   while (samples.length < MAX_SAMPLES) {
     const { value, done } = generator.next(samples.length * SAMPLE_MS)
@@ -62,13 +64,16 @@ const runs = new WeakMap<MotionValue<number>, Run>()
 // and stop() or a drag takes over from there. The promise only resolves when the value arrives.
 export const glide = (value: MotionValue<number>, target: number, options: GlideOptions): Promise<void> =>
   new Promise(resolve => {
-    if (value.get() === target) {
+    if (value.get() === target && !options.velocity) {
       value.jump(target)
       resolve()
       return
     }
     value.run(finish => {
-      const samples = sampleSpring(value.get(), target, value.getVelocity(), options)
+      const samples = sampleSpring(value.get(), target, {
+        ...options,
+        velocity: options.velocity ?? value.getVelocity(),
+      })
       const animations = new Map<Follower, Animation>()
       // Null until the browser has drawn the first frame. All animations of one task start in the same one.
       const elapsed = () => {
@@ -150,12 +155,12 @@ const follow = (value: MotionValue<number>, element: HTMLElement, style: (value:
 // The style function has to stay the same between renders unless its result changes. The ref cannot go on a
 // motion component, because motion overwrites the transform of its elements, for example during a drag.
 export const useGlideStyle = (
-  value: MotionValue<number>,
+  value: MotionValue<number> | undefined,
   style: (value: number) => Style
 ): RefObject<HTMLDivElement | null> => {
   const ref = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
-    if (ref.current) return follow(value, ref.current, style)
+    if (ref.current && value) return follow(value, ref.current, style)
   }, [value, style])
   return ref
 }
