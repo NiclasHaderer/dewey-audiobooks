@@ -1,6 +1,6 @@
 import { cn } from "cn"
 import { ChevronDownIcon, LogOutIcon, UserIcon, SettingsIcon } from "lucide-react"
-import { FC } from "react"
+import { FC, memo } from "react"
 import { Button, MenuTrigger } from "react-aria-components"
 import { menuItem } from "@dewey/components/generic/resource-actions"
 import { Logo } from "@dewey/components/icons/logo"
@@ -9,18 +9,21 @@ import { LibrarySearch } from "@dewey/components/menu/library-search"
 import { accountItem, appItem } from "@dewey/components/menu/settings-nav"
 import { Avatar, AvatarFallback } from "@dewey/components/ui/avatar"
 import { DropdownMenu, DropdownMenuItem, DropdownMenuSeparator } from "@dewey/components/ui/dropdown-menu"
+import { useBreakpoint } from "@dewey/hooks/use-media-query"
 import { href } from "@dewey/hrefs"
 import { useCurrentUser } from "@dewey/queries/current-user-queries"
 
-export const AppBar: FC = () => {
+export const AppBar: FC = memo(() => {
+  const isDesktop = useBreakpoint("md")
+  if (!isDesktop) return null
   return (
-    <div className="bg-card mx-3 mt-3 hidden h-16 min-h-16 shrink-0 items-center rounded-xl pr-3 md:flex">
+    <div className="bg-card mx-3 mt-3 flex h-16 min-h-16 shrink-0 items-center rounded-xl pr-3">
       <LogoLink className="h-16" />
       <LibrarySearch />
       <AccountMenu />
     </div>
   )
-}
+})
 
 const LogoLink: FC<{ className?: string }> = ({ className }) => (
   <Link

@@ -26,5 +26,7 @@ const breakpoints: Record<Breakpoint, string> = {
   "2xl": "96rem",
 }
 
+export const useTouch = (): boolean => useMediaQuery("(hover: none)")
+
 export const useBreakpoint = (breakpoint: Breakpoint): boolean =>
   useMediaQuery(`(min-width: ${breakpoints[breakpoint]})`)

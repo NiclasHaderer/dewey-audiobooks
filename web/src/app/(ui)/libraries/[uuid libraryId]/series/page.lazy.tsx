@@ -1,4 +1,4 @@
-import { Order, UUID } from "@/client"
+import { Order, Series, UUID } from "@/client"
 import { PreviewSkeleton } from "@/components/generic/preview-skeleton.tsx"
 import { ResourceGrid } from "@/components/resource-grid.tsx"
 import { ResourceListHeader } from "@/components/resource-list-header.tsx"
@@ -7,6 +7,8 @@ import { SeriesPreview } from "@/components/series/series-preview.tsx"
 import { useSeriesList } from "@/queries/resource-queries.ts"
 import { pluralize } from "@/utils/utils.ts"
 import { useState } from "react"
+
+const renderSeries = (series: Series) => <SeriesPreview {...series} />
 
 export const SeriesListOutlet = ({ libraryId }: { libraryId: UUID }) => {
   const [order, setOrder] = useState<Order>("ASC")
@@ -28,7 +30,7 @@ export const SeriesListOutlet = ({ libraryId }: { libraryId: UUID }) => {
         loading={series.loading}
         onRangeChange={series.onRangeChange}
         listClassName={RESPONSIVE_GRID}
-        renderItem={item => <SeriesPreview {...item} />}
+        renderItem={renderSeries}
         renderSkeleton={() => <PreviewSkeleton />}
       />
     </>
