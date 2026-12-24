@@ -6,6 +6,8 @@ import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withTimeout
 import java.io.IOException
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicInteger
@@ -14,6 +16,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TestTimeSource
 
 class ResponseCacheTest {
@@ -123,7 +126,7 @@ class ResponseCacheTest {
     @Test
     fun `the least recently used entry makes room for a new one`() =
         runBlocking {
-            val cache = ResponseCache(maxBytes = 2)
+            val cache = ResponseCache(maxBytes = 4)
             val loaded = mutableListOf<String>()
 
             for (key in listOf("a", "b", "a", "c", "a", "b")) cache.getOrLoad(key) { key.also { loaded += it } }
@@ -138,5 +141,34 @@ class ResponseCacheTest {
             assertNull(load("book-1") { null })
 
             assertEquals(listOf("book-1", "book-1"), loads)
+        }
+
+    @Test
+    fun `a lookup everybody gave up on is cancelled and starts anew for the next caller`() =
+        runBlocking {
+            val cancelled = CompletableDeferred<Unit>()
+            val givesUp =
+                launch {
+                    load("book-1") {
+                        suspendCancellableCoroutine { it.invokeOnCancellation { cancelled.complete(Unit) } }
+                    }
+                }
+            while (loads.isEmpty()) delay(1)
+
+            givesUp.cancelAndJoin()
+
+            withTimeout(5.seconds) { cancelled.await() }
+            assertEquals("book-1", load("book-1"))
+        }
+
+    @Test
+    fun `the size of the keys counts as well`() =
+        runBlocking {
+            val cache = ResponseCache(maxBytes = 100)
+            var loaded = 0
+
+            repeat(2) { for (key in listOf("a", "b")) cache.getOrLoad(key.repeat(60)) { "${++loaded}" } }
+
+            assertEquals(4, loaded)
         }
 }
