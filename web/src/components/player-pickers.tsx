@@ -3,6 +3,7 @@ import { CheckIcon, GaugeIcon, MoonIcon } from "lucide-react"
 import { FC, ReactNode, useState } from "react"
 import { BottomSheet } from "@dewey/components/bottom-sheet"
 import { SheetTrigger } from "@dewey/components/ui/sheet"
+import { useEvent } from "@dewey/hooks/use-event"
 import { useNow } from "@dewey/hooks/use-now"
 import { rowInteraction } from "@dewey/lib/interaction-styles"
 import { playback, usePlayback } from "@dewey/playback"
@@ -42,6 +43,8 @@ const PickerSheet: FC<{
   options: PickerOption[]
 }> = ({ title, label, ariaLabel, icon, active, options }) => {
   const [isOpen, setIsOpen] = useState(false)
+  // The player stays mounted when Back closes it, and the sheet would stay open on top of the page.
+  useEvent(window, "popstate", () => setIsOpen(false))
 
   return (
     <SheetTrigger isOpen={isOpen} onOpenChange={setIsOpen}>
