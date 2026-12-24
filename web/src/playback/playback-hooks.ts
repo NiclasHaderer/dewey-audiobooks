@@ -35,7 +35,7 @@ export const useCanGoPrevious = (): boolean =>
 //
 // Every write repaints the player for as long as a book plays. So playback is sampled only as often as the bar visibly
 // moves, and not at all while paused, when only a seek or another book can move it.
-export const useSeekBar = () => {
+export const useSeekBar = (enabled: boolean) => {
   const wholeBook = useWholeBook()
   const progress = useMotionValue(0)
   const elapsed = useMotionValue(0)
@@ -43,6 +43,7 @@ export const useSeekBar = () => {
   const scrubbing = useRef(false)
 
   useEffect(() => {
+    if (!enabled) return
     let timer: ReturnType<typeof setTimeout> | undefined
     // A write between two frames reaches the screen a frame late, so the samples run at the start of one.
     const schedule = () => frame.update(sample)
@@ -67,7 +68,7 @@ export const useSeekBar = () => {
       cancelFrame(sample)
       unsubscribe()
     }
-  }, [wholeBook, progress, elapsed, duration])
+  }, [enabled, wholeBook, progress, elapsed, duration])
 
   return {
     progress,
