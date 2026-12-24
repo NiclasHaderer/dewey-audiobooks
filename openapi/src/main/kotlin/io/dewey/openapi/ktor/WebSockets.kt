@@ -3,6 +3,7 @@ package io.dewey.openapi.ktor
 import io.dewey.openapi.ktor.plugins.OpenAPIConfigurationKey
 import io.ktor.http.HttpMethod
 import io.ktor.server.application.Application
+import io.ktor.server.application.ApplicationCall
 import io.ktor.server.application.plugin
 import io.ktor.server.auth.Authentication
 import io.ktor.server.auth.AuthenticationContext
@@ -65,15 +66,15 @@ class TypedWebSocketSession<IN, OUT>(
         }
 
     private suspend fun ensureAuthenticated() {
-        if (guard == null) return
-        val context = AuthenticationContext(call)
-        guard.onAuthenticate(context)
-        if (context.principal<Any>() != null) return
+        if (guard == null || guard.authenticateAgain(call) != null) return
         session.close(CloseReason(CloseReason.Codes.VIOLATED_POLICY, "Not authenticated anymore, log in again"))
         session.cancel("Not authenticated anymore")
         currentCoroutineContext().ensureActive()
     }
 }
+
+suspend fun AuthenticationProvider.authenticateAgain(call: ApplicationCall): Any? =
+    AuthenticationContext(call).also { onAuthenticate(it) }.principal<Any>()
 
 fun Application.authenticationProvider(name: String): AuthenticationProvider {
     var provider: AuthenticationProvider? = null

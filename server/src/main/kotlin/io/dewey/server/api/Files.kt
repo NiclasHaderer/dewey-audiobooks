@@ -7,6 +7,7 @@ import io.dewey.openapi.ktor.responses.FileResponse
 import io.dewey.openapi.ktor.responses.binaryResponse
 import io.dewey.openapi.ktor.responses.fileResponse
 import io.dewey.server.common.audioContentType
+import io.dewey.server.common.extensions.canonical
 import io.dewey.server.common.imageContentType
 import io.dewey.server.database.tables.AuthorTable
 import io.dewey.server.database.tables.BookTable
@@ -14,7 +15,6 @@ import io.dewey.server.database.tables.ImageTable
 import io.dewey.server.database.tables.LibraryEntityTable
 import io.dewey.server.database.tables.SeriesTable
 import io.dewey.server.database.tables.TrackTable
-import io.dewey.server.plugins.auth.assertLibraryPermissions
 import io.dewey.server.plugins.auth.deweyPrincipal
 import io.dewey.server.plugins.sandbox
 import io.ktor.http.ContentDisposition
@@ -30,26 +30,25 @@ import org.jetbrains.exposed.v1.jdbc.select
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
 import org.jetbrains.exposed.v1.jdbc.unionAll
 import java.nio.file.Path
-import kotlin.io.path.exists
 import kotlin.io.path.isRegularFile
 import kotlin.io.path.name
 import kotlin.uuid.Uuid
 
 fun Routing.audioRouting() {
     get<Api.Files.Audio.Id, FileResponse> { (id) ->
-        val (track, libraryId) =
+        val allowed = deweyPrincipal().readableLibraries
+        val track =
             transaction {
-                val row =
-                    TrackTable
-                        .select(TrackTable.path, TrackTable.library)
-                        .where { TrackTable.id eq id }
-                        .firstOrNull()
-                        ?: throw ErrorResponse.notFound("Track", id)
-                row[TrackTable.path] to row[TrackTable.library].value
+                TrackTable
+                    .select(TrackTable.path)
+                    .where { (TrackTable.id eq id) and (TrackTable.library inList allowed) }
+                    .firstOrNull()
+                    ?.get(TrackTable.path)
+                    ?: throw ErrorResponse.notFound("Track", id)
             }
-        assertLibraryPermissions(libraryId)
         val path = Path.of(track)
-        if (!path.exists() || !path.isRegularFile()) {
+        // Stored paths have no links in them, and one put there after the scan can lead out of the library
+        if (path.canonical() != path || !path.isRegularFile()) {
             throw ErrorResponse.notFound(
                 "File",
                 path.name,

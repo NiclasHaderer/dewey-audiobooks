@@ -12,6 +12,7 @@ import io.dewey.client.models.DeweyRenameUser
 import io.dewey.client.models.LibraryPermissionLevel
 import io.dewey.client.models.PartialUpdateLibrary
 import io.dewey.client.models.PasswordConfirmation
+import io.dewey.client.models.StartJobsScan
 import io.dewey.client.models.UpdateAccessToken
 import io.dewey.client.models.UpdateUserPermissions
 import io.dewey.openapi.common.Patch
@@ -145,6 +146,7 @@ class AccessTokenTest : DeweyTest() {
             val token =
                 token(
                     bearer(login("admin")),
+                    isAdmin = false,
                     libraries = listOf(AccessTokenLibrary(libId, LibraryPermissionLevel.READONLY)),
                 )
 
@@ -238,6 +240,7 @@ class AccessTokenTest : DeweyTest() {
             val token =
                 token(
                     bearer(login("admin")),
+                    isAdmin = false,
                     libraries = listOf(AccessTokenLibrary(allowed, LibraryPermissionLevel.READ_WRITE)),
                 )
 
@@ -462,5 +465,29 @@ class AccessTokenTest : DeweyTest() {
                 api.revokeAccessToken(adminToken.id, PasswordConfirmation(TEST_PASSWORD), other).status,
             )
             assertEquals(HttpStatusCode.OK, api.listLibraries(adminToken.headers).status)
+        }
+
+    @Test
+    fun `a token with admin rights has full access to every library, whatever it lists`() =
+        deweyServer {
+            val listed = newLibrary("listed", folders = listOf("/media/listed"))
+            val other = newLibrary("other", folders = listOf("/media/other"))
+            val token =
+                token(
+                    bearer(login("admin")),
+                    libraries = listOf(AccessTokenLibrary(listed, LibraryPermissionLevel.READONLY)),
+                )
+
+            for (library in listOf(listed, other)) {
+                val rename = BookUpdate(title = Patch.Set("Renamed"))
+                assertEquals(
+                    HttpStatusCode.OK,
+                    api.updateBook(newBook("Dune", library), library, rename, token.headers).status,
+                )
+            }
+            assertEquals(
+                HttpStatusCode.Accepted,
+                api.startJobs(StartJobsScan(listOf(other), reanalyze = false), token.headers).status,
+            )
         }
 }

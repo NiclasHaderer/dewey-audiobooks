@@ -7,11 +7,11 @@ import io.dewey.models.LibraryPermissionLevel
 import io.dewey.models.LibraryPermissions
 import io.dewey.models.UserPermissions
 import io.dewey.openapi.ktor.RouteParamsKey
+import io.dewey.openapi.ktor.currentPrincipal
 import io.dewey.openapi.ktor.errors.ErrorResponse
 import io.dewey.server.database.tables.LibraryTable
 import io.dewey.server.database.tables.LibraryUserTable
 import io.ktor.http.HttpMethod
-import io.ktor.server.auth.principal
 import io.ktor.server.request.httpMethod
 import io.ktor.server.routing.RoutingContext
 import org.jetbrains.exposed.v1.core.eq
@@ -22,7 +22,7 @@ import kotlin.uuid.Uuid
 
 class DeweyPrincipalImpl(
     override val userId: Uuid,
-    accessToken: DeweyAccessToken<AccessTokenPermissions>?,
+    val accessToken: DeweyAccessToken<AccessTokenPermissions>?,
 ) : DeweyPrincipal {
     override val isAccessToken: Boolean = accessToken != null
 
@@ -35,9 +35,10 @@ class DeweyPrincipalImpl(
 
 // A level above the user's drops to the user's, a library the user cannot reach stays out
 internal fun UserPermissions.limitedTo(token: AccessTokenPermissions): UserPermissions {
+    if (isAdmin && token.isAdmin) return this
     val allowed = token.libraries?.associate { it.id to it.permissions }
     return UserPermissions(
-        isAdmin = isAdmin && token.isAdmin,
+        isAdmin = false,
         libraries =
             libraries.mapNotNull { library ->
                 if (allowed == null) return@mapNotNull library
@@ -78,7 +79,7 @@ fun RoutingContext.deweyPrincipal(): DeweyPrincipalImpl =
     deweyPrincipalOrNull()
         ?: throw ErrorResponse.internalError("Could not get principal. Route has to be guarded with one of the Guards")
 
-fun RoutingContext.deweyPrincipalOrNull(): DeweyPrincipalImpl? = call.principal()
+fun RoutingContext.deweyPrincipalOrNull(): DeweyPrincipalImpl? = call.currentPrincipal()
 
 /**
  * Marks a route whose writes only ever touch the calling user's own state - listening progress and
