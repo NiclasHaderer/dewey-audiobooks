@@ -9,7 +9,7 @@ import (
 	"net/url"
 )
 
-const APIVersion = "0.0.9"
+const APIVersion = "0.0.10"
 
 func (c *Client) AutoMatchAuthor(ctx context.Context, libraryID models.UUID, id models.UUID) (models.Author, error) {
 	r := request{
@@ -290,10 +290,21 @@ func (c *Client) GetGenre(ctx context.Context, libraryID models.UUID, name strin
 	return out, err
 }
 
-func (c *Client) GetImageFile(ctx context.Context, id models.UUID) (io.ReadCloser, error) {
+type GetImageFileOptions struct {
+	Size *models.ImageSize
+}
+
+func (c *Client) GetImageFile(ctx context.Context, id models.UUID, opts *GetImageFileOptions) (io.ReadCloser, error) {
+	query := url.Values{}
+	if opts != nil {
+		if opts.Size != nil {
+			query.Set("size", queryValue(*opts.Size))
+		}
+	}
 	r := request{
 		method:  "GET",
 		path:    "/api/stream/images/" + pathValue(id),
+		query:   query,
 		secured: true,
 	}
 	return c.stream(ctx, r)

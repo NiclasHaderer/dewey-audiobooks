@@ -14,6 +14,7 @@ data class Author(
     val deathDate: LocalDate? = null,
     val id: Uuid,
     val imageID: Uuid? = null,
+    val imagePreview: ImagePreview? = null,
     val libraryId: Uuid,
     val name: String,
     val provider: String? = null,

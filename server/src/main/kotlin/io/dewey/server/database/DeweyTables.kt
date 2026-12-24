@@ -4,6 +4,7 @@ import io.dewey.server.database.tables.AccessTokenTable
 import io.dewey.server.database.tables.AuthorBookTable
 import io.dewey.server.database.tables.AuthorTable
 import io.dewey.server.database.tables.BookTable
+import io.dewey.server.database.tables.ImagePreviewTable
 import io.dewey.server.database.tables.ImageTable
 import io.dewey.server.database.tables.LibraryTable
 import io.dewey.server.database.tables.LibraryUserTable
@@ -26,6 +27,7 @@ val DEWEY_TABLES: Array<Table> =
         AuthorBookTable,
         BookTable,
         ImageTable,
+        ImagePreviewTable,
         LibraryTable,
         LibraryUserTable,
         ProgressLogTable,

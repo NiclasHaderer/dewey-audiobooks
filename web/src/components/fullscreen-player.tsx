@@ -4,7 +4,7 @@ import { frame, motion, useMotionValue } from "motion/react"
 import { FC, Fragment, memo, startTransition, useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { createPortal } from "react-dom"
 import { BlurredCover } from "@dewey/components/blurred-cover"
-import { CoverPlaceholder } from "@dewey/components/generic/cover-placeholder"
+import { CoverImage } from "@dewey/components/generic/cover-image"
 import { Link } from "@dewey/components/link.tsx"
 import { PlayerButton } from "@dewey/components/player-button"
 import {
@@ -18,7 +18,6 @@ import {
 import { PlaybackSpeedPicker, SleepTimerPicker } from "@dewey/components/player-pickers"
 import { ProgressBar } from "@dewey/components/progress-bar"
 import { Button } from "@dewey/components/ui/button"
-import { useCoverSrc } from "@dewey/downloads"
 import { useEvent } from "@dewey/hooks/use-event"
 import { FullscreenPlayerController, playerSpring } from "@dewey/hooks/use-fullscreen-player"
 import { useBreakpoint } from "@dewey/hooks/use-media-query"
@@ -154,9 +153,6 @@ const FullscreenPlayerBody: FC<{ player: FullscreenPlayerController; book: Playi
     if (visible && event.key === "Escape") close()
   })
 
-  const coverSrc = useCoverSrc()
-  const cover = coverSrc(book.coverID)
-
   return (
     <div
       ref={sheet}
@@ -185,9 +181,13 @@ const FullscreenPlayerBody: FC<{ player: FullscreenPlayerController; book: Playi
         }}
         className="flex h-full touch-none flex-col"
       >
-        {cover ? (
+        {book.coverID ? (
           <div aria-hidden className="pointer-events-none absolute inset-0">
-            <BlurredCover src={cover} className="h-full w-full scale-125 object-cover opacity-40" />
+            <BlurredCover
+              id={book.coverID}
+              preview={book.coverPreview}
+              className="h-full w-full scale-125 object-cover opacity-40"
+            />
             <div className="from-background/40 to-background/75 absolute inset-0 bg-gradient-to-b" />
           </div>
         ) : null}
@@ -234,15 +234,17 @@ const FullscreenPlayerBody: FC<{ player: FullscreenPlayerController; book: Playi
               >
                 <div className="flex w-1/2 min-w-0 flex-col px-6 md:px-12 md:pb-6">
                   <div className="flex min-h-0 grow items-center justify-center py-6">
-                    {cover ? (
-                      <img
-                        alt={book.title}
-                        src={cover}
-                        className="max-h-full w-full max-w-sm rounded-2xl object-contain shadow-2xl shadow-black/40 md:aspect-square md:max-h-none md:w-[min(28rem,100%,100dvh-28rem)] md:max-w-none md:object-cover 2xl:w-[min(32rem,100%,100dvh-28rem)]"
-                      />
-                    ) : (
-                      <CoverPlaceholder className="aspect-square w-full max-w-sm rounded-2xl shadow-2xl shadow-black/40 md:w-[min(28rem,100%,100dvh-28rem)] md:max-w-none 2xl:w-[min(32rem,100%,100dvh-28rem)]" />
-                    )}
+                    <CoverImage
+                      id={book.coverID}
+                      preview={book.coverPreview}
+                      size="ORIGINAL"
+                      className={cn(
+                        "max-h-full w-full max-w-sm rounded-2xl object-contain shadow-2xl shadow-black/40 md:aspect-square md:max-h-none md:w-[min(28rem,100%,100dvh-28rem)] md:max-w-none md:object-cover 2xl:w-[min(32rem,100%,100dvh-28rem)]",
+                        // max-h-full would cut the cover off instead of shrinking it without any ratio.
+                        !book.coverPreview && "aspect-square"
+                      )}
+                      alt={book.title}
+                    />
                   </div>
 
                   <div className="flex min-w-0 flex-col gap-1 md:text-center">

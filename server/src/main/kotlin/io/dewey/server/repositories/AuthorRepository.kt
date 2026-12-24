@@ -19,11 +19,13 @@ import io.dewey.server.common.extensions.ilike
 import io.dewey.server.database.access.getOrCreateImage
 import io.dewey.server.database.access.imageSizeBytes
 import io.dewey.server.database.rows.AuthorRow
+import io.dewey.server.database.rows.authorsToModels
 import io.dewey.server.database.rows.booksToModels
 import io.dewey.server.database.rows.lockBookField
 import io.dewey.server.database.rows.seriesToModels
 import io.dewey.server.database.rows.toAuthorRow
 import io.dewey.server.database.rows.toBookRow
+import io.dewey.server.database.rows.toModel
 import io.dewey.server.database.rows.toSeriesRow
 import io.dewey.server.database.rows.update
 import io.dewey.server.database.tables.AuthorBookTable
@@ -121,7 +123,8 @@ class AuthorServiceImpl :
                     ) and (AuthorTable.library eq libraryId) and AuthorTable.visible
                 }.orderBy(AuthorTable.name to SortOrder.ASC)
                 .limit(searchLimit)
-                .map { it.toAuthorRow().toModel() }
+                .map { it.toAuthorRow() }
+                .let { authorsToModels(it) }
         }
 
     override fun getOrCreate(
@@ -216,7 +219,8 @@ class AuthorServiceImpl :
         transaction {
             AuthorTable
                 .list(libraryIds, sort, order, limit, offset, showInvisible)
-                .map { it.toAuthorRow().toModel() }
+                .map { it.toAuthorRow() }
+                .let { authorsToModels(it) }
         }
 
     override fun get(

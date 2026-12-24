@@ -13,7 +13,7 @@ import kotlin.uuid.Uuid
 
 interface DeweyClient {
     val apiVersion: String
-        get() = "0.0.9"
+        get() = "0.0.10"
 
     suspend fun autoMatchAuthor(
         id: Uuid,
@@ -191,6 +191,7 @@ interface DeweyClient {
 
     suspend fun getImageFile(
         id: Uuid,
+        size: ImageSize? = null,
         headers: Headers = Headers.Empty,
         onBeforeRequest: OnBeforeRequest<Unit> = { _, _ -> },
         onAfterRequest: OnAfterRequest<Unit, ByteArrayInputStream> = { _, _ -> },

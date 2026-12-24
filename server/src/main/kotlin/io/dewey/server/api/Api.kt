@@ -13,6 +13,7 @@ import io.dewey.auth.interactions.DeweyRegisterParams
 import io.dewey.auth.interactions.DeweyRenameUserParams
 import io.dewey.metadata.responses.MetadataLanguage
 import io.dewey.metadata.responses.MetadataSearchCount
+import io.dewey.models.ImageSize
 import io.dewey.models.Order
 import io.dewey.models.Sort
 import io.dewey.openapi.ktor.BeforeBodyParsing
@@ -1131,6 +1132,7 @@ class Api {
             @Resource("{id}")
             data class Id(
                 val id: Uuid,
+                val size: ImageSize = ImageSize.ORIGINAL,
                 private val parent: Images,
             )
         }

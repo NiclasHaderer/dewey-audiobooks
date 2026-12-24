@@ -2,6 +2,7 @@ package io.dewey.server.database.rows
 
 import io.dewey.models.Author
 import io.dewey.models.ChangeType
+import io.dewey.server.database.access.imagePreviews
 import io.dewey.server.database.tables.AuthorField
 import io.dewey.server.database.tables.AuthorTable
 import kotlinx.datetime.LocalDate
@@ -27,22 +28,32 @@ data class AuthorRow(
     val imageID: Uuid?,
     val locked: Set<AuthorField>,
     val addedAt: Instant,
-) {
-    fun toModel(): Author =
+)
+
+context(_: Transaction)
+fun AuthorRow.toModel(): Author = authorsToModels(listOf(this)).single()
+
+context(_: Transaction)
+fun authorsToModels(rows: List<AuthorRow>): List<Author> {
+    if (rows.isEmpty()) return emptyList()
+    val previews = imagePreviews(rows.map { it.imageID })
+    return rows.map { row ->
         Author(
-            id = id,
-            libraryId = library,
-            name = name,
-            biography = biography,
-            provider = provider,
-            birthDate = birthDate,
-            bornIn = bornIn,
-            deathDate = deathDate,
-            imageID = imageID,
-            website = website,
-            providerID = providerID,
-            addedAt = addedAt,
+            id = row.id,
+            libraryId = row.library,
+            name = row.name,
+            biography = row.biography,
+            provider = row.provider,
+            birthDate = row.birthDate,
+            bornIn = row.bornIn,
+            deathDate = row.deathDate,
+            imageID = row.imageID,
+            imagePreview = previews[row.imageID],
+            website = row.website,
+            providerID = row.providerID,
+            addedAt = row.addedAt,
         )
+    }
 }
 
 fun ResultRow.toAuthorRow(): AuthorRow =

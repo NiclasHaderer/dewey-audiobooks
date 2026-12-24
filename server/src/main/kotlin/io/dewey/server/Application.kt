@@ -28,6 +28,7 @@ import io.dewey.server.api.webRouting
 import io.dewey.server.common.stop
 import io.dewey.server.config.DeweyConfig
 import io.dewey.server.database.DatabaseConnector
+import io.dewey.server.database.access.keepAddingImagePreviews
 import io.dewey.server.di.setupDependencyInjection
 import io.dewey.server.file.scanner.LibraryImportPipeline
 import io.dewey.server.file.scanner.LibraryWatcher
@@ -48,10 +49,13 @@ import io.ktor.server.engine.embeddedServer
 import io.ktor.server.netty.Netty
 import io.ktor.server.routing.routing
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
 import org.koin.ktor.ext.get
 import java.util.logging.LogManager
 
 fun main() {
+    // Java's image code would otherwise look for a screen, and fail or show up in the Dock
+    System.setProperty("java.awt.headless", "true")
     ClassLoader.getSystemResourceAsStream("logging.properties").use { LogManager.getLogManager().readConfiguration(it) }
     KotlinLoggingConfiguration.logStartupMessage = false
 
@@ -143,5 +147,6 @@ fun Application.routing() {
 fun Application.startBackgroundJobs() {
     get<LibraryWatcher>().start()
     get<LibraryImportPipeline>().start()
+    get<CoroutineScope>().launch { keepAddingImagePreviews(schedule = get<DeweyConfig>().fullScanCron) }
     monitor.subscribe(ApplicationStopping) { get<CoroutineScope>().stop() }
 }
