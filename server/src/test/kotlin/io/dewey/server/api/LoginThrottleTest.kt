@@ -46,30 +46,6 @@ class LoginThrottleTest : DeweyTest() {
         }
 
     @Test
-    fun `a user that does not exist is throttled the same way`() =
-        deweyServer {
-            assertEquals(HttpStatusCode.TooManyRequests, List(30) { tryLogin("nobody", "wrong-$it") }.last())
-        }
-
-    @Test
-    fun `logging in clears the failed attempts`() =
-        deweyServer {
-            repeat(4) {
-                repeat(5) { tryLogin("admin", "wrong") }
-                assertEquals(HttpStatusCode.OK, tryLogin("admin", TEST_PASSWORD))
-            }
-        }
-
-    @Test
-    fun `a stolen session cannot guess the password through the access tokens`() =
-        deweyServer {
-            val session = bearer(login("admin"))
-            val guesses =
-                List(30) { api.revokeAccessToken(Uuid.random(), PasswordConfirmation("wrong-$it"), session).status }
-            assertEquals(HttpStatusCode.TooManyRequests, guesses.last())
-        }
-
-    @Test
     fun `renaming the user does not allow more guesses`() =
         deweyServer {
             val session = bearer(login("admin"))

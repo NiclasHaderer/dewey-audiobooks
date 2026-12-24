@@ -1,5 +1,6 @@
 package io.dewey.server.api
 
+import io.dewey.client.models.DeweyChangePassword
 import io.dewey.client.models.DeweyLoginUser
 import io.dewey.client.models.DeweyRegisterUser
 import io.dewey.client.models.DeweyRenameUser
@@ -12,6 +13,9 @@ import io.dewey.server.login
 import io.dewey.server.register
 import io.dewey.server.userId
 import io.ktor.http.HttpStatusCode
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -43,5 +47,22 @@ class AuthTest : DeweyTest() {
             assertEquals(HttpStatusCode.BadRequest, registered.status)
             assertEquals(HttpStatusCode.BadRequest, loggedIn.status)
             assertEquals(HttpStatusCode.BadRequest, renamed.status)
+        }
+
+    @Test
+    fun `the old password authorizes only one of several concurrent changes`() =
+        deweyServer {
+            val session = bearer(login("admin"))
+            val adminId = userId("admin")
+
+            val answers =
+                coroutineScope {
+                    List(4) {
+                        val change = DeweyChangePassword(TEST_PASSWORD, "new password $it")
+                        async { api.updatePassword(adminId, change, session).status }
+                    }.awaitAll()
+                }
+
+            assertEquals(1, answers.count { it == HttpStatusCode.NoContent }, "answers: $answers")
         }
 }
