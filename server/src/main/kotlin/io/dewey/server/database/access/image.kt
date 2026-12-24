@@ -12,7 +12,6 @@ import org.jetbrains.exposed.v1.core.Transaction
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.core.inList
 import org.jetbrains.exposed.v1.core.intLiteral
-import org.jetbrains.exposed.v1.core.notInSubQuery
 import org.jetbrains.exposed.v1.core.statements.StatementInterceptor
 import org.jetbrains.exposed.v1.core.statements.api.ExposedBlob
 import org.jetbrains.exposed.v1.core.stringLiteral
@@ -51,24 +50,12 @@ fun imagePreviews(ids: Collection<Uuid?>): Map<Uuid, ImagePreview> =
                 ImagePreview(it[ImagePreviewTable.width], it[ImagePreviewTable.height], it[ImagePreviewTable.blur])
         }
 
-/** Adds the preview to every image that has none, and then to each new one until it is cancelled. */
+/** Adds the preview to each new image until it is cancelled. */
 suspend fun keepAddingImagePreviews() {
-    addMissingImagePreviews()
     for (id in newImages) addImagePreview(id)
 }
 
-suspend fun addMissingImagePreviews() {
-    val ids =
-        transaction {
-            ImageTable
-                .select(ImageTable.id)
-                .where { ImageTable.id notInSubQuery ImagePreviewTable.select(ImagePreviewTable.image) }
-                .map { it[ImageTable.id].value }
-        }
-    for (id in ids) addImagePreview(id)
-}
-
-// A failure only costs this one image its preview, and only until the next start
+// A failure only costs this one image its preview
 private suspend fun addImagePreview(id: Uuid) {
     try {
         val bytes = transaction { imageBytes(id) } ?: return

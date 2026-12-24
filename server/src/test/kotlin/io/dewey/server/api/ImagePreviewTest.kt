@@ -5,7 +5,6 @@ import io.dewey.server.DeweyTest
 import io.dewey.server.api
 import io.dewey.server.bearer
 import io.dewey.server.common.imagePreview
-import io.dewey.server.database.access.addMissingImagePreviews
 import io.dewey.server.database.access.getOrCreateImage
 import io.dewey.server.database.access.imagePreviews
 import io.dewey.server.database.access.keepAddingImagePreviews
@@ -23,6 +22,7 @@ import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
@@ -42,12 +42,18 @@ class ImagePreviewTest : DeweyTest() {
             val authorId = newAuthor("Frank Herbert", libId)
             val seriesId = newSeries("Dune", libId)
             val bookId = newBook("Dune", libId, authors = listOf(authorId), series = listOf(seriesId))
+            val imageId = transaction { getOrCreateImage(jpegBytes(width = 300, height = 200), null)!! }
             transaction {
-                val imageId = getOrCreateImage(jpegBytes(width = 300, height = 200), null)!!
                 BookTable.update({ BookTable.id eq bookId }) { it[coverId] = imageId }
                 AuthorTable.update({ AuthorTable.id eq authorId }) { it[AuthorTable.imageId] = imageId }
             }
-            addMissingImagePreviews()
+            withContext(Dispatchers.IO) {
+                val job = launch { keepAddingImagePreviews() }
+                withTimeout(10.seconds) {
+                    while (transaction { imagePreviews(listOf(imageId)) }.isEmpty()) delay(10.milliseconds)
+                }
+                job.cancelAndJoin()
+            }
             val token = bearer(registerWithAccess("listener", libId, LibraryPermissionLevel.READONLY))
 
             val preview = api.getBook(bookId, libId, token).body().coverPreview!!
@@ -59,20 +65,6 @@ class ImagePreviewTest : DeweyTest() {
             )
             assertEquals(preview, api.getAuthor(authorId, libId, token).body().imagePreview)
             assertEquals(listOf(preview), api.getSeries(seriesId, libId, token).body().bookCoverPreviews)
-        }
-
-    @Test
-    fun `an image stored while the server runs gets a preview`() =
-        runBlocking {
-            val job = launch(Dispatchers.IO) { keepAddingImagePreviews() }
-            // The first can still be found by the search for images without a preview, but not the second
-            repeat(2) {
-                val id = transaction { getOrCreateImage(jpegBytes(width = 300, height = 200), null)!! }
-                withTimeout(10.seconds) {
-                    while (transaction { imagePreviews(listOf(id)) }.isEmpty()) delay(10.milliseconds)
-                }
-            }
-            job.cancelAndJoin()
         }
 
     @Test
