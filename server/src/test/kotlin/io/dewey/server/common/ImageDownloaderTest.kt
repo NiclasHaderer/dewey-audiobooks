@@ -8,6 +8,7 @@ import kotlinx.coroutines.withTimeout
 import org.junit.jupiter.api.Tag
 import java.net.InetAddress
 import java.net.InetSocketAddress
+import java.net.ProxySelector
 import java.util.Base64
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
@@ -112,6 +113,29 @@ class ImageDownloaderTest {
             assertEquals(0, requests)
         } finally {
             internal.stop(0)
+        }
+    }
+
+    @Test
+    fun `a proxy of the server is not asked for private addresses`() {
+        var requests = 0
+        val proxy =
+            HttpServer.create(InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0).apply {
+                createContext("/") { exchange ->
+                    requests++
+                    exchange.sendResponseHeaders(200, 0)
+                    exchange.responseBody.use { it.write(pngBytes(1)) }
+                }
+                start()
+            }
+        val before = ProxySelector.getDefault()
+        ProxySelector.setDefault(ProxySelector.of(proxy.address))
+        try {
+            assertFailsWith<ErrorResponse> { runBlocking { ImageDownloader().download("http://192.168.1.1/x.png") } }
+            assertEquals(0, requests)
+        } finally {
+            ProxySelector.setDefault(before)
+            proxy.stop(0)
         }
     }
 
