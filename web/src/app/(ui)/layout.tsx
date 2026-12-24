@@ -31,13 +31,14 @@ const SwipeablePages: FC<{ children: ReactNode }> = memo(({ children }) => {
 export const UiLayout: FC<{ children: ReactNode }> = ({ children }) => {
   const playerRef = useRef<HTMLDivElement>(null)
   const bottomRef = useRef<HTMLDivElement>(null)
-  const areaRef = useRef<HTMLDivElement>(null)
+  // State, because the side menu mounts the area again when the window crosses the desktop width.
+  const [area, setArea] = useState<HTMLElement | null>(null)
   const player = useFullscreenPlayer()
   const [miniBottom, setMiniBottom] = useState(0)
   const bottomHeight = useMotionValue(0)
   const bottomHeightPx = useTransform(bottomHeight, height => `${height}px`)
 
-  usePagePosition(areaRef)
+  usePagePosition(area)
 
   const measure = useCallback(() => {
     if (playerRef.current) setMiniBottom(playerRef.current.getBoundingClientRect().bottom)
@@ -87,7 +88,7 @@ export const UiLayout: FC<{ children: ReactNode }> = ({ children }) => {
           <DialogHost />
           <SideMenuHost>
             <motion.div
-              ref={areaRef}
+              ref={setArea}
               data-scroll-area
               style={{ "--bottom-height": bottomHeightPx } as MotionStyle}
               className="relative flex min-h-0 min-w-0 grow flex-col overflow-y-auto max-md:-mb-(--bottom-height) max-md:pb-(--bottom-height)"

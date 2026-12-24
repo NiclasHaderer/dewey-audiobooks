@@ -11,6 +11,7 @@ import android.webkit.RenderProcessGoneDetail;
 import android.webkit.WebView;
 import android.widget.Toast;
 import androidx.activity.EdgeToEdge;
+import androidx.activity.OnBackPressedCallback;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.core.splashscreen.SplashScreen;
@@ -97,6 +98,20 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(LocalNetworkPlugin.class);
         registerPlugin(BookFilesPlugin.class);
         registerPlugin(AudioPlugin.class);
+        // Before Android 12, the back button closes the activity, and that stops the book. The page handles back itself, but
+        // only once it has loaded. Until then, move the app to the background like newer versions do. Added before the
+        // plugins, because the callback added last goes first, and that has to be the one of the page.
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
+            getOnBackPressedDispatcher().addCallback(
+                this,
+                new OnBackPressedCallback(true) {
+                    @Override
+                    public void handleOnBackPressed() {
+                        moveTaskToBack(true);
+                    }
+                }
+            );
+        }
         super.onCreate(savedInstanceState);
         // Until the page paints, the WebView shows its own background, which is not the page's.
         bridge.getWebView().setBackgroundColor(getColor(R.color.app_background));
