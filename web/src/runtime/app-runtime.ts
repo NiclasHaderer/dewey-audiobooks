@@ -2,6 +2,9 @@ import type { AudioOutput } from "./audio-output"
 import type { BookRef, OfflineBookFiles } from "./book-files"
 import type { BookKeeper } from "./book-keeper"
 import type { Host } from "./host"
+import type { Navigation } from "./navigation"
+
+export type Theme = "system" | "light" | "dark"
 
 export type AppStorage = Pick<Storage, "getItem" | "setItem" | "removeItem">
 
@@ -18,11 +21,14 @@ export interface LocalNetwork {
 
 // Everything that works differently in the browser and in the app. No other code knows which of the two it runs in.
 export interface AppRuntime {
-  // Runs before the page is shown. Only the storage can be used before.
+  // Runs before the page is shown. Only the storage, the navigation and the theme can be used before.
   start: (host: Host) => Promise<void>
   // Runs once the page is on the screen for the first time.
   onRendered: () => void
   storage: AppStorage
+  navigation: Navigation
+  // Colors the system bars around the page.
+  showTheme: (theme: Theme) => void
   audio: AudioOutput
   keeper: BookKeeper
   bookFiles: OfflineBookFiles

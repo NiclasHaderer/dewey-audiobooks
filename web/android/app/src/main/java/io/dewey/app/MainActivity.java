@@ -11,7 +11,6 @@ import android.webkit.RenderProcessGoneDetail;
 import android.webkit.WebView;
 import android.widget.Toast;
 import androidx.activity.EdgeToEdge;
-import androidx.activity.OnBackPressedCallback;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.core.splashscreen.SplashScreen;
@@ -94,6 +93,7 @@ public class MainActivity extends BridgeActivity {
         );
         registerPlugin(LaunchScreenPlugin.class);
         registerPlugin(AppStoragePlugin.class);
+        registerPlugin(AppearancePlugin.class);
         registerPlugin(LocalNetworkPlugin.class);
         registerPlugin(BookFilesPlugin.class);
         registerPlugin(AudioPlugin.class);
@@ -130,19 +130,6 @@ public class MainActivity extends BridgeActivity {
             checkSelfPermission(Manifest.permission.ACCESS_LOCAL_NETWORK) != PackageManager.PERMISSION_GRANTED
         ) {
             askForLocalNetwork.launch(Manifest.permission.ACCESS_LOCAL_NETWORK);
-        }
-        // Before Android 12, the back button closes the activity, and that stops the book. Newer versions only move the
-        // app to the background, so do the same here.
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
-            getOnBackPressedDispatcher().addCallback(
-                this,
-                new OnBackPressedCallback(true) {
-                    @Override
-                    public void handleOnBackPressed() {
-                        moveTaskToBack(true);
-                    }
-                }
-            );
         }
     }
 }
