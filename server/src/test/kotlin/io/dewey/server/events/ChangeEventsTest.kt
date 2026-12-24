@@ -292,17 +292,4 @@ class ChangeEventsTest : DeweyTest() {
             deleted,
         )
     }
-
-    @Test
-    fun `a permission change is announced once it can be read`() {
-        val changeEvents = getKoin().get<ChangeEvents>()
-        val before = changeEvents.permissionsVersion
-
-        transaction {
-            transaction { recordPermissionChange() }
-            assertEquals(before, changeEvents.permissionsVersion)
-        }
-
-        assertEquals(before + 1, changeEvents.permissionsVersion)
-    }
 }

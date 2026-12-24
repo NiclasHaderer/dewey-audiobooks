@@ -379,7 +379,6 @@ class Api {
         private val parent: Api,
     )
 
-    // Folders point the server at any path it can read, so a library is only ever set up by an admin
     @Secured(Guards.Normal)
     @Secured(Guards.Admin, method = "POST")
     @Summary("List libraries", method = "GET", description = "List the libraries you can read")

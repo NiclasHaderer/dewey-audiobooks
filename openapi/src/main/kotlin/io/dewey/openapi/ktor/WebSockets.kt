@@ -21,11 +21,10 @@ import io.ktor.util.reflect.TypeInfo
 import io.ktor.util.reflect.typeInfo
 import io.ktor.websocket.CloseReason
 import io.ktor.websocket.close
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.ClosedReceiveChannelException
-import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.serialization.serializer
@@ -64,14 +63,18 @@ class TypedWebSocketSession<IN, OUT>(
             }
         }
 
-    private suspend fun ensureAuthenticated() {
-        if (guard == null) return
+    /** The caller with the permissions of right now, while `call.principal()` keeps those from when the socket opened. */
+    suspend inline fun <reified PRINCIPAL : Any> currentPrincipal(): PRINCIPAL? = ensureAuthenticated() as? PRINCIPAL
+
+    @PublishedApi
+    internal suspend fun ensureAuthenticated(): Any? {
+        if (guard == null) return null
         val context = AuthenticationContext(call)
         guard.onAuthenticate(context)
-        if (context.principal<Any>() != null) return
+        context.principal<Any>()?.let { return it }
         session.close(CloseReason(CloseReason.Codes.VIOLATED_POLICY, "Not authenticated anymore, log in again"))
         session.cancel("Not authenticated anymore")
-        currentCoroutineContext().ensureActive()
+        throw CancellationException("Not authenticated anymore")
     }
 }
 
