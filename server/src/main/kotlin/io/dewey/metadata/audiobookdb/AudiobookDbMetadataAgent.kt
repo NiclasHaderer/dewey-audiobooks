@@ -20,6 +20,7 @@ import io.ktor.http.Headers
 import io.ktor.http.HttpHeaders
 import io.ktor.http.Parameters
 import io.ktor.http.Url
+import io.ktor.http.headersOf
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
@@ -37,11 +38,8 @@ class AudiobookDbMetadataAgent(
                 val requestsPerSecond = if (apiKey == null) 5 else 10
                 ThrottleConfig(requests = requestsPerSecond, window = Duration.ofSeconds(1))
             },
-            defaultHeaders =
-                Headers.build {
-                    append(HttpHeaders.UserAgent, USER_AGENT)
-                    if (apiKey != null) append(API_KEY_HEADER, apiKey)
-                },
+            defaultHeaders = headersOf(HttpHeaders.UserAgent, USER_AGENT),
+            credentials = apiKey?.let { headersOf(API_KEY_HEADER, it) } ?: Headers.Empty,
         )
 
     override val name = AUDIOBOOKDB_PROVIDER_NAME

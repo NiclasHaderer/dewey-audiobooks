@@ -2,6 +2,7 @@ package io.dewey.metadata
 
 import io.dewey.server.common.backgroundScope
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.completeWith
 import kotlinx.coroutines.launch
 import kotlin.time.Duration.Companion.hours
@@ -27,13 +28,27 @@ internal class ResponseCache(
     ): String? {
         val entry =
             synchronized(entries) {
-                entries[key]?.takeUnless { it.created.elapsedNow() > ENTRY_LIFETIME }
-                    ?: Entry(timeSource.markNow()).also { entry ->
-                        entries.put(key, entry)?.let { cachedBytes -= it.bytes }
-                        scope.launch { settle(key, entry, runCatching { load() }) }
-                    }
+                val entry =
+                    entries[key]?.takeUnless { it.created.elapsedNow() > ENTRY_LIFETIME } ?: Entry(timeSource.markNow())
+                        .also { entry ->
+                            entries.put(key, entry)?.let { cachedBytes -= it.bytes }
+                            entry.loading = scope.launch { settle(key, entry, runCatching { load() }) }
+                        }
+                entry.also { it.waiting++ }
             }
-        return entry.body.await()
+        try {
+            return entry.body.await()
+        } finally {
+            synchronized(entries) { if (--entry.waiting == 0 && !entry.body.isCompleted) abandon(key, entry) }
+        }
+    }
+
+    private fun abandon(
+        key: String,
+        entry: Entry,
+    ) {
+        if (entries.remove(key, entry)) cachedBytes -= entry.bytes
+        entry.loading.cancel()
     }
 
     // The cache is updated before the callers waiting on the entry resume, so a caller that retries right after a
@@ -49,7 +64,7 @@ internal class ResponseCache(
                 if (body == null) {
                     entries.remove(key)
                 } else {
-                    entry.bytes = body.length.toLong()
+                    entry.bytes = (key.length + body.length).toLong()
                     cachedBytes += entry.bytes
                     evict()
                 }
@@ -70,6 +85,8 @@ internal class ResponseCache(
         val created: TimeMark,
     ) {
         val body = CompletableDeferred<String?>()
+        lateinit var loading: Job
+        var waiting = 0
         var bytes = 0L
     }
 }
