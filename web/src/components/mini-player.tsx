@@ -149,7 +149,7 @@ export const MiniPlayer: FC<{ player: FullscreenPlayerController }> = ({ player 
                 enabled={!isDesktop}
                 onDismiss={() => playback.stop()}
                 player={player}
-                className="bg-card/60 touch:bg-card md:bg-card no-touch:backdrop-blur-xl relative flex h-20 items-center gap-3 rounded-xl px-3 md:h-24 md:backdrop-blur-none"
+                className="bg-card/60 touch:bg-card md:bg-card no-touch:max-md:backdrop-blur-xl relative flex h-20 items-center gap-3 rounded-xl px-3 md:h-24"
               >
                 <div data-dock-control className="absolute -top-[3px] right-0 left-0 z-10 max-md:pointer-events-none">
                   <ProgressBar
