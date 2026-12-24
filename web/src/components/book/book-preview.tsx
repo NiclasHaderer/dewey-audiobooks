@@ -47,7 +47,7 @@ export const BookPreview = forwardRef<HTMLDivElement, BookPreviewProps>(
           <>
             <DownloadBadge bookId={book.id} size="small" />
             {seriesIndex === null ? null : (
-              <div className="absolute bottom-0 left-0 flex h-8 min-w-8 items-center justify-center rounded-tr-lg bg-black/55 px-2 text-sm font-semibold text-white/90 tabular-nums backdrop-blur-sm">
+              <div className="absolute bottom-0 left-0 flex h-8 min-w-8 items-center justify-center rounded-tr-lg bg-black/65 px-2 text-sm font-semibold text-white/90 tabular-nums">
                 #{seriesIndex}
               </div>
             )}

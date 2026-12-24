@@ -3,6 +3,7 @@ import { ChevronDownIcon } from "lucide-react"
 import { animate, motion, useMotionValue } from "motion/react"
 import { FC, Fragment, useDeferredValue, useEffect, useMemo, useRef, useState } from "react"
 import { createPortal } from "react-dom"
+import { BlurredCover } from "@dewey/components/blurred-cover"
 import { CoverPlaceholder } from "@dewey/components/generic/cover-placeholder"
 import { Link } from "@dewey/components/link.tsx"
 import { PlayerButton } from "@dewey/components/player-button"
@@ -124,11 +125,11 @@ const FullscreenPlayerBody: FC<{ player: FullscreenPlayerController; book: Playi
         if (y.get() > viewportHeight * CLOSE_FRACTION || info.velocity.y > CLOSE_VELOCITY) return close()
         animate(y, 0, playerSpring)
       }}
-      className="bg-card/75 fixed inset-x-0 top-0 z-30 flex touch-none flex-col overflow-hidden backdrop-blur-xl"
+      className="bg-card fixed inset-x-0 top-0 z-30 flex touch-none flex-col overflow-hidden"
     >
       {cover ? (
         <div aria-hidden className="pointer-events-none absolute inset-0">
-          <img src={cover} alt="" className="h-full w-full scale-125 object-cover opacity-40 blur-3xl" />
+          <BlurredCover src={cover} className="h-full w-full scale-125 object-cover opacity-40" />
           <div className="from-background/40 to-background/75 absolute inset-0 bg-gradient-to-b" />
         </div>
       ) : null}

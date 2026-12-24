@@ -11,7 +11,14 @@ export const MobileTopBar: FC<{
   className?: string
   logo?: boolean
 }> = ({ children, backdrop, below, className, logo = true }) => (
-  <div className={cn("sticky top-0 z-10 -mx-5 px-5 pt-4 pb-3 backdrop-blur-xl", className)}>
+  // No blur on touch. The GPU of a phone would compute it again for every frame of a scroll or a page slide.
+  <div
+    className={cn(
+      "no-touch:backdrop-blur-xl sticky top-0 z-10 -mx-5 px-5 pt-4 pb-3",
+      !backdrop && "bg-background/75 touch:bg-background",
+      className
+    )}
+  >
     {backdrop}
     {/* Fixed height, fitting the search input, so the logo stays put when switching tabs. */}
     <div className="relative flex h-12 items-center gap-3.5">
