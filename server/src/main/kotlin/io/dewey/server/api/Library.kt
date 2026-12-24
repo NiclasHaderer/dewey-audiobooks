@@ -22,23 +22,20 @@ fun Routing.libraryRouting() {
 
     get<Api.Libraries, List<Library>> {
         val allowed = deweyPrincipal().readableLibraries
-        libraryRepository.getAll().filter { it.id in allowed }
+        libraryRepository.getAll().filter { it.id in allowed }.map { visible(it) }
     }
 
-    get<Api.Libraries.Id, Library> { (id) -> libraryRepository.get(id) }
+    get<Api.Libraries.Id, Library> { (id) -> visible(libraryRepository.get(id)) }
 
     patch<Api.Libraries.Id, PartialUpdateLibrary, Library> { (id), patchLibrary ->
-        requireAdmin("update")
         libraryRepository.modify(id, patchLibrary)
     }
 
     post<Api.Libraries, UpdateLibrary, Library> { _, postLibrary ->
-        requireAdmin("create")
         libraryRepository.create(postLibrary)
     }
 
     delete<Api.Libraries.Id, Unit, Unit> { (id), _ ->
-        requireAdmin("delete")
         libraryRepository.delete(id)
     }
 
@@ -73,7 +70,5 @@ fun <T> Repository<*, T, *, *>.page(
         offset = params.offset,
     )
 
-// Folders point the server at any path it can read, so a library is only ever set up by an admin
-private fun RoutingContext.requireAdmin(change: String) {
-    if (!deweyPrincipal().permissions.isAdmin) throw ErrorResponse.forbidden("Only admins can $change libraries")
-}
+private fun RoutingContext.visible(library: Library): Library =
+    if (deweyPrincipal().permissions.isAdmin) library else library.copy(folders = emptyList())

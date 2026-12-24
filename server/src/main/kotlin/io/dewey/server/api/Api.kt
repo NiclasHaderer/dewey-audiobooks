@@ -380,6 +380,7 @@ class Api {
     )
 
     @Secured(Guards.Normal)
+    @Secured(Guards.Admin, method = "POST")
     @Summary("List libraries", method = "GET", description = "List the libraries you can read")
     @Summary(
         "Create library",
@@ -486,6 +487,8 @@ class Api {
         ) : ListParams
 
         @Resource("{libraryId}")
+        @Secured(Guards.Admin, method = "PATCH")
+        @Secured(Guards.Admin, method = "DELETE")
         @Summary(
             "Delete library",
             method = "DELETE",
