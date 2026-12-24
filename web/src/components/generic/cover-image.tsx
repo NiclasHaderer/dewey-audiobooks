@@ -10,7 +10,7 @@ const LAYER = "absolute inset-0 size-full [object-fit:inherit]"
 
 interface CoverImageProps {
   id: string | null | undefined
-  // Missing for images the server could not read, and in downloads stored before it sent them.
+  // Missing for images the server has made no preview for, and in downloads stored before it sent them.
   preview?: ImagePreview | null
   alt: string
   size?: ImageSize
@@ -73,7 +73,7 @@ const LoadedCover: FC<Omit<CoverImageProps, "kind" | "iconClassName"> & { id: st
     >
       <span ref={below} aria-hidden className={LAYER}>
         {preview ? <img src={preview.blur} alt="" className={LAYER} /> : null}
-        {/* An image without a preview has no small version either, so this would load all of it twice. */}
+        {/* Without a preview the server may not be able to shrink the image, and then this would load all of it twice. */}
         {preview && small !== src ? <img src={small} alt="" className={LAYER} /> : null}
       </span>
       <img ref={image} loading="lazy" src={src} alt={alt} className="relative block size-full [object-fit:inherit]" />
