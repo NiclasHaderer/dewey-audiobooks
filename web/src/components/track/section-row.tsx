@@ -1,6 +1,7 @@
 import { cn } from "cn"
 import { PauseIcon, PlayIcon } from "lucide-react"
-import { FC, memo } from "react"
+import { useInView } from "motion/react"
+import { FC, memo, useRef } from "react"
 import { rowInteraction } from "@dewey/lib/interaction-styles"
 import { toReadableTime } from "./track-time-format"
 
@@ -19,17 +20,22 @@ interface SectionRowProps {
   togglePlayback: (shouldPlay: boolean) => void
 }
 
-const Equalizer: FC<{ animated: boolean }> = ({ animated }) => (
-  <span className="flex h-3.5 items-end gap-0.5">
-    {[0, 1, 2].map(bar => (
-      <span
-        key={bar}
-        style={{ animationDelay: `${bar * 0.15}s`, animationPlayState: animated ? "running" : "paused" }}
-        className="bg-primary h-full w-0.5 origin-bottom [animation:equalizer_0.9s_ease-in-out_infinite] rounded-full"
-      />
-    ))}
-  </span>
-)
+const Equalizer: FC<{ animated: boolean }> = ({ animated }) => {
+  const bars = useRef<HTMLSpanElement>(null)
+  // The closed player and its queue stay mounted, and an animation nobody sees would still draw every frame there.
+  const inView = useInView(bars)
+  return (
+    <span ref={bars} className="flex h-3.5 items-end gap-0.5">
+      {[0, 1, 2].map(bar => (
+        <span
+          key={bar}
+          style={{ animationDelay: `${bar * 0.15}s`, animationPlayState: animated && inView ? "running" : "paused" }}
+          className="bg-primary h-full w-0.5 origin-bottom [animation:equalizer_0.9s_ease-in-out_infinite] rounded-full"
+        />
+      ))}
+    </span>
+  )
+}
 
 export const SectionRow: FC<SectionRowProps> = memo(
   ({ title, durationMs, number, index, state, played, disabled, scrollTitle, startPlayback, togglePlayback }) => {

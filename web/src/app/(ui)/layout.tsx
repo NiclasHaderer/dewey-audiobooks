@@ -1,6 +1,6 @@
 import { cn } from "cn"
-import { motion, MotionStyle, useMotionTemplate, useMotionValue, useTransform } from "motion/react"
-import { FC, ReactNode, useCallback, useEffect, useRef } from "react"
+import { motion, MotionStyle, useMotionValue, useTransform } from "motion/react"
+import { FC, ReactNode, useCallback, useEffect, useRef, useState } from "react"
 import { DialogHost } from "@dewey/components/dialogs"
 import { MobileTabBar } from "@dewey/components/menu/mobile-tab-bar"
 import { SideMenuHost } from "@dewey/components/menu/side-menu"
@@ -10,6 +10,7 @@ import { RequireLogin } from "@dewey/components/require-login"
 import { BookDownloadsProvider } from "@dewey/downloads"
 import { useEvent } from "@dewey/hooks/use-event"
 import { useFullscreenPlayer } from "@dewey/hooks/use-fullscreen-player"
+import { useGlideStyle } from "@dewey/lib/glide"
 import { PlaybackProvider } from "@dewey/playback"
 
 const NAV_HEIGHT = 56
@@ -19,14 +20,14 @@ export const UiLayout: FC<{ children: ReactNode }> = ({ children }) => {
   const playerRef = useRef<HTMLDivElement>(null)
   const bottomRef = useRef<HTMLDivElement>(null)
   const player = useFullscreenPlayer()
-  const miniBottom = useMotionValue(0)
+  const [miniBottom, setMiniBottom] = useState(0)
   const bottomHeight = useMotionValue(0)
-  const bottomHeightPx = useMotionTemplate`${bottomHeight}px`
+  const bottomHeightPx = useTransform(bottomHeight, height => `${height}px`)
 
   const measure = useCallback(() => {
-    if (playerRef.current) miniBottom.set(playerRef.current.getBoundingClientRect().bottom)
+    if (playerRef.current) setMiniBottom(playerRef.current.getBoundingClientRect().bottom)
     if (bottomRef.current) bottomHeight.set(bottomRef.current.offsetHeight)
-  }, [miniBottom, bottomHeight])
+  }, [bottomHeight])
 
   useEffect(() => {
     const observer = new ResizeObserver(measure)
@@ -37,11 +38,31 @@ export const UiLayout: FC<{ children: ReactNode }> = ({ children }) => {
 
   useEvent(window, "resize", measure)
 
-  const miniY = useTransform(() => Math.min(0, player.y.get() - miniBottom.get()))
-  const miniScale = useTransform(miniY, [0, -MINI_SHRINK], [1, 0], { clamp: true })
-  const navY = useTransform(player.progress, [0, 1], [0, NAV_HEIGHT])
-  const navScale = useTransform(player.progress, [0, 1], [1, 0.8])
-  const navOpacity = useTransform(player.progress, [0, 0.6], [1, 0], { clamp: true })
+  // The player pushes the dock up from below and the tab bar out of the screen.
+  const mini = useGlideStyle(
+    player.y,
+    useCallback(
+      (y: number) => {
+        const lift = Math.min(0, y - miniBottom)
+        return { transform: `translateY(${lift}px) scaleY(${Math.max(0, 1 + lift / MINI_SHRINK)})` }
+      },
+      [miniBottom]
+    )
+  )
+  const { viewportHeight } = player
+  const nav = useGlideStyle(
+    player.y,
+    useCallback(
+      (y: number) => {
+        const progress = Math.min(1, Math.max(0, 1 - y / viewportHeight))
+        return {
+          transform: `translateY(${progress * NAV_HEIGHT}px) scale(${1 - 0.2 * progress})`,
+          opacity: Math.max(0, 1 - progress / 0.6),
+        }
+      },
+      [viewportHeight]
+    )
+  )
 
   return (
     <RequireLogin>
@@ -60,16 +81,16 @@ export const UiLayout: FC<{ children: ReactNode }> = ({ children }) => {
           </SideMenuHost>
           <div ref={bottomRef} className={cn("relative z-40 shrink-0", player.expanded && "pointer-events-none")}>
             <div ref={playerRef}>
-              <motion.div style={{ y: miniY, scaleY: miniScale }} className="origin-bottom">
+              <div ref={mini} className="origin-bottom will-change-transform">
                 <MiniPlayer player={player} />
-              </motion.div>
+              </div>
             </div>
-            <motion.div
-              style={{ y: navY, scale: navScale, opacity: navOpacity }}
-              className="bg-card/60 touch:bg-card border-border/60 no-touch:backdrop-blur-xl origin-bottom border-t-[0.5px] pb-[env(safe-area-inset-bottom)] md:hidden"
+            <div
+              ref={nav}
+              className="bg-card/60 touch:bg-card border-border/60 no-touch:backdrop-blur-xl origin-bottom border-t-[0.5px] pb-[env(safe-area-inset-bottom)] will-change-[transform,opacity] md:hidden"
             >
               <MobileTabBar />
-            </motion.div>
+            </div>
           </div>
         </PlaybackProvider>
       </BookDownloadsProvider>
