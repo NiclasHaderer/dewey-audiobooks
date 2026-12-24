@@ -7,7 +7,6 @@ import io.dewey.models.UpdateAccessToken
 import io.dewey.openapi.ktor.errors.ErrorResponse
 import io.dewey.server.database.extensions.rejectDuplicate
 import io.dewey.server.database.tables.AccessTokenTable
-import io.dewey.server.events.recordPermissionChange
 import org.jetbrains.exposed.v1.core.ResultRow
 import org.jetbrains.exposed.v1.core.SortOrder
 import org.jetbrains.exposed.v1.core.and
@@ -117,7 +116,6 @@ class AccessTokenRepositoryImpl : AccessTokenRepository {
                     }
                 }
             if (updated == 0) throw ErrorResponse.notFound("Access token", tokenId)
-            recordPermissionChange()
             get(userId, tokenId)
         }
 

@@ -22,7 +22,7 @@ import kotlin.uuid.Uuid
 
 class DeweyPrincipalImpl(
     override val userId: Uuid,
-    val accessToken: DeweyAccessToken<AccessTokenPermissions>?,
+    accessToken: DeweyAccessToken<AccessTokenPermissions>?,
 ) : DeweyPrincipal {
     override val isAccessToken: Boolean = accessToken != null
 

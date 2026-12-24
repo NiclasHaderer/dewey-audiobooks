@@ -7,7 +7,6 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.onSubscription
-import java.util.concurrent.atomic.AtomicInteger
 
 internal const val BUFFERED_BATCHES = 256
 
@@ -26,15 +25,6 @@ class ChangeEvents {
 
     @Volatile
     private var sequence = 0L
-
-    private val permissionChanges = AtomicInteger()
-
-    // Changes whenever who may read which library changed, so a listener can keep what it resolved until then
-    val permissionsVersion: Int get() = permissionChanges.get()
-
-    fun permissionsChanged() {
-        permissionChanges.incrementAndGet()
-    }
 
     fun publish(events: List<ChangeEvent>) =
         synchronized(this) {
