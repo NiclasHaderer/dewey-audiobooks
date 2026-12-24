@@ -8,6 +8,7 @@ import io.dewey.server.newLibrary
 import io.dewey.server.newTrack
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.jdbc.select
+import org.jetbrains.exposed.v1.jdbc.selectAll
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
 import org.koin.mp.KoinPlatform.getKoin
 import java.nio.file.Files
@@ -95,5 +96,17 @@ class TrackManagerScanStateTest : DeweyTest() {
                     .single()[TrackTable.scanIndex]
             }
         assertEquals(7uL, scanIndex)
+    }
+
+    @Test
+    fun `removing a folder keeps one whose name differs only in case`() {
+        val library = newLibrary("lib")
+        val book = newBook("Dune", library)
+        val kept = listOf("/media/lib/dune/1.mp3", "/media/lib/Dune 2/1.mp3", "/media/lib/Dune.mp3")
+        for (path in kept + "/media/lib/Dune/1.mp3" + "/media/lib/Dune/CD 1/1.mp3") newTrack("t", path, book, library)
+
+        trackManager.removeFolder(Path.of("/media/lib/Dune"), library)
+
+        assertEquals(kept.toSet(), transaction { TrackTable.selectAll().map { it[TrackTable.path] }.toSet() })
     }
 }

@@ -1,5 +1,6 @@
 package io.dewey.server.database.access
 
+import io.dewey.server.common.MAX_IMAGE_BYTES
 import io.dewey.server.common.imageContentType
 import io.dewey.server.database.tables.ImageTable
 import io.github.oshai.kotlinlogging.KotlinLogging.logger
@@ -38,8 +39,8 @@ fun getOrCreateImage(
     if (newImage == null) return currentImageID
     // Cover art embedded in a track can be anything at all. Dropping it keeps a single odd file from failing
     // the whole import, which throwing here would do.
-    if (imageContentType(newImage) == null) {
-        log.warn { "Ignoring cover art that is not a supported image" }
+    if (newImage.size > MAX_IMAGE_BYTES || imageContentType(newImage) == null) {
+        log.warn { "Ignoring cover art that is too large or not a supported image" }
         return currentImageID
     }
     val currentBytes =
