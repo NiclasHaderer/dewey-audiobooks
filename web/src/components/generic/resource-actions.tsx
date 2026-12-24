@@ -12,7 +12,7 @@ import { useBreakpoint } from "@dewey/hooks/use-media-query"
 
 export const menuItem = "gap-2.5 px-2.5 py-2 text-sm"
 
-interface AutoMatchMutation {
+export interface AutoMatchMutation {
   mutateAsync: (variables: { libraryId: UUID; id: UUID }) => Promise<unknown>
   isPending: boolean
 }
@@ -27,7 +27,15 @@ export interface ResourceMenuProps {
   children?: ReactNode
 }
 
-const ResourceMenuItems: FC<ResourceMenuProps> = ({ libraryId, id, label, autoMatch, onEdit, leading, children }) => {
+export const ResourceMenuItems: FC<ResourceMenuProps> = ({
+  libraryId,
+  id,
+  label,
+  autoMatch,
+  onEdit,
+  leading,
+  children,
+}) => {
   const edit = useOnlineOnly(() => onEdit?.())
   const match = useOnlineOnly(() => {
     autoMatch
@@ -110,15 +118,13 @@ export const ResourceActions: FC<ResourceMenuProps & { onEdit: () => void; prima
   )
 }
 
-// Opens the same menu at the pointer on right-click or long press. The target must be focusable with an interactive
-// role (a link or button), which React Aria's Pressable requires.
+// Opens a menu at the pointer on right-click or long press. The target must be focusable with an interactive role (a
+// link or button), which React Aria's Pressable requires. The children only mount while the menu is open.
 export type ContextMenuTarget = ComponentProps<typeof Pressable>["children"]
 
-export const ResourceContextMenu: FC<ResourceMenuProps & { target: ContextMenuTarget }> = ({ target, ...menu }) => (
+export const ResourceContextMenu: FC<{ target: ContextMenuTarget; children: ReactNode }> = ({ target, children }) => (
   <ContextMenuTrigger>
     <Pressable>{target}</Pressable>
-    <ContextMenu className="w-48">
-      <ResourceMenuItems {...menu} />
-    </ContextMenu>
+    <ContextMenu className="w-48">{children}</ContextMenu>
   </ContextMenuTrigger>
 )

@@ -1,4 +1,4 @@
-import { useAnimationFrame, useMotionValue } from "motion/react"
+import { cancelFrame, frame, useMotionValue } from "motion/react"
 import { useEffect, useRef } from "react"
 import { Book } from "@dewey/client"
 import { useAppSettings } from "@dewey/queries/app-settings-queries"
@@ -7,6 +7,14 @@ import { playback, previousChapter } from "./playback-actions"
 import { PlaybackState, usePlayback } from "./playback-store"
 import { locateChapter } from "./sections"
 import { seekTimeline, timeline } from "./timeline"
+
+const MIN_STEP_MS = 16
+// Keeps the elapsed seconds from visibly lagging in chapters so long that the bar takes seconds per pixel.
+const MAX_STEP_MS = 250
+
+// How long the bar takes to move by one pixel of a track that is trackPixels wide.
+const barStepMs = (durationSeconds: number, speed: number, trackPixels: number): number =>
+  Math.min(MAX_STEP_MS, Math.max(MIN_STEP_MS, (durationSeconds * 1000) / speed / trackPixels))
 
 const useWholeBook = () => wholeBookProgress(useAppSettings().data)
 
@@ -22,8 +30,11 @@ export const useHasNextChapter = (): boolean => {
 export const useCanGoPrevious = (): boolean =>
   usePlayback(s => !!s.book && previousChapter(s.book, s.positionMs) !== undefined)
 
-// Scrubbable progress and its times as motion values, sampled per frame instead of per timeupdate. While scrubbing,
-// the elapsed time follows the thumb, so it shows where letting go will seek to.
+// Scrubbable progress and its times as motion values. While scrubbing, the elapsed time follows the thumb, so it shows
+// where letting go will seek to.
+//
+// Every write repaints the player for as long as a book plays. So playback is sampled only as often as the bar visibly
+// moves, and not at all while paused, when only a seek or another book can move it.
 export const useSeekBar = () => {
   const wholeBook = useWholeBook()
   const progress = useMotionValue(0)
@@ -31,13 +42,32 @@ export const useSeekBar = () => {
   const duration = useMotionValue(0)
   const scrubbing = useRef(false)
 
-  useAnimationFrame(() => {
-    const now = timeline(wholeBook)
-    duration.set(Number.isFinite(now.duration) && now.duration > 0 ? now.duration : 0)
-    if (scrubbing.current) return
-    progress.set(duration.get() ? now.position / duration.get() : 0)
-    elapsed.set(now.position)
-  })
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined
+    // A write between two frames reaches the screen a frame late, so the samples run at the start of one.
+    const schedule = () => frame.update(sample)
+    const sample = () => {
+      clearTimeout(timer)
+      const now = timeline(wholeBook)
+      duration.set(Number.isFinite(now.duration) && now.duration > 0 ? now.duration : 0)
+      if (!scrubbing.current) {
+        progress.set(duration.get() ? now.position / duration.get() : 0)
+        elapsed.set(now.position)
+      }
+      const { book, paused, speed } = usePlayback.getState()
+      if (book && !paused) {
+        // Not innerWidth, because it makes the browser update all styles first, in the same frame the player opens.
+        timer = setTimeout(schedule, barStepMs(now.duration, speed, screen.width * window.devicePixelRatio))
+      }
+    }
+    sample()
+    const unsubscribe = usePlayback.subscribe(schedule)
+    return () => {
+      clearTimeout(timer)
+      cancelFrame(sample)
+      unsubscribe()
+    }
+  }, [wholeBook, progress, elapsed, duration])
 
   return {
     progress,

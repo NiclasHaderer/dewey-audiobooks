@@ -1,7 +1,7 @@
 import { cn } from "cn"
 import { ChevronRightIcon } from "lucide-react"
-import { FC, useState } from "react"
-import { Order, UUID } from "@dewey/client"
+import { FC, useCallback, useState } from "react"
+import { Genre, Narrator, Order, UUID } from "@dewey/client"
 import { Link } from "@dewey/components/link.tsx"
 import { ResourceGrid } from "@dewey/components/resource-grid"
 import { ResourceListHeader } from "@dewey/components/resource-list-header"
@@ -30,6 +30,31 @@ const NameItems: FC<NameListProps & { order: Order; onOrderChange: (order: Order
   const { unit, unitPlural, itemHref, order } = props
   const query = useNameList(props.resource, props.libraryId, order)
 
+  const { total } = query
+  const renderItem = useCallback(
+    (item: Genre | Narrator, index: number) => (
+      <div role="listitem">
+        <Link
+          href={itemHref(item.name)}
+          className={cn(
+            rowInteraction,
+            "border-border",
+            ROW_CLASSES,
+            index === total - 1 ? null : "border-b md:border-b-0",
+            "md:bg-card md:border"
+          )}
+        >
+          <span className="truncate text-sm font-medium md:w-full md:text-base">{item.name}</span>
+          <span className="text-muted-foreground ml-auto shrink-0 text-sm tabular-nums md:ml-0">
+            {pluralize(item.bookCount, "book")}
+          </span>
+          <ChevronRightIcon aria-hidden className="text-muted-foreground size-4 shrink-0 md:hidden" />
+        </Link>
+      </div>
+    ),
+    [itemHref, total]
+  )
+
   return (
     <>
       <ResourceListHeader
@@ -47,26 +72,7 @@ const NameItems: FC<NameListProps & { order: Order; onOrderChange: (order: Order
         loading={query.loading}
         onRangeChange={query.onRangeChange}
         listClassName={LIST_CLASSES}
-        renderItem={(item, index) => (
-          <div role="listitem">
-            <Link
-              href={itemHref(item.name)}
-              className={cn(
-                rowInteraction,
-                "border-border",
-                ROW_CLASSES,
-                index === query.total - 1 ? null : "border-b md:border-b-0",
-                "md:bg-card md:border"
-              )}
-            >
-              <span className="truncate text-sm font-medium md:w-full md:text-base">{item.name}</span>
-              <span className="text-muted-foreground ml-auto shrink-0 text-sm tabular-nums md:ml-0">
-                {pluralize(item.bookCount, "book")}
-              </span>
-              <ChevronRightIcon aria-hidden className="text-muted-foreground size-4 shrink-0 md:hidden" />
-            </Link>
-          </div>
-        )}
+        renderItem={renderItem}
         renderSkeleton={() => (
           <div aria-busy className={cn("border-border", ROW_CLASSES, "border-b md:border md:border-b-0")}>
             <Skeleton className="h-5 w-32 md:h-6 md:w-full" />

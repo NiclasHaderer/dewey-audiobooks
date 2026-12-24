@@ -4,16 +4,19 @@ import { Book } from "@dewey/client"
 import { BookDownloadItem } from "@dewey/components/book/book-download"
 import { useOnlineOnly } from "@dewey/components/generic/online-only"
 import {
+  AutoMatchMutation,
   ContextMenuTarget,
   menuItem,
   ResourceActions,
   ResourceContextMenu,
   ResourceMenu,
+  ResourceMenuItems,
   ResourceMenuProps,
 } from "@dewey/components/generic/resource-actions"
 import { useEditOpener } from "@dewey/components/settings/settings-edit"
 import { DropdownMenuItem } from "@dewey/components/ui/dropdown-menu"
 import { useBookDownload, useCanPlay } from "@dewey/downloads"
+import { useTouch } from "@dewey/hooks/use-media-query"
 import { entityEditHref } from "@dewey/lib/entity-href"
 import { playback, usePlayback } from "@dewey/playback"
 import {
@@ -77,10 +80,10 @@ const loadBookEdit = () => import("./book-edit").then(module => module.BookEditD
 // The book page shows play and played as buttons next to the menu, so only tiles and rows put them in the menu.
 const useBookMenu = (
   book: Book,
-  dismissable: boolean
+  dismissable: boolean,
+  autoMatch: AutoMatchMutation
 ): { menu: ResourceMenuProps & { onEdit: () => void }; playback: ReactNode } => {
   const actions = useBookActions(book)
-  const autoMatch = useAutoMatchBook()
   const openEdit = useEditOpener()
 
   return {
@@ -130,26 +133,37 @@ const useBookMenu = (
 }
 
 export const BookPageActions: FC<{ book: Book; primary: ReactNode }> = ({ book, primary }) => (
-  <ResourceActions {...useBookMenu(book, false).menu} primary={primary} />
+  <ResourceActions {...useBookMenu(book, false, useAutoMatchBook()).menu} primary={primary} />
 )
 
+type BookActionsMenuProps = { book: Book; dismissable?: boolean; className: string }
+
 // Shown on hover, because on touch the book's context menu (long press) replaces it.
-export const BookActionsMenu: FC<{ book: Book; dismissable?: boolean; className: string }> = ({
-  book,
-  dismissable = false,
-  className,
-}) => {
-  const { menu, playback } = useBookMenu(book, dismissable)
+export const BookActionsMenu: FC<BookActionsMenuProps> = props => (useTouch() ? null : <HoverActionsMenu {...props} />)
+
+const HoverActionsMenu: FC<BookActionsMenuProps> = ({ book, dismissable = false, className }) => {
+  const { menu, playback } = useBookMenu(book, dismissable, useAutoMatchBook())
   return (
     <ResourceMenu
       {...menu}
       leading={playback}
       triggerClassName={cn(
-        "touch:hidden text-muted-foreground hover:text-foreground opacity-0 focus-visible:opacity-100 aria-expanded:opacity-100 [&_svg]:size-4!",
+        "text-muted-foreground hover:text-foreground opacity-0 focus-visible:opacity-100 aria-expanded:opacity-100 [&_svg]:size-4!",
         className
       )}
     />
   )
+}
+
+// Every tile has this menu, and its hooks follow playback, downloads and the network. In a component of their own they
+// only run while the menu is open. On touch, where tiles have no hover menu, pressing play then renders no other tile again.
+const BookContextMenuItems: FC<{ book: Book; dismissable: boolean; autoMatch: AutoMatchMutation }> = ({
+  book,
+  dismissable,
+  autoMatch,
+}) => {
+  const { menu, playback } = useBookMenu(book, dismissable, autoMatch)
+  return <ResourceMenuItems {...menu} leading={playback} />
 }
 
 export const BookContextMenu: FC<{ book: Book; dismissable?: boolean; target: ContextMenuTarget }> = ({
@@ -157,6 +171,11 @@ export const BookContextMenu: FC<{ book: Book; dismissable?: boolean; target: Co
   dismissable = false,
   target,
 }) => {
-  const { menu, playback } = useBookMenu(book, dismissable)
-  return <ResourceContextMenu {...menu} leading={playback} target={target} />
+  // A match outlives the menu it was started from, and a menu opened again meanwhile must not start another one.
+  const autoMatch = useAutoMatchBook()
+  return (
+    <ResourceContextMenu target={target}>
+      <BookContextMenuItems book={book} dismissable={dismissable} autoMatch={autoMatch} />
+    </ResourceContextMenu>
+  )
 }

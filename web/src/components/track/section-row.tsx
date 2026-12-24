@@ -1,6 +1,6 @@
 import { cn } from "cn"
 import { PauseIcon, PlayIcon } from "lucide-react"
-import { FC } from "react"
+import { FC, memo } from "react"
 import { rowInteraction } from "@dewey/lib/interaction-styles"
 import { toReadableTime } from "./track-time-format"
 
@@ -31,73 +31,66 @@ const Equalizer: FC<{ animated: boolean }> = ({ animated }) => (
   </span>
 )
 
-export const SectionRow: FC<SectionRowProps> = ({
-  title,
-  durationMs,
-  number,
-  index,
-  state,
-  played,
-  disabled,
-  scrollTitle,
-  startPlayback,
-  togglePlayback,
-}) => {
-  const active = state === "playing" || state === "paused"
+export const SectionRow: FC<SectionRowProps> = memo(
+  ({ title, durationMs, number, index, state, played, disabled, scrollTitle, startPlayback, togglePlayback }) => {
+    const active = state === "playing" || state === "paused"
 
-  return (
-    <li className="border-border/60 relative border-b">
-      {active ? <span aria-hidden className="bg-primary absolute inset-y-0 left-0 w-0.5 rounded-full" /> : null}
-      <button
-        type="button"
-        aria-label={state === "playing" ? `Pause ${title}` : `Play ${title}`}
-        aria-current={active ? "true" : undefined}
-        disabled={disabled && !active}
-        onClick={() => (active ? togglePlayback(state !== "playing") : startPlayback(index))}
-        className={cn(
-          rowInteraction,
-          "group flex w-full items-center gap-4 rounded-none px-2 py-3.5 text-left [&_svg]:stroke-[1.5]",
-          active && "bg-primary/10",
-          disabled && !active && "opacity-50"
-        )}
-      >
-        <span className="flex w-7 shrink-0 items-center justify-center">
-          {active ? (
-            <Equalizer animated={state === "playing"} />
-          ) : (
-            <span className="text-muted-foreground/70 text-xs tabular-nums">{number}</span>
-          )}
-        </span>
-
-        <span
+    return (
+      <li className="border-border/60 relative border-b">
+        {active ? <span aria-hidden className="bg-primary absolute inset-y-0 left-0 w-0.5 rounded-full" /> : null}
+        <button
+          type="button"
+          aria-label={state === "playing" ? `Pause ${title}` : `Play ${title}`}
+          aria-current={active ? "true" : undefined}
+          disabled={disabled && !active}
+          onClick={() => (active ? togglePlayback(state !== "playing") : startPlayback(index))}
           className={cn(
-            "min-w-0 grow text-sm sm:text-base",
-            scrollTitle ? "[scrollbar-width:thin] overflow-x-auto whitespace-nowrap" : "truncate",
-            active && "font-medium",
-            played && !active && "text-muted-foreground/60"
+            rowInteraction,
+            "group flex w-full items-center gap-4 rounded-none px-2 py-3.5 text-left [&_svg]:stroke-[1.5]",
+            active && "bg-primary/10",
+            disabled && !active && "opacity-50"
           )}
         >
-          {title}
-        </span>
+          <span className="flex w-7 shrink-0 items-center justify-center">
+            {active ? (
+              <Equalizer animated={state === "playing"} />
+            ) : (
+              <span className="text-muted-foreground/70 text-xs tabular-nums">{number}</span>
+            )}
+          </span>
 
-        <span className="text-muted-foreground shrink-0 text-xs tabular-nums">{toReadableTime(durationMs / 1000)}</span>
+          <span
+            className={cn(
+              "min-w-0 grow text-sm sm:text-base",
+              scrollTitle ? "[scrollbar-width:thin] overflow-x-auto whitespace-nowrap" : "truncate",
+              active && "font-medium",
+              played && !active && "text-muted-foreground/60"
+            )}
+          >
+            {title}
+          </span>
 
-        <span
-          aria-hidden
-          className={cn(
-            "flex size-7 shrink-0 items-center justify-center rounded-full border transition-colors",
-            active
-              ? "border-primary bg-primary text-primary-foreground"
-              : "border-muted-foreground/40 text-muted-foreground/70 no-touch:group-hover:border-foreground no-touch:group-hover:text-foreground"
-          )}
-        >
-          {state === "playing" ? (
-            <PauseIcon className="size-3 fill-current" />
-          ) : (
-            <PlayIcon className="size-3 fill-current" />
-          )}
-        </span>
-      </button>
-    </li>
-  )
-}
+          <span className="text-muted-foreground shrink-0 text-xs tabular-nums">
+            {toReadableTime(durationMs / 1000)}
+          </span>
+
+          <span
+            aria-hidden
+            className={cn(
+              "flex size-7 shrink-0 items-center justify-center rounded-full border transition-colors",
+              active
+                ? "border-primary bg-primary text-primary-foreground"
+                : "border-muted-foreground/40 text-muted-foreground/70 no-touch:group-hover:border-foreground no-touch:group-hover:text-foreground"
+            )}
+          >
+            {state === "playing" ? (
+              <PauseIcon className="size-3 fill-current" />
+            ) : (
+              <PlayIcon className="size-3 fill-current" />
+            )}
+          </span>
+        </button>
+      </li>
+    )
+  }
+)
