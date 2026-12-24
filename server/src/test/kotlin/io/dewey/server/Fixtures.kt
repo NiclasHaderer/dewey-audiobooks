@@ -49,10 +49,10 @@ fun pngBytes(vararg payload: Byte): ByteArray =
 fun jpegBytes(
     width: Int,
     height: Int,
-): ByteArray =
-    ByteArrayOutputStream()
-        .also { ImageIO.write(BufferedImage(width, height, BufferedImage.TYPE_INT_RGB), "jpeg", it) }
-        .toByteArray()
+): ByteArray = jpegBytes(BufferedImage(width, height, BufferedImage.TYPE_INT_RGB))
+
+fun jpegBytes(image: BufferedImage): ByteArray =
+    ByteArrayOutputStream().also { ImageIO.write(image, "jpeg", it) }.toByteArray()
 
 fun newLibrary(
     name: String,
