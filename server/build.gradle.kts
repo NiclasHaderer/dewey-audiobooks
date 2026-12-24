@@ -39,6 +39,8 @@ dependencies {
 
     // Lets ImageIO read webp covers
     runtimeOnly(libs.imageio.webp)
+    // Reads how a photo has to be turned
+    implementation(libs.imageio.metadata)
 
     // Database
     implementation(libs.bundles.exposed)
