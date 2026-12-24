@@ -157,7 +157,7 @@ interface Repository<RAW, NORMAL, DETAILED, PARTIAL_API> {
         libraryId: Uuid,
     ): List<NORMAL>
 
-    fun modify(
+    suspend fun modify(
         userId: Uuid,
         id: Uuid,
         libraryId: Uuid,
