@@ -1,5 +1,4 @@
 import { cn } from "cn"
-import { motion } from "motion/react"
 import { FC } from "react"
 import { useLocation } from "wouter"
 import { UUID } from "@dewey/client"
@@ -10,9 +9,18 @@ import { isDestinationActive, libraryDestinations } from "@dewey/components/menu
 // A frame later that layout is already done.
 const reveal = (chip: HTMLAnchorElement | null) => {
   if (!chip) return
-  const frame = requestAnimationFrame(() =>
-    chip.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "smooth" })
-  )
+  const frame = requestAnimationFrame(() => {
+    // Not scrollIntoView, because it scrolls every ancestor. On a page beside the screen, where the pinned header
+    // sticks out of main, that shifts the whole page sideways.
+    const row = chip.parentElement
+    if (!row) return
+    const margin = parseFloat(getComputedStyle(row).scrollPaddingInlineStart) || 0
+    const bounds = row.getBoundingClientRect()
+    const { left, right } = chip.getBoundingClientRect()
+    const before = Math.min(0, left - bounds.left - margin)
+    const after = Math.max(0, right - bounds.right + margin)
+    if (before || after) row.scrollBy({ left: before || after, behavior: "smooth" })
+  })
   return () => cancelAnimationFrame(frame)
 }
 
@@ -38,13 +46,7 @@ export const ResourceChips: FC<{ libraryId: UUID; className?: string }> = ({ lib
                 : "bg-muted text-muted-foreground no-touch:hover:bg-accent no-touch:hover:text-foreground"
             )}
           >
-            {active ? (
-              <motion.span
-                layoutId="resource-chip"
-                transition={{ type: "spring", stiffness: 400, damping: 30 }}
-                className="bg-primary/18 absolute inset-0 rounded-lg [corner-shape:squircle]"
-              />
-            ) : null}
+            {active ? <span className="bg-primary/18 absolute inset-0 rounded-lg [corner-shape:squircle]" /> : null}
             <span className="relative">{label}</span>
           </Link>
         )

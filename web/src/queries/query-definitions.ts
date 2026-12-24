@@ -289,7 +289,7 @@ export const queries = {
 }
 
 // A mutation's meta is fixed when its hook is created, so it cannot name the library the mutation touched. Invalidating
-// every library's content instead costs little: only the queries on screen refetch, the rest are just marked stale.
+// every library's content instead costs little: only the queries of mounted pages refetch, the rest are just marked stale.
 const contentKeys = [libraryContent, librarySearches] as const
 
 export const invalidates = {

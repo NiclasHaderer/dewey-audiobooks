@@ -150,24 +150,27 @@
   }
 }
 
-::-webkit-scrollbar {
-  @apply h-2 w-2;
-}
+/* Any of these rules replaces the thin bar of a touch device, which fades out by itself, with one that always shows. */
+@media (hover: hover) {
+  ::-webkit-scrollbar {
+    @apply h-2 w-2;
+  }
 
-::-webkit-scrollbar-track {
-  @apply bg-card rounded-full;
-}
+  ::-webkit-scrollbar-track {
+    @apply bg-card rounded-full;
+  }
 
-::-webkit-scrollbar-thumb {
-  @apply rounded-full transition-colors;
-  background-color: light-dark(oklch(0.82 0.015 255), var(--muted));
+  ::-webkit-scrollbar-thumb {
+    @apply rounded-full transition-colors;
+    background-color: light-dark(oklch(0.82 0.015 255), var(--muted));
 
-  &:hover {
-    background-color: light-dark(oklch(0.72 0.02 255), var(--accent));
+    &:hover {
+      background-color: light-dark(oklch(0.72 0.02 255), var(--accent));
+    }
   }
 }
 
-@media (width < theme(--breakpoint-md)) {
+@media (hover: hover) and (width < theme(--breakpoint-md)) {
   [data-scroll-area]::-webkit-scrollbar-track,
   [data-scroll-area] main::-webkit-scrollbar-track {
     margin-bottom: var(--bottom-height, 0px);
