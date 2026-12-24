@@ -139,12 +139,15 @@ const FullscreenPlayerBody: FC<{ player: FullscreenPlayerController; book: Playi
   })
   // After motion's own handlers. For a tap they start an animation that stays where it is, and a very fast drag only
   // starts when the finger is already gone. The ref, because the tap can change the pane before that.
-  const onPointerEnd = () =>
+  const onPointerEnd = (event: PointerEvent) => {
+    // motion only follows the first finger, so another one must not settle what that one still drags.
+    if (!event.isPrimary) return
     frame.postRender(() => {
       if (!pressed.current) return
       pressed.current = false
       settle.current?.()
     })
+  }
   useEvent(window, "pointerup", onPointerEnd)
   useEvent(window, "pointercancel", onPointerEnd)
   useEvent(window, "keydown", event => {
@@ -157,13 +160,16 @@ const FullscreenPlayerBody: FC<{ player: FullscreenPlayerController; book: Playi
   return (
     <div
       ref={sheet}
-      // Closed it is only out of sight. Hidden by CSS, it would be drawn for the first time in the middle of opening.
-      inert={!visible}
-      onPointerDownCapture={() => void (pressed.current = true)}
+      onPointerDownCapture={event => {
+        if (event.isPrimary) pressed.current = true
+      }}
       style={{ height: viewportHeight }}
       className="bg-card fixed inset-x-0 top-0 z-30 overflow-hidden will-change-transform"
     >
       <motion.div
+        // Closed it is only out of sight. Hidden by CSS, it would be drawn for the first time in the middle of opening.
+        // Not on the element around it, because React Aria clears inert on the children of body when a combobox closes.
+        inert={!visible}
         drag={isDesktop ? false : "y"}
         _dragY={y}
         dragDirectionLock
