@@ -114,7 +114,7 @@ export const DownloadBadge: FC<{ bookId: UUID; size?: "small" | "normal" }> = ({
   return (
     <div
       aria-label={entry.state === "ready" ? "Downloaded" : `Downloading ${percent(entry.progress)}%`}
-      className={`absolute top-0 left-0 flex ${box} items-center justify-center rounded-br-lg bg-black/55 text-white/90 backdrop-blur-sm`}
+      className={`absolute top-0 left-0 flex ${box} items-center justify-center rounded-br-lg bg-black/65 text-white/90`}
     >
       {entry.state === "ready" ? (
         <CircleArrowDownIcon className={icon} strokeWidth={2.5} />

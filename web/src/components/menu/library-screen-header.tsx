@@ -10,7 +10,7 @@ import { ResourceChips } from "@dewey/components/menu/resource-chips"
 import { useScrollSurface } from "@dewey/components/scroll-surface"
 import { useLibrary } from "@dewey/queries/library-queries"
 
-const FADE_DISTANCE = 160
+const FADE_DISTANCE = 48
 
 export const LibraryScreenHeader: FC<{ libraryId: UUID; className?: string }> = ({ libraryId, className }) => {
   const { data: library } = useLibrary(libraryId)
@@ -31,7 +31,13 @@ export const LibraryScreenHeader: FC<{ libraryId: UUID; className?: string }> = 
   return (
     <MobileTopBar
       className={cn("pb-4", className)}
-      backdrop={<motion.div aria-hidden style={{ opacity: veil }} className="bg-background/75 absolute inset-0" />}
+      backdrop={
+        <motion.div
+          aria-hidden
+          style={{ opacity: veil }}
+          className="bg-background/75 touch:bg-background absolute inset-0"
+        />
+      }
       below={
         browsing ? <ResourceChips libraryId={libraryId} className="relative -mx-5 mt-3 scroll-px-5 px-5 pb-0" /> : null
       }

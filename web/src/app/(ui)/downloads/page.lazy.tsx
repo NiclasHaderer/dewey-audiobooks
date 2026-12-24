@@ -156,7 +156,7 @@ const DownloadList: FC = () => {
 
   return (
     <div className="-mb-4 flex grow flex-col">
-      <MobileTopBar className="bg-background/75 md:hidden" />
+      <MobileTopBar className="md:hidden" />
       <ResourceListHeader title="Downloads" subtitle={pluralize(downloads.length, "book")} />
 
       {downloads.length ? (

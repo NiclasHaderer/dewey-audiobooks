@@ -63,7 +63,7 @@ export const SettingsSection: FC<{
   usePageTitle(title)
   return (
     <>
-      <header className="bg-background/75 sticky top-0 z-10 -mx-4 mb-4 flex h-14 shrink-0 items-center gap-2 px-2 backdrop-blur-xl sm:-mx-8 sm:mb-8 sm:px-6 md:hidden">
+      <header className="bg-background/75 touch:bg-background no-touch:backdrop-blur-xl sticky top-0 z-10 -mx-4 mb-4 flex h-14 shrink-0 items-center gap-2 px-2 sm:-mx-8 sm:mb-8 sm:px-6 md:hidden">
         {back ? (
           <BackLink back={back} className="rounded-md p-2" />
         ) : (
