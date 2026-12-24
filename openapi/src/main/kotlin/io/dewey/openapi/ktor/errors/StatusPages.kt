@@ -9,7 +9,6 @@ import io.ktor.server.application.install
 import io.ktor.server.http.HttpRequestLifecycle
 import io.ktor.server.plugins.BadRequestException
 import io.ktor.server.plugins.CannotTransformContentToTypeException
-import io.ktor.server.plugins.ContentTransformationException
 import io.ktor.server.plugins.MissingRequestParameterException
 import io.ktor.server.plugins.ParameterConversionException
 import io.ktor.server.plugins.UnsupportedMediaTypeException
@@ -89,8 +88,6 @@ fun Application.configureStatusPages(errorStatuses: ErrorStatuses.() -> Unit = {
         }
         exception<ErrorResponse> { call, cause -> respondError(call, cause) }
 
-        val serverError =
-            formatException<Throwable>(logger, HttpStatusCode.InternalServerError) { logger.error(it) { it.message } }
         exception<Throwable> { call, cause ->
             // The client hung up, which a player does on every seek and skip. Netty reports that as a
             // ChannelWriteException mid-body, and HttpRequestLifecycle cancels the call with a
@@ -103,8 +100,15 @@ fun Application.configureStatusPages(errorStatuses: ErrorStatuses.() -> Unit = {
                 logger.debug {
                     "Client closed the connection during ${call.request.httpMethod.value} ${call.request.path()}"
                 }
+            } else if (call.response.isSent) {
+                logCommitted(logger, call, cause)
             } else {
-                serverError(call, cause)
+                logger.error(cause) { "${call.request.httpMethod.value} ${call.request.path()} failed" }
+                val status = HttpStatusCode.InternalServerError
+                call.respond(
+                    status,
+                    ErrorBody("Something went wrong on the server, its log has the details", status.value),
+                )
             }
         }
         val badRequest = formatException<BadRequestException>(logger, HttpStatusCode.BadRequest)
@@ -118,7 +122,6 @@ fun Application.configureStatusPages(errorStatuses: ErrorStatuses.() -> Unit = {
         }
         exception<MissingRequestParameterException>(formatException(logger, HttpStatusCode.BadRequest))
         exception<ParameterConversionException>(formatException(logger, HttpStatusCode.BadRequest))
-        exception<ContentTransformationException>(formatException(logger, HttpStatusCode.InternalServerError))
         exception<CannotTransformContentToTypeException>(formatException(logger, HttpStatusCode.UnsupportedMediaType))
         exception<UnsupportedMediaTypeException>(formatException(logger, HttpStatusCode.UnsupportedMediaType))
 
