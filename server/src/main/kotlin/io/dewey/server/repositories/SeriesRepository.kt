@@ -287,7 +287,7 @@ class SeriesRepositoryImpl :
         val seriesMetadata =
             metadataWrapper.bestSeriesMatch(title, region, authorName, language) ?: throw noMatch(title)
 
-        val newCover = imageDownloader.download(seriesMetadata.coverURL)
+        val newCover = imageDownloader.downloadOrNull(seriesMetadata.coverURL)
         return transaction {
             val series = raw(id, libraryId)
             val write = AutomaticWrite(series.locked, onlyFillEmpty = preferFile)

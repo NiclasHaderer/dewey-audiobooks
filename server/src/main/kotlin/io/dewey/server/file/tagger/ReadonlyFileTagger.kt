@@ -3,6 +3,7 @@ package io.dewey.server.file.tagger
 import io.dewey.metadata.responses.MetadataLanguage
 import io.dewey.server.common.extensions.canonicalString
 import io.dewey.server.common.extensions.lastModifiedInstant
+import io.dewey.server.common.imageContentType
 import io.dewey.server.database.tables.TrackChapter
 import io.dewey.taglib.TagLibFile
 import kotlinx.datetime.LocalDate
@@ -28,7 +29,9 @@ class ReadonlyFileTagger(
     init {
         TagLibFile(filePath).use { file ->
             properties = file.properties()
-            cover = file.pictures().firstOrNull()?.data
+            // The art embedded in a track can be anything at all
+            val pictures = file.pictures().filter { imageContentType(it.data) != null }
+            cover = (pictures.find { it.type == "Front Cover" } ?: pictures.firstOrNull())?.data
             chapters = file.chapters().map { TrackChapter(it.title?.trim()?.ifEmpty { null }, it.startMs) }
             durationMs = file.lengthInMilliseconds.toLong()
         }

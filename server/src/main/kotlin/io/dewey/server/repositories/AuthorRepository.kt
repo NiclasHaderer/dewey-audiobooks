@@ -173,7 +173,7 @@ class AuthorServiceImpl :
                 )
             }
         val result = metadataAgent.bestAuthorMatch(authorName, region, language) ?: throw noMatch(authorName)
-        val newImage = imageDownloader.download(result.imageURL)
+        val newImage = imageDownloader.downloadOrNull(result.imageURL)
 
         return transaction {
             val author = raw(id, libraryId)

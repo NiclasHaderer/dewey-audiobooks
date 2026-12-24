@@ -383,7 +383,7 @@ class BookRepositoryImpl :
         val matchedChapters =
             metadataWrapper.getBookChapters(bookMetadata.id.provider, bookMetadata.id.itemID, region)
 
-        val newCover = imageDownloader.download(bookMetadata.coverURL)
+        val newCover = imageDownloader.downloadOrNull(bookMetadata.coverURL)
         // `bookMetadata.authors` and `.series` are deliberately dropped. Matching an entity updates that
         // entity's own details and nothing behind its foreign keys: resolving those names would either
         // rename a shared author, changing every other book by them, or mint a duplicate. Improving an

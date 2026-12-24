@@ -30,12 +30,25 @@ class ImageDownloaderTest {
     }
 
     @Test
+    fun `a jpeg without a JFIF or Exif header is accepted`() {
+        val quantizationTableFirst = byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte(), 0xDB.toByte(), 0x00, 0x43)
+        assertContentEquals(quantizationTableFirst, download(dataUrl(quantizationTableFirst)))
+    }
+
+    @Test
     fun `a data url that is not an image is rejected`() {
         // An svg would run its scripts against our own origin once somebody opened the image url directly
         val svg = "<svg xmlns=\"http://www.w3.org/2000/svg\"><script>alert(1)</script></svg>"
         assertFailsWith<ErrorResponse> { download(dataUrl(svg.toByteArray())) }
         assertFailsWith<ErrorResponse> { download(dataUrl("<html>hi</html>".toByteArray())) }
         assertFailsWith<ErrorResponse> { download(dataUrl(byteArrayOf(1, 2, 3, 4))) }
+    }
+
+    @Test
+    fun `a url the http client cannot use is rejected`() {
+        assertFailsWith<ErrorResponse> { download("https://example.com/cover.jpg?size={500}") }
+        assertFailsWith<ErrorResponse> { download("https://my_cdn.example.com/cover.jpg") }
+        assertFailsWith<ErrorResponse> { download("https://example.com:abc/cover.jpg") }
     }
 
     @Test

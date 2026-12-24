@@ -1,6 +1,7 @@
 package io.dewey.server.common
 
 import io.dewey.openapi.ktor.errors.ErrorResponse
+import io.github.oshai.kotlinlogging.KotlinLogging.logger
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.request.prepareGet
@@ -11,7 +12,10 @@ import io.ktor.http.URLBuilder
 import io.ktor.http.takeFrom
 import io.ktor.utils.io.readAvailable
 import java.net.InetAddress
+import java.net.URI
 import java.util.Base64
+
+private val log = logger {}
 
 private const val MAX_IMAGE_BYTES = 16 * 1024 * 1024
 private const val MAX_REDIRECTS = 5
@@ -42,6 +46,19 @@ class ImageDownloader(
         return bytes
     }
 
+    /**
+     * For a cover that comes along with other metadata, which is worth having without it. A connection that breaks or
+     * times out is still thrown, because trying again later can help then. A host that does not resolve is not, because
+     * it can be gone for good.
+     */
+    suspend fun downloadOrNull(source: String?): ByteArray? =
+        try {
+            download(source)
+        } catch (e: ErrorResponse) {
+            log.warn { "Ignoring the cover at ${source?.take(200)}: ${e.error}" }
+            null
+        }
+
     private fun decodeDataUrl(dataUrl: String): ByteArray {
         val separator = dataUrl.indexOf(',')
         if (separator < 0) throw ErrorResponse.userError("Image data URL has no payload")
@@ -60,23 +77,22 @@ class ImageDownloader(
     }
 
     private suspend fun fetch(rawUrl: String): ByteArray {
-        var target = rawUrl
+        var url = publicHttpUrl(URLBuilder(), rawUrl)
         repeat(MAX_REDIRECTS + 1) {
-            when (val outcome = requestOnce(target)) {
+            when (val outcome = requestOnce(url)) {
                 is Outcome.Body -> return outcome.bytes
-                is Outcome.Redirect -> target = outcome.location
+                is Outcome.Redirect -> url = publicHttpUrl(URLBuilder(url), outcome.location)
             }
         }
         throw ErrorResponse.userError("Image URL redirects too many times")
     }
 
-    private suspend fun requestOnce(target: String): Outcome {
-        val url = publicHttpUrl(target)
-        return client.prepareGet(url).execute { response ->
+    private suspend fun requestOnce(url: String): Outcome =
+        client.prepareGet(url).execute { response ->
             val location = response.headers[HttpHeaders.Location]
             when {
                 response.status.isRedirect() && location != null -> {
-                    Outcome.Redirect(URLBuilder(url).takeFrom(location).buildString())
+                    Outcome.Redirect(location)
                 }
 
                 response.status != HttpStatusCode.OK -> {
@@ -90,7 +106,6 @@ class ImageDownloader(
                 }
             }
         }
-    }
 
     private sealed interface Outcome {
         class Body(
@@ -121,11 +136,19 @@ private suspend fun io.ktor.utils.io.ByteReadChannel.readCapped(): ByteArray {
 private fun imageTooLarge() = ErrorResponse.userError("Image is larger than ${MAX_IMAGE_BYTES / (1024 * 1024)} MiB")
 
 // Rejects everything that is not an ordinary public http(s) endpoint
-private fun publicHttpUrl(target: String): String {
-    // java.net.URI would reject special characters, the ktor parser does the parsing and normalises them
+private fun publicHttpUrl(
+    base: URLBuilder,
+    target: String,
+): String {
+    // java.net.URI would reject special characters, the ktor parser does the parsing and normalises them in the path.
+    // The client needs a URI with a host though, so whatever is still not one has to be rejected here.
     val url =
         try {
-            URLBuilder().takeFrom(target).apply { pathSegments = pathSegments }.build()
+            base
+                .takeFrom(target)
+                .apply { pathSegments = pathSegments }
+                .build()
+                .also { requireNotNull(URI(it.toString()).host) }
         } catch (_: Exception) {
             throw ErrorResponse.userError("Image URL is not a valid URL")
         }
@@ -133,11 +156,9 @@ private fun publicHttpUrl(target: String): String {
     if (scheme != "http" && scheme != "https") {
         throw ErrorResponse.userError("Image URL must be http or https")
     }
-    val host = url.host.ifEmpty { throw ErrorResponse.userError("Image URL has no host") }
-
     val addresses =
         try {
-            InetAddress.getAllByName(host)
+            InetAddress.getAllByName(url.host)
         } catch (_: Exception) {
             throw ErrorResponse.userError("Image URL host cannot be resolved")
         }
