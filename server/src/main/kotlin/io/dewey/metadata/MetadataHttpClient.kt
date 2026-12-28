@@ -1,8 +1,7 @@
 package io.dewey.metadata
 
+import io.dewey.server.common.outboundHttpClient
 import io.github.oshai.kotlinlogging.KotlinLogging.logger
-import io.ktor.client.HttpClient
-import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.request.get
 import io.ktor.client.request.headers
 import io.ktor.client.statement.bodyAsText
@@ -43,15 +42,7 @@ internal class MetadataHttpClient(
     private val throttle = throttle?.let { RequestThrottle(it) }
     private val cache = ResponseCache()
 
-    private val client =
-        HttpClient {
-            install(HttpTimeout) {
-                connectTimeoutMillis = 10_000
-                // Some providers answer a request they do not like by leaving the connection open without a body
-                socketTimeoutMillis = 15_000
-                requestTimeoutMillis = 30_000
-            }
-        }
+    private val client = outboundHttpClient()
     private val log = logger {}
 
     val json = Json { ignoreUnknownKeys = true }

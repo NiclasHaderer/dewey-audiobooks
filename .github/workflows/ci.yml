@@ -18,6 +18,8 @@ permissions:
 jobs:
   changes:
     name: Detect changes
+    # Every other job needs this one, so a PR without the label runs none of them
+    if: github.event_name == 'push' || contains(github.event.pull_request.labels.*.name, 'run-ci')
     runs-on: ubuntu-latest
     outputs:
       server: ${{ steps.filter.outputs.server }}
@@ -115,6 +117,13 @@ jobs:
     if: always()
     runs-on: ubuntu-latest
     steps:
+      # This check is required to merge, and GitHub would count a skipped one as passed
+      - name: Fail if CI did not run
+        if: needs.changes.result == 'skipped'
+        run: |
+          echo "::error::Add the run-ci label to this PR to run CI."
+          exit 1
+
       - name: Fail if any child failed
         if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
         run: exit 1

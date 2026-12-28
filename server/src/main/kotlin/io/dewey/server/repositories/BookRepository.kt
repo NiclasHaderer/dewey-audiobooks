@@ -47,7 +47,6 @@ import io.dewey.server.file.scanner.LibraryImportPipeline
 import io.dewey.server.schedules.AutoMatchRequest
 import io.dewey.server.schedules.AutoMatcher
 import io.dewey.server.schedules.MatchableEntity
-import kotlinx.coroutines.runBlocking
 import org.jetbrains.exposed.v1.core.*
 import org.jetbrains.exposed.v1.core.SortOrder
 import org.jetbrains.exposed.v1.core.and
@@ -242,7 +241,7 @@ class BookRepositoryImpl :
             booksToModels(rows, userId)
         }
 
-    override fun modify(
+    override suspend fun modify(
         userId: Uuid,
         id: Uuid,
         libraryId: Uuid,
@@ -250,9 +249,7 @@ class BookRepositoryImpl :
     ): Book {
         val currentCover = raw(id, libraryId).coverID
         val newCover =
-            runBlocking {
-                imageDownloader.download(partial.cover.orElse(null)?.takeUnless { it == currentCover?.toString() })
-            }
+            imageDownloader.download(partial.cover.orElse(null)?.takeUnless { it == currentCover?.toString() })
         // Queued after the commit: the pipeline reads through its own connection
         var reread = emptyList<Path>()
         return transaction {

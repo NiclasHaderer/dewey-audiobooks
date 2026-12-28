@@ -1,6 +1,6 @@
 package io.dewey.metadata.audible
 
-import io.ktor.client.HttpClient
+import io.dewey.server.common.outboundHttpClient
 import io.ktor.client.request.head
 import io.ktor.http.HttpHeaders
 import io.ktor.http.isSuccess
@@ -60,7 +60,7 @@ class AudibleAuthorScrapeTest {
             val image = assertNotNull(provider.scrapeAuthor(AudibleRegions.US, rowling)).imageURL
 
             assertTrue(image!!.contains("_SX${IMAGE_SIZE}_"), "image was '$image'")
-            HttpClient().use { client ->
+            outboundHttpClient().use { client ->
                 val response = client.head(image)
                 assertTrue(response.status.isSuccess(), "$image answered ${response.status}")
                 assertTrue(
