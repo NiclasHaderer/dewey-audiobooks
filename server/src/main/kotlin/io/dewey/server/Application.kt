@@ -34,6 +34,7 @@ import io.dewey.server.file.scanner.LibraryWatcher
 import io.dewey.server.plugins.auth.configureAuthentication
 import io.dewey.server.plugins.configureAppCors
 import io.dewey.server.plugins.configureBodyLimit
+import io.dewey.server.plugins.configureCompression
 import io.dewey.server.plugins.configureMonitoring
 import io.dewey.server.plugins.configureOpenApi
 import io.dewey.server.plugins.configurePartialContent
@@ -88,6 +89,7 @@ fun Application.plugins() {
     configureBodyLimit()
     configureSerialization()
     configureOpenApi()
+    configureCompression()
     configurePartialContent()
     configureSockets()
     configureMonitoring()
