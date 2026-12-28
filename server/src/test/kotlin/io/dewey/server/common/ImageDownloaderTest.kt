@@ -3,10 +3,17 @@ package io.dewey.server.common
 import io.dewey.openapi.ktor.errors.ErrorResponse
 import io.dewey.server.pngBytes
 import kotlinx.coroutines.runBlocking
+import okhttp3.Protocol
+import okhttp3.Response
+import okhttp3.ResponseBody.Companion.asResponseBody
+import okio.Buffer
+import okio.ForwardingSource
+import okio.buffer
 import org.junit.jupiter.api.Tag
 import java.util.Base64
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
+import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -72,7 +79,8 @@ class ImageDownloaderTest {
             "http://[fd00::1]/cover.png",
             "http://0.0.0.0/cover.png",
         ).forEach { url ->
-            assertFailsWith<ErrorResponse>("$url must be rejected") { download(url) }
+            val failure = assertFailsWith<ErrorResponse>("$url must be rejected") { download(url) }
+            assertEquals("Image URL host has no public address", failure.error, url)
         }
     }
 
