@@ -1,5 +1,5 @@
 import { EyeIcon, PencilIcon, Trash2Icon } from "lucide-react"
-import { AccessToken, LibraryPermissions } from "@dewey/client"
+import { AccessToken, LibraryPermissions, UserPermissions } from "@dewey/client"
 import { DataTableColumnDef } from "@dewey/components/data-table/data-table"
 import { DataTableColumnHeader } from "@dewey/components/data-table/data-table-column-header"
 import { DataTableRowActions } from "@dewey/components/data-table/data-table-row-actions"
@@ -7,7 +7,7 @@ import { LibraryBadges } from "@dewey/components/library/library-badges"
 import { DropdownMenuItem } from "@dewey/components/ui/dropdown-menu"
 
 interface TokenColumnsOptions {
-  libraries: LibraryPermissions[]
+  permissions: UserPermissions
   onEdit: (token: AccessToken) => void
   onShow: (token: AccessToken) => void
   onRevoke: (token: AccessToken) => void
@@ -15,10 +15,10 @@ interface TokenColumnsOptions {
 
 const day = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString() : "")
 
-// What the server lets a token reach: all of the user's libraries without a list, never above the user's level
-const reachable = (token: AccessToken, libraries: LibraryPermissions[]): LibraryPermissions[] => {
+// Has to match what the server lets a token reach
+const reachable = (token: AccessToken, { isAdmin, libraries }: UserPermissions): LibraryPermissions[] => {
   const granted = token.permissions.libraries
-  if (granted === null) return libraries
+  if (granted === null || (isAdmin && token.permissions.isAdmin)) return libraries
   return libraries.flatMap(library => {
     const grant = granted.find(it => it.id === library.id)
     if (!grant) return []
@@ -28,7 +28,7 @@ const reachable = (token: AccessToken, libraries: LibraryPermissions[]): Library
 }
 
 export const tokenColumns = ({
-  libraries,
+  permissions,
   onEdit,
   onShow,
   onRevoke,
@@ -48,13 +48,13 @@ export const tokenColumns = ({
   {
     id: "libraries",
     accessorFn: row =>
-      reachable(row, libraries)
+      reachable(row, permissions)
         .map(library => library.name)
         .join(", "),
     meta: { label: "Libraries" },
     header: "Libraries",
     enableSorting: false,
-    cell: ({ row }) => <LibraryBadges libraries={reachable(row.original, libraries)} />,
+    cell: ({ row }) => <LibraryBadges libraries={reachable(row.original, permissions)} />,
   },
   {
     accessorKey: "createdAt",

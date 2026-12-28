@@ -4,6 +4,7 @@ import io.dewey.client.models.LibraryPermissionLevel
 import io.dewey.server.DeweyTest
 import io.dewey.server.api
 import io.dewey.server.bearer
+import io.dewey.server.common.extensions.canonicalString
 import io.dewey.server.deweyServer
 import io.dewey.server.newBook
 import io.dewey.server.newLibrary
@@ -11,7 +12,6 @@ import io.dewey.server.newTrack
 import io.dewey.server.registerWithAccess
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
-import kotlin.io.path.absolutePathString
 import kotlin.io.path.writeBytes
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -32,9 +32,9 @@ class AudioContentTypeTest : DeweyTest() {
     ) = deweyServer {
         val file = dataDir.resolve(fileName)
         file.writeBytes(ByteArray(16))
-        val libId = newLibrary("lib", folders = listOf(dataDir.absolutePathString()))
+        val libId = newLibrary("lib", folders = listOf(dataDir.canonicalString()))
         val bookId = newBook("Dune", libId)
-        val trackId = newTrack("t1", file.absolutePathString(), bookId, libId, trackNr = 1)
+        val trackId = newTrack("t1", file.canonicalString(), bookId, libId, trackNr = 1)
         val token = bearer(registerWithAccess("listener", libId, LibraryPermissionLevel.READONLY))
 
         val response = api.getAudioFile(trackId, token)

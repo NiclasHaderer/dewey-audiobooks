@@ -11,6 +11,7 @@ import io.dewey.server.database.access.getOrCreateImage
 import io.dewey.server.database.tables.BookField
 import io.dewey.server.database.tables.BookTable
 import io.dewey.server.database.tables.ImageTable
+import io.dewey.server.database.tables.TrackTable
 import io.dewey.server.deweyServer
 import io.dewey.server.file.analyzer.AudioFileAnalysisResultImpl
 import io.dewey.server.file.scanner.LibraryRoots
@@ -288,4 +289,13 @@ class TrackManagerTest : DeweyTest() {
                 "nor is the series",
             )
         }
+
+    @Test
+    fun `a file that moved to the folders of another library belongs to that library`() {
+        addPath(bookWithSeries)
+        val restricted = newLibrary("restricted", folders = listOf(testResources.absolutePathString()))
+        trackManager.insert(trackManager.analyze(bookWithSeries, roots.of(restricted)!!)!!, restricted)
+
+        assertEquals(restricted, transaction { TrackTable.selectAll().single()[TrackTable.library].value })
+    }
 }
