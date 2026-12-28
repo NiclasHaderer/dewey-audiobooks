@@ -47,11 +47,15 @@ internal class MetadataHttpClient(
 
     val json = Json { ignoreUnknownKeys = true }
 
-    /** Returns null if the provider does not have the requested item, and throws if the request itself failed. */
-    suspend fun fetch(
+    /**
+     * Returns null if the provider does not have the requested item or [parse] finds nothing, and throws if the request
+     * itself failed.
+     */
+    suspend fun <T : Any> fetch(
         url: Url,
         extraHeaders: Headers = Headers.Empty,
-    ): String? = cache.getOrLoad(cacheKey(url, extraHeaders)) { request(url, extraHeaders) }
+        parse: (String) -> T?,
+    ): T? = cache.getOrLoad(cacheKey(url, extraHeaders), parse) { request(url, extraHeaders) }
 
     private fun cacheKey(
         url: Url,
@@ -97,17 +101,17 @@ internal class MetadataHttpClient(
     }
 
     /** An answer which is not the expected JSON is a failure and not an empty result. */
-    suspend inline fun <reified T> getJson(url: Url): T? {
-        val body = fetch(url) ?: return null
-        return try {
-            json.decodeFromString<T>(body)
-        } catch (e: SerializationException) {
-            throw MetadataProviderUnavailableException(
-                "Could not deserialize the $providerName API response of $url",
-                e,
-            )
+    suspend inline fun <reified T : Any> getJson(url: Url): T? =
+        fetch(url) { body ->
+            try {
+                json.decodeFromString<T>(body)
+            } catch (e: SerializationException) {
+                throw MetadataProviderUnavailableException(
+                    "Could not deserialize the $providerName API response of $url",
+                    e,
+                )
+            }
         }
-    }
 }
 
 /** Starts requests in the order they arrive. */

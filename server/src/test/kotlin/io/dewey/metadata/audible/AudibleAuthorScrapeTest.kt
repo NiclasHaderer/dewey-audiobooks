@@ -23,8 +23,8 @@ class AudibleAuthorScrapeTest {
     fun `serves the pages in the language of the region`() =
         runBlocking {
             // audible.de also serves the Netherlands and picks the language by the IP of the server otherwise
-            val german = provider.scrapePage(AudibleRegions.DE, listOf("author", rowling))
-            val japanese = provider.scrapePage(AudibleRegions.JP, listOf("author", rowling))
+            val german = provider.scrapePage(AudibleRegions.DE, listOf("author", rowling)) { it }
+            val japanese = provider.scrapePage(AudibleRegions.JP, listOf("author", rowling)) { it }
 
             assertEquals("de-DE", german?.selectFirst("html")?.attr("lang"))
             assertEquals("ja-JP", japanese?.selectFirst("html")?.attr("lang"))

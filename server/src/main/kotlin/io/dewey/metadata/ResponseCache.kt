@@ -18,13 +18,18 @@ internal class ResponseCache(
     // In access order, so the first entry is the least recently used one
     private val entries = LinkedHashMap<String, Entry>(16, 0.75f, true)
 
-    suspend fun getOrLoad(
+    /** Keeps an answer only if [parse] finds something in it, so that a broken one is not repeated. */
+    suspend fun <T : Any> getOrLoad(
         key: String,
+        parse: (String) -> T?,
         load: suspend () -> String?,
-    ): String? =
-        cached(key) ?: loading[key.hashCode().mod(loading.size)].withLock {
-            cached(key) ?: load()?.also { store(key, it) }
+    ): T? {
+        cached(key)?.let { return parse(it) }
+        return loading[key.hashCode().mod(loading.size)].withLock {
+            cached(key)?.let { return parse(it) }
+            load()?.let { body -> parse(body)?.also { store(key, body) } }
         }
+    }
 
     private fun cached(key: String): String? =
         synchronized(entries) { entries[key]?.takeUnless { it.created.elapsedNow() > ENTRY_LIFETIME }?.body }

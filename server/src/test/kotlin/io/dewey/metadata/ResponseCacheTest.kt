@@ -7,6 +7,7 @@ import kotlinx.coroutines.runBlocking
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.TestTimeSource
@@ -19,7 +20,7 @@ class ResponseCacheTest {
         key: String,
         body: suspend (String) -> String? = { it },
     ): String? =
-        cache.getOrLoad(key) {
+        cache.getOrLoad(key, { it }) {
             loads += key
             body(key)
         }
@@ -60,10 +61,10 @@ class ResponseCacheTest {
             val cache = ResponseCache(timeSource = time)
             var version = 0
 
-            repeat(2) { cache.getOrLoad("book-1") { "${++version}" } }
+            repeat(2) { cache.getOrLoad("book-1", { it }) { "${++version}" } }
             time += 61.minutes
 
-            assertEquals("2", cache.getOrLoad("book-1") { "${++version}" })
+            assertEquals("2", cache.getOrLoad("book-1", { it }) { "${++version}" })
         }
 
     @Test
@@ -72,7 +73,7 @@ class ResponseCacheTest {
             val cache = ResponseCache(maxBytes = 4)
             val loaded = mutableListOf<String>()
 
-            for (key in listOf("a", "b", "a", "c", "a", "b")) cache.getOrLoad(key) { key.also { loaded += it } }
+            for (key in listOf("a", "b", "a", "c", "a", "b")) cache.getOrLoad(key, { it }) { key.also { loaded += it } }
 
             assertEquals(listOf("a", "b", "c", "b"), loaded)
         }
@@ -84,5 +85,16 @@ class ResponseCacheTest {
             assertNull(load("book-1") { null })
 
             assertEquals(listOf("book-1", "book-1"), loads)
+        }
+
+    @Test
+    fun `an answer that cannot be used is loaded again`() =
+        runBlocking {
+            val answers = ArrayDeque(listOf("maintenance", "no such page", "42"))
+            val parse = { body: String -> if (body == "maintenance") error("not a number") else body.toIntOrNull() }
+
+            assertFailsWith<IllegalStateException> { cache.getOrLoad("book-1", parse) { answers.removeFirst() } }
+            assertNull(cache.getOrLoad("book-1", parse) { answers.removeFirst() })
+            repeat(2) { assertEquals(42, cache.getOrLoad("book-1", parse) { answers.removeFirst() }) }
         }
 }
