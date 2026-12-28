@@ -1,4 +1,4 @@
-import { Order, UUID } from "@/client"
+import { Author, Order, UUID } from "@/client"
 import { AuthorPreview } from "@/components/author/author-preview.tsx"
 import { PreviewSkeleton } from "@/components/generic/preview-skeleton.tsx"
 import { ResourceGrid } from "@/components/resource-grid.tsx"
@@ -7,6 +7,8 @@ import { RESPONSIVE_GRID } from "@/components/responsive-grid.tsx"
 import { useAuthors } from "@/queries/resource-queries.ts"
 import { pluralize } from "@/utils/utils.ts"
 import { useState } from "react"
+
+const renderAuthor = (author: Author) => <AuthorPreview {...author} />
 
 export const AuthorListOutlet = ({ libraryId }: { libraryId: UUID }) => {
   const [order, setOrder] = useState<Order>("ASC")
@@ -28,7 +30,7 @@ export const AuthorListOutlet = ({ libraryId }: { libraryId: UUID }) => {
         loading={authors.loading}
         onRangeChange={authors.onRangeChange}
         listClassName={RESPONSIVE_GRID}
-        renderItem={author => <AuthorPreview {...author} />}
+        renderItem={renderAuthor}
         renderSkeleton={() => <PreviewSkeleton round />}
       />
     </>

@@ -1,7 +1,7 @@
 import { cn } from "cn"
 import { ChevronDownIcon } from "lucide-react"
 import { animate, motion, useMotionValue } from "motion/react"
-import { FC, Fragment, useDeferredValue, useEffect, useMemo, useRef, useState } from "react"
+import { FC, Fragment, useEffect, useMemo, useRef, useState } from "react"
 import { createPortal } from "react-dom"
 import { BlurredCover } from "@dewey/components/blurred-cover"
 import { CoverPlaceholder } from "@dewey/components/generic/cover-placeholder"
@@ -26,7 +26,6 @@ import { entityHref } from "@dewey/lib/entity-href"
 import {
   PlayingBook,
   SKIP_BACK,
-  Section,
   SKIP_FORWARD,
   chapterSections,
   playback,
@@ -43,8 +42,6 @@ const CLOSE_FRACTION = 0.22
 const CLOSE_VELOCITY = 600
 const PANE_DISTANCE = 60
 const PANE_VELOCITY = 400
-
-const NO_SECTIONS: Section[] = []
 
 const bylineLink = "hover:underline focus-visible:underline focus-visible:outline-none"
 
@@ -82,9 +79,6 @@ const FullscreenPlayerBody: FC<{ player: FullscreenPlayerController; book: Playi
   const { y, viewportHeight, close } = player
   const isDesktop = useBreakpoint("md")
   const chapters = useMemo(() => chapterSections(book.chapters), [book.chapters])
-  // Mounting every chapter row in the frame the player opens stalls its slide-in on slow phones, so the rows follow in
-  // an interruptible background render that yields to the animation.
-  const listedChapters = useDeferredValue(chapters, NO_SECTIONS)
   const index = usePlayingChapter()
   const chapter = chapters[index]
   const hasNext = useHasNextChapter()
@@ -273,7 +267,7 @@ const FullscreenPlayerBody: FC<{ player: FullscreenPlayerController; book: Playi
               >
                 <SectionList
                   className="md:px-12 md:pb-6 [&_li>button]:py-2.5"
-                  sections={listedChapters}
+                  sections={chapters}
                   activeIndex={index}
                   playedCount={index}
                   playing={playing}

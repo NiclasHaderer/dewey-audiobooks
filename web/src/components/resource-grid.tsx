@@ -1,4 +1,4 @@
-import { ReactNode, useCallback, useLayoutEffect, useState } from "react"
+import { memo, ReactNode, useCallback, useLayoutEffect, useState } from "react"
 import { GridStateSnapshot, ListRange, VirtuosoGrid } from "react-virtuoso"
 import { useLocation } from "wouter"
 import { useScrollSurface } from "@dewey/components/scroll-surface"
@@ -10,6 +10,7 @@ interface ResourceGridProps<T> {
   listKey: string
   total: number
   itemAt: (index: number) => T | undefined
+  // Keep it stable across renders, or every visible item renders again for each row scrolled in.
   renderItem: (item: T, index: number) => ReactNode
   // Items whose page has not arrived yet. Must have a height, or the grid cannot measure a row.
   renderSkeleton: (index: number) => ReactNode
@@ -18,6 +19,16 @@ interface ResourceGridProps<T> {
   listClassName?: string
   role?: string
 }
+
+interface ItemProps<T> {
+  item: T
+  index: number
+  renderItem: (item: T, index: number) => ReactNode
+}
+
+const Item = memo(<T,>({ item, index, renderItem }: ItemProps<T>) => renderItem(item, index)) as <T>(
+  props: ItemProps<T>
+) => ReactNode
 
 export const ResourceGrid = <T,>({
   listKey,
@@ -70,7 +81,7 @@ export const ResourceGrid = <T,>({
       stateChanged={stateChanged}
       itemContent={index => {
         const item = itemAt(index)
-        return item === undefined ? renderSkeleton(index) : renderItem(item, index)
+        return item === undefined ? renderSkeleton(index) : <Item item={item} index={index} renderItem={renderItem} />
       }}
     />
   )
