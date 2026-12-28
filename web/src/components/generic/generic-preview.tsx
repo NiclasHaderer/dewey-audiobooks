@@ -135,7 +135,7 @@ export const GenericPreview = forwardRef<HTMLDivElement, GenericPreviewProps>(
                 {finished ? (
                   <div
                     aria-label="Played"
-                    className="absolute top-0 right-0 flex size-8 items-center justify-center rounded-bl-lg bg-black/55 text-white/90 backdrop-blur-sm"
+                    className="absolute top-0 right-0 flex size-8 items-center justify-center rounded-bl-lg bg-black/65 text-white/90"
                   >
                     <CheckIcon className="size-3.5" strokeWidth={2.5} />
                   </div>
@@ -150,7 +150,7 @@ export const GenericPreview = forwardRef<HTMLDivElement, GenericPreviewProps>(
               type="button"
               aria-label={`Play ${item.label}`}
               onClick={onPlay}
-              className={`pointer-events-none absolute top-1/2 left-1/2 flex -translate-x-1/2 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full bg-white/30 text-white opacity-0 shadow-lg ring-1 ring-white/30 backdrop-blur-md transition duration-200 group-active:pointer-events-auto group-active:opacity-100 hover:scale-110 hover:bg-white/40 focus-visible:pointer-events-auto focus-visible:opacity-100 focus-visible:outline-none ${
+              className={`no-touch:backdrop-blur-md pointer-events-none absolute top-1/2 left-1/2 flex -translate-x-1/2 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full bg-white/30 text-white opacity-0 shadow-lg ring-1 ring-white/30 transition duration-200 group-active:pointer-events-auto group-active:opacity-100 hover:scale-110 hover:bg-white/40 focus-visible:pointer-events-auto focus-visible:opacity-100 focus-visible:outline-none ${
                 size === "small" ? "size-11" : "size-14"
               }`}
             >

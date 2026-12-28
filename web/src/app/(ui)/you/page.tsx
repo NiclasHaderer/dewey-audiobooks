@@ -37,7 +37,7 @@ export const YouOutlet = () => {
 
   return (
     <div className="mx-auto flex min-h-full w-full max-w-3xl flex-col px-5 pb-4 md:pt-4">
-      <MobileTopBar className="bg-background/75 md:hidden" />
+      <MobileTopBar className="md:hidden" />
 
       <div className="flex flex-col items-center gap-2 py-6 text-center">
         <Avatar className="size-16">

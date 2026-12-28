@@ -66,7 +66,7 @@ export const UiLayout: FC<{ children: ReactNode }> = ({ children }) => {
             </div>
             <motion.div
               style={{ y: navY, scale: navScale, opacity: navOpacity }}
-              className="bg-card/60 border-border/60 origin-bottom border-t-[0.5px] pb-[env(safe-area-inset-bottom)] backdrop-blur-xl md:hidden"
+              className="bg-card/60 touch:bg-card border-border/60 no-touch:backdrop-blur-xl origin-bottom border-t-[0.5px] pb-[env(safe-area-inset-bottom)] md:hidden"
             >
               <MobileTabBar />
             </motion.div>

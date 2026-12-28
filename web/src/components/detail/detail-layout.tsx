@@ -2,6 +2,7 @@ import { cn } from "cn"
 import { ChevronDownIcon } from "lucide-react"
 import { motion } from "motion/react"
 import { FC, ReactNode, useState } from "react"
+import { BlurredCover } from "@dewey/components/blurred-cover"
 import { CoverPlaceholder, PlaceholderKind } from "@dewey/components/generic/cover-placeholder"
 import { useBreakpoint } from "@dewey/hooks/use-media-query"
 
@@ -83,11 +84,7 @@ export const MobileDetailHeader: FC<MobileDetailHeaderProps> = ({
     <div className="relative">
       {backdrop ? (
         <div aria-hidden className="pointer-events-none absolute -inset-x-5 -top-24 h-96 overflow-hidden">
-          <img
-            src={backdrop}
-            alt=""
-            className="h-full w-full scale-125 object-cover opacity-45 blur-3xl saturate-150"
-          />
+          <BlurredCover src={backdrop} className="h-full w-full scale-125 object-cover opacity-45 saturate-150" />
           <div className="to-background absolute inset-0 bg-gradient-to-b from-transparent" />
         </div>
       ) : null}

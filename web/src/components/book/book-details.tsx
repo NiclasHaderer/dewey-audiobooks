@@ -92,7 +92,7 @@ const CoverIndicators: FC<{ book: Book }> = ({ book }) => {
       {finished ? (
         <div
           aria-label="Played"
-          className="absolute top-0 right-0 flex size-11 items-center justify-center rounded-bl-lg bg-black/55 text-white/90 backdrop-blur-sm"
+          className="absolute top-0 right-0 flex size-11 items-center justify-center rounded-bl-lg bg-black/65 text-white/90"
         >
           <CheckIcon className="size-5" strokeWidth={2.5} />
         </div>
