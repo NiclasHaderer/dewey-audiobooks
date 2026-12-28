@@ -86,7 +86,7 @@ class ImageDownloaderTest {
 
         val failure =
             assertFailsWith<ErrorResponse> {
-                runBlocking { ImageDownloader(outboundHttpClient(dns)).download("http://rebind.example/cover.png") }
+                runBlocking { ImageDownloader(publicHttpClient(dns)).download("http://rebind.example/cover.png") }
             }
 
         assertEquals("Image URL host has no public address", failure.error)
@@ -96,7 +96,7 @@ class ImageDownloaderTest {
     @Test
     fun `a host that does not answer is rejected`() {
         val dns = PublicDns { listOf(InetAddress.getByName("8.8.8.8")) }
-        val client = outboundHttpClient(dns) { engine { addInterceptor { throw SocketTimeoutException() } } }
+        val client = publicHttpClient(dns) { engine { addInterceptor { throw SocketTimeoutException() } } }
 
         assertFailsWith<ErrorResponse> {
             runBlocking { ImageDownloader(client).download("http://slow.example/cover.png") }

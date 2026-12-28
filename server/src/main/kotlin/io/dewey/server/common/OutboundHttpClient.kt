@@ -1,16 +1,83 @@
 package io.dewey.server.common
 
+import io.dewey.server.common.extensions.readAtMost
 import io.ktor.client.HttpClient
 import io.ktor.client.HttpClientConfig
 import io.ktor.client.engine.okhttp.OkHttp
 import io.ktor.client.engine.okhttp.OkHttpConfig
 import io.ktor.client.plugins.HttpTimeout
+import io.ktor.client.plugins.SendCountExceedException
+import io.ktor.client.request.HttpRequestBuilder
+import io.ktor.client.request.prepareGet
+import io.ktor.client.statement.bodyAsChannel
+import io.ktor.http.Headers
+import io.ktor.http.HttpMessage
+import io.ktor.http.HttpStatusCode
+import io.ktor.http.URLParserException
+import io.ktor.http.Url
+import io.ktor.http.charset
+import io.ktor.http.contentLength
 import okhttp3.Dns
 import java.net.InetAddress
 import java.net.UnknownHostException
+import kotlin.coroutines.cancellation.CancellationException
+
+/** The request got no complete answer. The message continues a sentence about the URL, like "redirects too many times". */
+internal class RequestFailed(
+    message: String,
+    cause: Throwable? = null,
+) : Exception(message, cause)
+
+internal class Answer(
+    val status: HttpStatusCode,
+    override val headers: Headers,
+    val bytes: ByteArray,
+) : HttpMessage {
+    fun text(): String = bytes.toString(runCatching { charset() }.getOrNull() ?: Charsets.UTF_8)
+}
+
+internal class OutboundHttpClient(
+    private val client: HttpClient = publicHttpClient(),
+) {
+    /** Throws [RequestFailed] unless there is a complete answer of at most [limit] bytes, whatever its status. */
+    suspend fun get(
+        url: Url,
+        limit: Long,
+        configure: HttpRequestBuilder.() -> Unit = {},
+    ): Answer =
+        try {
+            client.prepareGet(url, configure).execute { response ->
+                val bytes =
+                    response.bodyAsChannel().readAtMost(limit, response.contentLength()) {
+                        RequestFailed("answered with more than ${limit / (1024 * 1024)} MiB")
+                    }
+                Answer(response.status, response.headers, bytes)
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: RequestFailed) {
+            throw e
+        } catch (e: Exception) {
+            throw RequestFailed(reason(e), e)
+        }
+
+    private fun reason(failure: Exception): String =
+        when (failure) {
+            is UnknownHostException -> "host has no public address"
+
+            is SendCountExceedException -> "redirects too many times"
+
+            is URLParserException -> "redirects to an invalid URL"
+
+            // OkHttp refuses any other scheme, also after a redirect
+            is IllegalArgumentException -> "must be a valid http or https URL"
+
+            else -> "could not be reached or did not answer in time"
+        }
+}
 
 /** Reaches only public addresses, also after a redirect, unless [dns] allows others. */
-internal fun outboundHttpClient(
+internal fun publicHttpClient(
     dns: Dns = PublicDns(),
     configure: HttpClientConfig<OkHttpConfig>.() -> Unit = {},
 ) = HttpClient(OkHttp) {

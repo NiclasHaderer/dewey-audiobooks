@@ -1,21 +1,17 @@
 package io.dewey.metadata
 
-import io.dewey.server.common.extensions.readAtMost
-import io.dewey.server.common.outboundHttpClient
+import io.dewey.server.common.OutboundHttpClient
+import io.dewey.server.common.RequestFailed
+import io.dewey.server.common.publicHttpClient
 import io.github.oshai.kotlinlogging.KotlinLogging.logger
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.api.SendingRequest
 import io.ktor.client.plugins.api.createClientPlugin
 import io.ktor.client.request.headers
-import io.ktor.client.request.prepareGet
-import io.ktor.client.statement.HttpResponse
-import io.ktor.client.statement.bodyAsChannel
 import io.ktor.http.Headers
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.Url
 import io.ktor.http.authority
-import io.ktor.http.charset
-import io.ktor.http.contentLength
 import io.ktor.http.isSuccess
 import io.ktor.util.AttributeKey
 import kotlinx.coroutines.delay
@@ -25,7 +21,6 @@ import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import java.io.IOException
 import java.time.Duration
-import kotlin.coroutines.cancellation.CancellationException
 import kotlin.time.Duration.Companion.milliseconds
 
 private const val MAX_LOGGED_BODY = 500
@@ -50,7 +45,7 @@ internal class MetadataHttpClient(
     throttle: ThrottleConfig? = null,
     private val defaultHeaders: Headers = Headers.Empty,
     private val credentials: Headers = Headers.Empty,
-    client: HttpClient = outboundHttpClient(),
+    client: HttpClient = publicHttpClient(),
 ) {
     private val throttle = throttle?.let { RequestThrottle(it) }
     private val cache = ResponseCache()
@@ -65,7 +60,7 @@ internal class MetadataHttpClient(
             }
         }
 
-    private val client = client.config { install(credentialsOnlyForProvider) }
+    private val http = OutboundHttpClient(client.config { install(credentialsOnlyForProvider) })
     private val log = logger {}
 
     val json = Json { ignoreUnknownKeys = true }
@@ -93,41 +88,32 @@ internal class MetadataHttpClient(
         extraHeaders: Headers,
     ): String? {
         throttle?.awaitSlot()
-        val (status, body) =
+        val answer =
             try {
-                client
-                    .prepareGet(url) {
-                        attributes[ProviderAuthority] = url.authority
-                        headers {
-                            appendAll(defaultHeaders)
-                            appendAll(credentials)
-                            appendAll(extraHeaders)
-                        }
-                    }.execute { it.status to it.readBody() }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
+                http.get(url, MAX_BODY_BYTES) {
+                    attributes[ProviderAuthority] = url.authority
+                    headers {
+                        appendAll(defaultHeaders)
+                        appendAll(credentials)
+                        appendAll(extraHeaders)
+                    }
+                }
+            } catch (e: RequestFailed) {
                 log.debug(e) { "$providerName request to $url failed" }
-                throw MetadataProviderUnavailableException("$providerName request to $url failed", e)
+                throw MetadataProviderUnavailableException("$providerName request to $url failed: ${e.message}", e)
             }
 
-        if (status == HttpStatusCode.NotFound) {
+        if (answer.status == HttpStatusCode.NotFound) {
             log.debug { "$providerName has nothing at $url" }
             return null
         }
-        if (!status.isSuccess()) {
-            log.debug { "$providerName request to $url returned $status: ${body.take(MAX_LOGGED_BODY)}" }
-            throw MetadataProviderUnavailableException("$providerName request to $url returned $status")
-        }
-        return body
-    }
-
-    private suspend fun HttpResponse.readBody(): String {
-        val body =
-            bodyAsChannel().readAtMost(MAX_BODY_BYTES, contentLength()) {
-                IOException("The answer is larger than $MAX_BODY_BYTES bytes")
+        if (!answer.status.isSuccess()) {
+            log.debug {
+                "$providerName request to $url returned ${answer.status}: ${answer.text().take(MAX_LOGGED_BODY)}"
             }
-        return body.toString(charset() ?: Charsets.UTF_8)
+            throw MetadataProviderUnavailableException("$providerName request to $url returned ${answer.status}")
+        }
+        return answer.text()
     }
 
     /** An answer which is not the expected JSON is a failure and not an empty result. */
