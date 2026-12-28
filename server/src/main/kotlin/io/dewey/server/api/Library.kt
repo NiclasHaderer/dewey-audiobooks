@@ -17,6 +17,9 @@ import io.ktor.server.routing.RoutingContext
 import org.koin.ktor.ext.inject
 import kotlin.uuid.Uuid
 
+// Every book, author and series is compared with the query, which takes longer the longer it is
+private const val MAX_SEARCH_LENGTH = 100
+
 fun Routing.libraryRouting() {
     val libraryRepository by inject<LibraryRepository>()
 
@@ -44,6 +47,9 @@ fun Routing.libraryRouting() {
             it.query ?: throw ErrorResponse.notImplemented(
                 "This is still under construction. Currently only the parameter 'query' is supported",
             )
+        if (query.length > MAX_SEARCH_LENGTH) {
+            throw ErrorResponse.userError("Search for at most $MAX_SEARCH_LENGTH characters, not ${query.length}")
+        }
 
         SearchRepository.everywhere(query, deweyPrincipal())
     }
