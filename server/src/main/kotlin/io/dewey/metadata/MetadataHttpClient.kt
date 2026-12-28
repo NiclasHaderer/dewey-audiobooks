@@ -1,5 +1,6 @@
 package io.dewey.metadata
 
+import io.dewey.server.common.extensions.readAtMost
 import io.dewey.server.common.outboundHttpClient
 import io.github.oshai.kotlinlogging.KotlinLogging.logger
 import io.ktor.client.HttpClient
@@ -14,13 +15,12 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.http.Url
 import io.ktor.http.authority
 import io.ktor.http.charset
+import io.ktor.http.contentLength
 import io.ktor.http.isSuccess
 import io.ktor.util.AttributeKey
-import io.ktor.utils.io.readRemaining
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import kotlinx.io.readByteArray
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import java.io.IOException
@@ -123,8 +123,10 @@ internal class MetadataHttpClient(
     }
 
     private suspend fun HttpResponse.readBody(): String {
-        val body = bodyAsChannel().readRemaining(MAX_BODY_BYTES + 1).readByteArray()
-        if (body.size > MAX_BODY_BYTES) throw IOException("The answer is larger than $MAX_BODY_BYTES bytes")
+        val body =
+            bodyAsChannel().readAtMost(MAX_BODY_BYTES, contentLength()) {
+                IOException("The answer is larger than $MAX_BODY_BYTES bytes")
+            }
         return body.toString(charset() ?: Charsets.UTF_8)
     }
 

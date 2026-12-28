@@ -1,15 +1,15 @@
 package io.dewey.server.common
 
 import io.dewey.openapi.ktor.errors.ErrorResponse
+import io.dewey.server.common.extensions.readAtMost
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.SendCountExceedException
 import io.ktor.client.request.prepareGet
 import io.ktor.client.statement.bodyAsChannel
-import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.URLBuilder
+import io.ktor.http.contentLength
 import io.ktor.http.takeFrom
-import io.ktor.utils.io.readAvailable
 import java.io.IOException
 import java.net.UnknownHostException
 import java.util.Base64
@@ -68,23 +68,8 @@ class ImageDownloader(
             if (response.status != HttpStatusCode.OK) {
                 throw ErrorResponse.userError("Image URL returned ${response.status.value}")
             }
-            val declared = response.headers[HttpHeaders.ContentLength]?.toLongOrNull()
-            if (declared != null && declared > MAX_IMAGE_BYTES) throw imageTooLarge()
-            response.bodyAsChannel().readCapped()
+            response.bodyAsChannel().readAtMost(MAX_IMAGE_BYTES.toLong(), response.contentLength(), ::imageTooLarge)
         }
-}
-
-// A Content-Length can lie or be absent, so the cap is enforced on what actually arrives
-private suspend fun io.ktor.utils.io.ByteReadChannel.readCapped(): ByteArray {
-    val out = java.io.ByteArrayOutputStream()
-    val buffer = ByteArray(64 * 1024)
-    while (true) {
-        val read = readAvailable(buffer)
-        if (read <= 0) break
-        if (out.size() + read > MAX_IMAGE_BYTES) throw imageTooLarge()
-        out.write(buffer, 0, read)
-    }
-    return out.toByteArray()
 }
 
 private fun imageTooLarge() = ErrorResponse.userError("Image is larger than ${MAX_IMAGE_BYTES / (1024 * 1024)} MiB")

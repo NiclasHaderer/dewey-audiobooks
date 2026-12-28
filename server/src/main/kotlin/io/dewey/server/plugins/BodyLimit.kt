@@ -2,13 +2,12 @@ package io.dewey.server.plugins
 
 import io.dewey.openapi.ktor.RouteParamsKey
 import io.dewey.openapi.ktor.errors.ErrorResponse
+import io.dewey.server.common.extensions.readAtMost
 import io.ktor.server.application.Application
 import io.ktor.server.application.createApplicationPlugin
 import io.ktor.server.application.install
 import io.ktor.server.request.contentLength
 import io.ktor.utils.io.ByteReadChannel
-import io.ktor.utils.io.readRemaining
-import kotlinx.io.readByteArray
 
 interface TakesImage
 
@@ -25,12 +24,10 @@ private val BodyLimit =
             transformBody { channel ->
                 // A WebSocket reads its connection as a raw channel, which has no end to wait for
                 if (requestedType?.type == ByteReadChannel::class) return@transformBody channel
-                val announced = call.request.contentLength()
-                if (announced != null && announced > limit) throw ErrorResponse.payloadTooLarge(limit)
                 // The JSON decoder holds the whole body in memory anyway
-                val body = channel.readRemaining(limit + 1).readByteArray()
-                if (body.size > limit) throw ErrorResponse.payloadTooLarge(limit)
-                ByteReadChannel(body)
+                ByteReadChannel(
+                    channel.readAtMost(limit, call.request.contentLength()) { ErrorResponse.payloadTooLarge(limit) },
+                )
             }
         }
     }
