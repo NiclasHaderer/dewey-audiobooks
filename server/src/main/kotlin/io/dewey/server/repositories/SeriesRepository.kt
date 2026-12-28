@@ -40,7 +40,6 @@ import io.dewey.server.schedules.AutoMatchRequest
 import io.dewey.server.schedules.AutoMatcher
 import io.dewey.server.schedules.MatchableEntity
 import io.github.oshai.kotlinlogging.KotlinLogging.logger
-import kotlinx.coroutines.runBlocking
 import org.jetbrains.exposed.v1.core.*
 import org.jetbrains.exposed.v1.core.SortOrder
 import org.jetbrains.exposed.v1.core.and
@@ -198,7 +197,7 @@ class SeriesRepositoryImpl :
             raw(id, libraryId)
         }
 
-    override fun modify(
+    override suspend fun modify(
         userId: Uuid,
         id: Uuid,
         libraryId: Uuid,
@@ -206,9 +205,7 @@ class SeriesRepositoryImpl :
     ): Series {
         val currentCover = raw(id, libraryId).coverID
         val newCover =
-            runBlocking {
-                imageDownloader.download(partial.cover.orElse(null)?.takeUnless { it == currentCover?.toString() })
-            }
+            imageDownloader.download(partial.cover.orElse(null)?.takeUnless { it == currentCover?.toString() })
         return transaction {
             val series = raw(id, libraryId)
             val edit = UserEdit(series.locked, partial.unlock)

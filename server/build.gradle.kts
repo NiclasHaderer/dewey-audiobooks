@@ -83,7 +83,7 @@ dependencies {
     implementation(libs.ktor.server.websockets.jvm)
     implementation(libs.ktor.server.netty.jvm)
     implementation(libs.ktor.client.core.jvm)
-    implementation(libs.ktor.client.java)
+    implementation(libs.ktor.client.okhttp)
 
     // Openapi
     implementation(libs.swagger.models)

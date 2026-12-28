@@ -25,6 +25,7 @@ import io.dewey.server.database.tables.TrackTable
 import io.dewey.server.file.TrackManager
 import io.dewey.server.file.analyzer.AudioFileAnalysisResultImpl
 import io.dewey.server.file.scanner.LibraryCleanup
+import io.dewey.server.modifyBlocking
 import io.dewey.server.newAuthor
 import io.dewey.server.newBook
 import io.dewey.server.newLibrary
@@ -100,7 +101,7 @@ class MetadataWriteTest : DeweyTest() {
         trackManager.insert(scan(description = "From the tags", narrators = listOf("First")), libId)
         val id = bookId()
 
-        bookRepository.modify(userId, id, libId, bookUpdate(description = "Mine"))
+        bookRepository.modifyBlocking(userId, id, libId, bookUpdate(description = "Mine"))
         trackManager.insert(scan(description = "Retagged", narrators = listOf("Second")), libId)
 
         val book = bookRepository.raw(id, libId)
@@ -139,9 +140,9 @@ class MetadataWriteTest : DeweyTest() {
     fun `unlocking keeps the value until the next scan writes the field`() {
         trackManager.insert(scan(description = "From the tags"), libId)
         val id = bookId()
-        bookRepository.modify(userId, id, libId, bookUpdate(description = "Mine"))
+        bookRepository.modifyBlocking(userId, id, libId, bookUpdate(description = "Mine"))
 
-        bookRepository.modify(userId, id, libId, BookUpdate(unlock = Patch.Set(listOf(BookField.DESCRIPTION))))
+        bookRepository.modifyBlocking(userId, id, libId, BookUpdate(unlock = Patch.Set(listOf(BookField.DESCRIPTION))))
         assertEquals("Mine", bookRepository.raw(id, libId).description, "unlocking alone changes no value")
         assertEquals(emptySet(), bookRepository.raw(id, libId).locked)
 
@@ -214,7 +215,7 @@ class MetadataWriteTest : DeweyTest() {
         trackManager.insert(scan(description = "From the tags", path = "/media/prefer/A Book/01.mp3"), preferring)
         val locked = bookId()
         val fileWins = transaction { bookRepository.findByTaggedName("A Book", emptyList(), preferring)!!.id }
-        bookRepository.modify(userId, locked, libId, bookUpdate(title = "Mine"))
+        bookRepository.modifyBlocking(userId, locked, libId, bookUpdate(title = "Mine"))
 
         runBlocking { bookRepository.autoMatch(userId, locked, libId) }
         runBlocking { bookRepository.autoMatch(userId, fileWins, preferring) }
@@ -238,7 +239,7 @@ class MetadataWriteTest : DeweyTest() {
         assertEquals(listOf("Tagged Author"), authorNames(id), "sanity: the tags name an author")
         val chosen = newAuthor("Chosen Author", libId)
 
-        bookRepository.modify(userId, id, libId, bookUpdate(authors = listOf(chosen)))
+        bookRepository.modifyBlocking(userId, id, libId, bookUpdate(authors = listOf(chosen)))
         trackManager.insert(scan(authors = listOf("Tagged Author")), libId)
 
         assertEquals(listOf("Chosen Author"), authorNames(id), "the tags must not add their author back")
@@ -259,7 +260,7 @@ class MetadataWriteTest : DeweyTest() {
     fun `a new file of a book renamed by the user joins that book`() {
         trackManager.insert(scan(), libId)
         val id = bookId()
-        bookRepository.modify(userId, id, libId, bookUpdate(title = "My Better Title"))
+        bookRepository.modifyBlocking(userId, id, libId, bookUpdate(title = "My Better Title"))
 
         trackManager.insert(scan(path = "/media/books/A Book/02.mp3"), libId)
 
@@ -272,7 +273,7 @@ class MetadataWriteTest : DeweyTest() {
     fun `a file tagged with the new title does not split off the files tagged with the old one`() {
         trackManager.insert(scan(), libId)
         val id = bookId()
-        bookRepository.modify(userId, id, libId, bookUpdate(title = "My Better Title"))
+        bookRepository.modifyBlocking(userId, id, libId, bookUpdate(title = "My Better Title"))
         trackManager.insert(scan(book = "My Better Title", path = "/media/books/A Book/02.mp3"), libId)
 
         trackManager.insert(scan(description = "Retagged"), libId)
@@ -288,8 +289,8 @@ class MetadataWriteTest : DeweyTest() {
         val book = bookRepository.get(userId, bookId(), libId)
         val authorId = book.authors.single().id
         val seriesId = book.series.single().id
-        authorRepository.modify(userId, authorId, libId, AuthorUpdate(name = Patch.Set("Renamed")))
-        seriesRepository.modify(userId, seriesId, libId, SeriesUpdate(title = Patch.Set("Renamed")))
+        authorRepository.modifyBlocking(userId, authorId, libId, AuthorUpdate(name = Patch.Set("Renamed")))
+        seriesRepository.modifyBlocking(userId, seriesId, libId, SeriesUpdate(title = Patch.Set("Renamed")))
 
         assertEquals(authorId, authorRepository.findByTaggedName("Tagged Author", libId)?.id)
         assertEquals(seriesId, seriesRepository.findByTaggedName("Tagged Series", libId)?.id)
@@ -299,7 +300,7 @@ class MetadataWriteTest : DeweyTest() {
     fun `the book a retagged file leaves behind is cleaned up with its edits`() {
         trackManager.insert(scan(), libId)
         val original = bookId()
-        bookRepository.modify(userId, original, libId, bookUpdate(description = "Mine"))
+        bookRepository.modifyBlocking(userId, original, libId, bookUpdate(description = "Mine"))
 
         trackManager.insert(scan(book = "Another Book"), libId)
         val cleanup = getKoin().get<LibraryCleanup>()
@@ -356,7 +357,7 @@ class MetadataWriteTest : DeweyTest() {
         val id = bookId()
         val extra = newAuthor("Hand Picked", libId)
 
-        bookRepository.modify(userId, id, libId, bookUpdate(authors = listOf(extra)))
+        bookRepository.modifyBlocking(userId, id, libId, bookUpdate(authors = listOf(extra)))
         getKoin().get<LibraryCleanup>().removeOrphans(libId)
 
         assertEquals(listOf("Hand Picked"), authorNames(id))
@@ -367,14 +368,14 @@ class MetadataWriteTest : DeweyTest() {
         trackManager.insert(scan(description = "From the tags"), libId)
         val id = bookId()
 
-        bookRepository.modify(userId, id, libId, BookUpdate(description = Patch.Set(null)))
+        bookRepository.modifyBlocking(userId, id, libId, BookUpdate(description = Patch.Set(null)))
         trackManager.insert(scan(description = "Retagged"), libId)
         assertNull(bookRepository.raw(id, libId).description, "a rescan must not fill a blanked field")
 
-        bookRepository.modify(userId, id, libId, bookUpdate(title = "Other field"))
+        bookRepository.modifyBlocking(userId, id, libId, bookUpdate(title = "Other field"))
         assertNull(bookRepository.raw(id, libId).description, "editing another field must keep the blank")
 
-        bookRepository.modify(userId, id, libId, bookUpdate(description = "Mine"))
+        bookRepository.modifyBlocking(userId, id, libId, bookUpdate(description = "Mine"))
         assertEquals("Mine", bookRepository.raw(id, libId).description)
     }
 
@@ -384,7 +385,7 @@ class MetadataWriteTest : DeweyTest() {
         val id = bookId()
         val authors = bookRepository.get(userId, id, libId).authors.map { it.id }
 
-        bookRepository.modify(
+        bookRepository.modifyBlocking(
             userId,
             id,
             libId,
@@ -403,9 +404,9 @@ class MetadataWriteTest : DeweyTest() {
     fun `unlocking hand picked authors lets the next scan bring back the tagged ones`() {
         trackManager.insert(scan(), libId)
         val id = bookId()
-        bookRepository.modify(userId, id, libId, bookUpdate(authors = listOf(newAuthor("Hand Picked", libId))))
+        bookRepository.modifyBlocking(userId, id, libId, bookUpdate(authors = listOf(newAuthor("Hand Picked", libId))))
 
-        bookRepository.modify(userId, id, libId, BookUpdate(unlock = Patch.Set(listOf(BookField.AUTHORS))))
+        bookRepository.modifyBlocking(userId, id, libId, BookUpdate(unlock = Patch.Set(listOf(BookField.AUTHORS))))
         assertEquals(listOf("Hand Picked"), authorNames(id))
 
         trackManager.insert(scan(), libId)
@@ -418,7 +419,7 @@ class MetadataWriteTest : DeweyTest() {
         val id = bookId()
         assertEquals(1, bookRepository.get(userId, id, libId).series.size, "sanity: the tags name a series")
 
-        bookRepository.modify(userId, id, libId, BookUpdate(series = Patch.Set(null)))
+        bookRepository.modifyBlocking(userId, id, libId, BookUpdate(series = Patch.Set(null)))
         trackManager.insert(scan(series = "Tagged Series"), libId)
 
         assertEquals(emptyList(), bookRepository.get(userId, id, libId).series.map { it.title })
@@ -437,7 +438,7 @@ class MetadataWriteTest : DeweyTest() {
 
         fun indices() = bookRepository.get(userId, id, libId).series.associate { it.id to it.index }
 
-        bookRepository.modify(
+        bookRepository.modifyBlocking(
             userId,
             id,
             libId,
@@ -445,7 +446,8 @@ class MetadataWriteTest : DeweyTest() {
         )
         assertEquals(mapOf(series to 3f, other to 1.5f), indices())
 
-        bookRepository.modify(userId, id, libId, BookUpdate(series = Patch.Set(listOf(SeriesLink(series, null)))))
+        bookRepository
+            .modifyBlocking(userId, id, libId, BookUpdate(series = Patch.Set(listOf(SeriesLink(series, null)))))
         trackManager.insert(scan(series = "Tagged Series", seriesIndex = 3f), libId)
         assertEquals(mapOf(series to null), indices())
     }
@@ -477,9 +479,9 @@ class MetadataWriteTest : DeweyTest() {
     fun `unlocking one field leaves the other locks alone`() {
         trackManager.insert(scan(), libId)
         val id = bookId()
-        bookRepository.modify(userId, id, libId, bookUpdate(title = "Mine", description = "Mine"))
+        bookRepository.modifyBlocking(userId, id, libId, bookUpdate(title = "Mine", description = "Mine"))
 
-        bookRepository.modify(userId, id, libId, BookUpdate(unlock = Patch.Set(listOf(BookField.DESCRIPTION))))
+        bookRepository.modifyBlocking(userId, id, libId, BookUpdate(unlock = Patch.Set(listOf(BookField.DESCRIPTION))))
 
         assertEquals(setOf(BookField.TITLE), bookRepository.raw(id, libId).locked)
     }
@@ -507,13 +509,13 @@ class MetadataWriteTest : DeweyTest() {
         )
         trackManager.insert(scan(description = "From the tags"), libId)
         val id = bookId()
-        bookRepository.modify(userId, id, libId, bookUpdate(description = "Mine"))
+        bookRepository.modifyBlocking(userId, id, libId, bookUpdate(description = "Mine"))
 
         runBlocking { bookRepository.autoMatch(userId, id, libId) }
         assertEquals("Mine", bookRepository.raw(id, libId).description)
         assertEquals(setOf(BookField.DESCRIPTION), bookRepository.raw(id, libId).locked, "a match releases no lock")
 
-        bookRepository.modify(userId, id, libId, BookUpdate(unlock = Patch.Set(listOf(BookField.DESCRIPTION))))
+        bookRepository.modifyBlocking(userId, id, libId, BookUpdate(unlock = Patch.Set(listOf(BookField.DESCRIPTION))))
         runBlocking { bookRepository.autoMatch(userId, id, libId) }
         assertEquals("From the agent", bookRepository.raw(id, libId).description)
     }
@@ -522,11 +524,11 @@ class MetadataWriteTest : DeweyTest() {
     fun `unlocking a hand picked series lets the next scan bring back the tagged one`() {
         trackManager.insert(scan(series = "Tagged Series"), libId)
         val id = bookId()
-        bookRepository.modify(userId, id, libId, bookUpdate(series = listOf(newSeries("Hand Picked", libId))))
+        bookRepository.modifyBlocking(userId, id, libId, bookUpdate(series = listOf(newSeries("Hand Picked", libId))))
         trackManager.insert(scan(series = "Tagged Series"), libId)
         assertEquals(listOf("Hand Picked"), seriesTitles(id), "sanity: the lock holds through a rescan")
 
-        bookRepository.modify(userId, id, libId, BookUpdate(unlock = Patch.Set(listOf(BookField.SERIES))))
+        bookRepository.modifyBlocking(userId, id, libId, BookUpdate(unlock = Patch.Set(listOf(BookField.SERIES))))
         trackManager.insert(scan(series = "Tagged Series"), libId)
 
         assertEquals(listOf("Tagged Series"), seriesTitles(id))
@@ -539,7 +541,7 @@ class MetadataWriteTest : DeweyTest() {
         val seriesId = seriesRepository.findByTaggedName("Tagged Series", libId)!!.id
         val other = newBook("Other Book", libId)
 
-        seriesRepository.modify(userId, seriesId, libId, SeriesUpdate(books = Patch.Set(listOf(other))))
+        seriesRepository.modifyBlocking(userId, seriesId, libId, SeriesUpdate(books = Patch.Set(listOf(other))))
         trackManager.insert(scan(series = "Tagged Series"), libId)
 
         assertEquals(emptyList(), seriesTitles(id))
@@ -553,7 +555,7 @@ class MetadataWriteTest : DeweyTest() {
         val id = bookId()
         val added = newAuthor("Added Author", libId)
 
-        authorRepository.modify(userId, added, libId, AuthorUpdate(books = Patch.Set(listOf(id))))
+        authorRepository.modifyBlocking(userId, added, libId, AuthorUpdate(books = Patch.Set(listOf(id))))
         trackManager.insert(scan(), libId)
 
         assertEquals(listOf("Added Author", "An Author"), authorNames(id).sorted())
@@ -570,13 +572,14 @@ class MetadataWriteTest : DeweyTest() {
         )
         trackManager.insert(scan(), libId)
         val id = authorRepository.findByTaggedName("An Author", libId)!!.id
-        authorRepository.modify(userId, id, libId, AuthorUpdate(biography = Patch.Set("Mine")))
+        authorRepository.modifyBlocking(userId, id, libId, AuthorUpdate(biography = Patch.Set("Mine")))
 
         runBlocking { authorRepository.autoMatch(userId, id, libId) }
         assertEquals("Mine", authorRepository.raw(id, libId).biography)
         assertEquals("fake", authorRepository.raw(id, libId).provider)
 
-        authorRepository.modify(userId, id, libId, AuthorUpdate(unlock = Patch.Set(listOf(AuthorField.BIOGRAPHY))))
+        authorRepository
+            .modifyBlocking(userId, id, libId, AuthorUpdate(unlock = Patch.Set(listOf(AuthorField.BIOGRAPHY))))
         assertEquals("Mine", authorRepository.raw(id, libId).biography, "unlocking alone changes no value")
         runBlocking { authorRepository.autoMatch(userId, id, libId) }
         assertEquals("From the agent", authorRepository.raw(id, libId).biography)
@@ -593,13 +596,14 @@ class MetadataWriteTest : DeweyTest() {
         )
         trackManager.insert(scan(series = "Tagged Series"), libId)
         val id = seriesRepository.findByTaggedName("Tagged Series", libId)!!.id
-        seriesRepository.modify(userId, id, libId, SeriesUpdate(description = Patch.Set("Mine")))
+        seriesRepository.modifyBlocking(userId, id, libId, SeriesUpdate(description = Patch.Set("Mine")))
 
         runBlocking { seriesRepository.autoMatch(userId, id, libId) }
         assertEquals("Mine", seriesRepository.raw(id, libId).description)
         assertEquals("fake", seriesRepository.raw(id, libId).provider)
 
-        seriesRepository.modify(userId, id, libId, SeriesUpdate(unlock = Patch.Set(listOf(SeriesField.DESCRIPTION))))
+        seriesRepository
+            .modifyBlocking(userId, id, libId, SeriesUpdate(unlock = Patch.Set(listOf(SeriesField.DESCRIPTION))))
         runBlocking { seriesRepository.autoMatch(userId, id, libId) }
         assertEquals("From the agent", seriesRepository.raw(id, libId).description)
     }

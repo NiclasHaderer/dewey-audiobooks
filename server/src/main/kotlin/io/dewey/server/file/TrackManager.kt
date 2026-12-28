@@ -120,7 +120,7 @@ class TrackManager : KoinComponent {
                 sizeBytes = scan.sizeBytes,
                 path = scan.path,
                 book = bookId,
-                library = track?.library ?: library.id,
+                library = library.id,
                 scanIndex = library.scanIndex,
                 trackNr = scan.trackNr,
                 chapters = scan.chapters,

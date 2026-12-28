@@ -22,6 +22,7 @@ import io.dewey.openapi.ktor.Secured
 import io.dewey.openapi.ktor.Summary
 import io.dewey.openapi.ktor.Tagged
 import io.dewey.openapi.ktor.errors.ErrorResponse
+import io.dewey.server.plugins.TakesImage
 import io.dewey.server.plugins.auth.Guards
 import io.dewey.server.plugins.auth.UserScoped
 import io.dewey.server.plugins.auth.assertLibraryPermissions
@@ -380,6 +381,7 @@ class Api {
     )
 
     @Secured(Guards.Normal)
+    @Secured(Guards.Admin, method = "POST")
     @Summary("List libraries", method = "GET", description = "List the libraries you can read")
     @Summary(
         "Create library",
@@ -486,6 +488,8 @@ class Api {
         ) : ListParams
 
         @Resource("{libraryId}")
+        @Secured(Guards.Admin, method = "PATCH")
+        @Secured(Guards.Admin, method = "DELETE")
         @Summary(
             "Delete library",
             method = "DELETE",
@@ -555,7 +559,7 @@ class Api {
                 data class Id(
                     val id: Uuid,
                     private val parent: Books,
-                ) {
+                ) : TakesImage {
                     val libraryId
                         get() = parent.libraryId
 
@@ -727,7 +731,7 @@ class Api {
                 data class Id(
                     val id: Uuid,
                     private val parent: Authors,
-                ) {
+                ) : TakesImage {
                     val libraryId
                         get() = parent.libraryId
 
@@ -882,7 +886,7 @@ class Api {
                 data class Id(
                     val id: Uuid,
                     private val parent: Series,
-                ) {
+                ) : TakesImage {
                     val libraryId
                         get() = parent.libraryId
 

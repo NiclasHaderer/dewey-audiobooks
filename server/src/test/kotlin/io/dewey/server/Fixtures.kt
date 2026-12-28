@@ -22,6 +22,7 @@ import io.dewey.server.database.tables.replaceBookAuthors
 import io.dewey.server.database.tables.replaceBookSeries
 import io.dewey.server.file.scanner.LibraryImportPipeline
 import io.dewey.server.jobqueue.ScanReason
+import io.dewey.server.repositories.Repository
 import kotlinx.coroutines.flow.last
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.exposed.v1.core.eq
@@ -170,3 +171,10 @@ fun LibraryImportPipeline.scanToEnd(
     job.progress.last()
     job.error()?.let { throw it }
 }
+
+fun <NORMAL, UPDATE> Repository<*, NORMAL, *, UPDATE>.modifyBlocking(
+    userId: Uuid,
+    id: Uuid,
+    libraryId: Uuid,
+    partial: UPDATE,
+): NORMAL = runBlocking { modify(userId, id, libraryId, partial) }

@@ -41,7 +41,7 @@ internal fun ApplicationCall.sessionId(config: DeweyAuthConfig<*, *, *>): Uuid? 
 private const val TYPE_CLAIM = "type"
 private const val REVOCABLE_ID_CLAIM = "tid"
 
-// Every token carries the id of the session or access token row it stands for, and is worth nothing once that is gone
+// Every token carries the id of the row that can revoke it
 internal fun signJwt(
     user: DeweyDatabaseUser,
     type: DeweyJwtTypes,

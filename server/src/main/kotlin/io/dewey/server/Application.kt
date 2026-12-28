@@ -33,6 +33,7 @@ import io.dewey.server.file.scanner.LibraryImportPipeline
 import io.dewey.server.file.scanner.LibraryWatcher
 import io.dewey.server.plugins.auth.configureAuthentication
 import io.dewey.server.plugins.configureAppCors
+import io.dewey.server.plugins.configureBodyLimit
 import io.dewey.server.plugins.configureCompression
 import io.dewey.server.plugins.configureMonitoring
 import io.dewey.server.plugins.configureOpenApi
@@ -84,6 +85,8 @@ fun Application.plugins() {
     configureRouting()
     configureSecurityHeaders()
     configureAppCors()
+    // Before the serialization, which reads the body
+    configureBodyLimit()
     configureSerialization()
     configureOpenApi()
     configureCompression()

@@ -47,6 +47,14 @@ class ErrorResponse private constructor(
             details: JsonElement? = null,
         ): ErrorResponse = ErrorResponse(HttpStatusCode.Forbidden, error, details)
 
+        fun payloadTooLarge(maxBytes: Long): ErrorResponse =
+            ErrorResponse(HttpStatusCode.PayloadTooLarge, "The request body is larger than $maxBytes bytes")
+
+        fun tooManyRequests(
+            error: String,
+            details: JsonElement? = null,
+        ): ErrorResponse = ErrorResponse(HttpStatusCode.TooManyRequests, error, details)
+
         fun notImplemented(
             error: String,
             details: JsonElement? = null,

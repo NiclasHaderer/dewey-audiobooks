@@ -4,9 +4,12 @@ import io.dewey.openapi.ktor.errors.ErrorResponse
 import io.dewey.server.pngBytes
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Tag
+import java.net.InetAddress
+import java.net.SocketTimeoutException
 import java.util.Base64
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
+import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -77,6 +80,30 @@ class ImageDownloaderTest {
     }
 
     @Test
+    fun `a host that turns to a private address after it was checked is refused`() {
+        val answers = ArrayDeque(listOf("8.8.8.8", "127.0.0.1"))
+        val dns = PublicDns { listOf(InetAddress.getByName(answers.removeFirst())) }
+
+        val failure =
+            assertFailsWith<ErrorResponse> {
+                runBlocking { ImageDownloader(outboundHttpClient(dns)).download("http://rebind.example/cover.png") }
+            }
+
+        assertEquals("Image URL host has no public address", failure.error)
+        assertTrue(answers.isEmpty(), "the connection did not look the host up through PublicDns")
+    }
+
+    @Test
+    fun `a host that does not answer is rejected`() {
+        val dns = PublicDns { listOf(InetAddress.getByName("8.8.8.8")) }
+        val client = outboundHttpClient(dns) { engine { addInterceptor { throw SocketTimeoutException() } } }
+
+        assertFailsWith<ErrorResponse> {
+            runBlocking { ImageDownloader(client).download("http://slow.example/cover.png") }
+        }
+    }
+
+    @Test
     fun `a host that does not resolve is rejected`() {
         assertFailsWith<ErrorResponse> { download("http://nothing.invalid/cover.png") }
     }
@@ -85,6 +112,7 @@ class ImageDownloaderTest {
     @Test
     fun `cover urls of the metadata agents are downloadable`() {
         listOf(
+            "https://m.media-amazon.com/images/I/41rrXYM-wHL._SL500_.jpg",
             // OverDrive puts braces in its paths, which are not legal in a URI and have to be escaped
             "https://img1.od-cdn.com/ImageType-150/3450-1/{5F39B28A-C85F-4679-A65E-E2087CF874D8}IMG150.JPG",
             // audiobookdb serves the bytes from a path whose last segment carries a colon

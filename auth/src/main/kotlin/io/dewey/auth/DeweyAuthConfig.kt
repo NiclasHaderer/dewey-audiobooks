@@ -7,7 +7,9 @@ import io.dewey.auth.interactions.SESSION_COOKIE
 import io.dewey.auth.models.DeweyDatabaseUser
 import io.dewey.auth.models.DeweyJwtTypes
 import io.dewey.auth.models.DeweyRegisteredUser
+import io.dewey.auth.models.MAX_USERNAME_LENGTH
 import io.dewey.auth.utils.DeweyPrincipal
+import io.dewey.auth.utils.PasswordThrottle
 import io.dewey.auth.utils.accessTokenId
 import io.dewey.auth.utils.userForToken
 import io.dewey.openapi.ktor.errors.ErrorResponse
@@ -82,6 +84,7 @@ private val JWT_VALIDATION_FAILED = AttributeKey<ErrorResponse>("JWT_VALIDATION_
 
 class DeweyAuthConfig<PERMISSIONS, UPDATE_PERMISSIONS, TOKEN_PERMISSIONS>(
     val ssl: Boolean = true,
+    val trustedProxies: Int = 0,
     val firstUserIsAdmin: Boolean = true,
     val realm: String? = null,
     val keyPairs: Map<KeyId, KeyPair>,
@@ -106,6 +109,11 @@ class DeweyAuthConfig<PERMISSIONS, UPDATE_PERMISSIONS, TOKEN_PERMISSIONS>(
     private val getAccessToken: (tokenId: Uuid) -> TOKEN_PERMISSIONS?,
     internal val sessions: DeweySessions,
 ) {
+    internal val loginThrottle = PasswordThrottle()
+
+    // Separate, so guesses at the login never stop a logged-in user from changing the password
+    internal val confirmationThrottle = PasswordThrottle()
+
     // The signing keys are in memory, so tokens are verified directly instead of going through the JWKS endpoint
     internal fun verifierFor(keyId: KeyId?): JWTVerifier? {
         val keyPair = keyPairs[keyId] ?: return null
@@ -160,6 +168,7 @@ class DeweyAuthConfig<PERMISSIONS, UPDATE_PERMISSIONS, TOKEN_PERMISSIONS>(
 
 class DeweyAuthConfigBuilder<PERMISSIONS, UPDATE_PERMISSIONS, TOKEN_PERMISSIONS> {
     var ssl = true
+    var trustedProxies = 0
 
     // Default user settings
     var firstUserIsAdmin = true
@@ -199,6 +208,8 @@ class DeweyAuthConfigBuilder<PERMISSIONS, UPDATE_PERMISSIONS, TOKEN_PERMISSIONS>
     private var usernameMeetsRequirements: (username: String) -> Pair<Boolean, String?> = { username ->
         if (username.length < 3) {
             Pair(false, "Username must be at least 3 characters long")
+        } else if (username.length > MAX_USERNAME_LENGTH) {
+            Pair(false, "Username must be at most $MAX_USERNAME_LENGTH characters long")
         } else if (!username.matches(Regex("^[a-zA-Z0-9_-]*$"))) {
             Pair(false, "Username must be alphanumeric, including - and _")
         } else {
@@ -250,6 +261,7 @@ class DeweyAuthConfigBuilder<PERMISSIONS, UPDATE_PERMISSIONS, TOKEN_PERMISSIONS>
 
         return DeweyAuthConfig(
             ssl = ssl,
+            trustedProxies = trustedProxies,
             firstUserIsAdmin = firstUserIsAdmin,
             realm = realm,
             keyPairs = keyPairs,
