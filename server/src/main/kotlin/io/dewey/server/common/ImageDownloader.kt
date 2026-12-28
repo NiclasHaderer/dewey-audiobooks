@@ -2,8 +2,6 @@ package io.dewey.server.common
 
 import io.dewey.openapi.ktor.errors.ErrorResponse
 import io.ktor.client.HttpClient
-import io.ktor.client.engine.okhttp.OkHttp
-import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.request.prepareGet
 import io.ktor.client.statement.bodyAsChannel
 import io.ktor.http.HttpHeaders
@@ -109,14 +107,9 @@ class ImageDownloader(
 }
 
 internal fun imageClient(resolve: (host: String) -> Array<InetAddress> = InetAddress::getAllByName) =
-    HttpClient(OkHttp) {
+    outboundHttpClient {
         followRedirects = false
         expectSuccess = false
-        install(HttpTimeout) {
-            requestTimeoutMillis = 30_000
-            connectTimeoutMillis = 10_000
-            socketTimeoutMillis = 10_000
-        }
         engine {
             config {
                 val publicDns =
