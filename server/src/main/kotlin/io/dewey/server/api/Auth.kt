@@ -29,7 +29,6 @@ import io.dewey.openapi.ktor.put
 import io.ktor.server.routing.Routing
 import io.ktor.server.routing.RoutingContext
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
-import java.util.concurrent.locks.ReentrantLock
 import kotlin.concurrent.withLock
 
 fun Routing.authRoutes() {
@@ -37,9 +36,7 @@ fun Routing.authRoutes() {
 
     post<Api.Auth.Logout, Unit, Unit>(RoutingContext::logoutUser)
 
-    post<Api.Auth.Register, DeweyRegisterUser, DeweyUser> { params, body ->
-        registerLock.withLock { registerUser(params, body) }
-    }
+    post<Api.Auth.Register, DeweyRegisterUser, DeweyUser>(RoutingContext::registerUser)
 
     get<Api.Auth.Jwks, DeweyJWKs>(RoutingContext::getJwks)
 
@@ -63,10 +60,6 @@ fun Routing.authRoutes() {
 
     post<Api.Auth.User.Id.Password, DeweyChangePassword, Unit>(RoutingContext::changeUserPassword)
 }
-
-// Serializes concurrent registrations so the "first user becomes admin" check-then-insert can't race
-// (two signups on an empty DB both seeing zero users). In-process lock: fine for a single app instance.
-private val registerLock = ReentrantLock()
 
 private fun <P1, P2, R> withTransaction(
     func: RoutingContext.(p1: P1, p2: P2) -> R,

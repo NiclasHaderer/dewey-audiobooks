@@ -1,6 +1,7 @@
 package io.dewey.server.database.tables
 
 import io.dewey.auth.models.DeweyDatabaseUser
+import io.dewey.auth.models.MAX_USERNAME_LENGTH
 import io.dewey.models.User
 import org.jetbrains.exposed.v1.core.ResultRow
 import org.jetbrains.exposed.v1.core.Transaction
@@ -9,7 +10,7 @@ import org.jetbrains.exposed.v1.jdbc.insert
 import kotlin.uuid.Uuid
 
 object UserTable : UuidTable("user") {
-    val username = varchar("username", 255).uniqueIndex()
+    val username = varchar("username", MAX_USERNAME_LENGTH).uniqueIndex()
     val passwordHash = varchar("password_hash", 255)
     val admin = bool("admin").default(false)
     val tokenVersion = integer("token_version")
