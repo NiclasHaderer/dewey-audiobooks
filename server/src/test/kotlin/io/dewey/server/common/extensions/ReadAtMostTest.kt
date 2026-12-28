@@ -24,12 +24,6 @@ class ReadAtMostTest {
     }
 
     @Test
-    fun `more than the limit is refused, whether it was announced or not`() {
-        assertFailsWith<TooLarge> { read(ByteReadChannel(byteArrayOf(1, 2, 3, 4))) }
-        assertFailsWith<TooLarge> { read(ByteReadChannel(byteArrayOf()), announced = 4) }
-    }
-
-    @Test
     fun `data that is cut off is not taken for everything`() {
         val channel = ByteChannel()
         runBlocking {

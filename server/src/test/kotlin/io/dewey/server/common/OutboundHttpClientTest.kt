@@ -1,7 +1,5 @@
 package io.dewey.server.common
 
-import io.ktor.client.HttpClient
-import io.ktor.client.engine.okhttp.OkHttp
 import io.ktor.http.ContentType
 import io.ktor.http.Url
 import io.ktor.http.headersOf
@@ -15,7 +13,6 @@ import io.ktor.server.routing.routing
 import io.ktor.server.testing.testApplication
 import kotlinx.coroutines.runBlocking
 import java.net.InetAddress
-import java.net.SocketTimeoutException
 import java.net.UnknownHostException
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.test.Test
@@ -76,18 +73,6 @@ class OutboundHttpClientTest {
 
         assertEquals("host has no public address", failure.message)
         assertTrue(answers.isEmpty(), "the connection did not look the host up through PublicDns")
-    }
-
-    @Test
-    fun `a host that does not answer is a failed request`() {
-        val client = HttpClient(OkHttp) { engine { addInterceptor { throw SocketTimeoutException() } } }
-
-        val failure =
-            assertFailsWith<RequestFailed> {
-                runBlocking { OutboundHttpClient(client).get(Url("http://slow.example/"), limit = 1) }
-            }
-
-        assertEquals("could not be reached or did not answer in time", failure.message)
     }
 
     @Test

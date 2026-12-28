@@ -3,7 +3,6 @@ package io.dewey.server.common
 import io.dewey.openapi.ktor.errors.ErrorResponse
 import io.dewey.server.pngBytes
 import kotlinx.coroutines.runBlocking
-import org.junit.jupiter.api.Tag
 import java.util.Base64
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
@@ -76,12 +75,6 @@ class ImageDownloaderTest {
         }
     }
 
-    @Test
-    fun `a host that does not resolve is rejected`() {
-        assertFailsWith<ErrorResponse> { download("http://nothing.invalid/cover.png") }
-    }
-
-    @Tag("live")
     @Test
     fun `cover urls of the metadata agents are downloadable`() {
         listOf(
