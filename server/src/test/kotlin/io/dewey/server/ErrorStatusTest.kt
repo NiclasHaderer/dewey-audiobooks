@@ -53,7 +53,7 @@ class ErrorStatusTest : DeweyTest() {
             }
 
             assertEquals(
-                "Something went wrong on the server, its log has the details",
+                "Something went wrong on the server. Take a look at the server logs to find out more.",
                 client.get("/fails").errorText(),
             )
         }

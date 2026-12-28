@@ -107,7 +107,10 @@ fun Application.configureStatusPages(errorStatuses: ErrorStatuses.() -> Unit = {
                 val status = HttpStatusCode.InternalServerError
                 call.respond(
                     status,
-                    ErrorBody("Something went wrong on the server, its log has the details", status.value),
+                    ErrorBody(
+                        "Something went wrong on the server. Take a look at the server logs to find out more.",
+                        status.value,
+                    ),
                 )
             }
         }
