@@ -491,15 +491,22 @@ internal fun buildChapters(
 ): List<Chapter> {
     val trackStarts = tracks.runningFold(0L) { start, track -> start + track.durationMs }
     val bookEnd = trackStarts.last()
+
     // Players find the chapter of every position, so the chapters have to cover the whole book: the first one starts
-    // at 0, and edited marks that a rescan left past the end of shorter files give way to the files' own
-    val inBook = marks.filter { it.startMs < bookEnd }.ifEmpty { fileChapterMarks(tracks) }
+    // at 0, and marks past the end give way to the files' own, or to a single chapter if those are no better
+    fun List<ChapterMark>.inBook() = filter { it.startMs in 0..<bookEnd }
+
+    val inBook =
+        marks
+            .inBook()
+            .ifEmpty { fileChapterMarks(tracks).inBook() }
+            .ifEmpty { tracks.take(1).map { ChapterMark(it.title, 0) } }
     return inBook.mapIndexed { index, mark ->
         Chapter(
             title = mark.title,
             startMs = if (index == 0) 0 else mark.startMs,
             endMs = inBook.getOrNull(index + 1)?.startMs ?: bookEnd,
-            trackId = tracks[trackStarts.indexOfLast { it <= mark.startMs }].id,
+            trackId = tracks[trackStarts.dropLast(1).indexOfLast { it <= mark.startMs }].id,
         )
     }
 }

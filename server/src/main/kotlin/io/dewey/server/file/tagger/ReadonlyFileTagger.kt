@@ -45,13 +45,13 @@ class ReadonlyFileTagger(
 
     /** TagLib splits multi-valued fields for us, replacing the NUL separated string jaudiotagger produced. */
     val authors: List<String>?
-        get() = properties["ARTIST"]?.mapNotNull { it.trim().ifBlank { null } }?.ifEmpty { null }
+        get() = properties["ARTIST"]?.names()?.ifEmpty { null }
 
     val book: String?
         get() = first("ALBUM")
 
     val genres: List<String>
-        get() = properties["GENRE"].orEmpty().mapNotNull { it.trim().ifBlank { null } }.distinct()
+        get() = properties["GENRE"].orEmpty().names()
 
     val language: MetadataLanguage?
         get() = MetadataLanguage.fromTag(first("LANGUAGE"))
@@ -64,14 +64,13 @@ class ReadonlyFileTagger(
             properties["COMPOSER"]
                 .orEmpty()
                 .flatMap { it.split(",") }
-                .mapNotNull { it.trim().ifBlank { null } }
-                .distinct()
+                .names()
 
     val series: String?
         get() = first("WORK") ?: first("GROUPING") ?: first("SERIES")
 
     val seriesIndex: Float?
-        get() = (first("CATALOGNUMBER") ?: first("PART"))?.toFloatOrNull()
+        get() = (first("CATALOGNUMBER") ?: first("PART"))?.toFloatOrNull()?.takeIf { it.isFinite() }
 
     val asin: String?
         get() = first("ASIN") ?: first("AUDIBLE_ASIN")
@@ -79,6 +78,11 @@ class ReadonlyFileTagger(
     private fun first(key: String): String? = properties[key]?.firstOrNull()?.trim()?.ifEmpty { null }
 
     private companion object {
+        /** Every author is looked up and created while the import holds the only write lock of the database. */
+        const val MAX_NAMES = 100
+
+        fun List<String>.names(): List<String> = mapNotNull { it.trim().ifBlank { null } }.distinct().take(MAX_NAMES)
+
         /** Tags carry either a full date or a bare year, depending on the format and tagger. */
         fun parseDate(value: String?): LocalDate? {
             val date = value?.trim()?.ifEmpty { null } ?: return null
