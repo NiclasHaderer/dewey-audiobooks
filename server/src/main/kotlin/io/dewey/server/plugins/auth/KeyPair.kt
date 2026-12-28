@@ -1,5 +1,6 @@
 package io.dewey.server.plugins.auth
 
+import io.dewey.server.common.extensions.createOwnerOnly
 import java.nio.file.Path
 import java.security.KeyFactory
 import java.security.KeyPair
@@ -17,6 +18,7 @@ private fun createKeyPair(jwtKeyFile: Path): KeyPair {
     kpg.initialize(2048, SecureRandom())
     val kp = kpg.generateKeyPair()
     val body = Base64.getMimeEncoder(64, "\n".toByteArray()).encodeToString(kp.private.encoded)
+    jwtKeyFile.createOwnerOnly()
     jwtKeyFile.writeText("-----BEGIN PRIVATE KEY-----\n$body\n-----END PRIVATE KEY-----\n")
     return kp
 }
