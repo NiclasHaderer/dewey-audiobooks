@@ -108,29 +108,21 @@ internal class MetadataHttpClient(
             )
         }
     }
+}
 
-    private class RequestThrottle(
-        private val config: ThrottleConfig,
-    ) {
-        private val mutex = Mutex()
-        private val startTimes = ArrayDeque<Long>()
+/** Starts requests in the order they arrive. */
+internal class RequestThrottle(
+    private val config: ThrottleConfig,
+) {
+    private val mutex = Mutex()
+    private val startTimes = ArrayDeque<Long>()
 
-        suspend fun awaitSlot() {
-            while (true) {
-                val waitFor =
-                    mutex.withLock {
-                        val now = System.currentTimeMillis()
-                        while (startTimes.isNotEmpty() && now - startTimes.first() >= config.window.toMillis()) {
-                            startTimes.removeFirst()
-                        }
-                        if (startTimes.size < config.requests) {
-                            startTimes.addLast(now)
-                            return
-                        }
-                        startTimes.first() + config.window.toMillis() - now
-                    }
-                delay(waitFor.milliseconds)
+    suspend fun awaitSlot() =
+        mutex.withLock {
+            if (startTimes.size == config.requests) {
+                delay((startTimes.first() + config.window.toMillis() - System.currentTimeMillis()).milliseconds)
+                startTimes.removeFirst()
             }
+            startTimes.addLast(System.currentTimeMillis())
         }
-    }
 }
