@@ -11,13 +11,21 @@ import io.ktor.server.response.respondRedirect
 import io.ktor.server.routing.get
 import io.ktor.server.routing.routing
 import io.ktor.server.testing.testApplication
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import java.io.IOException
 import java.net.InetAddress
 import java.net.UnknownHostException
 import java.util.concurrent.ConcurrentHashMap
+import kotlin.coroutines.cancellation.CancellationException
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
 class OutboundHttpClientTest {
@@ -125,5 +133,33 @@ class OutboundHttpClientTest {
                 mapOf("/away" to "secret", "/there" to "none", "/stay" to "secret", "/here" to "secret"),
                 keys.toMap(),
             )
+        }
+
+    @Test
+    fun `a caller whose own client hung up is cancelled instead of told that the request failed`() =
+        testApplication {
+            val requested = CompletableDeferred<Unit>()
+            externalServices {
+                hosts("http://host.example") {
+                    routing {
+                        get("/") {
+                            requested.complete(Unit)
+                            awaitCancellation()
+                        }
+                    }
+                }
+            }
+            val http = OutboundHttpClient(client)
+            val failure = CompletableDeferred<Throwable?>()
+
+            val caller =
+                CoroutineScope(Dispatchers.Default).launch {
+                    failure.complete(runCatching { http.get(Url("http://host.example/"), limit = 1) }.exceptionOrNull())
+                }
+            requested.await()
+            // Ktor cancels a call this way when its client closes the connection
+            caller.cancel(CancellationException("Client disconnected", IOException("Connection closed")))
+
+            assertIs<CancellationException>(failure.await())
         }
 }
