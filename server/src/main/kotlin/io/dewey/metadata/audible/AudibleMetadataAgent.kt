@@ -203,36 +203,37 @@ class AudibleMetadataAgent(
     internal suspend fun scrapeAuthor(
         region: AudibleRegions,
         authorAsin: String,
-    ): MetadataAuthor? {
-        val document = scrapePage(region, listOf("author", authorAsin)) ?: return null
-        // Audible answers unknown authors with a page which does not contain a product list
-        document.getElementById("product-list-a11y-skiplink-target") ?: return null
-        return MetadataAuthor(
-            link = audibleAuthorLink(region, authorAsin),
-            id = MetadataAgentID(AUDIBLE_PROVIDER_NAME, authorAsin),
-            name = document.selectFirst("h1.bc-heading")?.text(),
-            imageURL = getAuthorImage(document),
-            biography = document.selectFirst(".bc-expander span.bc-text")?.text(),
-            website = null,
-            deathDate = null,
-            birthDate = null,
-            bornIn = null,
-        )
-    }
+    ): MetadataAuthor? =
+        scrapePage(region, listOf("author", authorAsin)) { document ->
+            // Audible answers unknown authors with a page which does not contain a product list
+            if (document.getElementById("product-list-a11y-skiplink-target") == null) {
+                null
+            } else {
+                MetadataAuthor(
+                    link = audibleAuthorLink(region, authorAsin),
+                    id = MetadataAgentID(AUDIBLE_PROVIDER_NAME, authorAsin),
+                    name = document.selectFirst("h1.bc-heading")?.text(),
+                    imageURL = getAuthorImage(document),
+                    biography = document.selectFirst(".bc-expander span.bc-text")?.text(),
+                    website = null,
+                    deathDate = null,
+                    birthDate = null,
+                    bornIn = null,
+                )
+            }
+        }
 
     /** The API answers series with empty summaries, so the description has to be scraped off the series page. */
     internal suspend fun scrapeSeriesDescription(
         region: AudibleRegions,
         seriesAsin: String,
-    ): String? {
-        val document = scrapePage(region, listOf("series", seriesAsin)) ?: return null
-        return htmlToText(seriesSummary(document)?.html())
-    }
+    ): String? = scrapePage(region, listOf("series", seriesAsin)) { htmlToText(seriesSummary(it)?.html()) }
 
-    internal suspend fun scrapePage(
+    internal suspend fun <T : Any> scrapePage(
         region: AudibleRegions,
         pathSegments: List<String>,
-    ): Document? {
+        parse: (Document) -> T?,
+    ): T? {
         val url =
             URLBuilder(
                 protocol = URLProtocol.HTTPS,
@@ -244,8 +245,7 @@ class AudibleMetadataAgent(
                 it.parameters.append("language", region.locale)
             }.build()
 
-        val page = http.fetch(url, browserHeaders) ?: return null
-        return Jsoup.parse(page, url.toString())
+        return http.fetch(url, browserHeaders) { parse(Jsoup.parse(it, url.toString())) }
     }
 
     private fun getAuthorImage(document: Document): String? {

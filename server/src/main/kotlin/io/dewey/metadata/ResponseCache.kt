@@ -1,9 +1,7 @@
 package io.dewey.metadata
 
-import io.dewey.server.common.backgroundScope
-import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.completeWith
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.TimeMark
 import kotlin.time.TimeSource
@@ -15,61 +13,39 @@ internal class ResponseCache(
     private val maxBytes: Long = MAX_CACHED_BYTES,
     private val timeSource: TimeSource = TimeSource.Monotonic,
 ) {
-    private val scope = backgroundScope()
+    private val loading = List(64) { Mutex() }
 
-    // In access order, so the eldest entry is the least recently used one
+    // In access order, so the first entry is the least recently used one
     private val entries = LinkedHashMap<String, Entry>(16, 0.75f, true)
-    private var cachedBytes = 0L
 
-    suspend fun getOrLoad(
+    /** Keeps an answer only if [parse] finds something in it, so that a broken one is not repeated. */
+    suspend fun <T : Any> getOrLoad(
         key: String,
+        parse: (String) -> T?,
         load: suspend () -> String?,
-    ): String? {
-        val entry =
-            synchronized(entries) {
-                entries[key]?.takeUnless { it.created.elapsedNow() > ENTRY_LIFETIME }
-                    ?: Entry(timeSource.markNow()).also { entry ->
-                        entries.put(key, entry)?.let { cachedBytes -= it.bytes }
-                        scope.launch { settle(key, entry, runCatching { load() }) }
-                    }
-            }
-        return entry.body.await()
-    }
-
-    // The cache is updated before the callers waiting on the entry resume, so a caller that retries right after a
-    // failure or an empty answer starts a new request instead of finding the old entry
-    private fun settle(
-        key: String,
-        entry: Entry,
-        result: Result<String?>,
-    ) {
-        val body = result.getOrNull()
-        synchronized(entries) {
-            if (entries[key] === entry) {
-                if (body == null) {
-                    entries.remove(key)
-                } else {
-                    entry.bytes = body.length.toLong()
-                    cachedBytes += entry.bytes
-                    evict()
-                }
-            }
+    ): T? {
+        cached(key)?.let { return parse(it) }
+        return loading[key.hashCode().mod(loading.size)].withLock {
+            cached(key)?.let { return parse(it) }
+            load()?.let { body -> parse(body)?.also { store(key, body) } }
         }
-        entry.body.completeWith(result)
     }
 
-    private fun evict() {
-        val eldest = entries.values.iterator()
-        while (cachedBytes > maxBytes && eldest.hasNext()) {
-            cachedBytes -= eldest.next().bytes
-            eldest.remove()
+    private fun cached(key: String): String? =
+        synchronized(entries) { entries[key]?.takeUnless { it.created.elapsedNow() > ENTRY_LIFETIME }?.body }
+
+    private fun store(
+        key: String,
+        body: String,
+    ) = synchronized(entries) {
+        entries[key] = Entry(body, timeSource.markNow())
+        while (entries.entries.sumOf { (key, entry) -> key.length + entry.body.length.toLong() } > maxBytes) {
+            entries.remove(entries.keys.first())
         }
     }
 
     private class Entry(
+        val body: String,
         val created: TimeMark,
-    ) {
-        val body = CompletableDeferred<String?>()
-        var bytes = 0L
-    }
+    )
 }

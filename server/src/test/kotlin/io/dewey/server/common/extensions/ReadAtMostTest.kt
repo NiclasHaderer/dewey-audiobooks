@@ -1,0 +1,33 @@
+package io.dewey.server.common.extensions
+
+import io.ktor.utils.io.ByteChannel
+import io.ktor.utils.io.ByteReadChannel
+import io.ktor.utils.io.close
+import io.ktor.utils.io.writeFully
+import kotlinx.coroutines.runBlocking
+import java.io.IOException
+import kotlin.test.Test
+import kotlin.test.assertContentEquals
+import kotlin.test.assertFailsWith
+
+class ReadAtMostTest {
+    private fun read(channel: ByteReadChannel) =
+        runBlocking { channel.readAtMost(3, announced = null) { AssertionError("too large") } }
+
+    @Test
+    fun `everything up to the limit is read`() {
+        assertContentEquals(byteArrayOf(1, 2, 3), read(ByteReadChannel(byteArrayOf(1, 2, 3))))
+    }
+
+    @Test
+    fun `data that is cut off is not taken for everything`() {
+        val channel = ByteChannel()
+        runBlocking {
+            channel.writeFully(byteArrayOf(1, 2))
+            channel.flush()
+        }
+        channel.close(IOException("cut off"))
+
+        assertFailsWith<IOException> { read(channel) }
+    }
+}

@@ -1,13 +1,12 @@
 package io.dewey.metadata
 
-import io.dewey.server.common.outboundHttpClient
+import io.dewey.server.common.OutboundHttpClient
+import io.dewey.server.common.RequestFailed
 import io.github.oshai.kotlinlogging.KotlinLogging.logger
-import io.ktor.client.request.get
-import io.ktor.client.request.headers
-import io.ktor.client.statement.bodyAsText
 import io.ktor.http.Headers
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.Url
+import io.ktor.http.headers
 import io.ktor.http.isSuccess
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
@@ -16,10 +15,10 @@ import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import java.io.IOException
 import java.time.Duration
-import kotlin.coroutines.cancellation.CancellationException
 import kotlin.time.Duration.Companion.milliseconds
 
 private const val MAX_LOGGED_BODY = 500
+private const val MAX_METADATA_DOWNLOAD_BYTES = 16 * 1024 * 1024L
 private const val CACHE_KEY_SEPARATOR = "--dewey--"
 
 /** A provider could not be reached or answered something unusable. Distinct from it not having the requested item. */
@@ -38,20 +37,25 @@ internal class MetadataHttpClient(
     val providerName: String,
     throttle: ThrottleConfig? = null,
     private val defaultHeaders: Headers = Headers.Empty,
+    private val credentials: Headers = Headers.Empty,
 ) {
     private val throttle = throttle?.let { RequestThrottle(it) }
     private val cache = ResponseCache()
 
-    private val client = outboundHttpClient()
+    private val http = OutboundHttpClient()
     private val log = logger {}
 
     val json = Json { ignoreUnknownKeys = true }
 
-    /** Returns null if the provider does not have the requested item, and throws if the request itself failed. */
-    suspend fun fetch(
+    /**
+     * Returns null if the provider does not have the requested item or [parse] finds nothing, and throws if the request
+     * itself failed.
+     */
+    suspend fun <T : Any> fetch(
         url: Url,
         extraHeaders: Headers = Headers.Empty,
-    ): String? = cache.getOrLoad(cacheKey(url, extraHeaders)) { request(url, extraHeaders) }
+        parse: (String) -> T?,
+    ): T? = cache.getOrLoad(cacheKey(url, extraHeaders), parse) { request(url, extraHeaders) }
 
     private fun cacheKey(
         url: Url,
@@ -70,79 +74,59 @@ internal class MetadataHttpClient(
         extraHeaders: Headers,
     ): String? {
         throttle?.awaitSlot()
-        val response =
+        val answer =
             try {
-                client.get(url) {
+                val headers =
                     headers {
                         appendAll(defaultHeaders)
                         appendAll(extraHeaders)
                     }
-                }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
+                http.get(url, MAX_METADATA_DOWNLOAD_BYTES, headers, credentials)
+            } catch (e: RequestFailed) {
                 log.debug(e) { "$providerName request to $url failed" }
-                throw MetadataProviderUnavailableException("$providerName request to $url failed", e)
+                throw MetadataProviderUnavailableException("$providerName request to $url failed: ${e.message}", e)
             }
 
-        if (response.status == HttpStatusCode.NotFound) {
+        if (answer.status == HttpStatusCode.NotFound) {
             log.debug { "$providerName has nothing at $url" }
             return null
         }
-        if (!response.status.isSuccess()) {
-            val errorBody = runCatching { response.bodyAsText() }.getOrNull()
+        if (!answer.status.isSuccess()) {
             log.debug {
-                "$providerName request to $url returned ${response.status}: ${errorBody?.take(
-                    MAX_LOGGED_BODY,
-                )}"
+                "$providerName request to $url returned ${answer.status}: ${answer.text().take(MAX_LOGGED_BODY)}"
             }
-            throw MetadataProviderUnavailableException("$providerName request to $url returned ${response.status}")
+            throw MetadataProviderUnavailableException("$providerName request to $url returned ${answer.status}")
         }
-
-        return try {
-            response.bodyAsText()
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            throw MetadataProviderUnavailableException("Reading the $providerName response of $url failed", e)
-        }
+        return answer.text()
     }
 
     /** An answer which is not the expected JSON is a failure and not an empty result. */
-    suspend inline fun <reified T> getJson(url: Url): T? {
-        val body = fetch(url) ?: return null
-        return try {
-            json.decodeFromString<T>(body)
-        } catch (e: SerializationException) {
-            throw MetadataProviderUnavailableException(
-                "Could not deserialize the $providerName API response of $url",
-                e,
-            )
-        }
-    }
-
-    private class RequestThrottle(
-        private val config: ThrottleConfig,
-    ) {
-        private val mutex = Mutex()
-        private val startTimes = ArrayDeque<Long>()
-
-        suspend fun awaitSlot() {
-            while (true) {
-                val waitFor =
-                    mutex.withLock {
-                        val now = System.currentTimeMillis()
-                        while (startTimes.isNotEmpty() && now - startTimes.first() >= config.window.toMillis()) {
-                            startTimes.removeFirst()
-                        }
-                        if (startTimes.size < config.requests) {
-                            startTimes.addLast(now)
-                            return
-                        }
-                        startTimes.first() + config.window.toMillis() - now
-                    }
-                delay(waitFor.milliseconds)
+    suspend inline fun <reified T : Any> getJson(url: Url): T? =
+        fetch(url) { body ->
+            try {
+                json.decodeFromString<T>(body)
+            } catch (e: SerializationException) {
+                throw MetadataProviderUnavailableException(
+                    "Could not deserialize the $providerName API response of $url",
+                    e,
+                )
             }
         }
-    }
+}
+
+/** Starts requests in the order they arrive. */
+internal class RequestThrottle(
+    private val config: ThrottleConfig,
+) {
+    private val mutex = Mutex()
+    private val startTimes = ArrayDeque<Long>()
+
+    suspend fun awaitSlot() =
+        mutex.withLock {
+            if (startTimes.size == config.requests) {
+                delay((startTimes.first() + config.window.toMillis() - System.currentTimeMillis()).milliseconds)
+                startTimes.removeFirst()
+            }
+            startTimes.addLast(System.currentTimeMillis())
+        }
 }

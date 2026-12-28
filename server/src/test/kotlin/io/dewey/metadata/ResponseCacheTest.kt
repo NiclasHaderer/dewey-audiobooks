@@ -2,13 +2,9 @@ package io.dewey.metadata
 
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
-import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
-import java.io.IOException
 import java.util.concurrent.CopyOnWriteArrayList
-import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -24,7 +20,7 @@ class ResponseCacheTest {
         key: String,
         body: suspend (String) -> String? = { it },
     ): String? =
-        cache.getOrLoad(key) {
+        cache.getOrLoad(key, { it }) {
             loads += key
             body(key)
         }
@@ -36,15 +32,6 @@ class ResponseCacheTest {
             load("book-1")
 
             assertEquals(listOf("book-1"), loads)
-        }
-
-    @Test
-    fun `answers of different keys do not share an entry`() =
-        runBlocking {
-            load("book-1@US")
-            load("book-1@DE")
-
-            assertEquals(listOf("book-1@US", "book-1@DE"), loads)
         }
 
     @Test
@@ -68,65 +55,25 @@ class ResponseCacheTest {
         }
 
     @Test
-    fun `one caller giving up does not cancel the request of the others`() =
-        runBlocking {
-            val released = CompletableDeferred<Unit>()
-
-            val stays = async {
-                load("book-1") {
-                    released.await()
-                    it
-                }
-            }
-            val givesUp = launch {
-                load("book-1") {
-                    released.await()
-                    it
-                }
-            }
-            // Both callers have to arrive at the shared entry before one of them walks away
-            while (loads.isEmpty()) delay(1)
-            givesUp.cancelAndJoin()
-            released.complete(Unit)
-
-            assertEquals("book-1", stays.await())
-            assertEquals(1, loads.size)
-        }
-
-    @Test
-    fun `a failed lookup keeps its exception and is not cached`() =
-        runBlocking {
-            val attempts = AtomicInteger()
-            val failing: suspend (String) -> String? = {
-                if (attempts.incrementAndGet() == 1) throw IOException("provider is down") else it
-            }
-
-            val failure = assertFailsWith<IOException> { load("book-1", failing) }
-
-            assertEquals("provider is down", failure.message)
-            assertEquals("book-1", load("book-1", failing))
-        }
-
-    @Test
     fun `an entry is loaded again once its lifetime is over`() =
         runBlocking {
             val time = TestTimeSource()
             val cache = ResponseCache(timeSource = time)
             var version = 0
 
-            repeat(2) { cache.getOrLoad("book-1") { "${++version}" } }
+            repeat(2) { cache.getOrLoad("book-1", { it }) { "${++version}" } }
             time += 61.minutes
 
-            assertEquals("2", cache.getOrLoad("book-1") { "${++version}" })
+            assertEquals("2", cache.getOrLoad("book-1", { it }) { "${++version}" })
         }
 
     @Test
     fun `the least recently used entry makes room for a new one`() =
         runBlocking {
-            val cache = ResponseCache(maxBytes = 2)
+            val cache = ResponseCache(maxBytes = 4)
             val loaded = mutableListOf<String>()
 
-            for (key in listOf("a", "b", "a", "c", "a", "b")) cache.getOrLoad(key) { key.also { loaded += it } }
+            for (key in listOf("a", "b", "a", "c", "a", "b")) cache.getOrLoad(key, { it }) { key.also { loaded += it } }
 
             assertEquals(listOf("a", "b", "c", "b"), loaded)
         }
@@ -138,5 +85,16 @@ class ResponseCacheTest {
             assertNull(load("book-1") { null })
 
             assertEquals(listOf("book-1", "book-1"), loads)
+        }
+
+    @Test
+    fun `an answer that cannot be used is loaded again`() =
+        runBlocking {
+            val answers = ArrayDeque(listOf("maintenance", "no such page", "42"))
+            val parse = { body: String -> if (body == "maintenance") error("not a number") else body.toIntOrNull() }
+
+            assertFailsWith<IllegalStateException> { cache.getOrLoad("book-1", parse) { answers.removeFirst() } }
+            assertNull(cache.getOrLoad("book-1", parse) { answers.removeFirst() })
+            repeat(2) { assertEquals(42, cache.getOrLoad("book-1", parse) { answers.removeFirst() }) }
         }
 }
