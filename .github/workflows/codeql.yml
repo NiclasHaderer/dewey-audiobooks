@@ -6,6 +6,7 @@ on:
   push:
     branches: [main]
   pull_request:
+    types: [opened, synchronize, reopened, labeled]
   schedule:
     - cron: "17 4 * * 1"
 
@@ -20,6 +21,7 @@ permissions:
 jobs:
   analyze:
     name: Analyze ${{ matrix.language }}
+    if: github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'run-ci')
     runs-on: ubuntu-latest
     permissions:
       contents: read
