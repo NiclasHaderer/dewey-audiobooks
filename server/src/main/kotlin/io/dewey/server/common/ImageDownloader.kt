@@ -2,6 +2,7 @@ package io.dewey.server.common
 
 import io.dewey.openapi.ktor.errors.ErrorResponse
 import io.ktor.client.HttpClient
+import io.ktor.client.plugins.SendCountExceedException
 import io.ktor.client.request.prepareGet
 import io.ktor.client.statement.bodyAsChannel
 import io.ktor.http.HttpHeaders
@@ -9,12 +10,9 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.http.URLBuilder
 import io.ktor.http.takeFrom
 import io.ktor.utils.io.readAvailable
-import okhttp3.Dns
 import java.io.IOException
 import java.net.UnknownHostException
 import java.util.Base64
-
-private const val MAX_REDIRECTS = 5
 
 /**
  * Fetches cover art from a URL which is untrusted input pointing at an unknown host
@@ -22,7 +20,7 @@ private const val MAX_REDIRECTS = 5
  * * may not read more than [MAX_IMAGE_BYTES].
  */
 class ImageDownloader(
-    private val client: HttpClient = imageClient(),
+    private val client: HttpClient = outboundHttpClient(),
 ) {
     suspend fun download(source: String?): ByteArray? {
         if (source == null) return null
@@ -33,6 +31,11 @@ class ImageDownloader(
                 fetch(source)
             } catch (_: UnknownHostException) {
                 throw ErrorResponse.userError("Image URL host has no public address")
+            } catch (_: SendCountExceedException) {
+                throw ErrorResponse.userError("Image URL redirects too many times")
+            } catch (_: IllegalArgumentException) {
+                // OkHttp refuses any other scheme, also after a redirect
+                throw ErrorResponse.userError("Image URL must be a valid http or https URL")
             } catch (_: IOException) {
                 throw ErrorResponse.userError("Image URL could not be reached or did not answer in time")
             }
@@ -60,57 +63,16 @@ class ImageDownloader(
         }
     }
 
-    private suspend fun fetch(rawUrl: String): ByteArray {
-        var target = rawUrl
-        repeat(MAX_REDIRECTS + 1) {
-            when (val outcome = requestOnce(target)) {
-                is Outcome.Body -> return outcome.bytes
-                is Outcome.Redirect -> target = outcome.location
+    private suspend fun fetch(source: String): ByteArray =
+        client.prepareGet(httpUrl(source)).execute { response ->
+            if (response.status != HttpStatusCode.OK) {
+                throw ErrorResponse.userError("Image URL returned ${response.status.value}")
             }
+            val declared = response.headers[HttpHeaders.ContentLength]?.toLongOrNull()
+            if (declared != null && declared > MAX_IMAGE_BYTES) throw imageTooLarge()
+            response.bodyAsChannel().readCapped()
         }
-        throw ErrorResponse.userError("Image URL redirects too many times")
-    }
-
-    private suspend fun requestOnce(target: String): Outcome {
-        val url = httpUrl(target)
-        return client.prepareGet(url).execute { response ->
-            val location = response.headers[HttpHeaders.Location]
-            when {
-                response.status.isRedirect() && location != null -> {
-                    Outcome.Redirect(URLBuilder(url).takeFrom(location).buildString())
-                }
-
-                response.status != HttpStatusCode.OK -> {
-                    throw ErrorResponse.userError("Image URL returned ${response.status.value}")
-                }
-
-                else -> {
-                    val declared = response.headers[HttpHeaders.ContentLength]?.toLongOrNull()
-                    if (declared != null && declared > MAX_IMAGE_BYTES) throw imageTooLarge()
-                    Outcome.Body(response.bodyAsChannel().readCapped())
-                }
-            }
-        }
-    }
-
-    private sealed interface Outcome {
-        class Body(
-            val bytes: ByteArray,
-        ) : Outcome
-
-        class Redirect(
-            val location: String,
-        ) : Outcome
-    }
 }
-
-internal fun imageClient(dns: Dns = PublicDns()) =
-    outboundHttpClient(dns) {
-        followRedirects = false
-        expectSuccess = false
-    }
-
-private fun HttpStatusCode.isRedirect(): Boolean = value in 301..308 && value != 304 && value != 305
 
 // A Content-Length can lie or be absent, so the cap is enforced on what actually arrives
 private suspend fun io.ktor.utils.io.ByteReadChannel.readCapped(): ByteArray {
@@ -135,10 +97,6 @@ private fun httpUrl(target: String): String {
         } catch (_: Exception) {
             throw ErrorResponse.userError("Image URL is not a valid URL")
         }
-    val scheme = url.protocol.name
-    if (scheme != "http" && scheme != "https") {
-        throw ErrorResponse.userError("Image URL must be http or https")
-    }
     if (url.host.isEmpty()) throw ErrorResponse.userError("Image URL has no host")
     return url.toString()
 }

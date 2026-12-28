@@ -10,6 +10,7 @@ import okhttp3.Interceptor
 import okhttp3.Protocol
 import okhttp3.Response
 import okhttp3.ResponseBody.Companion.asResponseBody
+import okhttp3.ResponseBody.Companion.toResponseBody
 import okio.Buffer
 import okio.ForwardingSource
 import okio.buffer
@@ -108,7 +109,7 @@ class ImageDownloaderTest {
         // Reserved for documentation, so nothing answers there
         val answers = ArrayDeque(listOf(InetAddress.getByName("3fff::1")))
         val dns = PublicDns { listOf(answers.removeFirstOrNull() ?: InetAddress.getLoopbackAddress()) }
-        val rebound = ImageDownloader(imageClient(dns))
+        val rebound = ImageDownloader(outboundHttpClient(dns))
         try {
             repeat(2) {
                 assertFails {
@@ -166,6 +167,44 @@ class ImageDownloaderTest {
                     runBlocking { ImageDownloader(client).download("http://slow.example/cover.png") }
                 }
             assertEquals("Image URL could not be reached or did not answer in time", failure.error)
+        }
+    }
+
+    @Test
+    fun `redirects are followed, but not forever and only to http`() {
+        val image = pngBytes(1, 2, 3)
+        val redirects =
+            mapOf(
+                "/moved" to "https://cdn.example/cover.png",
+                "/loop" to "/loop",
+                "/ftp" to "ftp://cdn.example/cover.png",
+                "/file" to "file:///etc/passwd",
+                "/downgrade" to "http://cdn.example/cover.png",
+            )
+        val client =
+            outboundHttpClient(PublicDns { listOf(InetAddress.getByName("8.8.8.8")) }) {
+                engine {
+                    addInterceptor { chain ->
+                        val location = redirects[chain.request().url.encodedPath]
+                        Response
+                            .Builder()
+                            .request(chain.request())
+                            .protocol(Protocol.HTTP_1_1)
+                            .code(if (location == null) 200 else 302)
+                            .message("")
+                            .apply { if (location != null) header("Location", location) }
+                            .body(image.toResponseBody())
+                            .build()
+                    }
+                }
+            }
+
+        fun download(url: String) = runBlocking { ImageDownloader(client).download(url) }
+
+        assertContentEquals(image, download("https://covers.example/moved"))
+        assertFailsWith<ErrorResponse> { download("https://covers.example/downgrade") }
+        for (path in listOf("/loop", "/ftp", "/file")) {
+            assertFailsWith<ErrorResponse>(path) { download("http://covers.example$path") }
         }
     }
 
