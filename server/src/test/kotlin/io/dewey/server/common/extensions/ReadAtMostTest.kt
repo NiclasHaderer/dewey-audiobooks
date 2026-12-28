@@ -11,12 +11,8 @@ import kotlin.test.assertContentEquals
 import kotlin.test.assertFailsWith
 
 class ReadAtMostTest {
-    private class TooLarge : Exception()
-
-    private fun read(
-        channel: ByteReadChannel,
-        announced: Long? = null,
-    ) = runBlocking { channel.readAtMost(3, announced) { TooLarge() } }
+    private fun read(channel: ByteReadChannel) =
+        runBlocking { channel.readAtMost(3, announced = null) { AssertionError("too large") } }
 
     @Test
     fun `everything up to the limit is read`() {
