@@ -2,18 +2,12 @@ package io.dewey.metadata
 
 import io.dewey.server.common.OutboundHttpClient
 import io.dewey.server.common.RequestFailed
-import io.dewey.server.common.publicHttpClient
 import io.github.oshai.kotlinlogging.KotlinLogging.logger
-import io.ktor.client.HttpClient
-import io.ktor.client.plugins.api.SendingRequest
-import io.ktor.client.plugins.api.createClientPlugin
-import io.ktor.client.request.headers
 import io.ktor.http.Headers
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.Url
-import io.ktor.http.authority
+import io.ktor.http.headers
 import io.ktor.http.isSuccess
-import io.ktor.util.AttributeKey
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -26,7 +20,6 @@ import kotlin.time.Duration.Companion.milliseconds
 private const val MAX_LOGGED_BODY = 500
 private const val MAX_BODY_BYTES = 16 * 1024 * 1024L
 private const val CACHE_KEY_SEPARATOR = "--dewey--"
-private val ProviderAuthority = AttributeKey<String>("ProviderAuthority")
 
 /** A provider could not be reached or answered something unusable. Distinct from it not having the requested item. */
 class MetadataProviderUnavailableException(
@@ -45,22 +38,11 @@ internal class MetadataHttpClient(
     throttle: ThrottleConfig? = null,
     private val defaultHeaders: Headers = Headers.Empty,
     private val credentials: Headers = Headers.Empty,
-    client: HttpClient = publicHttpClient(),
 ) {
     private val throttle = throttle?.let { RequestThrottle(it) }
     private val cache = ResponseCache()
 
-    // Ktor drops only the Authorization header on its own when it follows a redirect
-    private val credentialsOnlyForProvider =
-        createClientPlugin("CredentialsOnlyForProvider") {
-            on(SendingRequest) { request, _ ->
-                if (request.url.authority != request.attributes[ProviderAuthority]) {
-                    credentials.names().forEach(request.headers::remove)
-                }
-            }
-        }
-
-    private val http = OutboundHttpClient(client.config { install(credentialsOnlyForProvider) })
+    private val http = OutboundHttpClient()
     private val log = logger {}
 
     val json = Json { ignoreUnknownKeys = true }
@@ -90,14 +72,12 @@ internal class MetadataHttpClient(
         throttle?.awaitSlot()
         val answer =
             try {
-                http.get(url, MAX_BODY_BYTES) {
-                    attributes[ProviderAuthority] = url.authority
+                val headers =
                     headers {
                         appendAll(defaultHeaders)
-                        appendAll(credentials)
                         appendAll(extraHeaders)
                     }
-                }
+                http.get(url, MAX_BODY_BYTES, headers, credentials)
             } catch (e: RequestFailed) {
                 log.debug(e) { "$providerName request to $url failed" }
                 throw MetadataProviderUnavailableException("$providerName request to $url failed: ${e.message}", e)

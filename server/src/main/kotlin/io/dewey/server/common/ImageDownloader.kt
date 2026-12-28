@@ -1,7 +1,6 @@
 package io.dewey.server.common
 
 import io.dewey.openapi.ktor.errors.ErrorResponse
-import io.ktor.client.HttpClient
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.URLBuilder
 import io.ktor.http.Url
@@ -13,10 +12,8 @@ import java.util.Base64
  * * may only reach public addresses
  * * may not read more than [MAX_IMAGE_BYTES].
  */
-class ImageDownloader(
-    client: HttpClient = publicHttpClient(),
-) {
-    private val http = OutboundHttpClient(client)
+class ImageDownloader {
+    private val http = OutboundHttpClient()
 
     suspend fun download(source: String?): ByteArray? {
         if (source == null) return null

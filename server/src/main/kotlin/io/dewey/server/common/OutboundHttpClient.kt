@@ -2,12 +2,11 @@ package io.dewey.server.common
 
 import io.dewey.server.common.extensions.readAtMost
 import io.ktor.client.HttpClient
-import io.ktor.client.HttpClientConfig
 import io.ktor.client.engine.okhttp.OkHttp
-import io.ktor.client.engine.okhttp.OkHttpConfig
 import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.plugins.SendCountExceedException
-import io.ktor.client.request.HttpRequestBuilder
+import io.ktor.client.plugins.api.SendingRequest
+import io.ktor.client.plugins.api.createClientPlugin
 import io.ktor.client.request.prepareGet
 import io.ktor.client.statement.bodyAsChannel
 import io.ktor.http.Headers
@@ -15,8 +14,10 @@ import io.ktor.http.HttpMessage
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.URLParserException
 import io.ktor.http.Url
+import io.ktor.http.authority
 import io.ktor.http.charset
 import io.ktor.http.contentLength
+import io.ktor.util.AttributeKey
 import okhttp3.Dns
 import java.net.InetAddress
 import java.net.UnknownHostException
@@ -36,23 +37,50 @@ internal class Answer(
     fun text(): String = bytes.toString(runCatching { charset() }.getOrNull() ?: Charsets.UTF_8)
 }
 
+private class Credentials(
+    val authority: String,
+    val names: Set<String>,
+)
+
+private val CredentialsKey = AttributeKey<Credentials>("Credentials")
+
+// Ktor drops only the Authorization header on its own when it follows a redirect
+private val CredentialsStayWithHost =
+    createClientPlugin("CredentialsStayWithHost") {
+        on(SendingRequest) { request, _ ->
+            val credentials = request.attributes[CredentialsKey]
+            if (request.url.authority != credentials.authority) credentials.names.forEach(request.headers::remove)
+        }
+    }
+
 internal class OutboundHttpClient(
-    private val client: HttpClient = publicHttpClient(),
+    client: HttpClient = publicHttpClient(),
 ) {
-    /** Throws [RequestFailed] unless there is a complete answer of at most [limit] bytes, whatever its status. */
+    private val client = client.config { install(CredentialsStayWithHost) }
+
+    /**
+     * Throws [RequestFailed] unless there is a complete answer of at most [limit] bytes, whatever its status.
+     * A redirect to another host does not get the [credentials].
+     */
     suspend fun get(
         url: Url,
         limit: Long,
-        configure: HttpRequestBuilder.() -> Unit = {},
+        headers: Headers = Headers.Empty,
+        credentials: Headers = Headers.Empty,
     ): Answer =
         try {
-            client.prepareGet(url, configure).execute { response ->
-                val bytes =
-                    response.bodyAsChannel().readAtMost(limit, response.contentLength()) {
-                        RequestFailed("answered with more than ${limit / (1024 * 1024)} MiB")
-                    }
-                Answer(response.status, response.headers, bytes)
-            }
+            client
+                .prepareGet(url) {
+                    attributes[CredentialsKey] = Credentials(url.authority, credentials.names())
+                    this.headers.appendAll(headers)
+                    this.headers.appendAll(credentials)
+                }.execute { response ->
+                    val bytes =
+                        response.bodyAsChannel().readAtMost(limit, response.contentLength()) {
+                            RequestFailed("answered with more than ${limit / (1024 * 1024)} MiB")
+                        }
+                    Answer(response.status, response.headers, bytes)
+                }
         } catch (e: CancellationException) {
             throw e
         } catch (e: RequestFailed) {
@@ -77,28 +105,25 @@ internal class OutboundHttpClient(
 }
 
 /** Reaches only public addresses, also after a redirect, unless [dns] allows others. */
-internal fun publicHttpClient(
-    dns: Dns = PublicDns(),
-    configure: HttpClientConfig<OkHttpConfig>.() -> Unit = {},
-) = HttpClient(OkHttp) {
-    install(HttpTimeout) {
-        connectTimeoutMillis = 10_000
-        // Some hosts answer a request they do not like by leaving the connection open without a body
-        socketTimeoutMillis = 15_000
-        requestTimeoutMillis = 30_000
-    }
-    engine {
-        config {
-            dns(dns)
-            // OkHttp does not look up a host that already is an address
-            addInterceptor { chain ->
-                dns.lookup(chain.request().url.host)
-                chain.proceed(chain.request())
+internal fun publicHttpClient(dns: Dns = PublicDns()) =
+    HttpClient(OkHttp) {
+        install(HttpTimeout) {
+            connectTimeoutMillis = 10_000
+            // Some hosts answer a request they do not like by leaving the connection open without a body
+            socketTimeoutMillis = 15_000
+            requestTimeoutMillis = 30_000
+        }
+        engine {
+            config {
+                dns(dns)
+                // OkHttp does not look up a host that already is an address
+                addInterceptor { chain ->
+                    dns.lookup(chain.request().url.host)
+                    chain.proceed(chain.request())
+                }
             }
         }
     }
-    configure()
-}
 
 internal class PublicDns(
     private val resolve: (host: String) -> List<InetAddress> = Dns.SYSTEM::lookup,
