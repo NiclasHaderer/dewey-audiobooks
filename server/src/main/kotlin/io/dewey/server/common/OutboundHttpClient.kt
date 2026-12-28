@@ -18,6 +18,8 @@ import io.ktor.http.authority
 import io.ktor.http.charset
 import io.ktor.http.contentLength
 import io.ktor.util.AttributeKey
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import okhttp3.Dns
 import java.net.InetAddress
 import java.net.UnknownHostException
@@ -86,6 +88,8 @@ internal class OutboundHttpClient(
         } catch (e: RequestFailed) {
             throw e
         } catch (e: Exception) {
+            // Ktor throws the cause of a cancellation, which can be any exception, instead of the cancellation itself
+            currentCoroutineContext().ensureActive()
             throw RequestFailed(reason(e), e)
         }
 
