@@ -1,7 +1,9 @@
 package io.dewey.metadata
 
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -71,29 +73,16 @@ class ResponseCacheTest {
         }
 
     @Test
-    fun `one caller giving up does not cancel the request of the others`() =
+    fun `a caller waiting for a request that is given up on starts its own`() =
         runBlocking {
-            val released = CompletableDeferred<Unit>()
-
-            val stays = async {
-                load("book-1") {
-                    released.await()
-                    it
-                }
-            }
-            val givesUp = launch {
-                load("book-1") {
-                    released.await()
-                    it
-                }
-            }
-            // Both callers have to arrive at the shared entry before one of them walks away
+            val givesUp = launch { load("book-1") { awaitCancellation() } }
             while (loads.isEmpty()) delay(1)
-            givesUp.cancelAndJoin()
-            released.complete(Unit)
+            val stays = async(start = CoroutineStart.UNDISPATCHED) { load("book-1") }
 
-            assertEquals("book-1", stays.await())
-            assertEquals(1, loads.size)
+            givesUp.cancelAndJoin()
+
+            assertEquals("book-1", withTimeout(5.seconds) { stays.await() })
+            assertEquals(2, loads.size)
         }
 
     @Test
