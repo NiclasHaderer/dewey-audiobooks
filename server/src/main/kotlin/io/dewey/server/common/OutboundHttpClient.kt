@@ -144,6 +144,14 @@ private fun InetAddress.embeddedIpv4(): InetAddress? =
         .takeIf { it.copyOf(12).contentEquals(NAT64_PREFIX) }
         ?.let { InetAddress.getByAddress(it.copyOfRange(12, 16)) }
 
+private val LOCAL_NAT64_PREFIX = InetAddress.getByName("64:ff9b:1::").address.copyOf(6)
+private val SIX_TO_FOUR_PREFIX = InetAddress.getByName("2002::").address.copyOf(2)
+
+// Both can lead to a private IPv4 address, and no public host needs them: 64:ff9b:1::/48 is only for use inside a
+// network, and 6to4 is deprecated
+private fun InetAddress.isPrivateTranslation(): Boolean =
+    listOf(LOCAL_NAT64_PREFIX, SIX_TO_FOUR_PREFIX).any { address.copyOf(it.size).contentEquals(it) }
+
 private fun InetAddress.isPrivate(): Boolean {
     if (isAnyLocalAddress || isLoopbackAddress || isLinkLocalAddress || isSiteLocalAddress || isMulticastAddress) {
         return true
@@ -154,7 +162,7 @@ private fun InetAddress.isPrivate(): Boolean {
         4 -> (bytes[0].toInt() and 0xFF == 100 && (bytes[1].toInt() and 0xC0) == 64) || bytes[0].toInt() == 0
 
         // fc00::/7 unique local addresses, which isSiteLocalAddress does not cover
-        16 -> (bytes[0].toInt() and 0xFE) == 0xFC || embeddedIpv4()?.isPrivate() == true
+        16 -> (bytes[0].toInt() and 0xFE) == 0xFC || isPrivateTranslation() || embeddedIpv4()?.isPrivate() == true
 
         else -> false
     }
