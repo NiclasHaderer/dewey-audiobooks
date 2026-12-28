@@ -22,10 +22,10 @@ fun Routing.libraryRouting() {
 
     get<Api.Libraries, List<Library>> {
         val allowed = deweyPrincipal().readableLibraries
-        libraryRepository.getAll().filter { it.id in allowed }.map { visible(it) }
+        libraryRepository.getAll().filter { it.id in allowed }.map { redactFolders(it) }
     }
 
-    get<Api.Libraries.Id, Library> { (id) -> visible(libraryRepository.get(id)) }
+    get<Api.Libraries.Id, Library> { (id) -> redactFolders(libraryRepository.get(id)) }
 
     patch<Api.Libraries.Id, PartialUpdateLibrary, Library> { (id), patchLibrary ->
         libraryRepository.modify(id, patchLibrary)
@@ -70,5 +70,5 @@ fun <T> Repository<*, T, *, *>.page(
         offset = params.offset,
     )
 
-private fun RoutingContext.visible(library: Library): Library =
+private fun RoutingContext.redactFolders(library: Library): Library =
     if (deweyPrincipal().permissions.isAdmin) library else library.copy(folders = emptyList())
