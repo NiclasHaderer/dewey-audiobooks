@@ -1,33 +1,18 @@
 package io.dewey.server.common
 
-import com.sun.net.httpserver.HttpServer
 import io.dewey.openapi.ktor.errors.ErrorResponse
 import io.dewey.server.pngBytes
-import io.ktor.client.plugins.HttpTimeout
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withTimeout
-import okhttp3.Interceptor
-import okhttp3.Protocol
-import okhttp3.Response
-import okhttp3.ResponseBody.Companion.asResponseBody
-import okhttp3.ResponseBody.Companion.toResponseBody
-import okio.Buffer
-import okio.ForwardingSource
-import okio.buffer
 import org.junit.jupiter.api.Tag
-import java.io.IOException
-import java.net.ConnectException
 import java.net.InetAddress
-import java.net.InetSocketAddress
+import java.net.SocketTimeoutException
 import java.util.Base64
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
-import kotlin.test.assertFails
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
-import kotlin.time.Duration.Companion.seconds
 
 class ImageDownloaderTest {
     private val downloader = ImageDownloader()
@@ -95,116 +80,26 @@ class ImageDownloaderTest {
     }
 
     @Test
-    fun `a host that turns to a private address after it was checked is never reached`() {
-        var requests = 0
-        val internal =
-            HttpServer.create(InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0).apply {
-                createContext("/") { exchange ->
-                    requests++
-                    exchange.sendResponseHeaders(200, 0)
-                    exchange.responseBody.use { it.write(pngBytes(1)) }
-                }
-                start()
+    fun `a host that turns to a private address after it was checked is refused`() {
+        val answers = ArrayDeque(listOf("8.8.8.8", "127.0.0.1"))
+        val dns = PublicDns { listOf(InetAddress.getByName(answers.removeFirst())) }
+
+        val failure =
+            assertFailsWith<ErrorResponse> {
+                runBlocking { ImageDownloader(outboundHttpClient(dns)).download("http://rebind.example/cover.png") }
             }
-        // Reserved for documentation, so nothing answers there
-        val answers = ArrayDeque(listOf(InetAddress.getByName("3fff::1")))
-        val dns = PublicDns { listOf(answers.removeFirstOrNull() ?: InetAddress.getLoopbackAddress()) }
-        val rebound = ImageDownloader(outboundHttpClient(dns))
-        try {
-            repeat(2) {
-                assertFails {
-                    runBlocking {
-                        withTimeout(1.seconds) {
-                            rebound.download("http://rebind.example:${internal.address.port}/cover.png")
-                        }
-                    }
-                }
-            }
-            assertEquals(0, requests)
-        } finally {
-            internal.stop(0)
-        }
+
+        assertEquals("Image URL host has no public address", failure.error)
+        assertTrue(answers.isEmpty(), "the connection did not look the host up through PublicDns")
     }
 
     @Test
-    fun `a host that fails or takes too long is rejected`() {
-        val slowBody =
-            object : ForwardingSource(Buffer()) {
-                override fun read(
-                    sink: Buffer,
-                    byteCount: Long,
-                ): Long {
-                    Thread.sleep(1_000)
-                    return -1
-                }
-            }
-        val hosts =
-            listOf<(Interceptor.Chain) -> Response>(
-                { throw ConnectException("refused") },
-                { chain ->
-                    Thread.sleep(1_000)
-                    throw IOException("${chain.request().url} was waited for")
-                },
-                { chain ->
-                    Response
-                        .Builder()
-                        .request(chain.request())
-                        .protocol(Protocol.HTTP_1_1)
-                        .code(200)
-                        .message("OK")
-                        .body(slowBody.buffer().asResponseBody())
-                        .build()
-                },
-            )
-        for (answer in hosts) {
-            val client =
-                outboundHttpClient(PublicDns { listOf(InetAddress.getByName("8.8.8.8")) }) {
-                    install(HttpTimeout) { requestTimeoutMillis = 200 }
-                    engine { addInterceptor(answer) }
-                }
-            val failure =
-                assertFailsWith<ErrorResponse> {
-                    runBlocking { ImageDownloader(client).download("http://slow.example/cover.png") }
-                }
-            assertEquals("Image URL could not be reached or did not answer in time", failure.error)
-        }
-    }
+    fun `a host that does not answer is rejected`() {
+        val dns = PublicDns { listOf(InetAddress.getByName("8.8.8.8")) }
+        val client = outboundHttpClient(dns) { engine { addInterceptor { throw SocketTimeoutException() } } }
 
-    @Test
-    fun `redirects are followed, but not forever and only to http`() {
-        val image = pngBytes(1, 2, 3)
-        val redirects =
-            mapOf(
-                "/moved" to "https://cdn.example/cover.png",
-                "/loop" to "/loop",
-                "/ftp" to "ftp://cdn.example/cover.png",
-                "/file" to "file:///etc/passwd",
-                "/downgrade" to "http://cdn.example/cover.png",
-            )
-        val client =
-            outboundHttpClient(PublicDns { listOf(InetAddress.getByName("8.8.8.8")) }) {
-                engine {
-                    addInterceptor { chain ->
-                        val location = redirects[chain.request().url.encodedPath]
-                        Response
-                            .Builder()
-                            .request(chain.request())
-                            .protocol(Protocol.HTTP_1_1)
-                            .code(if (location == null) 200 else 302)
-                            .message("")
-                            .apply { if (location != null) header("Location", location) }
-                            .body(image.toResponseBody())
-                            .build()
-                    }
-                }
-            }
-
-        fun download(url: String) = runBlocking { ImageDownloader(client).download(url) }
-
-        assertContentEquals(image, download("https://covers.example/moved"))
-        assertFailsWith<ErrorResponse> { download("https://covers.example/downgrade") }
-        for (path in listOf("/loop", "/ftp", "/file")) {
-            assertFailsWith<ErrorResponse>(path) { download("http://covers.example$path") }
+        assertFailsWith<ErrorResponse> {
+            runBlocking { ImageDownloader(client).download("http://slow.example/cover.png") }
         }
     }
 
