@@ -9,13 +9,11 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.http.URLBuilder
 import io.ktor.http.takeFrom
 import io.ktor.utils.io.readAvailable
-import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.Dns
+import java.io.IOException
 import java.net.UnknownHostException
 import java.util.Base64
-import kotlin.time.Duration.Companion.minutes
 
-private val DOWNLOAD_TIMEOUT = 1.minutes
 private const val MAX_REDIRECTS = 5
 
 /**
@@ -32,10 +30,11 @@ class ImageDownloader(
             decodeDataUrl(source)
         } else {
             try {
-                withTimeoutOrNull(DOWNLOAD_TIMEOUT) { fetch(source) }
-                    ?: throw ErrorResponse.userError("Image URL did not answer in time")
+                fetch(source)
             } catch (_: UnknownHostException) {
                 throw ErrorResponse.userError("Image URL host has no public address")
+            } catch (_: IOException) {
+                throw ErrorResponse.userError("Image URL could not be reached or did not answer in time")
             }
         }
         if (imageContentType(bytes) == null) {

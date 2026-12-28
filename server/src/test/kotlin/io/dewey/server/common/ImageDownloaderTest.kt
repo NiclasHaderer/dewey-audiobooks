@@ -3,9 +3,19 @@ package io.dewey.server.common
 import com.sun.net.httpserver.HttpServer
 import io.dewey.openapi.ktor.errors.ErrorResponse
 import io.dewey.server.pngBytes
+import io.ktor.client.plugins.HttpTimeout
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import okhttp3.Interceptor
+import okhttp3.Protocol
+import okhttp3.Response
+import okhttp3.ResponseBody.Companion.asResponseBody
+import okio.Buffer
+import okio.ForwardingSource
+import okio.buffer
 import org.junit.jupiter.api.Tag
+import java.io.IOException
+import java.net.ConnectException
 import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.util.Base64
@@ -112,6 +122,50 @@ class ImageDownloaderTest {
             assertEquals(0, requests)
         } finally {
             internal.stop(0)
+        }
+    }
+
+    @Test
+    fun `a host that fails or takes too long is rejected`() {
+        val slowBody =
+            object : ForwardingSource(Buffer()) {
+                override fun read(
+                    sink: Buffer,
+                    byteCount: Long,
+                ): Long {
+                    Thread.sleep(1_000)
+                    return -1
+                }
+            }
+        val hosts =
+            listOf<(Interceptor.Chain) -> Response>(
+                { throw ConnectException("refused") },
+                { chain ->
+                    Thread.sleep(1_000)
+                    throw IOException("${chain.request().url} was waited for")
+                },
+                { chain ->
+                    Response
+                        .Builder()
+                        .request(chain.request())
+                        .protocol(Protocol.HTTP_1_1)
+                        .code(200)
+                        .message("OK")
+                        .body(slowBody.buffer().asResponseBody())
+                        .build()
+                },
+            )
+        for (answer in hosts) {
+            val client =
+                outboundHttpClient(PublicDns { listOf(InetAddress.getByName("8.8.8.8")) }) {
+                    install(HttpTimeout) { requestTimeoutMillis = 200 }
+                    engine { addInterceptor(answer) }
+                }
+            val failure =
+                assertFailsWith<ErrorResponse> {
+                    runBlocking { ImageDownloader(client).download("http://slow.example/cover.png") }
+                }
+            assertEquals("Image URL could not be reached or did not answer in time", failure.error)
         }
     }
 
