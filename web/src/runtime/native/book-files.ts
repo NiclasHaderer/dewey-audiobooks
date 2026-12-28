@@ -2,7 +2,7 @@ import { Capacitor } from "@capacitor/core"
 import { planFiles } from "@dewey/downloads/download-plan"
 import type { OfflineBookFiles, OnProgress, RunningDownload, StoredBook } from "../book-files"
 import { host } from "../host"
-import { native } from "./plugins"
+import { native, NativeStoredBook } from "./plugins"
 
 const BookFiles = native.bookFiles
 
@@ -18,9 +18,14 @@ const listen = () => {
   ))
 }
 
+const fromNative = ({ record, unsyncedPositionMs }: NativeStoredBook): StoredBook => ({
+  ...(JSON.parse(record) as StoredBook),
+  unsyncedPositionMs,
+})
+
 const settled = (dir: string) =>
   BookFiles.settled({ dir })
-    .then(({ record }) => JSON.parse(record) as StoredBook)
+    .then(fromNative)
     .finally(() => progressListeners.delete(dir))
 
 // The app downloads through WorkManager, which keeps going while the app is closed, into folders of its own that the
@@ -56,9 +61,10 @@ export const nativeBookFiles: OfflineBookFiles = {
     })
   },
 
-  save: stored => BookFiles.save({ dir: stored.files.dir, record: JSON.stringify(stored) }),
+  save: stored =>
+    BookFiles.save({ dir: stored.files.dir, record: JSON.stringify({ ...stored, unsyncedPositionMs: undefined }) }),
 
-  load: async () => (await BookFiles.load()).records.map(record => JSON.parse(record) as StoredBook),
+  load: async () => (await BookFiles.load()).books.map(fromNative),
 
   open: async ({ dir, names }) => {
     const { paths, bytes } = await BookFiles.open({ dir, names })

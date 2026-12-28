@@ -31,8 +31,9 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import kotlinx.serialization.json.Json
+import kotlinx.serialization.Serializable
 import org.json.JSONObject
+import java.io.File
 import java.io.IOException
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
@@ -129,7 +130,7 @@ class BookFilesPlugin : Plugin() {
                 BookFolders.DownloadRequest(
                     title = call.getString("title")!!,
                     record = call.getString("record")!!,
-                    files = Json.decodeFromString(call.getArray("files")!!.toString()),
+                    files = appJson.decodeFromString(call.getArray("files")!!.toString()),
                 )
             BookFolders.writeRequest(dir, request)
             enqueue(dir.name, ExistingWorkPolicy.KEEP, call.getBoolean("wifiOnly")!!)
@@ -272,13 +273,16 @@ class BookFilesPlugin : Plugin() {
         scope.launch {
             work.getWorkInfosForUniqueWorkFlow(name).first { infos -> infos.all { it.state.isFinished } }
             onDisk(call) {
-                val record =
-                    BookFolders.readRecord(BookFolders.folder(context, name))
-                        ?: throw IOException(readRequest(name)?.error ?: "The download was cancelled")
-                JSObject().put("record", record)
+                stored(BookFolders.folder(context, name))
+                    ?: throw IOException(readRequest(name)?.error ?: "The download was cancelled")
             }
         }
     }
+
+    private fun stored(dir: File): JSObject? =
+        BookFolders.readRecord(dir)?.let {
+            JSObject().put("record", it).put("unsyncedPositionMs", BookFolders.readUnsyncedPosition(dir))
+        }
 
     // Starts every unfinished download again right away, with the current Wi-Fi setting. They continue where they
     // were, the one that had its turn first.
@@ -307,8 +311,7 @@ class BookFilesPlugin : Plugin() {
             // Only into a folder that still exists, so a save that lands after the folder was removed fails instead
             // of bringing it back.
             if (!dir.isDirectory) throw IOException("${dir.name} was removed")
-            BookFolders
-                .writeRecord(dir, PlayStates.keepUnsynced(dir, JSONObject(call.getString("record")!!)).toString())
+            BookFolders.writeRecord(dir, call.getString("record")!!)
             null
         }
 
@@ -316,15 +319,15 @@ class BookFilesPlugin : Plugin() {
     fun load(call: PluginCall) =
         onDisk(call) {
             val unfinished = unfinished().map { it.first }.toSet()
-            val records = JSArray()
+            val books = JSArray()
             for (dir in folders()) {
-                val record = BookFolders.readRecord(dir)
+                val book = stored(dir)
                 when {
-                    record != null -> records.put(record)
+                    book != null -> books.put(book)
                     dir.name !in unfinished && readRequest(dir.name)?.error == null -> dir.deleteRecursively()
                 }
             }
-            JSObject().put("records", records)
+            JSObject().put("books", books)
         }
 
     private fun folders() =
@@ -367,12 +370,17 @@ class BookFilesPlugin : Plugin() {
 
     private fun ref(call: PluginCall) = PlayStates.Ref(call.getString("libraryId")!!, call.getString("bookId")!!)
 
+    @Serializable
+    private class PositionAnswer(
+        val outcome: PlayStates.Outcome,
+    )
+
     @PluginMethod
     fun setPosition(call: PluginCall) =
         waits.execute {
             runCatching {
                 PlayStates.setPosition(context, ref(call), (call.data.get("positionMs") as Number).toLong()).get()
-            }.onSuccess { call.resolve(JSObject().put("outcome", it)) }
+            }.onSuccess { call.resolve(toPage(PositionAnswer(it))) }
                 .onFailure { call.reject(it.cause?.message ?: it.message, it as? Exception) }
         }
 

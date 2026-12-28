@@ -24,7 +24,6 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import okhttp3.Request
-import org.json.JSONObject
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
@@ -128,7 +127,7 @@ class BookDownloadWorker(
         currentCoroutineContext().ensureActive()
         BookFolders.writeRecord(dir, request.record)
         File(dir, BookFolders.REQUEST).delete()
-        BookPlayer.downloaded(JSONObject(request.record).getJSONObject("book").getString("id"))
+        BookPlayer.downloaded(BookFolders.bookId(request.record))
     }
 
     private suspend fun report(
