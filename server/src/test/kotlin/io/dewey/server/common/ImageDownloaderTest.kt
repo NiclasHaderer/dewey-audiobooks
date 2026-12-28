@@ -97,8 +97,8 @@ class ImageDownloaderTest {
             }
         // Reserved for documentation, so nothing answers there
         val answers = ArrayDeque(listOf(InetAddress.getByName("3fff::1")))
-        val lookup = { _: String -> arrayOf(answers.removeFirstOrNull() ?: InetAddress.getLoopbackAddress()) }
-        val rebound = ImageDownloader(imageClient(lookup))
+        val dns = PublicDns { listOf(answers.removeFirstOrNull() ?: InetAddress.getLoopbackAddress()) }
+        val rebound = ImageDownloader(imageClient(dns))
         try {
             repeat(2) {
                 assertFails {

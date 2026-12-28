@@ -11,7 +11,6 @@ import io.ktor.http.takeFrom
 import io.ktor.utils.io.readAvailable
 import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.Dns
-import java.net.InetAddress
 import java.net.UnknownHostException
 import java.util.Base64
 import kotlin.time.Duration.Companion.minutes
@@ -106,28 +105,10 @@ class ImageDownloader(
     }
 }
 
-internal fun imageClient(resolve: (host: String) -> Array<InetAddress> = InetAddress::getAllByName) =
-    outboundHttpClient {
+internal fun imageClient(dns: Dns = PublicDns()) =
+    outboundHttpClient(dns) {
         followRedirects = false
         expectSuccess = false
-        engine {
-            config {
-                val publicDns =
-                    object : Dns {
-                        override fun lookup(hostname: String): List<InetAddress> {
-                            val addresses = resolve(hostname).toList()
-                            if (addresses.any { it.isPrivate() }) throw UnknownHostException("$hostname is private")
-                            return addresses
-                        }
-                    }
-                dns(publicDns)
-                // OkHttp does not look up a host that already is an address
-                addInterceptor { chain ->
-                    publicDns.lookup(chain.request().url.host)
-                    chain.proceed(chain.request())
-                }
-            }
-        }
     }
 
 private fun HttpStatusCode.isRedirect(): Boolean = value in 301..308 && value != 304 && value != 305
@@ -161,20 +142,4 @@ private fun httpUrl(target: String): String {
     }
     if (url.host.isEmpty()) throw ErrorResponse.userError("Image URL has no host")
     return url.toString()
-}
-
-private fun InetAddress.isPrivate(): Boolean {
-    if (isAnyLocalAddress || isLoopbackAddress || isLinkLocalAddress || isSiteLocalAddress || isMulticastAddress) {
-        return true
-    }
-    val bytes = address
-    return when (bytes.size) {
-        // 100.64.0.0/10 carrier grade NAT, and 0.0.0.0/8 "this network"
-        4 -> (bytes[0].toInt() and 0xFF == 100 && (bytes[1].toInt() and 0xC0) == 64) || bytes[0].toInt() == 0
-
-        // fc00::/7 unique local addresses, which isSiteLocalAddress does not cover
-        16 -> (bytes[0].toInt() and 0xFE) == 0xFC
-
-        else -> false
-    }
 }
