@@ -3,12 +3,6 @@ package io.dewey.server.common
 import io.dewey.openapi.ktor.errors.ErrorResponse
 import io.dewey.server.pngBytes
 import kotlinx.coroutines.runBlocking
-import okhttp3.Protocol
-import okhttp3.Response
-import okhttp3.ResponseBody.Companion.asResponseBody
-import okio.Buffer
-import okio.ForwardingSource
-import okio.buffer
 import org.junit.jupiter.api.Tag
 import java.util.Base64
 import kotlin.test.Test
