@@ -1,11 +1,16 @@
 package io.dewey.metadata
 
-import com.sun.net.httpserver.HttpServer
 import io.ktor.http.Url
 import io.ktor.http.headersOf
-import kotlinx.coroutines.runBlocking
-import java.net.InetAddress
-import java.net.InetSocketAddress
+import io.ktor.server.request.header
+import io.ktor.server.request.path
+import io.ktor.server.response.respondBytes
+import io.ktor.server.response.respondRedirect
+import io.ktor.server.routing.RoutingContext
+import io.ktor.server.routing.get
+import io.ktor.server.routing.routing
+import io.ktor.server.testing.ApplicationTestBuilder
+import io.ktor.server.testing.testApplication
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -15,32 +20,29 @@ import kotlin.time.Duration.Companion.seconds
 import kotlin.time.measureTime
 
 class MetadataHttpClientTest {
-    private fun answering(
-        body: ByteArray,
-        block: suspend (Url) -> Unit,
-    ) {
-        val server = HttpServer.create(InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0)
-        server.createContext("/") { exchange ->
-            exchange.sendResponseHeaders(200, 0)
-            // The client hangs up on an answer that is too large
-            runCatching { exchange.responseBody.use { it.write(body) } }
+    private fun ApplicationTestBuilder.answering(answer: suspend RoutingContext.() -> Unit) =
+        externalServices {
+            hosts("http://provider.example", "http://elsewhere.example") {
+                routing { get("{path...}") { answer() } }
+            }
         }
-        server.start()
-        try {
-            runBlocking { block(Url("http://127.0.0.1:${server.address.port}/")) }
-        } finally {
-            server.stop(0)
-        }
-    }
 
     @Test
     fun `an answer is read as UTF-8 unless it says otherwise`() =
-        answering("Käthe".toByteArray()) { assertEquals("Käthe", MetadataHttpClient("test").fetch(it)) }
+        testApplication {
+            answering { call.respondBytes("Käthe".toByteArray()) }
+
+            assertEquals("Käthe", MetadataHttpClient("test", client = client).fetch(Url("http://provider.example/")))
+        }
 
     @Test
     fun `an answer that is too large is given up on`() =
-        answering(ByteArray(17 * 1024 * 1024) { ' '.code.toByte() }) {
-            assertFailsWith<MetadataProviderUnavailableException> { MetadataHttpClient("test").fetch(it) }
+        testApplication {
+            answering { call.respondBytes(ByteArray(17 * 1024 * 1024) { ' '.code.toByte() }) }
+
+            assertFailsWith<MetadataProviderUnavailableException> {
+                MetadataHttpClient("test", client = client).fetch(Url("http://provider.example/"))
+            }
         }
 
     @Test
@@ -54,29 +56,23 @@ class MetadataHttpClientTest {
     }
 
     @Test
-    fun `the API key of a provider stays with its host when it redirects elsewhere`() {
-        val keys = ConcurrentHashMap<String, String>()
-        val server = HttpServer.create(InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0)
-        val port = server.address.port
-        val redirects = mapOf("/away" to "http://localhost:$port/there", "/stay" to "http://127.0.0.1:$port/here")
-        server.createContext("/") { exchange ->
-            val path = exchange.requestURI.path
-            keys[path] = exchange.requestHeaders.getFirst("X-API-Key") ?: "none"
-            redirects[path]?.let { exchange.responseHeaders.add("Location", it) }
-            exchange.sendResponseHeaders(if (path in redirects) 302 else 200, -1)
-            exchange.close()
-        }
-        server.start()
-        try {
-            val client = MetadataHttpClient("test", credentials = headersOf("X-API-Key", "secret"))
-            runBlocking { for (path in redirects.keys) client.fetch(Url("http://127.0.0.1:$port$path")) }
-        } finally {
-            server.stop(0)
-        }
+    fun `the API key of a provider stays with its host when it redirects elsewhere`() =
+        testApplication {
+            val keys = ConcurrentHashMap<String, String>()
+            val redirects =
+                mapOf("/away" to "http://elsewhere.example/there", "/stay" to "http://provider.example/here")
+            answering {
+                val path = call.request.path()
+                keys[path] = call.request.header("X-API-Key") ?: "none"
+                redirects[path]?.let { call.respondRedirect(it) } ?: call.respondBytes(ByteArray(0))
+            }
 
-        assertEquals(
-            mapOf("/away" to "secret", "/there" to "none", "/stay" to "secret", "/here" to "secret"),
-            keys.toMap(),
-        )
-    }
+            val metadata = MetadataHttpClient("test", credentials = headersOf("X-API-Key", "secret"), client = client)
+            for (path in redirects.keys) metadata.fetch(Url("http://provider.example$path"))
+
+            assertEquals(
+                mapOf("/away" to "secret", "/there" to "none", "/stay" to "secret", "/here" to "secret"),
+                keys.toMap(),
+            )
+        }
 }

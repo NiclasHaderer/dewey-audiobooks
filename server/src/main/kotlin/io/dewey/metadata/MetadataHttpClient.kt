@@ -2,6 +2,7 @@ package io.dewey.metadata
 
 import io.dewey.server.common.outboundHttpClient
 import io.github.oshai.kotlinlogging.KotlinLogging.logger
+import io.ktor.client.HttpClient
 import io.ktor.client.plugins.api.SendingRequest
 import io.ktor.client.plugins.api.createClientPlugin
 import io.ktor.client.request.headers
@@ -49,6 +50,7 @@ internal class MetadataHttpClient(
     throttle: ThrottleConfig? = null,
     private val defaultHeaders: Headers = Headers.Empty,
     private val credentials: Headers = Headers.Empty,
+    client: HttpClient = outboundHttpClient(),
 ) {
     private val throttle = throttle?.let { RequestThrottle(it) }
     private val cache = ResponseCache()
@@ -63,7 +65,7 @@ internal class MetadataHttpClient(
             }
         }
 
-    private val client = outboundHttpClient { install(credentialsOnlyForProvider) }
+    private val client = client.config { install(credentialsOnlyForProvider) }
     private val log = logger {}
 
     val json = Json { ignoreUnknownKeys = true }
