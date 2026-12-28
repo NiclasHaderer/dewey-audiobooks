@@ -43,6 +43,15 @@ internal class PublicDns(
     }
 }
 
+private val NAT64_PREFIX = InetAddress.getByName("64:ff9b::").address.copyOf(12)
+
+// A NAT64 gateway connects 64:ff9b::a00:1 to 10.0.0.1. Public hosts without IPv6 get such addresses too, so the prefix
+// alone says nothing.
+private fun InetAddress.embeddedIpv4(): InetAddress? =
+    address
+        .takeIf { it.copyOf(12).contentEquals(NAT64_PREFIX) }
+        ?.let { InetAddress.getByAddress(it.copyOfRange(12, 16)) }
+
 private fun InetAddress.isPrivate(): Boolean {
     if (isAnyLocalAddress || isLoopbackAddress || isLinkLocalAddress || isSiteLocalAddress || isMulticastAddress) {
         return true
@@ -53,7 +62,7 @@ private fun InetAddress.isPrivate(): Boolean {
         4 -> (bytes[0].toInt() and 0xFF == 100 && (bytes[1].toInt() and 0xC0) == 64) || bytes[0].toInt() == 0
 
         // fc00::/7 unique local addresses, which isSiteLocalAddress does not cover
-        16 -> (bytes[0].toInt() and 0xFE) == 0xFC
+        16 -> (bytes[0].toInt() and 0xFE) == 0xFC || embeddedIpv4()?.isPrivate() == true
 
         else -> false
     }
