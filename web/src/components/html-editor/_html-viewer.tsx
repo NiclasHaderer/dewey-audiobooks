@@ -1,7 +1,19 @@
-import dompurify from "dompurify"
+import dompurify, { Config } from "dompurify"
 import { motion } from "motion/react"
 import { CSSProperties, FC, useLayoutEffect, useRef, useState } from "react"
 import { Button } from "@dewey/components/ui/button"
+
+// DOMPurify on its own only stops scripts, so a description could still cover the app with a login form of its own
+const TEXT_ONLY: Config = {
+  ALLOWED_TAGS: [
+    ...["p", "br", "hr", "h1", "h2", "h3", "h4", "h5", "h6", "blockquote", "ul", "ol", "li", "div", "span"],
+    ...["b", "strong", "i", "em", "u", "s", "sub", "sup", "a"],
+  ],
+  ALLOWED_ATTR: ["href"],
+  ALLOW_DATA_ATTR: false,
+  ALLOW_ARIA_ATTR: false,
+  ALLOWED_URI_REGEXP: /^https?:/i,
+}
 
 export const HtmlViewerImpl: FC<{
   content: string | null | undefined
@@ -55,7 +67,7 @@ export const HtmlViewerImpl: FC<{
           ref={contentRef}
           style={clamp}
           className={`prose dark:prose-invert max-w-none ${className ?? ""}`}
-          dangerouslySetInnerHTML={{ __html: dompurify.sanitize(content ?? "") }}
+          dangerouslySetInnerHTML={{ __html: dompurify.sanitize(content ?? "", TEXT_ONLY) }}
         />
       </motion.div>
       {collapsedLines !== undefined && overflows ? (
