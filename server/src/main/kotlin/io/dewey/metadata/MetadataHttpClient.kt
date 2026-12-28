@@ -18,7 +18,7 @@ import java.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 
 private const val MAX_LOGGED_BODY = 500
-private const val MAX_BODY_BYTES = 16 * 1024 * 1024L
+private const val MAX_METADATA_DOWNLOAD_BYTES = 16 * 1024 * 1024L
 private const val CACHE_KEY_SEPARATOR = "--dewey--"
 
 /** A provider could not be reached or answered something unusable. Distinct from it not having the requested item. */
@@ -77,7 +77,7 @@ internal class MetadataHttpClient(
                         appendAll(defaultHeaders)
                         appendAll(extraHeaders)
                     }
-                http.get(url, MAX_BODY_BYTES, headers, credentials)
+                http.get(url, MAX_METADATA_DOWNLOAD_BYTES, headers, credentials)
             } catch (e: RequestFailed) {
                 log.debug(e) { "$providerName request to $url failed" }
                 throw MetadataProviderUnavailableException("$providerName request to $url failed: ${e.message}", e)
