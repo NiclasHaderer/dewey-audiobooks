@@ -1,13 +1,20 @@
 package io.dewey.server.api
 
 import io.dewey.models.Book
+import io.dewey.models.ListeningDay
 import io.dewey.models.ListeningHistoryEntry
 import io.dewey.models.PaginatedResponse
+import io.dewey.openapi.ktor.errors.ErrorResponse
 import io.dewey.openapi.ktor.get
 import io.dewey.openapi.ktor.put
 import io.dewey.server.plugins.auth.deweyPrincipal
 import io.dewey.server.repositories.ProgressRepository
 import io.ktor.server.routing.Routing
+import kotlinx.datetime.DateTimeUnit
+import kotlinx.datetime.IllegalTimeZoneException
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.atStartOfDayIn
+import kotlinx.datetime.plus
 import org.koin.ktor.ext.inject
 
 fun Routing.progressRouting() {
@@ -43,11 +50,25 @@ fun Routing.progressRouting() {
 
     get<Api.Me.History, PaginatedResponse<ListeningHistoryEntry>> { route ->
         val principal = deweyPrincipal()
+        val timeZone = timeZone(route.timeZone)
+        val from = route.day?.atStartOfDayIn(timeZone)
+        val to = route.day?.plus(1, DateTimeUnit.DAY)?.atStartOfDayIn(timeZone)
         PaginatedResponse(
-            items = progressRepository.history(principal, route.limit, route.offset),
-            total = progressRepository.historyTotal(principal),
+            items = progressRepository.history(principal, route.limit, route.offset, from, to),
+            total = progressRepository.historyTotal(principal, from, to),
             limit = route.limit,
             offset = route.offset,
         )
     }
+
+    get<Api.Me.ListeningDays, List<ListeningDay>> { route ->
+        progressRepository.listeningDays(deweyPrincipal(), timeZone(route.timeZone))
+    }
 }
+
+private fun timeZone(id: String): TimeZone =
+    try {
+        TimeZone.of(id)
+    } catch (_: IllegalTimeZoneException) {
+        throw ErrorResponse.userError("Unknown time zone '$id', use a name like Europe/Vienna")
+    }

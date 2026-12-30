@@ -1,4 +1,4 @@
-import { queryOptions } from "@tanstack/react-query"
+import { infiniteQueryOptions, keepPreviousData, queryOptions } from "@tanstack/react-query"
 import webLicensesUrl from "@dewey/assets/third-party-licenses.json?url"
 import { Api, MetadataAgentID, Order, PaginatedResponse, Sort, ThirdPartyLicense, UUID } from "@dewey/client"
 import { lastKnown, orOffline } from "@dewey/client/offline"
@@ -18,7 +18,10 @@ type ListFn<T> = (params: {
 }) => Promise<PaginatedResponse<T>>
 
 const PAGE_SIZE = 30
+const HISTORY_PAGE_SIZE = 50
 const NAME_PAGE_SIZE = 50
+
+const timeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone
 
 const libraryContent = ["library"] as const
 const librarySearches = ["library-search"] as const
@@ -130,6 +133,21 @@ export const queries = {
     queryFn: () => Api.listUsers(),
     meta: { action: "load users" },
   }),
+  listeningDays: queryOptions({
+    queryKey: ["listening-days"] as const,
+    queryFn: () => Api.getListeningDays({ timeZone: timeZone() }),
+    meta: { action: "load how long you listened" },
+  }),
+  listeningHistory: (day: string | undefined) =>
+    infiniteQueryOptions({
+      queryKey: ["listening-history", day] as const,
+      queryFn: ({ pageParam }) =>
+        Api.getListeningHistory({ day, timeZone: timeZone(), limit: HISTORY_PAGE_SIZE, offset: pageParam }),
+      initialPageParam: 0,
+      placeholderData: keepPreviousData,
+      getNextPageParam: ({ offset, limit, total }) => (offset + limit < total ? offset + limit : undefined),
+      meta: { action: "load your listening history" },
+    }),
   sessions: queryOptions({
     queryKey: ["sessions"] as const,
     queryFn: () => Api.listSessions(),

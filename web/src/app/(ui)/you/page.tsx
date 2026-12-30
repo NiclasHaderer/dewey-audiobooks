@@ -4,7 +4,7 @@ import { FC } from "react"
 import { useOnlineOnlyNav } from "@dewey/components/generic/online-only"
 import { Link } from "@dewey/components/link.tsx"
 import { MobileTopBar } from "@dewey/components/menu/mobile-top-bar"
-import { adminItems, licensesItem, NavEntry, userItems } from "@dewey/components/menu/settings-nav"
+import { accountItem, adminItems, licensesItem, NavEntry, userItems } from "@dewey/components/menu/settings-nav"
 import { Avatar, AvatarFallback } from "@dewey/components/ui/avatar"
 import { usePageTitle } from "@dewey/hooks/use-page-title"
 import { href } from "@dewey/hrefs"
@@ -33,23 +33,32 @@ export const YouOutlet = () => {
   usePageTitle("You")
 
   const isAdmin = user?.permissions?.isAdmin ?? false
-  const entries = [...userItems, ...(isAdmin ? adminItems : [])]
+  const entries = [...userItems.filter(item => item !== accountItem), ...(isAdmin ? adminItems : [])]
 
   return (
     <div className="mx-auto flex min-h-full w-full max-w-3xl flex-col px-5 pb-4 md:pt-4">
       <MobileTopBar className="md:hidden" />
 
-      <div className="flex flex-col items-center gap-2 py-6 text-center">
+      <Link
+        href={accountItem.href}
+        className={cn(
+          rowInteraction,
+          "my-3 flex max-w-full flex-col items-center gap-2 self-center px-6 py-3 text-center"
+        )}
+      >
         <Avatar className="size-16">
           <AvatarFallback className="text-xl font-medium">
             {user?.username ? user.username.charAt(0).toUpperCase() : <UserIcon className="size-6" />}
           </AvatarFallback>
         </Avatar>
-        <div className="min-w-0">
-          <div className="truncate text-lg font-semibold">{user?.username ?? "Account"}</div>
+        <div className="max-w-full min-w-0">
+          <div className="relative truncate px-5 text-lg font-semibold">
+            {user?.username ?? accountItem.label}
+            <ChevronRightIcon aria-hidden className="text-muted-foreground absolute inset-y-0 right-0 my-auto size-4" />
+          </div>
           <div className="text-muted-foreground text-sm">{isAdmin ? "Admin" : "User"}</div>
         </div>
-      </div>
+      </Link>
 
       <ul className="divide-border divide-y">
         {entries.map(entry => (

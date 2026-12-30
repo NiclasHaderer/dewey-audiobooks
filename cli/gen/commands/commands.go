@@ -39,7 +39,7 @@ func Register(root *cobra.Command, api API) {
 	librariesGroup.AddCommand(createLibraryCommand(api), deleteLibraryCommand(api), getLibraryCommand(api), listLibrariesCommand(api), searchInAllLibrariesCommand(api), updateLibraryCommand(api))
 	root.AddCommand(librariesGroup)
 	meGroup := &cobra.Command{Use: "me", Short: "Your account and listening", GroupID: "account", RunE: Group}
-	meGroup.AddCommand(getAppSettingsCommand(api), getContinueListeningCommand(api), getCurrentUserCommand(api), getListeningHistoryCommand(api), getNextInSeriesCommand(api), updateAppSettingsCommand(api))
+	meGroup.AddCommand(getAppSettingsCommand(api), getContinueListeningCommand(api), getCurrentUserCommand(api), getListeningDaysCommand(api), getListeningHistoryCommand(api), getNextInSeriesCommand(api), updateAppSettingsCommand(api))
 	root.AddCommand(meGroup)
 	metadataGroup := &cobra.Command{Use: "metadata", Short: "Look up books, authors and series at the metadata agents", GroupID: "library", RunE: Group}
 	metadataGroup.AddCommand(getAuthorMetadataCommand(api), getBookChapterMetadataCommand(api), getBookMetadataCommand(api), getSeriesMetadataCommand(api), searchAuthorMetadataCommand(api), searchBookMetadataCommand(api), searchSeriesMetadataCommand(api))
@@ -824,6 +824,36 @@ func getLibraryCommand(api API) *cobra.Command {
 	return cmd
 }
 
+func getListeningDaysCommand(api API) *cobra.Command {
+	cmd := &cobra.Command{
+		Use:   "listening-days <time-zone>",
+		Short: "Show how long you listened on each day of the last year, leaving out days without any",
+		Args:  Args("time-zone"),
+		Annotations: map[string]string{
+			"ARGUMENTS":   "<time-zone>  The time zone the days start and end in, e.g. Europe/Vienna (string)",
+			"JSON FIELDS": "A list, each item with:\ndate        date (YYYY-MM-DD)\nlistenedMs  integer",
+		},
+	}
+	flags := cmd.Flags()
+	jsonFlag, jqFlag := outputFlags(flags, "date,listenedMs", ".[].date", "date", "listenedMs")
+	cmd.RunE = func(cmd *cobra.Command, args []string) error {
+		timeZone, err := arg(args[0], "time-zone", textKind)
+		if err != nil {
+			return err
+		}
+		c, err := api()
+		if err != nil {
+			return err
+		}
+		out, err := c.GetListeningDays(cmd.Context(), timeZone)
+		if err != nil {
+			return err
+		}
+		return printResult(cmd, out, *jsonFlag, *jqFlag)
+	}
+	return cmd
+}
+
 func getListeningHistoryCommand(api API) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "history",
@@ -836,15 +866,23 @@ func getListeningHistoryCommand(api API) *cobra.Command {
 	}
 	flags := cmd.Flags()
 	jsonFlag, jqFlag := outputFlags(flags, "items,total", ".items", "items", "total", "offset", "limit")
+	dayFlag := flag(flags, "day", dateKind[models.Date](), "Only list what you started listening to on this day")
 	limitFlag := flag(flags, "limit", intKind[int32](), "How many items to list, 20 by default")
 	offsetFlag := flag(flags, "offset", intKind[int64](), "How many items to skip, to page through the rest")
+	timeZoneFlag := flag(flags, "time-zone", textKind, "The time zone the days start and end in, e.g. Europe/Vienna")
 	cmd.RunE = func(cmd *cobra.Command, args []string) error {
 		var opts client.GetListeningHistoryOptions
+		if flags.Changed("day") {
+			opts.Day = dayFlag
+		}
 		if flags.Changed("limit") {
 			opts.Limit = limitFlag
 		}
 		if flags.Changed("offset") {
 			opts.Offset = offsetFlag
+		}
+		if flags.Changed("time-zone") {
+			opts.TimeZone = timeZoneFlag
 		}
 		c, err := api()
 		if err != nil {

@@ -1,6 +1,7 @@
 package io.dewey.server.repositories
 
 import io.dewey.models.Book
+import io.dewey.models.ListeningDay
 import io.dewey.models.ListeningHistoryEntry
 import io.dewey.models.ListeningSession
 import io.dewey.models.PlayStatus
@@ -19,16 +20,20 @@ import io.dewey.server.database.tables.toListeningSession
 import io.dewey.server.database.tables.toUserBookProgressRow
 import io.dewey.server.database.tables.update
 import io.dewey.server.plugins.auth.DeweyPrincipalImpl
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
 import org.jetbrains.exposed.v1.core.Op
 import org.jetbrains.exposed.v1.core.SortOrder
 import org.jetbrains.exposed.v1.core.Transaction
 import org.jetbrains.exposed.v1.core.and
+import org.jetbrains.exposed.v1.core.compoundAnd
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.core.greater
 import org.jetbrains.exposed.v1.core.greaterEq
 import org.jetbrains.exposed.v1.core.inList
 import org.jetbrains.exposed.v1.core.innerJoin
 import org.jetbrains.exposed.v1.core.isNull
+import org.jetbrains.exposed.v1.core.less
 import org.jetbrains.exposed.v1.core.or
 import org.jetbrains.exposed.v1.core.sum
 import org.jetbrains.exposed.v1.jdbc.select
@@ -47,6 +52,9 @@ import kotlin.uuid.Uuid
 private const val FINISHED_THRESHOLD_MS = 30_000L
 
 private val WEEK: Duration = 7.days
+
+/** The listening days are shown in whole weeks, and the first of them started up to six days before the year did. */
+private val YEAR: Duration = 371.days
 
 /** Series whose last finished book lies further back than this many finished books are not followed up. */
 private const val FINISHED_SERIES_LOOKBACK = 200
@@ -96,9 +104,21 @@ interface ProgressRepository {
         principal: DeweyPrincipalImpl,
         limit: Int,
         offset: Long,
+        from: Instant? = null,
+        to: Instant? = null,
     ): List<ListeningHistoryEntry>
 
-    fun historyTotal(principal: DeweyPrincipalImpl): Long
+    fun historyTotal(
+        principal: DeweyPrincipalImpl,
+        from: Instant? = null,
+        to: Instant? = null,
+    ): Long
+
+    /** How long the user listened on each day of the last year, without the days they did not. */
+    fun listeningDays(
+        principal: DeweyPrincipalImpl,
+        timeZone: TimeZone,
+    ): List<ListeningDay>
 }
 
 class ProgressRepositoryImpl :
@@ -274,40 +294,62 @@ class ProgressRepositoryImpl :
         principal: DeweyPrincipalImpl,
         limit: Int,
         offset: Long,
+        from: Instant?,
+        to: Instant?,
     ): List<ListeningHistoryEntry> =
         transaction {
-            val userId = principal.userId
-            val readable = principal.readableLibraries
             val rows =
                 ListeningSessionTable
                     .selectAll()
-                    .where { ownSessions(principal) }
+                    .where { startedBetween(principal, from, to) }
                     .orderBy(ListeningSessionTable.startedAt to SortOrder.DESC)
                     .offset(offset)
                     .limit(limit)
                     .toList()
 
-            val books = booksById(rows.mapNotNull { it[ListeningSessionTable.book]?.value }, userId, readable)
+            val books = booksById(
+                rows.mapNotNull { it[ListeningSessionTable.book]?.value },
+                principal.userId,
+                principal.readableLibraries,
+            )
             rows.map { row ->
                 ListeningHistoryEntry(books[row[ListeningSessionTable.book]?.value], row.toListeningSession())
             }
         }
 
-    override fun historyTotal(principal: DeweyPrincipalImpl): Long =
+    override fun historyTotal(
+        principal: DeweyPrincipalImpl,
+        from: Instant?,
+        to: Instant?,
+    ): Long = transaction { ListeningSessionTable.selectAll().where { startedBetween(principal, from, to) }.count() }
+
+    override fun listeningDays(
+        principal: DeweyPrincipalImpl,
+        timeZone: TimeZone,
+    ): List<ListeningDay> =
         transaction {
             ListeningSessionTable
-                .selectAll()
-                .where { ownSessions(principal) }
-                .count()
+                .select(ListeningSessionTable.startedAt, ListeningSessionTable.listenedMs)
+                .where { startedBetween(principal, from = Clock.System.now() - YEAR, to = null) }
+                .groupingBy { it[ListeningSessionTable.startedAt].toLocalDateTime(timeZone).date }
+                .fold(0L) { listenedMs, session -> listenedMs + session[ListeningSessionTable.listenedMs] }
+                .map { (date, listenedMs) -> ListeningDay(date, listenedMs) }
+                .sortedBy { it.date }
         }
 
-    private fun ownSessions(principal: DeweyPrincipalImpl): Op<Boolean> =
-        (ListeningSessionTable.user eq principal.userId) and
+    private fun startedBetween(
+        principal: DeweyPrincipalImpl,
+        from: Instant?,
+        to: Instant?,
+    ): Op<Boolean> =
+        listOfNotNull(
+            ListeningSessionTable.user eq principal.userId,
             // Null once the library is deleted, which leaves nothing in the session that needs protecting
-            (
-                ListeningSessionTable.library.isNull() or
-                    (ListeningSessionTable.library inList principal.readableLibraries)
-            )
+            ListeningSessionTable.library.isNull() or
+                (ListeningSessionTable.library inList principal.readableLibraries),
+            from?.let { ListeningSessionTable.startedAt greaterEq it },
+            to?.let { ListeningSessionTable.startedAt less it },
+        ).compoundAnd()
 
     context(_: Transaction)
     private fun save(

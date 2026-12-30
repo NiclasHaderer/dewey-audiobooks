@@ -46,6 +46,7 @@ import type {
   JobSchedulePreview,
   Library,
   LibrarySearchResult,
+  ListeningDay,
   ListeningHistoryEntry,
   LoginSession,
   MetadataAgentApiModel,
@@ -97,7 +98,7 @@ export const createApi = (
 ) => {
   const defaultHeadersImpl = new Headers(defaultHeaders)
   return {
-    apiVersion: "0.0.13",
+    apiVersion: "0.0.14",
     autoMatchAuthor: (
       { id, libraryId }: { id: UUID; libraryId: UUID },
       headers: HeadersInit = {},
@@ -512,13 +513,29 @@ export const createApi = (
         true
       )
     },
+    getListeningDays: (
+      { timeZone }: { timeZone: string },
+      headers: HeadersInit = {},
+      interceptors: ApiInterceptor[] = []
+    ): Promise<ApiResponse<Array<ListeningDay>>> => {
+      return _request(
+        _createUrl(`/api/me/listening-days`, { timeZone }),
+        "GET",
+        "json",
+        _mergeHeaders(defaultHeadersImpl, headers),
+        undefined,
+        [...defaultInterceptors, ...interceptors],
+        executor,
+        true
+      )
+    },
     getListeningHistory: (
-      { limit, offset }: { limit?: number; offset?: number },
+      { day, limit, offset, timeZone }: { day?: string | null; limit?: number; offset?: number; timeZone?: string },
       headers: HeadersInit = {},
       interceptors: ApiInterceptor[] = []
     ): Promise<ApiResponse<PaginatedResponse<ListeningHistoryEntry>>> => {
       return _request(
-        _createUrl(`/api/me/history`, { limit, offset }),
+        _createUrl(`/api/me/history`, { day, limit, offset, timeZone }),
         "GET",
         "json",
         _mergeHeaders(defaultHeadersImpl, headers),

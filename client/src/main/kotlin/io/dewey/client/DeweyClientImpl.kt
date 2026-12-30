@@ -8,6 +8,7 @@ import io.ktor.client.call.*
 import io.ktor.client.plugins.*
 import io.ktor.http.*
 import io.ktor.util.reflect.*
+import kotlinx.datetime.LocalDate
 import java.io.ByteArrayInputStream
 import kotlin.uuid.Uuid
 
@@ -634,9 +635,35 @@ abstract class DeweyClientImpl(
             )
         }
 
+    override suspend fun getListeningDays(
+        timeZone: String,
+        headers: Headers,
+        onBeforeRequest: OnBeforeRequest<Unit>,
+        onAfterRequest: OnAfterRequest<Unit, List<ListeningDay>>,
+    ): OpenApiHttpResponse<List<ListeningDay>> =
+        run {
+            makeRequest(
+                RequestMetadata(
+                    path = "/api/me/listening-days",
+                    method = HttpMethod("GET"),
+                    headers = headers,
+                    body = Unit,
+                    shouldLogin = true,
+                    securitySchema = "normal",
+                    queryParameters = mapOf("timeZone" to timeZone),
+                ),
+                typeInfo<Unit>(),
+                typeInfo<List<ListeningDay>>(),
+                onBeforeRequest = onBeforeRequest,
+                onAfterRequest = onAfterRequest,
+            )
+        }
+
     override suspend fun getListeningHistory(
+        day: LocalDate?,
         limit: Int?,
         offset: Long?,
+        timeZone: String?,
         headers: Headers,
         onBeforeRequest: OnBeforeRequest<Unit>,
         onAfterRequest: OnAfterRequest<Unit, PaginatedResponse<ListeningHistoryEntry>>,
@@ -650,7 +677,7 @@ abstract class DeweyClientImpl(
                     body = Unit,
                     shouldLogin = true,
                     securitySchema = "normal",
-                    queryParameters = mapOf("limit" to limit, "offset" to offset),
+                    queryParameters = mapOf("day" to day, "limit" to limit, "offset" to offset, "timeZone" to timeZone),
                 ),
                 typeInfo<Unit>(),
                 typeInfo<PaginatedResponse<ListeningHistoryEntry>>(),

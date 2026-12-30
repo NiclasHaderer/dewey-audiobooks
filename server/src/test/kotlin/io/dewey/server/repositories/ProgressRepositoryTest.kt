@@ -16,6 +16,7 @@ import io.dewey.server.newLibrary
 import io.dewey.server.newTrack
 import io.dewey.server.newUser
 import io.dewey.server.plugins.auth.DeweyPrincipalImpl
+import kotlinx.datetime.TimeZone
 import org.jetbrains.exposed.v1.core.SortOrder
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.jdbc.deleteWhere
@@ -222,6 +223,10 @@ class ProgressRepositoryTest : DeweyTest() {
 
         val history = progressRepository.history(principal(listener), limit = 10, offset = 0)
         assertEquals(listOf(null, null), history.map { it.book })
+        assertEquals(
+            120_000,
+            progressRepository.listeningDays(principal(listener), TimeZone.UTC).sumOf { it.listenedMs },
+        )
     }
 
     @Test

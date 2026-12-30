@@ -9,7 +9,7 @@ import (
 	"net/url"
 )
 
-const APIVersion = "0.0.13"
+const APIVersion = "0.0.14"
 
 func (c *Client) AutoMatchAuthor(ctx context.Context, libraryID models.UUID, id models.UUID) (models.Author, error) {
 	r := request{
@@ -332,19 +332,41 @@ func (c *Client) GetLibrary(ctx context.Context, libraryID models.UUID) (models.
 	return out, err
 }
 
+func (c *Client) GetListeningDays(ctx context.Context, timeZone string) (models.List[models.ListeningDay], error) {
+	query := url.Values{}
+	query.Set("timeZone", queryValue(timeZone))
+	r := request{
+		method:  "GET",
+		path:    "/api/me/listening-days",
+		query:   query,
+		secured: true,
+	}
+	var out models.List[models.ListeningDay]
+	err := c.json(ctx, r, &out)
+	return out, err
+}
+
 type GetListeningHistoryOptions struct {
-	Limit  *int32
-	Offset *int64
+	Day      *models.Date
+	Limit    *int32
+	Offset   *int64
+	TimeZone *string
 }
 
 func (c *Client) GetListeningHistory(ctx context.Context, opts *GetListeningHistoryOptions) (models.PaginatedResponse[models.ListeningHistoryEntry], error) {
 	query := url.Values{}
 	if opts != nil {
+		if opts.Day != nil {
+			query.Set("day", queryValue(*opts.Day))
+		}
 		if opts.Limit != nil {
 			query.Set("limit", queryValue(*opts.Limit))
 		}
 		if opts.Offset != nil {
 			query.Set("offset", queryValue(*opts.Offset))
+		}
+		if opts.TimeZone != nil {
+			query.Set("timeZone", queryValue(*opts.TimeZone))
 		}
 	}
 	r := request{
