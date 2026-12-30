@@ -10,6 +10,7 @@ import io.dewey.server.common.stop
 import io.dewey.server.config.DeweyConfig
 import io.dewey.server.copySettled
 import io.dewey.server.database.sqliteUrl
+import io.dewey.server.database.tables.AuthorBookTable
 import io.dewey.server.database.tables.AuthorTable
 import io.dewey.server.database.tables.BookField
 import io.dewey.server.database.tables.BookTable
@@ -159,6 +160,54 @@ class LibraryImportPipelineTest : DeweyTest() {
 
         assertEquals(listOf("A Book", "B Book", "C Book"), titles())
         assertEquals(3L, tracks())
+    }
+
+    @Test
+    fun `folders fill in what untagged files do not say`() {
+        val root = dataDir.resolve("library").also { it.createDirectories() }
+        val untagged = testResources.resolve("not-enough-information/no-tags.mp3")
+        listOf("CD1", "CD2").forEach { disc ->
+            val folder = root.resolve("Pratchett, Terry & Gaiman, Neil/Good Omens/$disc")
+            untagged.copySettled(folder.createDirectories().resolve("1.mp3"))
+        }
+
+        scan(library(root))
+
+        assertEquals(listOf("Good Omens"), titles())
+        assertEquals(2L, tracks())
+        assertEquals(
+            listOf("Neil Gaiman", "Terry Pratchett"),
+            transaction {
+                AuthorBookTable
+                    .innerJoin(AuthorTable)
+                    .selectAll()
+                    .map { it[AuthorTable.name] }
+                    .sorted()
+            },
+        )
+    }
+
+    @Test
+    fun `files in one folder are played disc by disc when only their tags name the disc`() {
+        val root = dataDir.resolve("library").also { it.createDirectories() }
+        listOf("a" to (2 to 1), "b" to (1 to 2), "c" to (1 to 1)).forEach { (name, position) ->
+            val (disc, track) = position
+            hostileMp3(
+                root.resolve("Good Omens/$name.mp3"),
+                text("TIT2", name),
+                text("TALB", "Good Omens"),
+                text("TPE1", "Neil Gaiman"),
+                text("TPOS", "$disc/2"),
+                text("TRCK", "$track/2"),
+            )
+        }
+
+        val libId = library(root)
+        scan(libId)
+
+        val bookId = transaction { BookTable.selectAll().single()[BookTable.id].value }
+        val book = getKoin().get<BookRepository>().get(newUser("reader"), bookId, libId)
+        assertEquals(listOf("c", "b", "a"), book.tracks.map { it.title })
     }
 
     @Test

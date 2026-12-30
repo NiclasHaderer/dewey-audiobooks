@@ -244,19 +244,38 @@ class TrackManagerTest : DeweyTest() {
             sizeBytes = 0,
         )
 
+    @Test
+    fun `the publisher and the ISBN of the tags are kept out of locked fields`() =
+        imported { token ->
+            trackManager.insert(taggedWith(publisher = "Corgi", isbn = "9780552131063"), libId)
+            val book = theBook(token)
+            assertEquals("Corgi" to "9780552131063", book.publisher to book.isbn)
+
+            transaction {
+                BookTable.update({ BookTable.id eq book.id }) { it[locked] = setOf(BookField.PUBLISHER) }
+            }
+            trackManager.insert(taggedWith(publisher = "Other"), libId)
+            assertEquals("Corgi", theBook(token).publisher)
+        }
+
     // The test files carry no tags at all, so a scan result is handed to the importer directly
-    private fun taggedWith(vararg genres: String) =
-        AudioFileAnalysisResultImpl(
-            title = "Angels and Demons",
-            authors = listOf("Dan Brown"),
-            book = "Angels and Demons",
-            series = "Robert Langdon",
-            durationMs = 60_000,
-            path = bookWithSeries.absolutePathString(),
-            lastModified = Instant.fromEpochMilliseconds(0),
-            sizeBytes = 0,
-            genres = genres.toList(),
-        )
+    private fun taggedWith(
+        vararg genres: String,
+        publisher: String? = null,
+        isbn: String? = null,
+    ) = AudioFileAnalysisResultImpl(
+        title = "Angels and Demons",
+        authors = listOf("Dan Brown"),
+        book = "Angels and Demons",
+        series = "Robert Langdon",
+        durationMs = 60_000,
+        path = bookWithSeries.absolutePathString(),
+        lastModified = Instant.fromEpochMilliseconds(0),
+        sizeBytes = 0,
+        genres = genres.toList(),
+        publisher = publisher,
+        isbn = isbn,
+    )
 
     @Test
     fun `adding a second file of the same book reuses the author and series`() =

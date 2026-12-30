@@ -30,6 +30,7 @@ object TrackTable : UuidTable("track") {
     val library = reference("library_id", LibraryTable, onDelete = ReferenceOption.CASCADE).index()
     val scanIndex = ulong("scan_index")
     val trackNr = integer("track_nr").nullable()
+    val discNr = integer("disc_nr").nullable()
     val chapters = json<List<TrackChapter>>("chapters").default(emptyList())
 }
 
@@ -50,6 +51,7 @@ data class TrackRow(
     val library: Uuid,
     val scanIndex: ULong,
     val trackNr: Int?,
+    val discNr: Int? = null,
     val chapters: List<TrackChapter> = emptyList(),
 ) {
     fun toModel(
@@ -79,6 +81,7 @@ fun ResultRow.toTrackRow(): TrackRow =
         library = this[TrackTable.library].value,
         scanIndex = this[TrackTable.scanIndex],
         trackNr = this[TrackTable.trackNr],
+        discNr = this[TrackTable.discNr],
         chapters = this[TrackTable.chapters],
     )
 
@@ -116,5 +119,6 @@ private fun write(
     stmt[TrackTable.library] = row.library
     stmt[TrackTable.scanIndex] = row.scanIndex
     stmt[TrackTable.trackNr] = row.trackNr
+    stmt[TrackTable.discNr] = row.discNr
     stmt[TrackTable.chapters] = row.chapters
 }

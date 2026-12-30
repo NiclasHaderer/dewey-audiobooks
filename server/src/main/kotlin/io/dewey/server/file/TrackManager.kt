@@ -135,6 +135,7 @@ class TrackManager : KoinComponent {
                 library = library.id,
                 scanIndex = library.scanIndex,
                 trackNr = scan.trackNr,
+                discNr = scan.discNr,
                 chapters = scan.chapters,
             )
         if (track != null) TrackTable.update(row) else TrackTable.insert(row)
@@ -233,6 +234,8 @@ class TrackManager : KoinComponent {
                 narrators = write.value(BookField.NARRATORS, book.narrators) { scan.narrators.ifEmpty { null } },
                 releaseDate = write.value(BookField.RELEASE_DATE, book.releaseDate) { scan.date },
                 asin = write.value(BookField.ASIN, book.asin) { scan.asin },
+                isbn = write.value(BookField.ISBN, book.isbn) { scan.isbn },
+                publisher = write.value(BookField.PUBLISHER, book.publisher) { scan.publisher },
                 genres = write.value(BookField.GENRES, book.genres) { normalizeGenres(scan.genres).ifEmpty { null } },
             ),
         )

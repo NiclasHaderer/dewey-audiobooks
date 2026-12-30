@@ -1,20 +1,16 @@
 package io.dewey.server.file.analyzer.impl
 
-import io.dewey.server.common.extensions.countParents
-import io.dewey.server.common.extensions.grandGrandParentName
-import io.dewey.server.common.extensions.grandParentName
-import io.dewey.server.common.extensions.parentName
 import io.dewey.server.common.extensions.relativeToBase
 import io.dewey.server.file.analyzer.AudioFileAnalysisResult
 import io.dewey.server.file.analyzer.AudioFileAnalysisResultImpl
 import io.dewey.server.file.analyzer.AudioFileAnalyzer
 import io.dewey.server.file.tagger.ReadonlyFileTagger
+import kotlinx.datetime.LocalDate
 import java.nio.file.Path
 import java.nio.file.attribute.BasicFileAttributes
 
 class AudioFolderScanner : AudioFileAnalyzer {
     override val name = "AudioFolderScanner"
-    private val bookPrefix = "^(?:(?:Book|Volume|Vol) ?)?(\\d\\d?) ?[.\\-: ]+ ?".toRegex()
 
     override fun analyze(
         filePath: Path,
@@ -22,43 +18,25 @@ class AudioFolderScanner : AudioFileAnalyzer {
         tags: ReadonlyFileTagger,
         libraryPath: Path,
     ): AudioFileAnalysisResult? {
-        val cleanPath = filePath.relativeToBase(libraryPath) ?: return null
-        val parentCount = cleanPath.countParents()
-        if (parentCount != 2 && parentCount != 3) return null
-
-        return this.getInformation(cleanPath, parentCount, tags)
-    }
-
-    private fun getInformation(
-        path: Path,
-        parentCount: Int,
-        tags: ReadonlyFileTagger,
-    ): AudioFileAnalysisResult {
-        val folder = path.parentName()
-        val prefix = bookPrefix.find(folder)
-        val book = prefix?.let { folder.substring(it.range.last + 1) } ?: folder
-        val author = if (parentCount == 2) path.grandParentName() else path.grandGrandParentName()
-        val folderSeries = if (parentCount == 2) null else path.grandParentName()
-        // The number in front of a book folder is its place in the series folder around it, not in a tagged one
-        val (series, seriesIndex) =
-            if (tags.series != null) {
-                tags.series to tags.seriesIndex
-            } else {
-                folderSeries to (tags.seriesIndex ?: prefix?.takeIf { folderSeries != null }?.groupValues[1]?.toFloat())
-            }
+        val folders = filePath.relativeToBase(libraryPath)?.let(::folderNames) ?: return null
+        // The number of a book folder is its place in the series folder around it, not in another one
+        val isSameSeries = tags.series == null || tags.series.equals(folders.series, ignoreCase = true)
         return AudioFileAnalysisResultImpl(
             // Uses the filename as fallback
             title = tags.title,
-            authors = tags.authors ?: listOf(author),
-            book = tags.book ?: book,
-            series = series,
+            authors = tags.authors ?: folders.authors,
+            book = tags.book ?: folders.book,
+            series = tags.series ?: folders.series,
             description = tags.description,
-            date = tags.date,
+            date = tags.date ?: folders.year?.let { LocalDate(it, 1, 1) },
             language = tags.language,
             trackNr = tags.trackNr,
-            narrators = tags.narrators,
-            seriesIndex = seriesIndex,
-            asin = tags.asin,
+            discNr = tags.discNr,
+            narrators = tags.narrators.ifEmpty { folders.narrators },
+            seriesIndex = tags.seriesIndex ?: folders.seriesIndex.takeIf { isSameSeries },
+            asin = tags.asin ?: folders.asin,
+            isbn = tags.isbn,
+            publisher = tags.publisher,
             genres = tags.genres,
             cover = tags.cover,
             chapters = tags.chapters,

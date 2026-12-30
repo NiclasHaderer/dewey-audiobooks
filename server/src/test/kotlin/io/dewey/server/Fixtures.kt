@@ -124,6 +124,7 @@ fun newTrack(
     fileModifiedAt: Instant = Instant.fromEpochMilliseconds(0),
     scanIndex: ULong = 0uL,
     trackNr: Int? = null,
+    discNr: Int? = null,
     durationMs: Long = 60_000,
     chapters: List<TrackChapter> = emptyList(),
     sizeBytes: Long = 0,
@@ -141,6 +142,7 @@ fun newTrack(
                 library = libraryId,
                 scanIndex = scanIndex,
                 trackNr = trackNr,
+                discNr = discNr,
                 chapters = chapters,
             ),
         )

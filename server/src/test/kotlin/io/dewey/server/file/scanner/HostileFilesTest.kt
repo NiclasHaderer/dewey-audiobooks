@@ -41,13 +41,19 @@ class HostileFilesTest : DeweyTest() {
                 userText("SERIES", "S"),
                 userText("CATALOGNUMBER", "1e39"),
             )
+            hostileMp3(
+                root.resolve("2.mp3"),
+                text("TPE1", "Mallory"),
+                text("TALB", "Worse"),
+                userText("SERIES", "S #${"9".repeat(41)}"),
+            )
             val library = scanned()
             val token = bearer(registerWithAccess("reader", library, LibraryPermissionLevel.READONLY))
 
             val books = api.listBooks(library, headers = token)
 
             assertEquals(HttpStatusCode.OK, books.status)
-            assertEquals(1, books.body().items.size)
+            assertEquals(2, books.body().items.size)
         }
 
     @Test
