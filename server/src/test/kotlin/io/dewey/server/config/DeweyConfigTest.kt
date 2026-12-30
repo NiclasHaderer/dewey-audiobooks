@@ -14,13 +14,13 @@ class DeweyConfigTest {
                     "DEWEY_DATA_DIR" to dataDir.toString(),
                     "DEWEY_PORT" to "9000",
                     "DEWEY_ALLOW_NEW_SIGNUPS" to "false",
-                    "DEWEY_CONTINUE_LISTENING_WEEKS" to "3",
+                    "DEWEY_SCAN_THREADS" to "3",
                 ),
             )
 
         assertEquals(dataDir, config.dataDir)
         assertEquals(9000, config.port)
         assertEquals(false, config.allowNewSignups)
-        assertEquals(3, config.continueListeningWeeks)
+        assertEquals(3, config.scanThreads)
     }
 }

@@ -8,5 +8,6 @@ import kotlinx.serialization.Serializable
 @OptIn(ExperimentalSerializationApi::class)
 @Serializable
 data class AppSettingsUpdate(
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val continueListeningWeeks: Patch<Int> = Patch.Absent,
     @EncodeDefault(EncodeDefault.Mode.NEVER) val wholeBookProgress: Patch<Boolean> = Patch.Absent,
 )

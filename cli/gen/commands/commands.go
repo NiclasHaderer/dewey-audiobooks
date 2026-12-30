@@ -335,11 +335,11 @@ func getAppSettingsCommand(api API) *cobra.Command {
 		Short: "Show your app settings, which every device you sign in on shares",
 		Args:  Args(),
 		Annotations: map[string]string{
-			"JSON FIELDS": "wholeBookProgress  boolean",
+			"JSON FIELDS": "wholeBookProgress       boolean\ncontinueListeningWeeks  integer, A book not listened to for this many weeks drops out of continue listening, but keeps its position",
 		},
 	}
 	flags := cmd.Flags()
-	jsonFlag, jqFlag := outputFlags(flags, "wholeBookProgress", ".wholeBookProgress", "wholeBookProgress")
+	jsonFlag, jqFlag := outputFlags(flags, "wholeBookProgress,continueListeningWeeks", ".wholeBookProgress", "wholeBookProgress", "continueListeningWeeks")
 	cmd.RunE = func(cmd *cobra.Command, args []string) error {
 		c, err := api()
 		if err != nil {
@@ -2259,12 +2259,12 @@ func updateAppSettingsCommand(api API) *cobra.Command {
 		Args:    Args(),
 		Example: "$ dewey me update-settings --body '{\"wholeBookProgress\": true}'",
 		Annotations: map[string]string{
-			"BODY":        "wholeBookProgress  boolean, optional",
-			"JSON FIELDS": "wholeBookProgress  boolean",
+			"BODY":        "wholeBookProgress       boolean, optional\ncontinueListeningWeeks  integer, optional, A book not listened to for this many weeks drops out of continue listening, but keeps its position",
+			"JSON FIELDS": "wholeBookProgress       boolean\ncontinueListeningWeeks  integer, A book not listened to for this many weeks drops out of continue listening, but keeps its position",
 		},
 	}
 	flags := cmd.Flags()
-	jsonFlag, jqFlag := outputFlags(flags, "wholeBookProgress", ".wholeBookProgress", "wholeBookProgress")
+	jsonFlag, jqFlag := outputFlags(flags, "wholeBookProgress,continueListeningWeeks", ".wholeBookProgress", "wholeBookProgress", "continueListeningWeeks")
 	bodyFlag := flags.String("body", "", bodyUsage)
 	_ = cmd.MarkFlagRequired("body")
 	cmd.RunE = func(cmd *cobra.Command, args []string) error {

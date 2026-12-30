@@ -7,7 +7,6 @@ import io.dewey.models.ListeningHistoryEntry
 import io.dewey.models.ListeningSession
 import io.dewey.models.PlayStatus
 import io.dewey.openapi.ktor.errors.ErrorResponse
-import io.dewey.server.config.DeweyConfig
 import io.dewey.server.database.rows.booksToModels
 import io.dewey.server.database.rows.toBookRow
 import io.dewey.server.database.tables.BookTable
@@ -130,7 +129,7 @@ interface ProgressRepository {
 class ProgressRepositoryImpl :
     ProgressRepository,
     KoinComponent {
-    private val config by inject<DeweyConfig>()
+    private val settings by inject<SettingsRepository>()
 
     override fun upsert(
         userId: Uuid,
@@ -216,7 +215,7 @@ class ProgressRepositoryImpl :
         transaction {
             val userId = principal.userId
             val readable = principal.readableLibraries
-            val cutoff = Clock.System.now() - WEEK * config.continueListeningWeeks
+            val cutoff = Clock.System.now() - WEEK * settings.get(userId).continueListeningWeeks
             val rows =
                 (UserBookProgressTable innerJoin BookTable)
                     .select(UserBookProgressTable.columns)

@@ -28,9 +28,14 @@ class SettingsRepositoryImpl : SettingsRepository {
     ): AppSettings =
         transaction {
             val current = stored(userId)
-            val updated = AppSettings(wholeBookProgress = update.wholeBookProgress.orElse(current.wholeBookProgress))
+            val updated =
+                AppSettings(
+                    wholeBookProgress = update.wholeBookProgress.orElse(current.wholeBookProgress),
+                    continueListeningWeeks = update.continueListeningWeeks.orElse(current.continueListeningWeeks),
+                )
             UserSettingsTable.update({ UserSettingsTable.user eq userId }) {
                 it[wholeBookProgress] = updated.wholeBookProgress
+                it[continueListeningWeeks] = updated.continueListeningWeeks
             }
             updated
         }
@@ -40,5 +45,10 @@ class SettingsRepositoryImpl : SettingsRepository {
             .selectAll()
             .where { UserSettingsTable.user eq userId }
             .single()
-            .let { AppSettings(wholeBookProgress = it[UserSettingsTable.wholeBookProgress]) }
+            .let {
+                AppSettings(
+                    wholeBookProgress = it[UserSettingsTable.wholeBookProgress],
+                    continueListeningWeeks = it[UserSettingsTable.continueListeningWeeks],
+                )
+            }
 }

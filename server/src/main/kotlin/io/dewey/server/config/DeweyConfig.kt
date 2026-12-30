@@ -24,8 +24,6 @@ data class DeweyConfig(
     val settleMillis: Long = 2000,
     // How long file changes and new items wait for more of their kind, so a burst becomes one job instead of many
     val batchQuietMillis: Long = 1000,
-    // Progress older than this drops out of "continue listening", but stays resumable
-    val continueListeningWeeks: Int = 8,
     // The git tag, set by the image of a release
     val release: String = "dev",
 ) {

@@ -9,6 +9,7 @@ import io.dewey.server.bearer
 import io.dewey.server.deweyServer
 import io.dewey.server.login
 import io.dewey.server.register
+import io.ktor.http.HttpStatusCode
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -20,12 +21,26 @@ class AppSettingsTest : DeweyTest() {
             val reader = bearer(login("reader"))
             val admin = bearer(login("admin"))
 
-            assertEquals(AppSettings(wholeBookProgress = false), api.getAppSettings(reader).body())
+            val defaults = AppSettings(wholeBookProgress = false, continueListeningWeeks = 8)
+            assertEquals(defaults, api.getAppSettings(reader).body())
 
-            val updated = api.updateAppSettings(AppSettingsUpdate(wholeBookProgress = Patch.Set(true)), reader).body()
+            api.updateAppSettings(AppSettingsUpdate(wholeBookProgress = Patch.Set(true)), reader)
+            val updated = api.updateAppSettings(AppSettingsUpdate(continueListeningWeeks = Patch.Set(2)), reader).body()
 
-            assertEquals(AppSettings(wholeBookProgress = true), updated)
-            assertEquals(AppSettings(wholeBookProgress = true), api.getAppSettings(reader).body())
-            assertEquals(AppSettings(wholeBookProgress = false), api.getAppSettings(admin).body())
+            val expected = AppSettings(wholeBookProgress = true, continueListeningWeeks = 2)
+            assertEquals(expected, updated)
+            assertEquals(expected, api.getAppSettings(reader).body())
+            assertEquals(defaults, api.getAppSettings(admin).body())
+        }
+
+    @Test
+    fun `continue listening cannot be shorter than a week`() =
+        deweyServer {
+            val admin = bearer(login("admin"))
+
+            val refused = api.updateAppSettings(AppSettingsUpdate(continueListeningWeeks = Patch.Set(0)), admin)
+
+            assertEquals(HttpStatusCode.BadRequest, refused.status)
+            assertEquals(8, api.getAppSettings(admin).body().continueListeningWeeks)
         }
 }
