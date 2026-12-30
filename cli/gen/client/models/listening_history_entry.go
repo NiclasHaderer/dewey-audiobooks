@@ -3,6 +3,6 @@
 package models
 
 type ListeningHistoryEntry struct {
-	Book    Book             `json:"book"`
+	Book    *Book            `json:"book"`
 	Session ListeningSession `json:"session"`
 }

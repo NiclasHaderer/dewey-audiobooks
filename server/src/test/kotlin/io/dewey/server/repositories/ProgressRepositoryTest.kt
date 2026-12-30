@@ -6,6 +6,8 @@ import io.dewey.models.PlayStatus
 import io.dewey.openapi.ktor.errors.ErrorResponse
 import io.dewey.server.DeweyTest
 import io.dewey.server.config.DeweyConfig
+import io.dewey.server.database.tables.BookTable
+import io.dewey.server.database.tables.LibraryTable
 import io.dewey.server.database.tables.UserBookProgressRow
 import io.dewey.server.database.tables.UserBookProgressTable
 import io.dewey.server.database.tables.insert
@@ -16,6 +18,7 @@ import io.dewey.server.newUser
 import io.dewey.server.plugins.auth.DeweyPrincipalImpl
 import org.jetbrains.exposed.v1.core.SortOrder
 import org.jetbrains.exposed.v1.core.eq
+import org.jetbrains.exposed.v1.jdbc.deleteWhere
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
 import org.jetbrains.exposed.v1.jdbc.update
 import org.koin.mp.KoinPlatform.getKoin
@@ -182,7 +185,7 @@ class ProgressRepositoryTest : DeweyTest() {
         }
 
         val entry = progressRepository.history(principal(userId), limit = 10, offset = 0).single()
-        assertEquals(bookId, entry.book.id)
+        assertEquals(bookId, entry.book?.id)
         assertEquals(150_000, entry.session.endPositionMs)
         assertEquals(150_000, entry.session.listenedMs)
         assertEquals(1, progressRepository.historyTotal(principal(userId)))
@@ -198,6 +201,27 @@ class ProgressRepositoryTest : DeweyTest() {
 
         assertEquals(90_000, progressOf().positionMs)
         assertEquals(1, progressRepository.historyTotal(principal(userId)))
+    }
+
+    @Test
+    fun `the time listened stays when the book or its library is deleted`() {
+        val otherLib = newLibrary("other", folders = listOf("/media/other"))
+        val otherBook = newBook("Emma", otherLib)
+        val listener =
+            newUser("reader", libraries = listOf(libId, otherLib).associateWith { LibraryPermissionLevel.READONLY })
+        val start = Clock.System.now() - 10.minutes
+        for ((library, book) in listOf(libId to bookId, otherLib to otherBook)) {
+            val session = ListeningSession(Uuid.random(), start, start + 1.minutes, 0, 60_000, 60_000)
+            progressRepository.upsert(listener, library, book, 60_000, sessions = listOf(session))
+        }
+
+        transaction {
+            BookTable.deleteWhere { BookTable.id eq bookId }
+            LibraryTable.deleteWhere { LibraryTable.id eq otherLib }
+        }
+
+        val history = progressRepository.history(principal(listener), limit = 10, offset = 0)
+        assertEquals(listOf(null, null), history.map { it.book })
     }
 
     @Test

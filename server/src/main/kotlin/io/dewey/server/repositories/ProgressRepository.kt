@@ -19,6 +19,7 @@ import io.dewey.server.database.tables.toListeningSession
 import io.dewey.server.database.tables.toUserBookProgressRow
 import io.dewey.server.database.tables.update
 import io.dewey.server.plugins.auth.DeweyPrincipalImpl
+import org.jetbrains.exposed.v1.core.Op
 import org.jetbrains.exposed.v1.core.SortOrder
 import org.jetbrains.exposed.v1.core.Transaction
 import org.jetbrains.exposed.v1.core.and
@@ -28,6 +29,7 @@ import org.jetbrains.exposed.v1.core.greaterEq
 import org.jetbrains.exposed.v1.core.inList
 import org.jetbrains.exposed.v1.core.innerJoin
 import org.jetbrains.exposed.v1.core.isNull
+import org.jetbrains.exposed.v1.core.or
 import org.jetbrains.exposed.v1.core.sum
 import org.jetbrains.exposed.v1.jdbc.select
 import org.jetbrains.exposed.v1.jdbc.selectAll
@@ -278,17 +280,15 @@ class ProgressRepositoryImpl :
             val rows =
                 ListeningSessionTable
                     .selectAll()
-                    .where {
-                        (ListeningSessionTable.user eq userId) and (ListeningSessionTable.library inList readable)
-                    }.orderBy(ListeningSessionTable.startedAt to SortOrder.DESC)
+                    .where { ownSessions(principal) }
+                    .orderBy(ListeningSessionTable.startedAt to SortOrder.DESC)
                     .offset(offset)
                     .limit(limit)
                     .toList()
 
-            val books = booksById(rows.map { it[ListeningSessionTable.book].value }, userId, readable)
-            rows.mapNotNull { row ->
-                val book = books[row[ListeningSessionTable.book].value] ?: return@mapNotNull null
-                ListeningHistoryEntry(book, row.toListeningSession())
+            val books = booksById(rows.mapNotNull { it[ListeningSessionTable.book]?.value }, userId, readable)
+            rows.map { row ->
+                ListeningHistoryEntry(books[row[ListeningSessionTable.book]?.value], row.toListeningSession())
             }
         }
 
@@ -296,11 +296,17 @@ class ProgressRepositoryImpl :
         transaction {
             ListeningSessionTable
                 .selectAll()
-                .where {
-                    (ListeningSessionTable.user eq principal.userId) and
-                        (ListeningSessionTable.library inList principal.readableLibraries)
-                }.count()
+                .where { ownSessions(principal) }
+                .count()
         }
+
+    private fun ownSessions(principal: DeweyPrincipalImpl): Op<Boolean> =
+        (ListeningSessionTable.user eq principal.userId) and
+            // Null once the library is deleted, which leaves nothing in the session that needs protecting
+            (
+                ListeningSessionTable.library.isNull() or
+                    (ListeningSessionTable.library inList principal.readableLibraries)
+            )
 
     context(_: Transaction)
     private fun save(

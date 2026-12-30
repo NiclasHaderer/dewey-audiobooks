@@ -60,7 +60,7 @@ class LibraryRevocationTest : DeweyTest() {
                     .getListeningHistory(headers = token)
                     .body()
                     .items
-                    .any { it.book.title == "Dune" },
+                    .any { it.book?.title == "Dune" },
             )
 
             revoke("listener", libId)

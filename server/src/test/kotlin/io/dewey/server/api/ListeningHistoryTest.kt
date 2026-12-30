@@ -50,7 +50,7 @@ class ListeningHistoryTest : DeweyTest() {
                     .body()
                     .items
                     .single()
-            assertEquals("Dune", saved.book.title)
+            assertEquals("Dune", saved.book?.title)
             assertEquals(session, saved.session)
         }
 }

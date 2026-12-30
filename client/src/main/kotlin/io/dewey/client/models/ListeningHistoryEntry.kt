@@ -4,6 +4,6 @@ import kotlinx.serialization.Serializable
 
 @Serializable
 data class ListeningHistoryEntry(
-    val book: Book,
+    val book: Book? = null,
     val session: ListeningSession,
 )

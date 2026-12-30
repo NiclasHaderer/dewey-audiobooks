@@ -8,8 +8,8 @@ import org.jetbrains.exposed.v1.core.dao.id.UuidTable
 
 object ListeningSessionTable : UuidTable("listening_session") {
     val user = reference("user_id", UserTable, onDelete = ReferenceOption.CASCADE)
-    val book = reference("book_id", BookTable, onDelete = ReferenceOption.CASCADE).index()
-    val library = reference("library_id", LibraryTable, onDelete = ReferenceOption.CASCADE).index()
+    val book = reference("book_id", BookTable, onDelete = ReferenceOption.SET_NULL).nullable().index()
+    val library = reference("library_id", LibraryTable, onDelete = ReferenceOption.SET_NULL).nullable().index()
     val startedAt = timestampMillis("started_at")
     val endedAt = timestampMillis("ended_at")
     val startPositionMs = long("start_position_ms")
