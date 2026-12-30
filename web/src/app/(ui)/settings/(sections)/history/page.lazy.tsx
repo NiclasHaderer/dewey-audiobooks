@@ -14,14 +14,23 @@ const Sessions: FC<{ day: string | undefined; onShowAll: () => void }> = ({ day,
   const byId = new Map(history.data.pages.flatMap(page => page.items).map(entry => [entry.session.id, entry]))
   const entries = [...byId.values()]
 
+  const showAll = day ? (
+    <Button variant="ghost" size="sm" className="-my-2 -mr-2 shrink-0" onPress={onShowAll}>
+      Show all days
+    </Button>
+  ) : null
+
   return (
     <div className="mt-8 flex flex-col gap-6">
       {entries.length ? (
-        <SessionList entries={entries} />
+        <SessionList entries={entries} action={showAll} />
       ) : (
-        <p className="text-muted-foreground text-sm">
-          {day ? "You did not listen to anything on this day." : "What you listen to shows up here."}
-        </p>
+        <div className="flex items-center justify-between gap-2">
+          <p className="text-muted-foreground text-sm">
+            {day ? "You did not listen to anything on this day." : "What you listen to shows up here."}
+          </p>
+          {showAll}
+        </div>
       )}
       {history.hasNextPage ? (
         <Button
@@ -31,11 +40,6 @@ const Sessions: FC<{ day: string | undefined; onShowAll: () => void }> = ({ day,
           onPress={() => void history.fetchNextPage()}
         >
           Show more
-        </Button>
-      ) : null}
-      {day ? (
-        <Button variant="outline" className="self-center" onPress={onShowAll}>
-          Show all days
         </Button>
       ) : null}
     </div>

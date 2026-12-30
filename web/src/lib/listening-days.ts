@@ -1,6 +1,15 @@
+import { toRuntime } from "@dewey/components/track/track-time-format"
+
 const HOUR_MS = 3_600_000
 
-export const WEEKS = 53
+// Monday is 0
+export const weekday = (date: Date): number => (date.getDay() + 6) % 7
+
+export const formatListened = (listenedMs: number): string => {
+  const hours = Math.round(listenedMs / HOUR_MS)
+  if (hours < 24) return toRuntime(listenedMs / 1000)
+  return hours % 24 ? `${Math.floor(hours / 24)} d ${hours % 24} h` : `${hours / 24} d`
+}
 
 export const dayKey = (date: Date): string =>
   [date.getFullYear(), date.getMonth() + 1, date.getDate()].map(part => String(part).padStart(2, "0")).join("-")
@@ -14,15 +23,12 @@ const dayFormat = new Intl.DateTimeFormat(undefined, {
 
 export const formatDay = (date: Date): string => dayFormat.format(date)
 
-// Whole weeks from Monday on, the last of which ends today.
-export const daysOfLastYear = (today: Date): Date[] => {
-  const sinceMonday = (today.getDay() + 6) % 7
-  const count = (WEEKS - 1) * 7 + sinceMonday + 1
-  return Array.from(
-    { length: count },
-    (_, index) => new Date(today.getFullYear(), today.getMonth(), today.getDate() - (count - 1 - index))
-  )
-}
+export const monthsSince = (year: number, today: Date): Date[][] =>
+  Array.from({ length: (today.getFullYear() - year) * 12 + today.getMonth() + 1 }, (_, month) => {
+    const lastDay = new Date(year, month + 1, 0)
+    const count = lastDay < today ? lastDay.getDate() : today.getDate()
+    return Array.from({ length: count }, (_, day) => new Date(year, month, day + 1))
+  })
 
 export const listeningLevel = (listenedMs: number): 0 | 1 | 2 | 3 | 4 => {
   if (listenedMs <= 0) return 0

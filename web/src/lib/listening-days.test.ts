@@ -1,15 +1,26 @@
 import { expect, test } from "vitest"
-import { dayKey, daysOfLastYear } from "./listening-days"
+import { dayKey, formatListened, monthsSince } from "./listening-days"
 
 test.each([
-  [new Date(2026, 11, 30), 367],
-  [new Date(2026, 11, 28), 365],
-  [new Date(2027, 0, 3), 371],
-])("the year before %s starts on a Monday, ends that day and skips none", (today, count) => {
-  const days = daysOfLastYear(today)
-  expect(days[0].getDay()).toBe(1)
-  expect(dayKey(days[days.length - 1])).toBe(dayKey(today))
-  expect(new Set(days.map(dayKey)).size).toBe(count)
+  [new Date(2026, 11, 30, 14), 36, 366 + 365 + 364],
+  [new Date(2026, 11, 31), 36, 366 + 365 + 365],
+  [new Date(2027, 0, 1), 37, 366 + 365 + 365 + 1],
+])("the months since 2024 end on %s and skip no day", (today, monthCount, dayCount) => {
+  const months = monthsSince(2024, today)
+  const days = months.flat().map(dayKey)
+  expect(months).toHaveLength(monthCount)
+  expect(new Set(days).size).toBe(dayCount)
+  expect(days[0]).toBe("2024-01-01")
+  expect(days[days.length - 1]).toBe(dayKey(today))
+})
+
+test.each([
+  [90, "1 h 30 min"],
+  [23 * 60 + 20, "23 h 20 min"],
+  [23 * 60 + 50, "1 d"],
+  [368 * 60 + 56, "15 d 9 h"],
+])("%s minutes of listening read as %s", (minutes, text) => {
+  expect(formatListened(minutes * 60_000)).toBe(text)
 })
 
 test("a day is named by its local date", () => {

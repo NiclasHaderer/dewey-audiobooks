@@ -1,5 +1,5 @@
 import { PlayIcon } from "lucide-react"
-import { FC } from "react"
+import { FC, ReactNode } from "react"
 import { ListeningHistoryEntry } from "@dewey/client"
 import { CoverImage } from "@dewey/components/generic/cover-image"
 import { Link } from "@dewey/components/link.tsx"
@@ -64,11 +64,14 @@ const SessionRow: FC<{ entry: ListeningHistoryEntry }> = ({ entry: { book, sessi
   )
 }
 
-export const SessionList: FC<{ entries: ListeningHistoryEntry[] }> = ({ entries }) => {
+export const SessionList: FC<{ entries: ListeningHistoryEntry[]; action: ReactNode }> = ({ entries, action }) => {
   const byDay = Map.groupBy(entries, entry => dayKey(new Date(entry.session.startedAt)))
-  return [...byDay].map(([day, sessions]) => (
+  return [...byDay].map(([day, sessions], index) => (
     <section key={day}>
-      <h3 className="mb-1 text-sm font-medium">{formatDay(new Date(sessions[0].session.startedAt))}</h3>
+      <div className="mb-1 flex items-center justify-between gap-2">
+        <h3 className="text-sm font-medium">{formatDay(new Date(sessions[0].session.startedAt))}</h3>
+        {index === 0 ? action : null}
+      </div>
       <ItemGroup className="gap-1">
         {sessions.map(entry => (
           <SessionRow key={entry.session.id} entry={entry} />

@@ -35,7 +35,9 @@ class ListeningDaysTest : DeweyTest() {
             val listener = bearer(registerWithAccess("listener", library, LibraryPermissionLevel.READONLY))
             val day = Clock.System.todayIn(TimeZone.of(ZONE)).minus(3, DateTimeUnit.DAY)
             val midnight = day.atStartOfDayIn(TimeZone.of(ZONE))
-            val starts = listOf(midnight - 1.minutes, midnight, midnight + 22.hours)
+            val yearsAgo = day.minus(3, DateTimeUnit.YEAR)
+            val starts =
+                listOf(yearsAgo.atStartOfDayIn(TimeZone.of(ZONE)), midnight - 1.minutes, midnight, midnight + 22.hours)
             val sessions =
                 starts.map {
                     ListeningSession(
@@ -51,11 +53,15 @@ class ListeningDaysTest : DeweyTest() {
             api.setBookProgress(book, library, update, listener)
 
             assertEquals(
-                listOf(ListeningDay(day.minus(1, DateTimeUnit.DAY), 60_000), ListeningDay(day, 120_000)),
+                listOf(
+                    ListeningDay(yearsAgo, 60_000),
+                    ListeningDay(day.minus(1, DateTimeUnit.DAY), 60_000),
+                    ListeningDay(day, 120_000),
+                ),
                 api.getListeningDays(timeZone = ZONE, headers = listener).body(),
             )
             val ofDay = api.getListeningHistory(day = day, timeZone = ZONE, headers = listener).body()
-            assertEquals(starts.drop(1).reversed(), ofDay.items.map { it.session.startedAt })
+            assertEquals(starts.drop(2).reversed(), ofDay.items.map { it.session.startedAt })
             assertEquals(2, ofDay.total)
             assertEquals(
                 HttpStatusCode.BadRequest,

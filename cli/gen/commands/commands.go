@@ -827,7 +827,7 @@ func getLibraryCommand(api API) *cobra.Command {
 func getListeningDaysCommand(api API) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "listening-days <time-zone>",
-		Short: "Show how long you listened on each day of the last year, leaving out days without any",
+		Short: "Show how long you listened on each day, leaving out days without any",
 		Args:  Args("time-zone"),
 		Annotations: map[string]string{
 			"ARGUMENTS":   "<time-zone>  The time zone the days start and end in, e.g. Europe/Vienna (string)",

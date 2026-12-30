@@ -53,9 +53,6 @@ private const val FINISHED_THRESHOLD_MS = 30_000L
 
 private val WEEK: Duration = 7.days
 
-/** The listening days are shown in whole weeks, and the first of them started up to six days before the year did. */
-private val YEAR: Duration = 371.days
-
 /** Series whose last finished book lies further back than this many finished books are not followed up. */
 private const val FINISHED_SERIES_LOOKBACK = 200
 
@@ -114,7 +111,7 @@ interface ProgressRepository {
         to: Instant? = null,
     ): Long
 
-    /** How long the user listened on each day of the last year, without the days they did not. */
+    /** How long the user listened on each day, without the days they did not. */
     fun listeningDays(
         principal: DeweyPrincipalImpl,
         timeZone: TimeZone,
@@ -330,7 +327,7 @@ class ProgressRepositoryImpl :
         transaction {
             ListeningSessionTable
                 .select(ListeningSessionTable.startedAt, ListeningSessionTable.listenedMs)
-                .where { startedBetween(principal, from = Clock.System.now() - YEAR, to = null) }
+                .where { startedBetween(principal, from = null, to = null) }
                 .groupingBy { it[ListeningSessionTable.startedAt].toLocalDateTime(timeZone).date }
                 .fold(0L) { listenedMs, session -> listenedMs + session[ListeningSessionTable.listenedMs] }
                 .map { (date, listenedMs) -> ListeningDay(date, listenedMs) }

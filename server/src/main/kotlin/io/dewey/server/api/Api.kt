@@ -320,7 +320,7 @@ class Api {
             "Get listening days",
             method = "GET",
             command = "listening-days",
-            description = "Show how long you listened on each day of the last year, leaving out days without any",
+            description = "Show how long you listened on each day, leaving out days without any",
         )
         @Resource("listening-days")
         data class ListeningDays(
