@@ -116,7 +116,7 @@ const History: FC<{ listened: ListeningDay[] }> = ({ listened }) => {
   const shownSpan = day ? { from: day, to: day } : span
 
   const sessionsHead = (
-    <SectionHead title="Sessions">
+    <SectionHead title="History">
       {day ? (
         <Button variant="ghost" onPress={() => setDay(undefined)}>
           Show all days
@@ -170,7 +170,7 @@ const History: FC<{ listened: ListeningDay[] }> = ({ listened }) => {
 }
 
 export const SettingsHistoryOutlet = () => (
-  <SettingsSection title="Listening history">
+  <SettingsSection title="Listening">
     <QueryView query={useListeningDays()}>{listened => <History listened={listened} />}</QueryView>
   </SettingsSection>
 )

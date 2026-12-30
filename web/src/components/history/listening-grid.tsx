@@ -137,7 +137,7 @@ export const ListeningGrid: FC<{
   const shown = hovered ?? selected
 
   return (
-    <div className="flex flex-col gap-2 [--cell:--spacing(4)] md:[--cell:--spacing(3)]">
+    <div className="flex flex-col gap-2 [--cell:--spacing(3.5)]">
       {/* Right to left only so that it starts at today. */}
       <div dir="rtl" className="-mx-1 overflow-x-auto px-1 pb-2">
         <div dir="ltr" className="mr-auto w-max">
