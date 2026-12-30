@@ -2,9 +2,9 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query"
 import { useEffect, useState } from "react"
 import { queries } from "./query-definitions"
 
-export const useLibrarySearch = (debounceMs = 100) => {
-  const [query, setQuery] = useState("")
-  const [debounced, setDebounced] = useState("")
+export const useLibrarySearch = (debounceMs = 100, initialQuery = "") => {
+  const [query, setQuery] = useState(initialQuery)
+  const [debounced, setDebounced] = useState(initialQuery)
 
   useEffect(() => {
     const timeout = setTimeout(() => setDebounced(query), debounceMs)

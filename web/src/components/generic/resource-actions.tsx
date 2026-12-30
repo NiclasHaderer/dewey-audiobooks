@@ -1,6 +1,6 @@
 import { cn } from "cn"
 import { LoaderCircleIcon, MoreVerticalIcon, PencilIcon } from "lucide-react"
-import { ComponentProps, FC, ReactNode, useState } from "react"
+import { ComponentProps, FC, ReactNode } from "react"
 import { MenuTrigger, Pressable } from "react-aria-components"
 import { toast } from "sonner"
 import { UUID } from "@dewey/client"
@@ -8,7 +8,7 @@ import { useOnlineOnly } from "@dewey/components/generic/online-only"
 import { Button } from "@dewey/components/ui/button"
 import { ContextMenu, ContextMenuTrigger } from "@dewey/components/ui/context-menu"
 import { DropdownMenu, DropdownMenuItem } from "@dewey/components/ui/dropdown-menu"
-import { useEvent } from "@dewey/hooks/use-event"
+import { useOpenUntilBack } from "@dewey/hooks/use-close-on-back"
 import { useBreakpoint } from "@dewey/hooks/use-media-query"
 
 export const menuItem = "gap-2.5 px-2.5 py-2 text-sm"
@@ -65,13 +65,6 @@ export const ResourceMenuItems: FC<ResourceMenuProps> = ({
 }
 
 export const pageAction = "text-muted-foreground hover:text-foreground size-11 md:size-10"
-
-// The page can stay mounted when Back leaves it, and its menu would stay open on top of the next one.
-const useOpenUntilBack = () => {
-  const [isOpen, onOpenChange] = useState(false)
-  useEvent(window, "popstate", () => onOpenChange(false))
-  return { isOpen, onOpenChange }
-}
 
 export const ResourceMenu: FC<ResourceMenuProps & { triggerClassName: string }> = ({ triggerClassName, ...menu }) => (
   <MenuTrigger {...useOpenUntilBack()}>

@@ -3,6 +3,7 @@ import { Button, buttonVariants } from "@/components/ui/button.tsx"
 import { DropdownMenu, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu.tsx"
 import { FC, useLayoutEffect, useRef, useState } from "react"
 import { Link } from "@dewey/components/link.tsx"
+import { useOpenUntilBack } from "@dewey/hooks/use-close-on-back"
 
 export interface DetailListItem {
   key: string
@@ -13,6 +14,7 @@ export const DetailList: FC<{ items: DetailListItem[]; prefix?: string }> = ({ i
   const rowRef = useRef<HTMLSpanElement>(null)
   const measureRef = useRef<HTMLSpanElement>(null)
   const [fitting, setFitting] = useState(items.length)
+  const menu = useOpenUntilBack()
   const total = items.length
   const signature = items.map(item => item.label).join("|")
 
@@ -68,7 +70,7 @@ export const DetailList: FC<{ items: DetailListItem[]; prefix?: string }> = ({ i
       ))}
 
       {hidden > 0 ? (
-        <DropdownMenuTrigger>
+        <DropdownMenuTrigger {...menu}>
           <Button variant="ghost" size="xs" className="text-muted-foreground -my-0.5 font-normal">
             +{hidden} more
           </Button>

@@ -1,5 +1,6 @@
 import { useMutation, useQuery } from "@tanstack/react-query"
 import { Api, PartialUpdateLibrary, UUID, UpdateLibrary } from "@dewey/client"
+import { runtime } from "@dewey/runtime"
 import { invalidates, queries } from "./query-definitions"
 
 export const useLibraries = () => useQuery(queries.libraries)
@@ -24,4 +25,6 @@ export const useDeleteLibrary = () =>
   useMutation({
     meta: { action: "delete the library", invalidates: [...invalidates.membership, ...invalidates.playState] },
     mutationFn: (id: UUID) => Api.deleteLibrary({ libraryId: id }),
+    // The browse tab may still show the deleted library.
+    onSuccess: () => runtime.navigation.closeTab("browse"),
   })

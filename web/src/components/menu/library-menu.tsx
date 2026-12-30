@@ -15,10 +15,11 @@ import {
   DropdownMenuLabel,
   DropdownMenuSeparator,
 } from "@dewey/components/ui/dropdown-menu"
+import { useOpenUntilBack } from "@dewey/hooks/use-close-on-back"
 import { useSwitchLibraryHref } from "@dewey/hooks/use-current-library"
 import { useCurrentUser } from "@dewey/queries/current-user-queries"
 import { useLibraries } from "@dewey/queries/library-queries"
-import { setLastLibraryId } from "@dewey/state/last-library"
+import { chooseLibrary } from "@dewey/state/last-library"
 import { pluralize } from "@dewey/utils/utils"
 
 export const LibraryMenu: FC<{ libraryId: UUID | undefined }> = ({ libraryId }) => {
@@ -27,6 +28,7 @@ export const LibraryMenu: FC<{ libraryId: UUID | undefined }> = ({ libraryId }) 
   const isAdmin = useCurrentUser().data?.permissions.isAdmin ?? false
   const manage = useOnlineOnlyNav(librariesItem)
   const switchHref = useSwitchLibraryHref()
+  const menu = useOpenUntilBack()
   const destinations = [homeDestination, ...libraryDestinations(libraryId), downloadsDestination]
 
   const libraryName = library?.name ?? ""
@@ -36,7 +38,7 @@ export const LibraryMenu: FC<{ libraryId: UUID | undefined }> = ({ libraryId }) 
       items={destinations}
       header={collapsed =>
         libraries.length > 1 ? (
-          <MenuTrigger>
+          <MenuTrigger {...menu}>
             <Button
               aria-label={collapsed ? libraryName : undefined}
               className={cn(
@@ -59,7 +61,7 @@ export const LibraryMenu: FC<{ libraryId: UUID | undefined }> = ({ libraryId }) 
                   <DropdownMenuItem
                     key={entry.id}
                     href={href}
-                    onAction={href ? undefined : () => setLastLibraryId(entry.id)}
+                    onAction={href ? undefined : () => chooseLibrary(entry.id)}
                     textValue={entry.name}
                     className="gap-2.5 rounded-lg px-2 py-1.5"
                   >

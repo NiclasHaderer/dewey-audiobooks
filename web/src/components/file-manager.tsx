@@ -11,6 +11,7 @@ import {
 import { Button } from "@dewey/components/ui/button"
 import { ButtonGroup } from "@dewey/components/ui/button-group"
 import { DropdownMenu, DropdownMenuItem, DropdownMenuTrigger } from "@dewey/components/ui/dropdown-menu"
+import { useOpenUntilBack } from "@dewey/hooks/use-close-on-back"
 import { useFolders } from "@dewey/queries/system-queries"
 
 export const FolderManager: FC<{
@@ -20,6 +21,7 @@ export const FolderManager: FC<{
 }> = ({ onSelectFolder, onRemoveFolder, selectedFolders }) => {
   const [currentPath, setCurrentPath] = useState("/")
   const { data: folders } = useFolders(currentPath)
+  const collapsedMenu = useOpenUntilBack()
 
   const selected = new Set(selectedFolders)
 
@@ -42,7 +44,7 @@ export const FolderManager: FC<{
           </BreadcrumbItem>
           {collapse && (
             <BreadcrumbItem>
-              <DropdownMenuTrigger>
+              <DropdownMenuTrigger {...collapsedMenu}>
                 <Button variant="ghost" size="icon-sm" aria-label="Show collapsed folders">
                   <BreadcrumbEllipsis />
                 </Button>

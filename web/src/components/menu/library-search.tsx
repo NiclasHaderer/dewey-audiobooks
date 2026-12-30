@@ -3,6 +3,7 @@ import { FC, KeyboardEvent, ReactNode, useRef, useState } from "react"
 import { SearchInput } from "@dewey/components/input/search-input"
 import { RecentSearches } from "@dewey/components/menu/recent-searches"
 import { SearchResults } from "@dewey/components/menu/search-results"
+import { useCloseOnBack } from "@dewey/hooks/use-close-on-back"
 import { useLibrarySearch } from "@dewey/queries/library-search-query"
 import { useRecentSearches } from "@dewey/state/recent-searches"
 import { useEvent } from "../../hooks/use-event"
@@ -22,6 +23,8 @@ export const LibrarySearch: FC = () => {
   const inputElement = useRef<HTMLInputElement | null>(null)
   const hasRecentSearches = useRecentSearches(state => state.queries.length > 0)
   const blank = query.trim() === ""
+  const panelOpen = resultVisible && (blank ? hasRecentSearches : result !== null)
+  useCloseOnBack(panelOpen, () => setResultVisible(false))
   const { focusPrevious, focusNext } = useFocusTrap(searchOverlay, () => blank || !resultVisible)
 
   useEvent(window, "keyup", event => {
@@ -86,7 +89,7 @@ export const LibrarySearch: FC = () => {
         onFocus={() => setResultVisible(true)}
         onClick={() => setResultVisible(true)}
       />
-      {resultVisible && (blank ? hasRecentSearches : result) ? (
+      {panelOpen ? (
         <div className="bg-popover border-border/60 absolute inset-x-3 top-full z-10 mt-2 max-h-[min(70dvh,40rem)] overflow-y-auto rounded-xl border p-2 shadow-2xl shadow-black/20">
           {blank ? (
             <RecentSearches onSelect={selectRecent} />

@@ -15,6 +15,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@dewey/components/ui/dialog"
+import { useCloseOnBack } from "@dewey/hooks/use-close-on-back"
 import { useDialog } from "@dewey/hooks/use-dialog"
 import { useBreakpoint } from "@dewey/hooks/use-media-query"
 import { rowInteraction } from "@dewey/lib/interaction-styles"
@@ -92,11 +93,14 @@ export const EditDialog: FC<{
   onClose: () => void
   className?: string
   children: ReactNode
-}> = ({ isOpen = true, onClose, className, children }) => (
-  <Dialog isOpen={isOpen} onOpenChange={open => !open && onClose()} className={cn("sm:max-w-lg", className)}>
-    <FrameContext.Provider value={{ done: onClose }}>{children}</FrameContext.Provider>
-  </Dialog>
-)
+}> = ({ isOpen = true, onClose, className, children }) => {
+  useCloseOnBack(isOpen, onClose)
+  return (
+    <Dialog isOpen={isOpen} onOpenChange={open => !open && onClose()} className={cn("sm:max-w-lg", className)}>
+      <FrameContext.Provider value={{ done: onClose }}>{children}</FrameContext.Provider>
+    </Dialog>
+  )
+}
 
 export const EditPage: FC<{ back: string; children: ReactNode }> = ({ back, children }) => {
   const goBack = useBack(back)

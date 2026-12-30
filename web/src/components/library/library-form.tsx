@@ -21,6 +21,7 @@ import { ManagedInput } from "@dewey/components/input/managed-input"
 import { SelectLine } from "@dewey/components/input/select-line"
 import { EditBody, useEditDone } from "@dewey/components/settings/settings-edit"
 import { Button } from "@dewey/components/ui/button"
+import { useCloseOnBack } from "@dewey/hooks/use-close-on-back"
 import { Form, useForm } from "@dewey/hooks/use-form"
 import { useBreakpoint } from "@dewey/hooks/use-media-query"
 import { useCreateLibrary, useUpdateLibrary } from "@dewey/queries/library-queries"
@@ -87,6 +88,7 @@ export const LibraryForm: FC<{ library?: Library }> = ({ library }) => {
   const { data: availableAgents } = useMetadataAgents()
   const { data: fileScanners } = useFileScanners()
   const [browserOpen, setBrowserOpen] = useState(false)
+  useCloseOnBack(browserOpen, () => setBrowserOpen(false))
   const isDesktop = useBreakpoint("sm")
   const createLibrary = useCreateLibrary()
   const updateLibrary = useUpdateLibrary()
