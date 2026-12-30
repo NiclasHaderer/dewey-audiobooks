@@ -1,4 +1,5 @@
 import type { BookSeries } from "./book-series"
+import type { Image } from "./image"
 import type { MetadataLanguage } from "./metadata-language"
 import type { NamedId } from "./named-id"
 import type { PlayStatus } from "./play-status"
@@ -8,7 +9,7 @@ export interface Book {
   addedAt: string
   asin: string | null
   authors: Array<NamedId>
-  coverID: UUID | null
+  cover: Image | null
   description: string | null
   durationMs: number
   genres: Array<string>

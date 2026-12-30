@@ -13,7 +13,7 @@ open class Author(
     val provider: String?,
     val providerID: String?,
     val biography: String?,
-    val imageID: Uuid?,
+    val image: Image?,
     val website: String?,
     val bornIn: String?,
     val birthDate: LocalDate?,

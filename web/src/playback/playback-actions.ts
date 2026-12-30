@@ -25,7 +25,7 @@ export const toPlayingBook = (book: BookDetailed): PlayingBook => ({
   title: book.title,
   durationMs: book.durationMs,
   authors: book.authors,
-  coverID: book.coverID,
+  cover: book.cover,
   tracks: book.tracks,
   chapters: book.chapters,
 })

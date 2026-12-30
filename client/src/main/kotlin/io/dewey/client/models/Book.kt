@@ -10,7 +10,7 @@ data class Book(
     val addedAt: Instant,
     val asin: String? = null,
     val authors: List<NamedId>,
-    val coverID: Uuid? = null,
+    val cover: Image? = null,
     val description: String? = null,
     val durationMs: Long,
     val genres: List<String>,

@@ -1,5 +1,5 @@
 import { create } from "zustand"
-import type { Chapter, NamedId, Track, UUID } from "@dewey/client"
+import type { Chapter, Image, NamedId, Track, UUID } from "@dewey/client"
 import type { PlaybackSnapshot } from "@dewey/runtime/audio-output"
 
 export interface PlayingBook {
@@ -8,7 +8,7 @@ export interface PlayingBook {
   title: string
   durationMs: number
   authors: NamedId[]
-  coverID: UUID | null
+  cover: Image | null
   tracks: Track[]
   chapters: Chapter[]
 }

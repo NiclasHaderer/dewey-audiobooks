@@ -1,5 +1,6 @@
 import type { AuthorField } from "./author-field"
 import type { Book } from "./book"
+import type { Image } from "./image"
 import type { Series } from "./series"
 import type { UUID } from "./uuid"
 
@@ -11,7 +12,7 @@ export interface AuthorDetailed {
   bornIn: string | null
   deathDate: string | null
   id: UUID
-  imageID: UUID | null
+  image: Image | null
   imageSizeBytes: number | null
   libraryId: UUID
   locked: Array<AuthorField>

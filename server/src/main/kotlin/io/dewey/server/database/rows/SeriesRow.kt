@@ -3,6 +3,7 @@ package io.dewey.server.database.rows
 import io.dewey.models.ChangeType
 import io.dewey.models.NamedId
 import io.dewey.models.Series
+import io.dewey.server.database.access.images
 import io.dewey.server.database.tables.AuthorBookTable
 import io.dewey.server.database.tables.AuthorTable
 import io.dewey.server.database.tables.BookTable
@@ -86,6 +87,7 @@ fun seriesToModels(
     val ids = rows.map { it.id }
     val authors = seriesAuthors(ids)
     val books = seriesBooks(ids)
+    val covers = images(rows.map { it.coverID } + books.values.flatten().map { it.coverID })
     return rows.map { row ->
         val ownBooks = books[row.id].orEmpty()
         Series(
@@ -95,7 +97,7 @@ fun seriesToModels(
             description = row.description,
             providerID = row.providerID,
             provider = row.provider,
-            coverID = row.coverID,
+            cover = covers[row.coverID],
             primaryWorks = row.primaryWorks,
             totalBooks = row.totalBooks,
             authors =
@@ -103,7 +105,7 @@ fun seriesToModels(
                     .sortedBy { it.name.lowercase() }
                     .let { if (authorOrder == SortOrder.DESC) it.reversed() else it },
             genres = ownBooks.flatMap { it.genres }.distinctBy { it.lowercase() },
-            bookCoverIDs = ownBooks.mapNotNull { it.coverID },
+            bookCovers = ownBooks.mapNotNull { covers[it.coverID] },
             addedAt = row.addedAt,
         )
     }

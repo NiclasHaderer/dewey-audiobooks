@@ -50,7 +50,7 @@ export const CoverPreview: FC<{
 
 export const CoverThumb: FC<{ kind: PlaceholderKind; value: string }> = ({ kind, value }) => {
   const cover = useCoverSrc()
-  return <img src={cover(value)} alt="" className={cn("size-16 object-cover", shape(kind))} />
+  return <img src={cover(value, "SMALL")} alt="" className={cn("size-16 object-cover", shape(kind))} />
 }
 
 export const CoverCandidates: FC<{

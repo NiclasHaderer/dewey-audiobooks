@@ -54,6 +54,8 @@ import org.koin.ktor.ext.get
 import java.util.logging.LogManager
 
 fun main() {
+    // Java's image code would otherwise look for a screen, and fail or show up in the Dock
+    System.setProperty("java.awt.headless", "true")
     ClassLoader.getSystemResourceAsStream("logging.properties").use { LogManager.getLogManager().readConfiguration(it) }
     KotlinLoggingConfiguration.logStartupMessage = false
 

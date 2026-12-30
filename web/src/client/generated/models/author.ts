@@ -1,3 +1,4 @@
+import type { Image } from "./image"
 import type { UUID } from "./uuid"
 
 export interface Author {
@@ -7,7 +8,7 @@ export interface Author {
   bornIn: string | null
   deathDate: string | null
   id: UUID
-  imageID: UUID | null
+  image: Image | null
   libraryId: UUID
   name: string
   provider: string | null

@@ -25,9 +25,12 @@ const fetchEach = async <T extends { id: UUID }>(
 }
 
 // Like the cover, a photo stays as downloaded: a new one on the server has no local copy.
-const localPhoto = (author: AuthorDetailed, { files, authors }: ReadyDownload) =>
-  [author.imageID, authors.find(previous => previous.id === author.id)?.imageID].find(id => id && id in files.names) ??
-  null
+const localPhoto = (author: AuthorDetailed, { files, authors }: ReadyDownload): Pick<AuthorDetailed, "image"> => {
+  const kept = [author, authors.find(previous => previous.id === author.id)].find(
+    version => version?.image && version.image.id in files.names
+  )
+  return { image: kept?.image ?? null }
+}
 
 const fetchPeople = async (
   { libraryId, authors, series }: BookDetailed,
@@ -40,7 +43,7 @@ const fetchPeople = async (
   return {
     authors: authorSnapshots.map(author => ({
       ...author,
-      imageID: previous ? localPhoto(author, previous) : author.imageID,
+      ...(previous ? localPhoto(author, previous) : {}),
       books: [],
       series: [],
     })),
@@ -180,11 +183,12 @@ export const bookDownloads = {
       const people = withPeople ? await fetchPeople(book, previous) : {}
       const entry = readyEntry(id)
       if (!entry) return book
-      const { coverID, tracks } = entry.book
+      const { tracks } = entry.book
+      const { cover } = book.cover?.id === entry.book.cover?.id ? book : entry.book
       return localBook(
         updateRecord(runtime.bookFiles, entry, {
           ...people,
-          book: { ...book, coverID, tracks },
+          book: { ...book, cover, tracks },
           deletedOnServer: undefined,
         })
       )

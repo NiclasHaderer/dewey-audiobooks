@@ -24,7 +24,7 @@ open class Book(
     val narrators: List<String>,
     val isbn: String?,
     val asin: String?,
-    val coverID: Uuid?,
+    val cover: Image?,
     val genres: List<String>,
     val durationMs: Long,
     val positionMs: Long,

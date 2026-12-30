@@ -14,7 +14,7 @@ data class AuthorDetailed(
     val bornIn: String? = null,
     val deathDate: LocalDate? = null,
     val id: Uuid,
-    val imageID: Uuid? = null,
+    val image: Image? = null,
     val imageSizeBytes: Long? = null,
     val libraryId: Uuid,
     val locked: List<AuthorField>,

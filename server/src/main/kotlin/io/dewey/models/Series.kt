@@ -14,9 +14,9 @@ open class Series(
     val providerID: String?,
     val totalBooks: Int?,
     val primaryWorks: Int?,
-    val coverID: Uuid?,
+    val cover: Image?,
     val description: String?,
     val genres: List<String>,
-    val bookCoverIDs: List<Uuid>,
+    val bookCovers: List<Image>,
     val addedAt: Instant,
 )

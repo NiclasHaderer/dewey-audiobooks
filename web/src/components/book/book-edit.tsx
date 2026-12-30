@@ -54,7 +54,7 @@ const bookToUpdate = (book: BookDetailed): BookUpdate => {
   return {
     authors: book.authors.map(a => a.id),
     chapters: chapterMarks(book),
-    cover: book.coverID,
+    cover: book.cover?.id ?? null,
     description: book.description,
     genres: book.genres,
     isbn: book.isbn,

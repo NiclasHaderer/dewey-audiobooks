@@ -13,9 +13,9 @@ type Series struct {
 	ProviderID   *string       `json:"providerID"`
 	TotalBooks   *int32        `json:"totalBooks"`
 	PrimaryWorks *int32        `json:"primaryWorks"`
-	CoverID      *UUID         `json:"coverID"`
+	Cover        *Image        `json:"cover"`
 	Description  *string       `json:"description"`
 	Genres       List[string]  `json:"genres"`
-	BookCoverIDs List[UUID]    `json:"bookCoverIDs"`
+	BookCovers   List[Image]   `json:"bookCovers"`
 	AddedAt      time.Time     `json:"addedAt"`
 }

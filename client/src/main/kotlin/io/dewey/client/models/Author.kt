@@ -13,7 +13,7 @@ data class Author(
     val bornIn: String? = null,
     val deathDate: LocalDate? = null,
     val id: Uuid,
-    val imageID: Uuid? = null,
+    val image: Image? = null,
     val libraryId: Uuid,
     val name: String,
     val provider: String? = null,
