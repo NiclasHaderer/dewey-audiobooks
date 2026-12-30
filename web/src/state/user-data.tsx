@@ -9,6 +9,7 @@ import { bookDownloads } from "@dewey/downloads"
 import { playback } from "@dewey/playback"
 import { runtime } from "@dewey/runtime"
 import { appSettings } from "@dewey/state/app-settings"
+import { recentSearches } from "@dewey/state/recent-searches"
 import { decodeJWT } from "@dewey/utils/jwt"
 
 const RESET_PENDING = persistKey("reset-pending")
@@ -20,6 +21,7 @@ const resetUserData = async () => {
   runtime.storage.setItem(RESET_PENDING, "1")
   forgetLastKnown()
   appSettings.reset()
+  recentSearches.clear()
   await runtime.clearCaches()
   await bookDownloads
     .reset()

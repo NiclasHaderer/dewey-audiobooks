@@ -1,12 +1,14 @@
 import { SearchInput } from "@dewey/components/input/search-input"
 import { MobileTopBar } from "@dewey/components/menu/mobile-top-bar"
+import { RecentSearches } from "@dewey/components/menu/recent-searches"
 import { SearchResults } from "@dewey/components/menu/search-results"
 import { usePageTitle } from "@dewey/hooks/use-page-title"
 import { useLibrarySearch } from "@dewey/queries/library-search-query"
+import { useRecentSearches } from "@dewey/state/recent-searches"
 
-// TODO: add recent searches
 export const SearchOutlet = () => {
   const { query, setQuery, result } = useLibrarySearch(150)
+  const hasRecentSearches = useRecentSearches(state => state.queries.length > 0)
   usePageTitle("Search")
 
   return (
@@ -27,6 +29,8 @@ export const SearchOutlet = () => {
         result ? (
           <SearchResults search={result} query={query} onClose={() => {}} />
         ) : null
+      ) : hasRecentSearches ? (
+        <RecentSearches onSelect={setQuery} />
       ) : (
         <p className="text-muted-foreground mt-16 text-center text-sm">Search books, series and authors.</p>
       )}
