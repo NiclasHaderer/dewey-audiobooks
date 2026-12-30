@@ -1125,7 +1125,7 @@ class Api {
             @Secured(Guards.Admin)
             @Resource("preview")
             data class Preview(
-                @Description("The cron expression to try, e.g. '0 2 * * *'")
+                @Description("The cron expression to try, e.g. '0 4 * * *'")
                 val scanCron: String,
                 private val parent: Schedule,
             )

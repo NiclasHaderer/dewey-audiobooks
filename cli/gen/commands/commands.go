@@ -1735,7 +1735,7 @@ func previewJobScheduleCommand(api API) *cobra.Command {
 		Short: "Show when a cron expression would run next, without changing the schedule",
 		Args:  Args("scan-cron"),
 		Annotations: map[string]string{
-			"ARGUMENTS":   "<scan-cron>  The cron expression to try, e.g. '0 2 * * *' (string)",
+			"ARGUMENTS":   "<scan-cron>  The cron expression to try, e.g. '0 4 * * *' (string)",
 			"JSON FIELDS": "nextScanAt  date-time (RFC 3339) or null, None if the cron expression is wrong or never runs",
 		},
 	}
@@ -2290,7 +2290,7 @@ func updateJobScheduleCommand(api API) *cobra.Command {
 		Args:    Args(),
 		Example: "$ dewey jobs set-schedule --body '{\"scanCron\": \"...\"}'",
 		Annotations: map[string]string{
-			"BODY":        "scanCron  string or null, A cron expression like '0 2 * * *', or null to not scan on a schedule",
+			"BODY":        "scanCron  string or null, A cron expression like '0 4 * * *', or null to not scan on a schedule",
 			"JSON FIELDS": "scanCron    string or null, The cron expression all libraries are scanned by, or none if they are not scanned on a schedule\nnextScanAt  date-time (RFC 3339) or null\ntimeZone    string, The time zone of the server, which the cron expression is in",
 		},
 	}

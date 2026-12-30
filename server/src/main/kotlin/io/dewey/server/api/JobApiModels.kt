@@ -20,7 +20,7 @@ data class JobSchedule(
 
 @Serializable
 data class UpdateJobSchedule(
-    @Description("A cron expression like '0 2 * * *', or null to not scan on a schedule")
+    @Description("A cron expression like '0 4 * * *', or null to not scan on a schedule")
     val scanCron: String?,
 )
 

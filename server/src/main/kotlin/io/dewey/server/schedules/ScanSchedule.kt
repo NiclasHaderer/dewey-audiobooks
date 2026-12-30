@@ -10,6 +10,7 @@ import org.jetbrains.exposed.v1.jdbc.select
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
 import org.jetbrains.exposed.v1.jdbc.update
 import kotlin.time.Clock
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 
 /** When all libraries are scanned. Without a cron they never are on a schedule. */
@@ -28,10 +29,12 @@ class ScanSchedule(
 
     fun nextRun(cron: String): Instant? = nextCronRun(cron, clock.now())
 
+    // Locked, or of two changes at once one could end up stored and the other one running
+    @Synchronized
     fun change(cron: String?) {
         if (cron != null && nextRun(cron) == null) {
             throw ErrorResponse
-                .userError("'$cron' never runs. Use a cron expression like '0 2 * * *' for 02:00 every day")
+                .userError("'$cron' never runs. Use a cron expression like '0 4 * * *' for 04:00 every day")
         }
         transaction { ServerSettingsTable.update { it[scanCron] = cron } }
         current.value = cron
@@ -42,7 +45,8 @@ class ScanSchedule(
         current.collectLatest { cron ->
             while (cron != null) {
                 val next = nextRun(cron) ?: break
-                delay(next - clock.now())
+                // In steps, because a delay does not notice when the system clock is changed
+                while (clock.now() < next) delay(minOf(next - clock.now(), 1.minutes))
                 run()
             }
         }

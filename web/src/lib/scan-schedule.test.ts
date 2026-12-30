@@ -1,5 +1,5 @@
 import { expect, test } from "vitest"
-import { toCron, toFields } from "./scan-schedule"
+import { nextScanRefetchInterval, toCron, toFields } from "./scan-schedule"
 
 test.each([
   ["0 2 * * *", { type: "daily", time: "02:00" }],
@@ -19,4 +19,17 @@ test("both of cron's numbers for Sunday are Sunday", () => {
 
 test("a time that is still empty is no valid cron", () => {
   expect(toCron({ ...toFields("0 2 * * *"), time: "" })).toBe("")
+})
+
+test.each([
+  ["just after a run that is close", 10_000, 11_000],
+  ["every minute while the run is far away", 3_600_000, 60_000],
+  ["every minute when the run is in the past", -5_000, 60_000],
+])("asks for the next run %s", (_, startsIn, interval) => {
+  const now = Date.parse("2026-06-15T12:00:00Z")
+  expect(nextScanRefetchInterval(new Date(now + startsIn).toISOString(), now)).toBe(interval)
+})
+
+test("without a schedule there is nothing to ask for", () => {
+  expect(nextScanRefetchInterval(null, 0)).toBe(false)
 })

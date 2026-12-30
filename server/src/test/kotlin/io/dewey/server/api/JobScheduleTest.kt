@@ -19,15 +19,15 @@ import kotlin.time.toJavaInstant
 
 class JobScheduleTest : DeweyTest() {
     @Test
-    fun `libraries are scanned at two at night until an admin changes it`() =
+    fun `libraries are scanned at four at night until an admin changes it`() =
         deweyServer {
             val admin = bearer(login("admin"))
 
             val initial = api.getJobSchedule(admin).body()
-            assertEquals("0 2 * * *", initial.scanCron)
+            assertEquals("0 4 * * *", initial.scanCron)
             assertEquals(ZoneId.systemDefault().id, initial.timeZone)
             assertEquals(
-                "02:00",
+                "04:00",
                 assertNotNull(initial.nextScanAt)
                     .toJavaInstant()
                     .atZone(ZoneId.systemDefault())
@@ -66,7 +66,7 @@ class JobScheduleTest : DeweyTest() {
                     cron,
                 )
             }
-            assertEquals("0 2 * * *", api.getJobSchedule(admin).body().scanCron)
+            assertEquals("0 4 * * *", api.getJobSchedule(admin).body().scanCron)
         }
 
     @Test
@@ -75,7 +75,7 @@ class JobScheduleTest : DeweyTest() {
             val admin = bearer(login("admin"))
 
             assert(assertNotNull(api.previewJobSchedule("*/5 * * * *", admin).body().nextScanAt) > Clock.System.now())
-            assertEquals("0 2 * * *", api.getJobSchedule(admin).body().scanCron)
+            assertEquals("0 4 * * *", api.getJobSchedule(admin).body().scanCron)
         }
 
     @Test
@@ -85,7 +85,7 @@ class JobScheduleTest : DeweyTest() {
             val listener = bearer(login("listener"))
 
             assertEquals(HttpStatusCode.Forbidden, api.getJobSchedule(listener).status)
-            assertEquals(HttpStatusCode.Forbidden, api.previewJobSchedule("0 2 * * *", listener).status)
+            assertEquals(HttpStatusCode.Forbidden, api.previewJobSchedule("0 4 * * *", listener).status)
             assertEquals(HttpStatusCode.Forbidden, api.updateJobSchedule(UpdateJobSchedule(null), listener).status)
         }
 }

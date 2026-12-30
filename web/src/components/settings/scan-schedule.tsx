@@ -13,7 +13,7 @@ const TYPES: { value: ScheduleType; label: string }[] = [
   { value: "off", label: "Off" },
   { value: "daily", label: "Every day" },
   { value: "weekly", label: "Every week" },
-  { value: "custom", label: "Custom (cron)" },
+  { value: "custom", label: "Custom" },
 ]
 
 const DAYS = [1, 2, 3, 4, 5, 6, 0].map(day => ({ value: day, label: WEEKDAYS[day] }))
@@ -32,8 +32,9 @@ const ScanScheduleForm: FC<{ schedule: JobSchedule; onSaved: () => void }> = ({ 
   const [fields, setFields] = useState(() => toFields(schedule.scanCron))
   const update = useUpdateJobSchedule()
   const cron = toCron(fields)
-  const { data: preview, isPlaceholderData } = useJobSchedulePreview(cron)
-  const valid = cron === null || (cron !== "" && !isPlaceholderData && !!preview?.nextScanAt)
+  const { data: preview, isPlaceholderData, isError } = useJobSchedulePreview(cron)
+  // Without a preview the server still checks the cron when it is saved
+  const valid = cron === null || (cron !== "" && (isError || (!isPlaceholderData && !!preview?.nextScanAt)))
   const change = (changed: Partial<ScheduleFields>) => setFields({ ...fields, ...changed })
 
   return (
@@ -74,7 +75,7 @@ const ScanScheduleForm: FC<{ schedule: JobSchedule; onSaved: () => void }> = ({ 
         {fields.type === "custom" && (
           <LabeledInput
             label="Cron"
-            placeholder="0 2 * * *"
+            placeholder="0 4 * * *"
             hideError
             spellCheck={false}
             autoCapitalize="none"
@@ -92,6 +93,8 @@ const ScanScheduleForm: FC<{ schedule: JobSchedule; onSaved: () => void }> = ({ 
             <p role="status">
               {cron === "" || preview?.nextScanAt === null ? (
                 <span className="text-destructive">This never runs</span>
+              ) : isError ? (
+                "Could not check when this runs"
               ) : (
                 <>Next run {preview?.nextScanAt ? formatDateTime(preview.nextScanAt) : "..."}</>
               )}

@@ -3,6 +3,7 @@ import webLicensesUrl from "@dewey/assets/third-party-licenses.json?url"
 import { Api, MetadataAgentID, Order, PaginatedResponse, Sort, ThirdPartyLicense, UUID } from "@dewey/client"
 import { lastKnown, orOffline } from "@dewey/client/offline"
 import { bookDownloads, offlineLibrary } from "@dewey/downloads"
+import { nextScanRefetchInterval } from "@dewey/lib/scan-schedule"
 import { appSettings } from "@dewey/state/app-settings"
 
 type Resource = "books" | "series" | "authors"
@@ -199,11 +200,7 @@ export const queries = {
     queryKey: ["job-schedule"] as const,
     queryFn: () => Api.getJobSchedule(),
     meta: { action: "load the schedule" },
-    // Asks again once the next run has started, and every minute until then, because a timeout cannot wait for weeks
-    refetchInterval: ({ state }) => {
-      const next = state.data?.nextScanAt
-      return next ? Math.min(Math.max(new Date(next).getTime() - Date.now(), 0) + 1000, 60_000) : false
-    },
+    refetchInterval: ({ state }) => nextScanRefetchInterval(state.data?.nextScanAt, Date.now()),
   }),
   jobSchedulePreview: (scanCron: string) =>
     queryOptions({

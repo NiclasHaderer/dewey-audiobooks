@@ -12,7 +12,7 @@ export interface ScheduleFields {
 
 const SIMPLE_CRON = /^(\d{1,2}) (\d{1,2}) \* \* (\*|[0-7])$/
 
-const DEFAULTS: ScheduleFields = { type: "off", time: "02:00", day: 1, cron: "0 2 * * *" }
+const DEFAULTS: ScheduleFields = { type: "off", time: "04:00", day: 1, cron: "0 4 * * *" }
 
 export const toFields = (cron: string | null): ScheduleFields => {
   if (cron === null) return DEFAULTS
@@ -31,4 +31,12 @@ export const toCron = ({ type, time, day, cron }: ScheduleFields): string | null
   if (time === "") return ""
   const [hour, minute] = time.split(":").map(Number)
   return `${minute} ${hour} * * ${type === "daily" ? "*" : day}`
+}
+
+/** Asks again right after the next run has started, and at least every minute, because a timeout cannot wait for weeks. */
+export const nextScanRefetchInterval = (nextScanAt: string | null | undefined, now: number) => {
+  if (!nextScanAt) return false
+  const wait = new Date(nextScanAt).getTime() - now
+  // A run in the past means the server cannot be reached or its clock is behind, and asking faster helps with neither
+  return wait > 0 ? Math.min(wait + 1000, 60_000) : 60_000
 }

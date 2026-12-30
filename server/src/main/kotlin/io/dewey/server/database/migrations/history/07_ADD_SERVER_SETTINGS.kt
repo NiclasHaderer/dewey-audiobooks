@@ -16,7 +16,8 @@ class `07_ADD_SERVER_SETTINGS` : Migration() {
         SchemaUtils.create(ServerSettings)
         ServerSettings.insert {
             it[id] = 1
-            it[scanCron] = "0 2 * * *"
+            // Not between 2 and 3, which many time zones skip on the night the clocks go forward
+            it[scanCron] = "0 4 * * *"
         }
     }
 }
