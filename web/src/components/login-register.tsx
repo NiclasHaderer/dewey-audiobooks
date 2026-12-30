@@ -150,6 +150,7 @@ export const LoginRegister: FC<{ type: "register" | "login"; redirectPath?: stri
                 placeholder="Re-enter your password"
                 leftIcon={<LockIcon />}
                 autoComplete="new-password"
+                rightIcon={password.toggle}
               />
             ) : null}
           </FieldGroup>
