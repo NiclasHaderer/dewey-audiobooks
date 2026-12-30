@@ -1,12 +1,14 @@
 import { PlusIcon } from "lucide-react"
 import { useMemo } from "react"
 import { useSession } from "@dewey/client"
+import { ConfirmPasswordDialog } from "@dewey/components/confirm-password-dialog"
 import { DataTable } from "@dewey/components/data-table/data-table"
 import { DataTableToolbar } from "@dewey/components/data-table/data-table-toolbar"
 import { EditDialog, useEdit } from "@dewey/components/settings/settings-edit"
 import { Button } from "@dewey/components/ui/button"
 import { UserRow, userColumns } from "@dewey/components/user-columns"
 import { UserForm } from "@dewey/components/user-form"
+import { useDialog } from "@dewey/hooks/use-dialog"
 import { href } from "@dewey/hrefs"
 import { useDeleteUser, useUsers } from "@dewey/queries/user-queries"
 
@@ -16,12 +18,14 @@ const userHref = (user: UserRow | "new") =>
 export const UserManager = () => {
   const loggedInUserId = useSession(s => s.userId)
   const { data: users } = useUsers()
-  const { mutate: deleteUser } = useDeleteUser()
+  const deleteUser = useDeleteUser()
+  const deleting = useDialog<UserRow>()
+  const userToDelete = deleting.item
   const edit = useEdit(userHref)
 
   const columns = useMemo(
-    () => userColumns({ currentUserId: loggedInUserId, onEdit: edit.open, onDelete: user => deleteUser(user.id) }),
-    [loggedInUserId, edit.open, deleteUser]
+    () => userColumns({ currentUserId: loggedInUserId, onEdit: edit.open, onDelete: deleting.open }),
+    [loggedInUserId, edit.open, deleting.open]
   )
 
   return (
@@ -46,6 +50,20 @@ export const UserManager = () => {
         <EditDialog key={edit.key} isOpen={edit.isOpen} onClose={edit.close}>
           <UserForm user={edit.item === "new" ? undefined : edit.item} />
         </EditDialog>
+      )}
+      {userToDelete && (
+        <ConfirmPasswordDialog
+          key={deleting.key}
+          isOpen={deleting.isOpen}
+          onClose={deleting.close}
+          title={`Delete ${userToDelete.username}?`}
+          description="This permanently deletes the account and all associated data. It cannot be undone."
+          action="Delete user"
+          isPending={deleteUser.isPending}
+          onConfirm={password =>
+            deleteUser.mutate({ id: userToDelete.id, password }, { onSuccess: () => deleting.close() })
+          }
+        />
       )}
     </>
   )

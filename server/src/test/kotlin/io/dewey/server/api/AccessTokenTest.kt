@@ -82,7 +82,8 @@ class AccessTokenTest : DeweyTest() {
             val adminId = userId("admin")
             val listenerId = userId("listener")
             val token = token(bearer(login("admin")))
-            val permissions = DeweyModifyPermissions(UpdateUserPermissions(isAdmin = true, libraries = emptyList()))
+            val permissions =
+                DeweyModifyPermissions(TEST_PASSWORD, UpdateUserPermissions(isAdmin = true, libraries = emptyList()))
 
             assertEquals(
                 HttpStatusCode.OK,
@@ -94,20 +95,28 @@ class AccessTokenTest : DeweyTest() {
             assertEquals(HttpStatusCode.Forbidden, api.updatePermissions(listenerId, permissions, token.headers).status)
             assertEquals(
                 HttpStatusCode.Forbidden,
-                api.updateUsername(listenerId, DeweyRenameUser("x"), token.headers).status,
+                api.updateUsername(listenerId, DeweyRenameUser(TEST_PASSWORD, "x"), token.headers).status,
             )
             assertEquals(
                 HttpStatusCode.Forbidden,
-                api.updateUsername(adminId, DeweyRenameUser("x"), token.headers).status,
+                api.updateUsername(adminId, DeweyRenameUser(TEST_PASSWORD, "x"), token.headers).status,
             )
             assertEquals(
                 HttpStatusCode.Forbidden,
                 api
-                    .createUser(DeweyCreateUser(TEST_PASSWORD, permissions.permissions, "friend"), token.headers)
-                    .status,
+                    .createUser(
+                        DeweyCreateUser(TEST_PASSWORD, TEST_PASSWORD, permissions.permissions, "friend"),
+                        token.headers,
+                    ).status,
             )
-            assertEquals(HttpStatusCode.Forbidden, api.deleteUser(listenerId, token.headers).status)
-            assertEquals(HttpStatusCode.Forbidden, api.deleteUser(adminId, token.headers).status)
+            assertEquals(
+                HttpStatusCode.Forbidden,
+                api.deleteUser(listenerId, PasswordConfirmation(TEST_PASSWORD), token.headers).status,
+            )
+            assertEquals(
+                HttpStatusCode.Forbidden,
+                api.deleteUser(adminId, PasswordConfirmation(TEST_PASSWORD), token.headers).status,
+            )
         }
 
     @Test

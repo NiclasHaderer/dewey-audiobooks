@@ -54,7 +54,7 @@ suspend fun ApplicationTestBuilder.setLibraries(
     val response =
         api.updatePermissions(
             userId(username),
-            DeweyModifyPermissions(UpdateUserPermissions(isAdmin = false, libraries = libraries)),
+            DeweyModifyPermissions(TEST_PASSWORD, UpdateUserPermissions(isAdmin = false, libraries = libraries)),
             admin,
         )
     assertEquals(HttpStatusCode.OK, response.status, "could not set permissions for $username")

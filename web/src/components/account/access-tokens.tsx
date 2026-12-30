@@ -1,20 +1,19 @@
-import { CalendarClockIcon, CopyIcon, LibraryIcon, LockIcon, PlusIcon, TagIcon } from "lucide-react"
+import { CalendarClockIcon, CopyIcon, LibraryIcon, PlusIcon, TagIcon } from "lucide-react"
 import { FC, useMemo, useState } from "react"
 import { toast } from "sonner"
 import { AccessToken, DeweyUserWithPermissions, UserPermissions } from "@dewey/client"
 import { tokenColumns } from "@dewey/components/account/token-columns"
+import { ConfirmPasswordDialog } from "@dewey/components/confirm-password-dialog"
 import { DataTable } from "@dewey/components/data-table/data-table"
 import { DataTableToolbar } from "@dewey/components/data-table/data-table-toolbar"
 import { CheckboxLine } from "@dewey/components/input/checkbox-line"
 import { FieldGroup, FieldRow, WIDE_LABEL } from "@dewey/components/input/field-line"
 import { ManagedInput } from "@dewey/components/input/managed-input"
-import { usePasswordToggle } from "@dewey/components/input/password-toggle"
+import { OwnPassword, requirePassword } from "@dewey/components/input/own-password"
 import { SelectLine } from "@dewey/components/input/select-line"
 import { LibraryAccess, LibraryGrant } from "@dewey/components/library/library-access"
 import { EditBody, EditDialog, useEdit, useEditDone } from "@dewey/components/settings/settings-edit"
-import { TitledDialog } from "@dewey/components/titled-dialog"
 import { Button } from "@dewey/components/ui/button"
-import { DialogClose, DialogDescription, DialogFooter } from "@dewey/components/ui/dialog"
 import { useDialog } from "@dewey/hooks/use-dialog"
 import { Form, useForm } from "@dewey/hooks/use-form"
 import { href } from "@dewey/hrefs"
@@ -90,24 +89,6 @@ export const AccessTokens: FC<{ user: User }> = ({ user }) => {
   )
 }
 
-const requirePassword = (password: string) => password.length > 0 || "Password is required"
-
-const PasswordField: FC = () => {
-  const password = usePasswordToggle()
-  return (
-    <ManagedInput
-      name="password"
-      label="Current password"
-      labelClassName={WIDE_LABEL}
-      type={password.type}
-      autoComplete="current-password"
-      placeholder="Password"
-      leftIcon={<LockIcon />}
-      rightIcon={password.toggle}
-    />
-  )
-}
-
 const TokenSecret: FC<{ title: string; secret: string }> = ({ title, secret }) => {
   const copy = () =>
     navigator.clipboard.writeText(secret).then(
@@ -146,7 +127,7 @@ const ShowTokenForm: FC<{ token: AccessToken }> = ({ token }) => {
         submit={{ label: "Show token", isPending: reveal.isPending }}
       >
         <FieldGroup>
-          <PasswordField />
+          <OwnPassword name="password" />
         </FieldGroup>
       </EditBody>
     </Form>
@@ -159,39 +140,26 @@ const RevokeTokenDialog: FC<{ token: AccessToken; isOpen: boolean; onClose: () =
   onClose,
 }) => {
   const revoke = useRevokeAccessToken()
-  const form = useForm({ password: "" }, { keepWhitespace: ["password"], validate: { password: requirePassword } })
-
-  const submit = ({ password }: { password: string }) =>
-    revoke.mutate(
-      { tokenId: token.id, password },
-      {
-        onSuccess: () => {
-          toast.success(`Revoked ${token.name}`)
-          onClose()
-        },
-      }
-    )
-
   return (
-    <TitledDialog
+    <ConfirmPasswordDialog
       isOpen={isOpen}
-      onOpenChange={open => !open && onClose()}
+      onClose={onClose}
       title={`Revoke ${token.name}?`}
-      className="sm:max-w-lg"
-    >
-      <Form form={form} onSubmit={submit}>
-        <DialogDescription className="mb-4">Scripts and clients using this token will stop working.</DialogDescription>
-        <FieldGroup>
-          <PasswordField />
-        </FieldGroup>
-        <DialogFooter>
-          <DialogClose>Cancel</DialogClose>
-          <Button type="submit" variant="destructive" isDisabled={revoke.isPending}>
-            Revoke token
-          </Button>
-        </DialogFooter>
-      </Form>
-    </TitledDialog>
+      description="Scripts and clients using this token will stop working."
+      action="Revoke token"
+      isPending={revoke.isPending}
+      onConfirm={password =>
+        revoke.mutate(
+          { tokenId: token.id, password },
+          {
+            onSuccess: () => {
+              toast.success(`Revoked ${token.name}`)
+              onClose()
+            },
+          }
+        )
+      }
+    />
   )
 }
 
@@ -260,7 +228,7 @@ export const TokenForm: FC<{ user: User; token?: AccessToken }> = ({ user, token
             placeholder="dewey-cli on my laptop"
             leftIcon={<TagIcon />}
           />
-          <PasswordField />
+          <OwnPassword name="password" />
           {!token && (
             <SelectLine
               name="expiryDays"

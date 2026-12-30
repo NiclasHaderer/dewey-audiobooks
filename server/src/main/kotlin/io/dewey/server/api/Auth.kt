@@ -24,6 +24,7 @@ import io.dewey.auth.models.DeweyRegistration
 import io.dewey.auth.models.DeweyRenameUser
 import io.dewey.auth.models.DeweyUser
 import io.dewey.auth.models.DeweyUserWithPermissions
+import io.dewey.auth.models.PasswordConfirmation
 import io.dewey.models.UpdateUserPermissions
 import io.dewey.models.UserPermissions
 import io.dewey.openapi.ktor.delete
@@ -47,7 +48,7 @@ fun Routing.authRoutes() {
     get<Api.Auth.Jwks, DeweyJWKs>(RoutingContext::getJwks)
 
     put<Api.Auth.User.Id.Permissions, DeweyModifyPermissions<UpdateUserPermissions>, DeweyUser>(
-        withTransaction(RoutingContext::modifyUserPermissions),
+        RoutingContext::modifyUserPermissions,
     )
 
     get<Api.Auth.User.Id, DeweyUser>(withTransaction(RoutingContext::displayUser))
@@ -62,21 +63,12 @@ fun Routing.authRoutes() {
 
     post<Api.Auth.User.All, DeweyCreateUser<UpdateUserPermissions>, DeweyUser>(RoutingContext::createUser)
 
-    delete<Api.Auth.User.Id, Unit, Unit>(withTransaction(RoutingContext::deleteUser))
+    delete<Api.Auth.User.Id, PasswordConfirmation, Unit>(RoutingContext::deleteUser)
 
-    post<Api.Auth.User.Id.Username, DeweyRenameUser, DeweyUser>(withTransaction(RoutingContext::renameUser))
+    post<Api.Auth.User.Id.Username, DeweyRenameUser, DeweyUser>(RoutingContext::renameUser)
 
     post<Api.Auth.User.Id.Password, DeweyChangePassword, Unit>(RoutingContext::changeUserPassword)
 }
-
-private fun <P1, P2, R> withTransaction(
-    func: RoutingContext.(p1: P1, p2: P2) -> R,
-): suspend RoutingContext.(P1, P2) -> R =
-    { a, b ->
-        transaction {
-            func(a, b)
-        }
-    }
 
 private fun <P1, R> withTransaction(func: RoutingContext.(p1: P1) -> R): suspend RoutingContext.(P1) -> R =
     { a ->

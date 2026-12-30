@@ -4,5 +4,6 @@ import kotlinx.serialization.Serializable
 
 @Serializable
 data class DeweyRenameUser(
+    val currentPassword: String,
     val username: String,
 )

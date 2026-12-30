@@ -1,9 +1,11 @@
 package io.dewey.server.api
 
 import io.dewey.client.models.DeweyChangePassword
+import io.dewey.client.models.DeweyCreateUser
 import io.dewey.client.models.DeweyLoginUser
 import io.dewey.client.models.DeweyRenameUser
 import io.dewey.client.models.PasswordConfirmation
+import io.dewey.client.models.UpdateUserPermissions
 import io.dewey.server.DeweyTest
 import io.dewey.server.TEST_PASSWORD
 import io.dewey.server.api
@@ -50,12 +52,18 @@ class LoginThrottleTest : DeweyTest() {
         deweyServer {
             val session = bearer(login("admin"))
             val adminId = userId("admin")
+            val permissions = UpdateUserPermissions(isAdmin = true, libraries = emptyList())
+            api.createUser(DeweyCreateUser(TEST_PASSWORD, TEST_PASSWORD, permissions, "other-admin"), session)
+            val otherAdmin = bearer(login("other-admin"))
             repeat(30) {
                 tryLogin("admin", "wrong-$it")
                 api.revokeAccessToken(Uuid.random(), PasswordConfirmation("wrong-$it"), session)
             }
 
-            assertEquals(HttpStatusCode.OK, api.updateUsername(adminId, DeweyRenameUser("renamed"), session).status)
+            assertEquals(
+                HttpStatusCode.OK,
+                api.updateUsername(adminId, DeweyRenameUser(TEST_PASSWORD, "renamed"), otherAdmin).status,
+            )
 
             assertEquals(HttpStatusCode.TooManyRequests, tryLogin("renamed", "wrong"))
             assertEquals(

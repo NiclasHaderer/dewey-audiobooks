@@ -35,7 +35,9 @@ private suspend fun PasswordThrottle.userWithPassword(
 ): DeweyDatabaseUser? {
     count(key)
     val matches = withContext(hashing) { Argon2id.verify(user?.passwordHash ?: hashOfNobody, password) }
-    return user?.takeIf { matches }
+    if (user == null || !matches) return null
+    forget(key)
+    return user
 }
 
 internal suspend fun hashPassword(password: String): String = withContext(hashing) { Argon2id.hash(password) }

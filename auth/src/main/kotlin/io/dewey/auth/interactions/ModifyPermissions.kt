@@ -6,7 +6,6 @@ import io.dewey.auth.models.DeweyUser
 import io.dewey.auth.utils.DeweyPrincipal
 import io.dewey.auth.utils.deweyPrincipal
 import io.dewey.auth.utils.wrap
-import io.dewey.auth.withUserMutation
 import io.dewey.openapi.ktor.errors.ErrorResponse
 import io.ktor.server.routing.RoutingContext
 import kotlin.uuid.Uuid
@@ -15,7 +14,7 @@ interface DeweyModifyPermissionsParams {
     val id: Uuid
 }
 
-fun <UPDATE_PERMISSIONS> RoutingContext.modifyUserPermissions(
+suspend fun <UPDATE_PERMISSIONS> RoutingContext.modifyUserPermissions(
     params: DeweyModifyPermissionsParams,
     body: DeweyModifyPermissions<UPDATE_PERMISSIONS>,
 ): DeweyUser {
@@ -26,7 +25,7 @@ fun <UPDATE_PERMISSIONS> RoutingContext.modifyUserPermissions(
         throw ErrorResponse.forbidden("Only admins can modify permissions")
     }
 
-    return withUserMutation {
+    return withConfirmedPassword(body.currentPassword) {
         val user = config.getUserById(params.id) ?: throw ErrorResponse.notFound("User", params.id)
         config.updateUserPermissions(user, body.permissions).wrap()
     }

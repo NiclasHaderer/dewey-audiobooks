@@ -3,5 +3,6 @@
 package models
 
 type DeweyModifyPermissions[PERMISSIONS any] struct {
-	Permissions PERMISSIONS `json:"permissions"`
+	Permissions     PERMISSIONS `json:"permissions"`
+	CurrentPassword string      `json:"currentPassword"`
 }

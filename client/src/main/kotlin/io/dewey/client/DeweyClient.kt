@@ -14,7 +14,7 @@ import kotlin.uuid.Uuid
 
 interface DeweyClient {
     val apiVersion: String
-        get() = "0.0.15"
+        get() = "0.0.16"
 
     suspend fun autoMatchAuthor(
         id: Uuid,
@@ -86,9 +86,10 @@ interface DeweyClient {
 
     suspend fun deleteUser(
         id: Uuid,
+        body: PasswordConfirmation,
         headers: Headers = Headers.Empty,
-        onBeforeRequest: OnBeforeRequest<Unit> = { _, _ -> },
-        onAfterRequest: OnAfterRequest<Unit, Unit> = { _, _ -> },
+        onBeforeRequest: OnBeforeRequest<PasswordConfirmation> = { _, _ -> },
+        onAfterRequest: OnAfterRequest<PasswordConfirmation, Unit> = { _, _ -> },
     ): OpenApiHttpResponse<Unit>
 
     suspend fun endSession(

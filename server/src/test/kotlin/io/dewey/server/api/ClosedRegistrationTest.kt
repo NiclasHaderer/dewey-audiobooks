@@ -36,7 +36,9 @@ class ClosedRegistrationTest : DeweyTest() {
         password: String = TEST_PASSWORD,
         isAdmin: Boolean = false,
         libraries: List<UpdateLibraryPermissions> = emptyList(),
+        currentPassword: String = TEST_PASSWORD,
     ) = DeweyCreateUser(
+        currentPassword = currentPassword,
         username = username,
         password = password,
         permissions = UpdateUserPermissions(isAdmin = isAdmin, libraries = libraries),
@@ -102,6 +104,10 @@ class ClosedRegistrationTest : DeweyTest() {
             val unknownLibrary = listOf(UpdateLibraryPermissions(Uuid.random(), LibraryPermissionLevel.READONLY))
 
             assertEquals(HttpStatusCode.Conflict, api.createUser(account("admin"), admin).status)
+            assertEquals(
+                HttpStatusCode.BadRequest,
+                api.createUser(account("reader", currentPassword = "not mine"), admin).status,
+            )
             assertEquals(HttpStatusCode.BadRequest, api.createUser(account("reader", password = "short"), admin).status)
             assertEquals(
                 HttpStatusCode.NotFound,

@@ -9,7 +9,7 @@ import (
 	"net/url"
 )
 
-const APIVersion = "0.0.15"
+const APIVersion = "0.0.16"
 
 func (c *Client) AutoMatchAuthor(ctx context.Context, libraryID models.UUID, id models.UUID) (models.Author, error) {
 	r := request{
@@ -118,10 +118,12 @@ func (c *Client) DeleteLibrary(ctx context.Context, libraryID models.UUID) error
 	return c.json(ctx, r, nil)
 }
 
-func (c *Client) DeleteUser(ctx context.Context, id models.UUID) error {
+func (c *Client) DeleteUser(ctx context.Context, id models.UUID, body models.PasswordConfirmation) error {
 	r := request{
 		method:  "DELETE",
 		path:    "/api/auth/user/" + pathValue(id),
+		body:    body,
+		hasBody: true,
 		secured: true,
 	}
 	return c.json(ctx, r, nil)

@@ -27,7 +27,7 @@ internal class PasswordThrottle {
     /** Has to run before the password is checked, so parallel guesses cannot all pass before the first one is counted. */
     @Synchronized
     fun count(key: Key) {
-        val bounded = key.copy(account = key.account.take(MAX_USERNAME_LENGTH))
+        val bounded = key.bounded()
         if (attempts[bounded]?.let { it.since.elapsedNow() >= WINDOW } == true) attempts.remove(bounded)
         val current = attempts.getOrPut(bounded) { Attempts() }
         if (current.count >= MAX_ATTEMPTS) {
@@ -36,4 +36,12 @@ internal class PasswordThrottle {
         current.count++
         if (attempts.size > MAX_TRACKED) attempts.remove(attempts.keys.first())
     }
+
+    /** Whoever knows the password is not guessing, so using it often must not lock them out. */
+    @Synchronized
+    fun forget(key: Key) {
+        attempts.remove(key.bounded())
+    }
+
+    private fun Key.bounded() = copy(account = account.take(MAX_USERNAME_LENGTH))
 }

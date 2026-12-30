@@ -1,5 +1,5 @@
 import { useMutation, useQuery } from "@tanstack/react-query"
-import { Api, DeweyCreateUser, UUID, UpdateUserPermissions } from "@dewey/client"
+import { Api, DeweyCreateUser, DeweyRenameUser, UUID, UpdateUserPermissions } from "@dewey/client"
 import { invalidates, queries } from "./query-definitions"
 
 export const useUsers = () => useQuery(queries.users)
@@ -21,21 +21,23 @@ export const useUpdateUser = () =>
     mutationFn: async ({
       id,
       username,
+      currentPassword,
       permissions,
     }: {
       id: UUID
       username: string
+      currentPassword: string
       permissions: UpdateUserPermissions
     }) => {
-      await Api.updateUsername({ id }, { username })
-      return Api.updatePermissions({ id }, { permissions })
+      await Api.updateUsername({ id }, { username, currentPassword })
+      return Api.updatePermissions({ id }, { permissions, currentPassword })
     },
   })
 
 export const useUpdateUsername = () =>
   useMutation({
     meta: { action: "change the username", invalidates: invalidates.membership },
-    mutationFn: ({ id, username }: { id: UUID; username: string }) => Api.updateUsername({ id }, { username }),
+    mutationFn: ({ id, ...rename }: { id: UUID } & DeweyRenameUser) => Api.updateUsername({ id }, rename),
   })
 
 // The server revokes every access token of the user along with the old password
@@ -49,5 +51,5 @@ export const useUpdatePassword = () =>
 export const useDeleteUser = () =>
   useMutation({
     meta: { action: "delete the user", invalidates: invalidates.membership },
-    mutationFn: (id: UUID) => Api.deleteUser({ id }),
+    mutationFn: ({ id, password }: { id: UUID; password: string }) => Api.deleteUser({ id }, { password }),
   })

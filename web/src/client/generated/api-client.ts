@@ -101,7 +101,7 @@ export const createApi = (
 ) => {
   const defaultHeadersImpl = new Headers(defaultHeaders)
   return {
-    apiVersion: "0.0.15",
+    apiVersion: "0.0.16",
     autoMatchAuthor: (
       { id, libraryId }: { id: UUID; libraryId: UUID },
       headers: HeadersInit = {},
@@ -250,6 +250,7 @@ export const createApi = (
     },
     deleteUser: (
       { id }: { id: UUID },
+      body: PasswordConfirmation,
       headers: HeadersInit = {},
       interceptors: ApiInterceptor[] = []
     ): Promise<ApiResponse<Empty>> => {
@@ -258,7 +259,7 @@ export const createApi = (
         "DELETE",
         "text",
         _mergeHeaders(defaultHeadersImpl, headers),
-        undefined,
+        body,
         [...defaultInterceptors, ...interceptors],
         executor,
         true

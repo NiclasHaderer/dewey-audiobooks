@@ -7,7 +7,6 @@ import io.dewey.auth.models.DeweyUser
 import io.dewey.auth.utils.DeweyPrincipal
 import io.dewey.auth.utils.deweyPrincipal
 import io.dewey.auth.utils.wrap
-import io.dewey.auth.withUserMutation
 import io.dewey.openapi.ktor.errors.ErrorResponse
 import io.ktor.server.routing.RoutingContext
 
@@ -23,9 +22,10 @@ suspend fun <UPDATE_PERMISSIONS> RoutingContext.createUser(
         throw ErrorResponse.forbidden("Only admins can create users")
     }
 
+    val confirmed = confirmPassword(user.currentPassword)
     val passwordHash = config.hashNewAccount(user.username, user.password)
 
-    return withUserMutation {
+    return whilePasswordUnchanged(confirmed) {
         config
             .createUser(
                 DeweyRegisteredUser(username = user.username, passwordHash = passwordHash, admin = false),

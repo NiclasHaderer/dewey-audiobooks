@@ -134,7 +134,7 @@ class Api {
                 "Create user",
                 method = "POST",
                 status = 201,
-                description = "Create an account for someone else (admins only)",
+                description = "Create an account for someone else, confirmed with your own password (admins only)",
             )
             @Secured(Guards.Admin)
             @Secured(Guards.AdminLogin, method = "POST")
@@ -187,7 +187,7 @@ class Api {
                     "Update password",
                     method = "POST",
                     command = "set-password",
-                    description = "Change the password of an account, which also revokes its access tokens",
+                    description = "Change the password of an account and revoke its tokens, given your own password",
                 )
                 @Secured(Guards.NormalLogin)
                 @Resource("password")

@@ -231,9 +231,10 @@ abstract class DeweyClientImpl(
 
     override suspend fun deleteUser(
         id: Uuid,
+        body: PasswordConfirmation,
         headers: Headers,
-        onBeforeRequest: OnBeforeRequest<Unit>,
-        onAfterRequest: OnAfterRequest<Unit, Unit>,
+        onBeforeRequest: OnBeforeRequest<PasswordConfirmation>,
+        onAfterRequest: OnAfterRequest<PasswordConfirmation, Unit>,
     ): OpenApiHttpResponse<Unit> =
         run {
             makeRequest(
@@ -241,11 +242,11 @@ abstract class DeweyClientImpl(
                     path = "/api/auth/user/$id",
                     method = HttpMethod("DELETE"),
                     headers = headers,
-                    body = Unit,
+                    body = body,
                     shouldLogin = true,
                     securitySchema = "normal-login",
                 ),
-                typeInfo<Unit>(),
+                typeInfo<PasswordConfirmation>(),
                 typeInfo<Unit>(),
                 onBeforeRequest = onBeforeRequest,
                 onAfterRequest = onAfterRequest,

@@ -4,9 +4,11 @@ import { FC, useEffect, useRef } from "react"
 import { toast } from "sonner"
 import { DeweyUserWithPermissions, UserPermissions } from "@dewey/client"
 import { Sessions } from "@dewey/components/account/sessions"
+import { ConfirmPasswordDialog } from "@dewey/components/confirm-password-dialog"
 import { useOnlineOnly } from "@dewey/components/generic/online-only"
 import { FieldGroup, WIDE_LABEL } from "@dewey/components/input/field-line"
 import { ManagedInput } from "@dewey/components/input/managed-input"
+import { OwnPassword, requirePassword } from "@dewey/components/input/own-password"
 import { usePasswordToggle } from "@dewey/components/input/password-toggle"
 import { Link } from "@dewey/components/link.tsx"
 import {
@@ -16,11 +18,9 @@ import {
   settingsRowPadding,
   useEditDone,
 } from "@dewey/components/settings/settings-edit"
-import { TitledDialog } from "@dewey/components/titled-dialog"
 import { Avatar, AvatarFallback } from "@dewey/components/ui/avatar"
 import { Badge } from "@dewey/components/ui/badge"
 import { Button } from "@dewey/components/ui/button"
-import { DialogClose, DialogDescription, DialogFooter } from "@dewey/components/ui/dialog"
 import { useDialog } from "@dewey/hooks/use-dialog"
 import { Form, useForm } from "@dewey/hooks/use-form.tsx"
 import { href } from "@dewey/hrefs"
@@ -119,13 +119,19 @@ export const UsernameForm: FC<{ user: User }> = ({ user }) => {
   const updateUsername = useUpdateUsername()
   const done = useEditDone()
   const form = useForm(
-    { username: user.username },
-    { validate: { username: value => value.length >= 3 || "Username must be at least 3 characters" } }
+    { username: user.username, currentPassword: "" },
+    {
+      keepWhitespace: ["currentPassword"],
+      validate: {
+        username: value => value.length >= 3 || "Username must be at least 3 characters",
+        currentPassword: requirePassword,
+      },
+    }
   )
 
-  const submit = ({ username }: { username: string }) =>
+  const submit = ({ username, currentPassword }: typeof form.fields) =>
     updateUsername.mutate(
-      { id: user.id, username },
+      { id: user.id, username, currentPassword },
       {
         onSuccess: () => {
           toast.success("Username updated")
@@ -144,11 +150,13 @@ export const UsernameForm: FC<{ user: User }> = ({ user }) => {
         <FieldGroup>
           <ManagedInput
             name="username"
-            aria-label="Username"
+            label="Username"
+            labelClassName={WIDE_LABEL}
             placeholder="Username"
             autoComplete="username"
             leftIcon={<IdCardIcon />}
           />
+          <OwnPassword name="currentPassword" />
         </FieldGroup>
       </EditBody>
     </Form>
@@ -220,31 +228,25 @@ export const PasswordForm: FC<{ user: User }> = ({ user }) => {
 
 const DeleteDialog: FC<{ user: User; isOpen: boolean; onClose: () => void }> = ({ user, isOpen, onClose }) => {
   const deleteUser = useDeleteUser()
-
-  const deleteAccount = () =>
-    deleteUser.mutate(user.id, {
-      onSuccess: async () => {
-        await logout()
-        window.location.replace(href("/login/:redirectPath?"))
-      },
-    })
-
   return (
-    <TitledDialog
+    <ConfirmPasswordDialog
       isOpen={isOpen}
-      onOpenChange={open => !open && onClose()}
+      onClose={onClose}
       title="Delete your account?"
-      className="sm:max-w-lg"
-    >
-      <DialogDescription>
-        This permanently deletes your account and all associated data. It cannot be undone.
-      </DialogDescription>
-      <DialogFooter className="mt-4">
-        <DialogClose>Cancel</DialogClose>
-        <Button variant="destructive" isDisabled={deleteUser.isPending} onPress={deleteAccount}>
-          Delete account
-        </Button>
-      </DialogFooter>
-    </TitledDialog>
+      description="This permanently deletes your account and all associated data. It cannot be undone."
+      action="Delete account"
+      isPending={deleteUser.isPending}
+      onConfirm={password =>
+        deleteUser.mutate(
+          { id: user.id, password },
+          {
+            onSuccess: async () => {
+              await logout()
+              window.location.replace(href("/login/:redirectPath?"))
+            },
+          }
+        )
+      }
+    />
   )
 }

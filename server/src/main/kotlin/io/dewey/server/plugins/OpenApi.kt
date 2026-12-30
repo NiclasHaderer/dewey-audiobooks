@@ -16,7 +16,7 @@ fun Application.configureOpenApi() {
     install(OpenAPIRouting) {
         info {
             title = "Dewey"
-            version = "0.0.15"
+            version = "0.0.16"
             description = "Audiobook server"
         }
         addServer { url = deweyConfig.baseUrl }

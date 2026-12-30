@@ -2,10 +2,10 @@ package io.dewey.server.api
 
 import io.dewey.auth.interactions.issueAccessToken
 import io.dewey.auth.interactions.withConfirmedPassword
+import io.dewey.auth.models.PasswordConfirmation
 import io.dewey.models.AccessToken
 import io.dewey.models.CreateAccessToken
 import io.dewey.models.CreatedAccessToken
-import io.dewey.models.PasswordConfirmation
 import io.dewey.models.RevealedAccessToken
 import io.dewey.models.UpdateAccessToken
 import io.dewey.openapi.ktor.delete
