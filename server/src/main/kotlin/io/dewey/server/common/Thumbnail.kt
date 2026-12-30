@@ -1,5 +1,6 @@
 package io.dewey.server.common
 
+import com.sun.management.OperatingSystemMXBean
 import com.twelvemonkeys.imageio.metadata.jpeg.JPEG
 import com.twelvemonkeys.imageio.metadata.jpeg.JPEGSegmentUtil
 import com.twelvemonkeys.imageio.metadata.tiff.TIFF
@@ -14,6 +15,7 @@ import java.awt.color.ColorSpace
 import java.awt.geom.AffineTransform
 import java.awt.image.BufferedImage
 import java.io.ByteArrayOutputStream
+import java.lang.management.ManagementFactory
 import javax.imageio.IIOImage
 import javax.imageio.ImageIO
 import javax.imageio.ImageReader
@@ -35,11 +37,20 @@ private const val BLUR_QUALITY = 0.4f
 // A file of a few kilobytes can decode to gigabytes
 private const val MAX_PIXELS = 50_000_000L
 
-// The decoder keeps a large progressive jpeg in memory as a whole, outside of the heap. More of them at once can take
-// more than a small server has.
-private val decoding = Dispatchers.Default.limitedParallelism(2)
+private const val GIBIBYTE = 1024L * 1024 * 1024
+
+// The decoder keeps a large progressive jpeg in memory as a whole, outside of the heap, which takes up to 300 MB. Half of
+// the cores stay free for everything else.
+private val decoding =
+    Dispatchers.Default.limitedParallelism(
+        minOf(memoryBytes() / GIBIBYTE, Runtime.getRuntime().availableProcessors() / 2L).coerceAtLeast(2).toInt(),
+    )
 
 private val log = logger {}
+
+// In a container this is the memory the container may use
+private fun memoryBytes(): Long =
+    (ManagementFactory.getOperatingSystemMXBean() as OperatingSystemMXBean).totalMemorySize
 
 /** Fits the image into a small jpeg. */
 suspend fun thumbnail(image: ByteArray): ByteArray? =
