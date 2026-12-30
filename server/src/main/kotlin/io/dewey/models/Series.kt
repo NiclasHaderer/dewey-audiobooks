@@ -17,7 +17,6 @@ open class Series(
     val cover: Image?,
     val description: String?,
     val genres: List<String>,
-    // Only of the first few books, which are the ones a client draws
     val bookCovers: List<Image>,
     val addedAt: Instant,
 )

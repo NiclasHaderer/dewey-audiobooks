@@ -78,9 +78,6 @@ context(_: Transaction)
 fun SeriesRow.toModel(authorOrder: SortOrder = SortOrder.ASC): Series =
     seriesToModels(listOf(this), authorOrder).single()
 
-// A series is drawn as a stack of this many book covers
-private const val STACKED_COVERS = 3
-
 context(_: Transaction)
 fun seriesToModels(
     rows: List<SeriesRow>,
@@ -90,8 +87,7 @@ fun seriesToModels(
     val ids = rows.map { it.id }
     val authors = seriesAuthors(ids)
     val books = seriesBooks(ids)
-    val stacks = books.mapValues { (_, books) -> books.mapNotNull { it.coverID }.take(STACKED_COVERS) }
-    val covers = images(rows.map { it.coverID } + stacks.values.flatten())
+    val covers = images(rows.map { it.coverID } + books.values.flatten().map { it.coverID })
     return rows.map { row ->
         val ownBooks = books[row.id].orEmpty()
         Series(
@@ -109,7 +105,7 @@ fun seriesToModels(
                     .sortedBy { it.name.lowercase() }
                     .let { if (authorOrder == SortOrder.DESC) it.reversed() else it },
             genres = ownBooks.flatMap { it.genres }.distinctBy { it.lowercase() },
-            bookCovers = stacks[row.id].orEmpty().mapNotNull { covers[it] },
+            bookCovers = ownBooks.mapNotNull { covers[it.coverID] },
             addedAt = row.addedAt,
         )
     }
