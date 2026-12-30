@@ -28,7 +28,7 @@ export const nativeRuntime: AppRuntime = {
   onRendered: () => void native.launchScreen.hide(),
   storage: nativeStorage,
   navigation: nativeNavigation,
-  showTheme: theme => void native.appearance.setTheme({ theme }),
+  colorSystemBars: theme => void native.appearance.setTheme({ theme }),
   audio: nativeAudioOutput,
   keeper: nativeBookKeeper,
   bookFiles: nativeBookFiles,

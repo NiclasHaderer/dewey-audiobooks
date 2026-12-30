@@ -8,6 +8,7 @@ import {
   SelectTrigger,
   SelectValue as SelectValueDisplay,
 } from "@dewey/components/ui/select"
+import { useOpenUntilBack } from "@dewey/hooks/use-close-on-back"
 import { deepEquals } from "@dewey/utils/deep-equals"
 
 type SelectValue<T> = {
@@ -131,6 +132,7 @@ export function OptionSelect<T, MULTIPLE extends boolean = false>({
 
   return (
     <ShadSelect
+      {...useOpenUntilBack()}
       isDisabled={disabled}
       placeholder={title}
       className={cn("h-fit", outerClassName)}

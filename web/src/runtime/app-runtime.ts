@@ -28,7 +28,7 @@ export interface AppRuntime {
   storage: AppStorage
   navigation: Navigation
   // Colors the system bars around the page.
-  showTheme: (theme: Theme) => void
+  colorSystemBars: (theme: Theme) => void
   audio: AudioOutput
   keeper: BookKeeper
   bookFiles: OfflineBookFiles

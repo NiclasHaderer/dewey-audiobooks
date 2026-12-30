@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from "react"
 import type { Navigation } from "../navigation"
+import { closeOnBack } from "./back-button"
 import { createTabStacks } from "./tab-stacks"
 
 const stacks = createTabStacks(location.pathname + location.search)
@@ -20,6 +21,7 @@ export const nativeNavigation: Navigation = {
   navigate,
   canGoBack: stacks.canGoBack,
   back: stacks.back,
+  closeOnBack,
   useTab: () => useSyncExternalStore(stacks.subscribe, stacks.tab),
   openTab: stacks.openTab,
   closeTab: stacks.closeTab,

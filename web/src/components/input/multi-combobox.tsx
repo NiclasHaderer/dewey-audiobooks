@@ -12,6 +12,7 @@ import {
   ComboboxItem,
   ComboboxList,
 } from "@dewey/components/ui/combobox"
+import { useCloseOnBack } from "@dewey/hooks/use-close-on-back"
 
 interface Option<K extends string> {
   id: K
@@ -46,6 +47,10 @@ export const MultiCombobox = <K extends string>({
   const showCreate =
     !!onCreate && trimmed.length > 0 && !options.some(option => option.label.toLowerCase() === trimmedLower)
 
+  // A combobox cannot be closed from outside, but it closes when its input loses the focus.
+  const [isOpen, setIsOpen] = useState(false)
+  useCloseOnBack(isOpen, () => (document.activeElement as HTMLElement | null)?.blur())
+
   const handleChange = async (keys: (string | number)[]) => {
     const ids = keys.map(String)
     setQuery("")
@@ -66,6 +71,7 @@ export const MultiCombobox = <K extends string>({
         onInputChange={setQuery}
         defaultFilter={(text, input) => contains(text, input.trim())}
         allowsEmptyCollection
+        onOpenChange={setIsOpen}
       >
         <ComboboxChips>
           {leftIcon ? <span className="text-muted-foreground flex items-center [&_svg]:size-4">{leftIcon}</span> : null}

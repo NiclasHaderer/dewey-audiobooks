@@ -18,7 +18,7 @@ export const webRuntime: AppRuntime = {
   onRendered: () => {},
   storage: localStorage,
   navigation: webNavigation,
-  showTheme: () =>
+  colorSystemBars: () =>
     document
       .querySelector('meta[name="theme-color"]')
       ?.setAttribute("content", getComputedStyle(document.body).backgroundColor),

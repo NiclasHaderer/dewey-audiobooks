@@ -9,6 +9,7 @@ import { LibrarySearch } from "@dewey/components/menu/library-search"
 import { accountItem, appItem } from "@dewey/components/menu/settings-nav"
 import { Avatar, AvatarFallback } from "@dewey/components/ui/avatar"
 import { DropdownMenu, DropdownMenuItem, DropdownMenuSeparator } from "@dewey/components/ui/dropdown-menu"
+import { useOpenUntilBack } from "@dewey/hooks/use-close-on-back"
 import { useBreakpoint } from "@dewey/hooks/use-media-query"
 import { href } from "@dewey/hrefs"
 import { useCurrentUser } from "@dewey/queries/current-user-queries"
@@ -43,7 +44,7 @@ const AccountMenu: FC = () => {
   const initial = user?.username ? user.username.charAt(0).toUpperCase() : <UserIcon className="h-5 w-5" />
 
   return (
-    <MenuTrigger>
+    <MenuTrigger {...useOpenUntilBack()}>
       <Button
         id="user-account-menu"
         className="group bg-popover hover:bg-accent focus-visible:bg-accent flex h-12 cursor-pointer items-center gap-1.5 rounded-full p-1 transition-colors outline-none sm:pr-3"

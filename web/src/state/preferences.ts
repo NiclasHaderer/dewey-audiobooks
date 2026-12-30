@@ -41,7 +41,7 @@ export const preferences = {
 const applyAppearance = ({ theme, accent }: Preferences) => {
   document.documentElement.dataset.theme = theme
   document.documentElement.dataset.accent = accent
-  runtime.showTheme(theme)
+  runtime.colorSystemBars(theme)
 }
 
 /** index.html sets the same attributes before the first paint; this keeps them, and the browser bar, up to date. */
