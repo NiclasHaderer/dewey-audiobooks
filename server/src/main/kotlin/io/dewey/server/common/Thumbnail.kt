@@ -54,11 +54,13 @@ private fun memoryBytes(): Long =
 
 /** Fits the image into a small jpeg. */
 suspend fun thumbnail(image: ByteArray): ByteArray? =
-    decode(image) { reader ->
-        reader.readSmall(THUMBNAIL_SIZE)?.upright(image.orientation())?.toJpeg(THUMBNAIL_QUALITY)
+    withContext(decoding) {
+        decode(image) { reader ->
+            reader.readSmall(THUMBNAIL_SIZE)?.upright(image.orientation())?.toJpeg(THUMBNAIL_QUALITY)
+        }
     }
 
-suspend fun imagePreview(image: ByteArray): ImagePreview? =
+fun imagePreview(image: ByteArray): ImagePreview? =
     decode(image) { reader ->
         val orientation = image.orientation()
         reader.readSmall(BLUR_SIZE)?.upright(orientation)?.toJpeg(BLUR_QUALITY)?.let { blur ->
@@ -73,28 +75,27 @@ suspend fun imagePreview(image: ByteArray): ImagePreview? =
     }
 
 /** Null for an image that Java cannot decode correctly, such as an avif, a CMYK jpeg or a broken file. */
-private suspend fun <T> decode(
+private fun <T> decode(
     image: ByteArray,
     block: (ImageReader) -> T?,
-): T? =
-    withContext(decoding) {
-        val input = MemoryCacheImageInputStream(image.inputStream())
-        val reader = ImageIO.getImageReaders(input).asSequence().firstOrNull() ?: return@withContext null
-        try {
-            reader.input = input
-            if (reader.getWidth(0).toLong() * reader.getHeight(0) > MAX_PIXELS) null else block(reader)
-        } catch (e: Exception) {
-            // The readers throw all kinds of unchecked exceptions for a broken file
-            log.warn { "Could not decode an image: $e" }
-            null
-        } catch (e: OutOfMemoryError) {
-            // A lossless webp is decoded at its full size, which a small heap has no room for
-            log.warn { "Could not decode an image: $e" }
-            null
-        } finally {
-            reader.dispose()
-        }
+): T? {
+    val input = MemoryCacheImageInputStream(image.inputStream())
+    val reader = ImageIO.getImageReaders(input).asSequence().firstOrNull() ?: return null
+    return try {
+        reader.input = input
+        if (reader.getWidth(0).toLong() * reader.getHeight(0) > MAX_PIXELS) null else block(reader)
+    } catch (e: Exception) {
+        // The readers throw all kinds of unchecked exceptions for a broken file
+        log.warn { "Could not decode an image: $e" }
+        null
+    } catch (e: OutOfMemoryError) {
+        // A lossless webp is decoded at its full size, which a small heap has no room for
+        log.warn { "Could not decode an image: $e" }
+        null
+    } finally {
+        reader.dispose()
     }
+}
 
 private fun ImageReader.readSmall(size: Int): BufferedImage? {
     // Skipping pixels while reading saves most of the memory, and what is left is still enough to average over

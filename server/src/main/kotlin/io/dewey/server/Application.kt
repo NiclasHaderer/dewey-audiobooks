@@ -28,7 +28,6 @@ import io.dewey.server.api.webRouting
 import io.dewey.server.common.stop
 import io.dewey.server.config.DeweyConfig
 import io.dewey.server.database.DatabaseConnector
-import io.dewey.server.database.access.keepAddingImagePreviews
 import io.dewey.server.di.setupDependencyInjection
 import io.dewey.server.file.scanner.LibraryImportPipeline
 import io.dewey.server.file.scanner.LibraryWatcher
@@ -51,7 +50,6 @@ import io.ktor.server.engine.embeddedServer
 import io.ktor.server.netty.Netty
 import io.ktor.server.routing.routing
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.launch
 import org.koin.ktor.ext.get
 import java.util.logging.LogManager
 
@@ -152,6 +150,5 @@ fun Application.routing() {
 fun Application.startBackgroundJobs() {
     get<LibraryWatcher>().start()
     get<LibraryImportPipeline>().start()
-    get<CoroutineScope>().launch { keepAddingImagePreviews() }
     monitor.subscribe(ApplicationStopping) { get<CoroutineScope>().stop() }
 }

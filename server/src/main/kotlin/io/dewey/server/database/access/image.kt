@@ -4,31 +4,19 @@ import io.dewey.models.ImagePreview
 import io.dewey.server.common.imagePreview
 import io.dewey.server.database.tables.ImagePreviewTable
 import io.dewey.server.database.tables.ImageTable
-import io.github.oshai.kotlinlogging.KotlinLogging.logger
-import kotlinx.coroutines.channels.Channel
 import org.jetbrains.exposed.v1.core.CustomFunction
 import org.jetbrains.exposed.v1.core.LongColumnType
 import org.jetbrains.exposed.v1.core.Transaction
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.core.inList
-import org.jetbrains.exposed.v1.core.intLiteral
-import org.jetbrains.exposed.v1.core.statements.StatementInterceptor
 import org.jetbrains.exposed.v1.core.statements.api.ExposedBlob
-import org.jetbrains.exposed.v1.core.stringLiteral
+import org.jetbrains.exposed.v1.jdbc.insert
 import org.jetbrains.exposed.v1.jdbc.insertAndGetId
-import org.jetbrains.exposed.v1.jdbc.insertIgnore
 import org.jetbrains.exposed.v1.jdbc.select
 import org.jetbrains.exposed.v1.jdbc.selectAll
-import org.jetbrains.exposed.v1.jdbc.transactions.TransactionManager
-import org.jetbrains.exposed.v1.jdbc.transactions.transaction
-import kotlin.coroutines.cancellation.CancellationException
 import kotlin.uuid.Uuid
 
-private val log = logger {}
-
 private val imageLength = CustomFunction("length", LongColumnType(), ImageTable.image)
-
-private val savedImages = Channel<Uuid>(Channel.UNLIMITED)
 
 context(_: Transaction)
 fun imageSizeBytes(id: Uuid?): Long? =
@@ -50,44 +38,6 @@ fun imagePreviews(ids: Collection<Uuid?>): Map<Uuid, ImagePreview> =
                 ImagePreview(it[ImagePreviewTable.width], it[ImagePreviewTable.height], it[ImagePreviewTable.blur])
         }
 
-/** Adds the preview to each image that is saved and has none, until it is cancelled. */
-suspend fun keepAddingImagePreviews() {
-    for (id in savedImages) addImagePreview(id)
-}
-
-// A failure only costs this one image its preview
-private suspend fun addImagePreview(id: Uuid) {
-    try {
-        // Every track of a book saves the same cover again
-        val bytes = transaction { if (imagePreviews(listOf(id)).isEmpty()) imageBytes(id) else null } ?: return
-        // Outside of a transaction, because decoding takes a while and SQLite allows a single writer
-        val preview = imagePreview(bytes) ?: return
-        transaction { savePreview(id, preview) }
-    } catch (e: CancellationException) {
-        throw e
-    } catch (e: Exception) {
-        log.warn(e) { "Could not add the preview of image $id" }
-    }
-}
-
-// Selects the id, so nothing is stored for an image that was deleted in the meantime
-context(_: Transaction)
-private fun savePreview(
-    id: Uuid,
-    preview: ImagePreview,
-) = with(ImagePreviewTable) {
-    insertIgnore(
-        ImageTable
-            .select(
-                ImageTable.id,
-                intLiteral(preview.width),
-                intLiteral(preview.height),
-                stringLiteral(preview.blur),
-            ).where { ImageTable.id eq id },
-        columns = listOf(image, width, height, blur),
-    )
-}
-
 context(_: Transaction)
 private fun imageBytes(id: Uuid): ByteArray? =
     ImageTable
@@ -98,14 +48,23 @@ private fun imageBytes(id: Uuid): ByteArray? =
         ?.bytes
 
 context(_: Transaction)
-private fun addPreviewOnCommit(id: Uuid) =
-    TransactionManager.current().registerInterceptor(
-        object : StatementInterceptor {
-            override fun afterCommit(transaction: Transaction) {
-                savedImages.trySend(id)
-            }
-        },
-    )
+private fun createImage(imageBytes: ByteArray): Uuid =
+    ImageTable.insertAndGetId { it[image] = ExposedBlob(imageBytes) }.value
+
+context(_: Transaction)
+private fun addMissingPreview(
+    imageID: Uuid,
+    imageBytes: ByteArray,
+) {
+    if (imagePreviews(listOf(imageID)).isNotEmpty()) return
+    val preview = imagePreview(imageBytes) ?: return
+    ImagePreviewTable.insert {
+        it[image] = imageID
+        it[width] = preview.width
+        it[height] = preview.height
+        it[blur] = preview.blur
+    }
+}
 
 context(_: Transaction)
 fun getOrCreateImage(
@@ -113,13 +72,6 @@ fun getOrCreateImage(
     currentImageID: Uuid?,
 ): Uuid? {
     if (newImage == null) return currentImageID
-    val currentBytes = currentImageID?.let { imageBytes(it) }
-    val id =
-        if (currentBytes?.contentEquals(newImage) == true) {
-            currentImageID
-        } else {
-            ImageTable.insertAndGetId { it[image] = ExposedBlob(newImage) }.value
-        }
-    addPreviewOnCommit(id)
-    return id
+    val unchangedID = currentImageID?.takeIf { imageBytes(it).contentEquals(newImage) }
+    return (unchangedID ?: createImage(newImage)).also { addMissingPreview(it, newImage) }
 }

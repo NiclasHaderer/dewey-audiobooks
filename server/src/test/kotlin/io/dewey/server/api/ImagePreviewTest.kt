@@ -8,7 +8,6 @@ import io.dewey.server.common.imagePreview
 import io.dewey.server.common.thumbnail
 import io.dewey.server.copySettled
 import io.dewey.server.database.access.getOrCreateImage
-import io.dewey.server.database.access.keepAddingImagePreviews
 import io.dewey.server.database.tables.AuthorTable
 import io.dewey.server.database.tables.BookTable
 import io.dewey.server.database.tables.ImagePreviewTable
@@ -22,13 +21,7 @@ import io.dewey.server.newSeries
 import io.dewey.server.pngBytes
 import io.dewey.server.registerWithAccess
 import io.dewey.server.scanToEnd
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.cancelAndJoin
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeout
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.jdbc.deleteAll
 import org.jetbrains.exposed.v1.jdbc.selectAll
@@ -54,8 +47,6 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
-import kotlin.time.Duration.Companion.milliseconds
-import kotlin.time.Duration.Companion.seconds
 
 class ImagePreviewTest : DeweyTest() {
     @Test
@@ -70,7 +61,6 @@ class ImagePreviewTest : DeweyTest() {
                 BookTable.update({ BookTable.id eq bookId }) { it[coverId] = imageId }
                 AuthorTable.update({ AuthorTable.id eq authorId }) { it[AuthorTable.imageId] = imageId }
             }
-            whileAddingPreviews { awaitPreviews(1) }
             val token = bearer(registerWithAccess("listener", libId, LibraryPermissionLevel.READONLY))
 
             val preview = api.getBook(bookId, libId, token).body().coverPreview!!
@@ -95,23 +85,17 @@ class ImagePreviewTest : DeweyTest() {
         fixture.copySettled(root.resolve("Author/Book").createDirectories().resolve("book.mp3"))
         val libId = newLibrary("lib", folders = listOf(root.toString()), metadataAgents = emptyList())
         val pipeline = getKoin().get<LibraryImportPipeline>()
-        runBlocking {
-            whileAddingPreviews {
-                pipeline.scanToEnd(libId)
-                awaitPreviews(1)
-                transaction { ImagePreviewTable.deleteAll() }
+        pipeline.scanToEnd(libId)
+        transaction { ImagePreviewTable.deleteAll() }
 
-                pipeline.scanToEnd(libId, reanalyze = true)
-                awaitPreviews(1)
-            }
-        }
+        pipeline.scanToEnd(libId, reanalyze = true)
+        assertEquals(1, transaction { ImagePreviewTable.selectAll().count() })
     }
 
     @Test
-    fun `an image that cannot be decoded has no preview`() =
-        runBlocking {
-            assertNull(imagePreview(pngBytes(1, 2, 3)))
-        }
+    fun `an image that cannot be decoded has no preview`() {
+        assertNull(imagePreview(pngBytes(1, 2, 3)))
+    }
 
     @Test
     fun `a photo is turned the way its exif data says`() {
@@ -120,7 +104,7 @@ class ImagePreviewTest : DeweyTest() {
         photo.createGraphics().fillRect(0, 0, 100, 100)
         val turned = jpegBytes(photo).withOrientation(6)
 
-        val preview = runBlocking { imagePreview(turned) }!!
+        val preview = imagePreview(turned)!!
         assertEquals(100 to 200, preview.width to preview.height)
         val small = ImageIO.read(runBlocking { thumbnail(turned) }!!.inputStream())
         assertEquals(100 to 200, small.width to small.height)
@@ -148,7 +132,7 @@ class ImagePreviewTest : DeweyTest() {
             writer.write(null, IIOImage(raster, null, null), null)
         }
 
-        assertNull(runBlocking { imagePreview(bytes.toByteArray()) })
+        assertNull(imagePreview(bytes.toByteArray()))
     }
 
     @Test
@@ -157,21 +141,9 @@ class ImagePreviewTest : DeweyTest() {
             Base64.decode(
                 "UklGRjwAAABXRUJQVlA4IDAAAADQAQCdASoDAAIAAgA0JaACdLoB+AADsAD+8MQL/yC5YXXI1/8gP+QH/ID/+PIAAAA=",
             )
-        val preview = runBlocking { imagePreview(webp) }!!
+        val preview = imagePreview(webp)!!
         assertEquals(3 to 2, preview.width to preview.height)
     }
-
-    private suspend fun whileAddingPreviews(block: suspend () -> Unit) =
-        withContext(Dispatchers.IO) {
-            val job = launch { keepAddingImagePreviews() }
-            block()
-            job.cancelAndJoin()
-        }
-
-    private suspend fun awaitPreviews(count: Long) =
-        withTimeout(10.seconds) {
-            while (transaction { ImagePreviewTable.selectAll().count() } < count) delay(10.milliseconds)
-        }
 
     private fun BufferedImage.red(
         x: Int,
