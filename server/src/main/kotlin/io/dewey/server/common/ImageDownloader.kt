@@ -40,11 +40,7 @@ class ImageDownloader {
         return bytes
     }
 
-    /**
-     * For a cover that comes along with other metadata, which is worth having without it. A connection that breaks or
-     * times out is still thrown, because trying again later can help then. A host that does not resolve is not, because
-     * it can be gone for good.
-     */
+    /** Still throws when a connection breaks or times out, because trying again later can help then. */
     suspend fun downloadOrNull(source: String?): ByteArray? {
         val failure =
             try {

@@ -30,7 +30,6 @@ class ReadonlyFileTagger(
     init {
         TagLibFile(filePath).use { file ->
             properties = file.properties()
-            // The art embedded in a track can be anything at all
             val pictures =
                 file.pictures().filter { it.data.size <= MAX_IMAGE_BYTES && imageContentType(it.data) != null }
             cover = (pictures.find { it.type == "Front Cover" } ?: pictures.firstOrNull())?.data

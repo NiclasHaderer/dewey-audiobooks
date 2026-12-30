@@ -6,20 +6,12 @@ const val MAX_IMAGE_BYTES = 16 * 1024 * 1024
 
 fun imageContentType(bytes: ByteArray): ContentType? =
     when {
-        // Any segment can follow the start marker, so only these three bytes are the same in every jpeg.
         bytes.startsWith("\u00FF\u00D8\u00FF") -> ContentType.Image.JPEG
-
         bytes.startsWith("\u0089PNG\r\n\u001A\n") -> ContentType.Image.PNG
-
         bytes.startsWith("GIF8") -> ContentType.Image.GIF
-
         bytes.startsWith("RIFF") && bytes.startsWith("WEBP", offset = 8) -> ContentType.Image.WEBP
-
-        // avis is an animated avif.
         bytes.startsWith("ftypavif", offset = 4) || bytes.startsWith("ftypavis", offset = 4) -> ContentType.Image.AVIF
-
         bytes.startsWith("BM") -> ContentType.Image.BMP
-
         else -> null
     }
 
