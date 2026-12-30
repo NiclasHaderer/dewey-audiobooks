@@ -6,7 +6,7 @@ import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.jdbc.SchemaUtils
 import org.jetbrains.exposed.v1.jdbc.insert
 
-class `07_ADD_SERVER_SETTINGS` : Migration() {
+class `08_ADD_SERVER_SETTINGS` : Migration() {
     private object ServerSettings : Table("server_settings") {
         val id = integer("id").check { it eq 1 }
         val scanCron = text("scan_cron").nullable()
