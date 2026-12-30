@@ -4,7 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
-    types: [opened, synchronize, reopened, labeled]
+    types: [opened, synchronize, reopened, ready_for_review, labeled]
 
 # A new push to a PR replaces its older runs, while every commit on main keeps its own result
 concurrency:
@@ -18,8 +18,8 @@ permissions:
 jobs:
   changes:
     name: Detect changes
-    # Every other job needs this one, so a PR without the label runs none of them
-    if: github.event_name == 'push' || contains(github.event.pull_request.labels.*.name, 'run-ci')
+    # Every other job needs this one, so a draft PR runs none of them
+    if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
     outputs:
       server: ${{ steps.filter.outputs.server }}
@@ -121,7 +121,7 @@ jobs:
       - name: Fail if CI did not run
         if: needs.changes.result == 'skipped'
         run: |
-          echo "::error::Add the run-ci label to this PR to run CI."
+          echo "::error::Mark this PR as ready for review to run CI."
           exit 1
 
       - name: Fail if any child failed
