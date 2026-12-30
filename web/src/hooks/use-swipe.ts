@@ -9,18 +9,12 @@ const END_RESISTANCE = 0.25
 
 type Direction = 1 | -1
 
-export interface Release {
-  // The page to go to, relative to the current one. Undefined when the swipe was too short or there is none.
-  direction: Direction | undefined
-  // In pixels per second.
-  velocity: number
-}
-
 interface SwipeHandlers {
   canGo: (direction: Direction) => boolean
   onStart: () => void
   onMove: (offset: number) => void
-  onRelease: (release: Release) => void
+  // Gets the page to go to, relative to the current one. Undefined when the swipe was too short or there is none.
+  onRelease: (direction: Direction | undefined) => void
 }
 
 // A swipe that starts in a horizontal scroller scrolls it instead of changing pages. scrollWidth and clientWidth are
@@ -96,7 +90,7 @@ export const useSwipe = (element: HTMLElement | null, handlers: SwipeHandlers) =
 
     const release = (direction: Direction | undefined) => {
       start = null
-      current.current.onRelease({ direction, velocity: velocity * 1000 })
+      current.current.onRelease(direction)
     }
 
     const up = (event: PointerEvent) => {

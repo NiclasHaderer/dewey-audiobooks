@@ -21,7 +21,7 @@ import { navigate } from "wouter/use-browser-location"
 import { PageScrollBar } from "@dewey/components/page-scroll-bar"
 import { useEvent } from "@dewey/hooks/use-event"
 import { PageTitleContext, showTitle } from "@dewey/hooks/use-page-title"
-import { Release, useSwipe } from "@dewey/hooks/use-swipe"
+import { useSwipe } from "@dewey/hooks/use-swipe"
 import { glide, useGlideStyle } from "@dewey/lib/glide"
 
 // A fast flick's velocity never overshoots.
@@ -100,7 +100,8 @@ const Pager: FC<{ pages: string[]; index: number; open: boolean; routes: ReactNo
   // page switch.
   const [width] = useState(() => motionValue(window.innerWidth))
   const x = useMotionValue(-index * width.get())
-  const release = useRef<Release>(undefined)
+  // Motion reports no speed anymore 30 ms after the last move, and rendering the next page can take longer.
+  const releaseVelocity = useRef<number>(undefined)
   const browserAnimated = useRef(false)
 
   const [shown, setShown] = useState<{ index: number; open: boolean; leaving?: number }>({ index, open })
@@ -133,11 +134,6 @@ const Pager: FC<{ pages: string[]; index: number; open: boolean; routes: ReactNo
   if (wanted.some(path => !mounted.has(path)))
     setMounted(new Set([...mounted, ...wanted].filter(path => pages.includes(path))))
 
-  // A chip can jump over several pages. The page it leaves then stands in for the neighbour, so the slide is always
-  // one screen long.
-  const jumped = leaving !== undefined && !near(leaving, index)
-  const standIn = jumped ? index + Math.sign(leaving - index) : undefined
-
   // iOS Safari and Chrome on Android animate their edge-swipe Back themselves, and pages cannot turn that off. Sliding
   // the page in again on top would animate the same navigation twice.
   useEffect(() => {
@@ -155,17 +151,16 @@ const Pager: FC<{ pages: string[]; index: number; open: boolean; routes: ReactNo
   const settle = (velocity?: number) => glide(x, -index * width.get(), { ...SETTLE, velocity })
 
   const onIndexChange = useEffectEvent(() => {
-    const velocity = release.current?.velocity
-    release.current = undefined
-    if (leaving === undefined || reducedMotion || browserAnimated.current) {
+    const velocity = releaseVelocity.current
+    releaseVelocity.current = undefined
+    // Between pages that are not neighbours, a slide would pass pages that may not be mounted.
+    if (leaving === undefined || !near(leaving, index) || reducedMotion || browserAnimated.current) {
       x.jump(-index * width.get())
       rest()
       return
     }
-    if (standIn !== undefined) x.jump(x.get() + (leaving - standIn) * width.get())
     void settle(velocity).then(rest)
   })
-  // A layout effect, so a page that stands in for the neighbour never paints in its new place before the track moved.
   useLayoutEffect(() => onIndexChange(), [index])
 
   // The chip that was just activated is on the page being left. A layout effect, because the browser drops the focus as
@@ -181,21 +176,21 @@ const Pager: FC<{ pages: string[]; index: number; open: boolean; routes: ReactNo
     rest()
   })
 
+  // Relative to the page's own place on the track, which moves when the window is resized during a swipe.
   const origin = useRef(0)
   useSwipe(element, {
     canGo: direction => pages[index + direction] !== undefined,
     onStart: () => {
       x.stop()
-      // The slide that was stopped never arrives. A page that stands in for the neighbour stays until the finger lets go,
-      // because the real one may not be mounted yet.
-      if (!jumped) rest()
-      origin.current = x.get()
+      // The slide that was stopped never arrives.
+      rest()
+      origin.current = x.get() + index * width.get()
     },
-    onMove: offset => x.set(origin.current + offset),
-    onRelease: result => {
-      if (!result.direction) return void settle(result.velocity).then(rest)
-      release.current = result
-      navigate(pages[index + result.direction])
+    onMove: offset => x.set(origin.current - index * width.get() + offset),
+    onRelease: direction => {
+      if (!direction) return void settle().then(rest)
+      releaseVelocity.current = x.getVelocity()
+      navigate(pages[index + direction])
     },
   })
 
@@ -204,12 +199,12 @@ const Pager: FC<{ pages: string[]; index: number; open: boolean; routes: ReactNo
       <div ref={track} className="absolute inset-0 will-change-transform">
         {pages.map((path, page) => {
           if (!mounted.has(path)) return null
-          const visible = page === index || page === leaving || (near(page, settledIndex) && page !== standIn)
+          const visible = page === index || page === leaving || near(page, settledIndex)
           return (
             <Page
               key={path}
               path={path}
-              slot={page === leaving && standIn !== undefined ? standIn : page}
+              slot={page}
               active={open && page === index}
               visible={visible}
               // Changing it restyles everything on the page, so the page being left waits for the end of the slide. A
