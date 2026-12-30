@@ -6,6 +6,7 @@ import io.dewey.client.models.AccessTokenPermissions
 import io.dewey.client.models.BookUpdate
 import io.dewey.client.models.CreateAccessToken
 import io.dewey.client.models.DeweyChangePassword
+import io.dewey.client.models.DeweyCreateUser
 import io.dewey.client.models.DeweyLoginUser
 import io.dewey.client.models.DeweyModifyPermissions
 import io.dewey.client.models.DeweyRenameUser
@@ -98,6 +99,12 @@ class AccessTokenTest : DeweyTest() {
             assertEquals(
                 HttpStatusCode.Forbidden,
                 api.updateUsername(adminId, DeweyRenameUser("x"), token.headers).status,
+            )
+            assertEquals(
+                HttpStatusCode.Forbidden,
+                api
+                    .createUser(DeweyCreateUser(TEST_PASSWORD, permissions.permissions, "friend"), token.headers)
+                    .status,
             )
             assertEquals(HttpStatusCode.Forbidden, api.deleteUser(listenerId, token.headers).status)
             assertEquals(HttpStatusCode.Forbidden, api.deleteUser(adminId, token.headers).status)

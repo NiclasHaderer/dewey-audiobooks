@@ -1,10 +1,12 @@
 package io.dewey.server.api
 
 import io.dewey.auth.interactions.changeUserPassword
+import io.dewey.auth.interactions.createUser
 import io.dewey.auth.interactions.currentUser
 import io.dewey.auth.interactions.deleteUser
 import io.dewey.auth.interactions.displayUser
 import io.dewey.auth.interactions.getJwks
+import io.dewey.auth.interactions.getRegistration
 import io.dewey.auth.interactions.listUsers
 import io.dewey.auth.interactions.loginUser
 import io.dewey.auth.interactions.logoutUser
@@ -13,10 +15,12 @@ import io.dewey.auth.interactions.registerUser
 import io.dewey.auth.interactions.renameUser
 import io.dewey.auth.models.DeweyAccessToken
 import io.dewey.auth.models.DeweyChangePassword
+import io.dewey.auth.models.DeweyCreateUser
 import io.dewey.auth.models.DeweyJWKs
 import io.dewey.auth.models.DeweyLoginUser
 import io.dewey.auth.models.DeweyModifyPermissions
 import io.dewey.auth.models.DeweyRegisterUser
+import io.dewey.auth.models.DeweyRegistration
 import io.dewey.auth.models.DeweyRenameUser
 import io.dewey.auth.models.DeweyUser
 import io.dewey.auth.models.DeweyUserWithPermissions
@@ -38,6 +42,8 @@ fun Routing.authRoutes() {
 
     post<Api.Auth.Register, DeweyRegisterUser, DeweyUser>(RoutingContext::registerUser)
 
+    get<Api.Auth.Register, DeweyRegistration>(RoutingContext::getRegistration)
+
     get<Api.Auth.Jwks, DeweyJWKs>(RoutingContext::getJwks)
 
     put<Api.Auth.User.Id.Permissions, DeweyModifyPermissions<UpdateUserPermissions>, DeweyUser>(
@@ -53,6 +59,8 @@ fun Routing.authRoutes() {
     get<Api.Auth.User.All, List<DeweyUserWithPermissions<UserPermissions>>>(
         withTransaction(RoutingContext::listUsers),
     )
+
+    post<Api.Auth.User.All, DeweyCreateUser<UpdateUserPermissions>, DeweyUser>(RoutingContext::createUser)
 
     delete<Api.Auth.User.Id, Unit, Unit>(withTransaction(RoutingContext::deleteUser))
 

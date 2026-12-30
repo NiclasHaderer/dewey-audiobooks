@@ -1,14 +1,17 @@
+import { PlusIcon } from "lucide-react"
 import { useMemo } from "react"
 import { useSession } from "@dewey/client"
 import { DataTable } from "@dewey/components/data-table/data-table"
 import { DataTableToolbar } from "@dewey/components/data-table/data-table-toolbar"
 import { EditDialog, useEdit } from "@dewey/components/settings/settings-edit"
+import { Button } from "@dewey/components/ui/button"
 import { UserRow, userColumns } from "@dewey/components/user-columns"
 import { UserForm } from "@dewey/components/user-form"
 import { href } from "@dewey/hrefs"
 import { useDeleteUser, useUsers } from "@dewey/queries/user-queries"
 
-const userHref = (user: UserRow) => href("/settings/users/:userId", { userId: user.id })
+const userHref = (user: UserRow | "new") =>
+  user === "new" ? href("/settings/users/new") : href("/settings/users/:userId", { userId: user.id })
 
 export const UserManager = () => {
   const loggedInUserId = useSession(s => s.userId)
@@ -30,13 +33,18 @@ export const UserManager = () => {
           onRowClick={edit.open}
           emptyState="No users yet"
           toolbar={table => (
-            <DataTableToolbar table={table} searchColumnId="username" searchPlaceholder="Filter users..." />
+            <DataTableToolbar table={table} searchColumnId="username" searchPlaceholder="Filter users...">
+              <Button size="sm" className="h-8" aria-label="Create new user" onPress={() => edit.open("new")}>
+                <PlusIcon />
+                <span className="hidden sm:inline">Create new user</span>
+              </Button>
+            </DataTableToolbar>
           )}
         />
       </div>
       {edit.item && (
         <EditDialog key={edit.key} isOpen={edit.isOpen} onClose={edit.close}>
-          <UserForm user={edit.item} />
+          <UserForm user={edit.item === "new" ? undefined : edit.item} />
         </EditDialog>
       )}
     </>

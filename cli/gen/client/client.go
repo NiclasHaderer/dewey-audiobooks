@@ -96,6 +96,19 @@ func (c *Client) CreateSeries(ctx context.Context, libraryID models.UUID, body m
 	return out, err
 }
 
+func (c *Client) CreateUser(ctx context.Context, body models.DeweyCreateUser[models.UpdateUserPermissions]) (models.DeweyUser, error) {
+	r := request{
+		method:  "POST",
+		path:    "/api/auth/user",
+		body:    body,
+		hasBody: true,
+		secured: true,
+	}
+	var out models.DeweyUser
+	err := c.json(ctx, r, &out)
+	return out, err
+}
+
 func (c *Client) DeleteLibrary(ctx context.Context, libraryID models.UUID) error {
 	r := request{
 		method:  "DELETE",
@@ -410,6 +423,17 @@ func (c *Client) GetNextInSeries(ctx context.Context, opts *GetNextInSeriesOptio
 		secured: true,
 	}
 	var out models.List[models.Book]
+	err := c.json(ctx, r, &out)
+	return out, err
+}
+
+func (c *Client) GetRegistration(ctx context.Context) (models.DeweyRegistration, error) {
+	r := request{
+		method:  "GET",
+		path:    "/api/auth/register",
+		secured: false,
+	}
+	var out models.DeweyRegistration
 	err := c.json(ctx, r, &out)
 	return out, err
 }

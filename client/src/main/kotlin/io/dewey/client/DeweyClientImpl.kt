@@ -183,6 +183,29 @@ abstract class DeweyClientImpl(
             )
         }
 
+    override suspend fun createUser(
+        body: DeweyCreateUser<UpdateUserPermissions>,
+        headers: Headers,
+        onBeforeRequest: OnBeforeRequest<DeweyCreateUser<UpdateUserPermissions>>,
+        onAfterRequest: OnAfterRequest<DeweyCreateUser<UpdateUserPermissions>, DeweyUser>,
+    ): OpenApiHttpResponse<DeweyUser> =
+        run {
+            makeRequest(
+                RequestMetadata(
+                    path = "/api/auth/user",
+                    method = HttpMethod("POST"),
+                    headers = headers,
+                    body = body,
+                    shouldLogin = true,
+                    securitySchema = "admin-login",
+                ),
+                typeInfo<DeweyCreateUser<UpdateUserPermissions>>(),
+                typeInfo<DeweyUser>(),
+                onBeforeRequest = onBeforeRequest,
+                onAfterRequest = onAfterRequest,
+            )
+        }
+
     override suspend fun deleteLibrary(
         libraryId: Uuid,
         headers: Headers,
@@ -736,6 +759,28 @@ abstract class DeweyClientImpl(
                 ),
                 typeInfo<Unit>(),
                 typeInfo<List<Book>>(),
+                onBeforeRequest = onBeforeRequest,
+                onAfterRequest = onAfterRequest,
+            )
+        }
+
+    override suspend fun getRegistration(
+        headers: Headers,
+        onBeforeRequest: OnBeforeRequest<Unit>,
+        onAfterRequest: OnAfterRequest<Unit, DeweyRegistration>,
+    ): OpenApiHttpResponse<DeweyRegistration> =
+        run {
+            makeRequest(
+                RequestMetadata(
+                    path = "/api/auth/register",
+                    method = HttpMethod("GET"),
+                    headers = headers,
+                    body = Unit,
+                    shouldLogin = false,
+                    securitySchema = "null",
+                ),
+                typeInfo<Unit>(),
+                typeInfo<DeweyRegistration>(),
                 onBeforeRequest = onBeforeRequest,
                 onAfterRequest = onAfterRequest,
             )

@@ -70,6 +70,13 @@ interface DeweyClient {
         onAfterRequest: OnAfterRequest<SeriesCreate, SeriesDetailed> = { _, _ -> },
     ): OpenApiHttpResponse<SeriesDetailed>
 
+    suspend fun createUser(
+        body: DeweyCreateUser<UpdateUserPermissions>,
+        headers: Headers = Headers.Empty,
+        onBeforeRequest: OnBeforeRequest<DeweyCreateUser<UpdateUserPermissions>> = { _, _ -> },
+        onAfterRequest: OnAfterRequest<DeweyCreateUser<UpdateUserPermissions>, DeweyUser> = { _, _ -> },
+    ): OpenApiHttpResponse<DeweyUser>
+
     suspend fun deleteLibrary(
         libraryId: Uuid,
         headers: Headers = Headers.Empty,
@@ -243,6 +250,12 @@ interface DeweyClient {
         onBeforeRequest: OnBeforeRequest<Unit> = { _, _ -> },
         onAfterRequest: OnAfterRequest<Unit, List<Book>> = { _, _ -> },
     ): OpenApiHttpResponse<List<Book>>
+
+    suspend fun getRegistration(
+        headers: Headers = Headers.Empty,
+        onBeforeRequest: OnBeforeRequest<Unit> = { _, _ -> },
+        onAfterRequest: OnAfterRequest<Unit, DeweyRegistration> = { _, _ -> },
+    ): OpenApiHttpResponse<DeweyRegistration>
 
     suspend fun getSeries(
         id: Uuid,

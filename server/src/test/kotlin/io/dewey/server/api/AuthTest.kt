@@ -3,6 +3,7 @@ package io.dewey.server.api
 import io.dewey.client.models.DeweyChangePassword
 import io.dewey.client.models.DeweyLoginUser
 import io.dewey.client.models.DeweyRegisterUser
+import io.dewey.client.models.DeweyRegistration
 import io.dewey.client.models.DeweyRenameUser
 import io.dewey.server.DeweyTest
 import io.dewey.server.TEST_PASSWORD
@@ -20,6 +21,12 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class AuthTest : DeweyTest() {
+    @Test
+    fun `registration stays open when new signups are allowed`() =
+        deweyServer {
+            assertEquals(DeweyRegistration(firstUser = false, open = true), api.getRegistration().body())
+        }
+
     @Test
     fun `a taken username can neither be registered nor renamed to`() =
         deweyServer {

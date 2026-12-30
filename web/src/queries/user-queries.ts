@@ -1,11 +1,19 @@
 import { useMutation, useQuery } from "@tanstack/react-query"
-import { Api, UUID, UpdateUserPermissions } from "@dewey/client"
+import { Api, DeweyCreateUser, UUID, UpdateUserPermissions } from "@dewey/client"
 import { invalidates, queries } from "./query-definitions"
 
 export const useUsers = () => useQuery(queries.users)
 
 export const useUser = (userId: UUID) =>
   useQuery({ ...queries.users, select: users => users.find(user => user.id === userId) })
+
+export const useRegistration = (enabled: boolean) => useQuery({ ...queries.registration, enabled })
+
+export const useCreateUser = () =>
+  useMutation({
+    meta: { action: "create the user", invalidates: invalidates.membership },
+    mutationFn: (user: DeweyCreateUser<UpdateUserPermissions>) => Api.createUser(user),
+  })
 
 export const useUpdateUser = () =>
   useMutation({

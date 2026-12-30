@@ -45,6 +45,34 @@ internal fun userRow(id: Uuid): UserRow? =
         .firstOrNull()
         ?.toUserRow()
 
+context(_: Transaction)
+private fun setPermissions(
+    userId: Uuid,
+    permissions: UpdateUserPermissions,
+) {
+    val dbUser = userRow(userId)!!
+
+    if (dbUser.admin && !permissions.isAdmin) requireAnotherAdminExists(userId)
+    UserTable.update({ UserTable.id eq dbUser.id }) { it[admin] = permissions.isAdmin }
+    LibraryUserTable.deleteWhere { LibraryUserTable.user eq userId }
+    permissions.libraries.forEach { permission ->
+        val libraryId =
+            LibraryTable
+                .select(LibraryTable.id)
+                .where { LibraryTable.id eq permission.id }
+                .singleOrNull()
+                ?.get(LibraryTable.id) ?: throw ErrorResponse.notFound("Library", permission.id)
+        // TODO We are not super consistent with how we handle inserts. Sometimes we
+        //  require the [table]Row, someitmes we do this instead. But this is a probelm for
+        //  tomorrows Niclas...
+        LibraryUserTable.insert {
+            it[user] = dbUser.id
+            it[library] = libraryId
+            it[LibraryUserTable.permissions] = permission.permissions
+        }
+    }
+}
+
 fun Application.configureAuthentication() {
     val deweyConfig by inject<DeweyConfig>()
     val accessTokens by inject<AccessTokenRepository>()
@@ -101,7 +129,7 @@ fun Application.configureAuthentication() {
 
         isFirstUser { transaction { UserTable.selectAll().count() == 0L } }
 
-        createUser { newUser ->
+        createUser { newUser, permissions ->
             transaction {
                 rejectDuplicate(duplicateUsername(newUser.username)) {
                     val row =
@@ -113,7 +141,8 @@ fun Application.configureAuthentication() {
                             tokenVersion = 0,
                         )
                     UserTable.insert(row)
-                    row.toExternalUser()
+                    if (permissions != null) setPermissions(row.id, permissions)
+                    userRow(row.id)!!.toExternalUser()
                 }
             }
         }
@@ -154,27 +183,8 @@ fun Application.configureAuthentication() {
 
         updateUserPermissions { currentUser, permissions ->
             transaction {
-                val dbUser = userRow(currentUser.id)!!
-
-                if (dbUser.admin && !permissions.isAdmin) requireAnotherAdminExists(currentUser.id)
-                UserTable.update({ UserTable.id eq dbUser.id }) { it[admin] = permissions.isAdmin }
-                LibraryUserTable.deleteWhere { LibraryUserTable.user eq currentUser.id }
-                permissions.libraries.forEach { permission ->
-                    val libraryId =
-                        LibraryTable
-                            .select(LibraryTable.id)
-                            .where { LibraryTable.id eq permission.id }
-                            .single()[LibraryTable.id]
-                    // TODO We are not super consistent with how we handle inserts. Sometimes we
-                    //  require the [table]Row, someitmes we do this instead. But this is a probelm for
-                    //  tomorrows Niclas...
-                    LibraryUserTable.insert {
-                        it[user] = dbUser.id
-                        it[library] = libraryId
-                        it[LibraryUserTable.permissions] = permission.permissions
-                    }
-                }
-                userRow(dbUser.id)!!.toExternalUser()
+                setPermissions(currentUser.id, permissions)
+                userRow(currentUser.id)!!.toExternalUser()
             }
         }
 

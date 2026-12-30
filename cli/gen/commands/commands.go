@@ -1849,7 +1849,7 @@ func previewJobScheduleCommand(api API) *cobra.Command {
 func registerUserCommand(api API) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:     "register",
-		Short:   "Create an account (the first account becomes an admin)",
+		Short:   "Create an account if the server allows it (the first account becomes an admin)",
 		Args:    Args(),
 		Example: "$ dewey sessions register --body '{\"username\": \"...\", \"password\": \"...\"}'",
 		Annotations: map[string]string{

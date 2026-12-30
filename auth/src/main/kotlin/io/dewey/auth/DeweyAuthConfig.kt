@@ -97,7 +97,7 @@ class DeweyAuthConfig<PERMISSIONS, UPDATE_PERMISSIONS, TOKEN_PERMISSIONS>(
     val allowNewSignups: () -> Boolean,
     val getUserById: (id: Uuid) -> DeweyDatabaseUser?,
     val isFirstUser: () -> Boolean,
-    val createUser: (registeredUser: DeweyRegisteredUser) -> DeweyDatabaseUser,
+    val createUser: (registeredUser: DeweyRegisteredUser, permissions: UPDATE_PERMISSIONS?) -> DeweyDatabaseUser,
     val listAllUsers: () -> List<DeweyDatabaseUser>,
     val deleteUser: (user: DeweyDatabaseUser) -> Unit,
     val renameUser: (user: DeweyDatabaseUser, newName: String) -> DeweyDatabaseUser,
@@ -189,7 +189,8 @@ class DeweyAuthConfigBuilder<PERMISSIONS, UPDATE_PERMISSIONS, TOKEN_PERMISSIONS>
     private lateinit var allowNewSignups: () -> Boolean
     private lateinit var getUserById: (id: Uuid) -> DeweyDatabaseUser?
     private lateinit var isFirstUser: () -> Boolean
-    private lateinit var createUser: (registeredUser: DeweyRegisteredUser) -> DeweyDatabaseUser
+    private lateinit var createUser:
+        (registeredUser: DeweyRegisteredUser, permissions: UPDATE_PERMISSIONS?) -> DeweyDatabaseUser
     private lateinit var listAllUsers: () -> List<DeweyDatabaseUser>
     private lateinit var deleteUser: (user: DeweyDatabaseUser) -> Unit
     private lateinit var renameUser: (user: DeweyDatabaseUser, newName: String) -> DeweyDatabaseUser
@@ -310,7 +311,10 @@ class DeweyAuthConfigBuilder<PERMISSIONS, UPDATE_PERMISSIONS, TOKEN_PERMISSIONS>
         this.isFirstUser = isFirstUser
     }
 
-    fun createUser(createUser: (registeredUser: DeweyRegisteredUser) -> DeweyDatabaseUser) {
+    /** Has to create the user and grant the permissions together or not at all. */
+    fun createUser(
+        createUser: (registeredUser: DeweyRegisteredUser, permissions: UPDATE_PERMISSIONS?) -> DeweyDatabaseUser,
+    ) {
         this.createUser = createUser
     }
 

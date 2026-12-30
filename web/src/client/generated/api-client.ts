@@ -28,10 +28,12 @@ import type {
   CreatedAccessToken,
   DeweyAccessToken,
   DeweyChangePassword,
+  DeweyCreateUser,
   DeweyJWKs,
   DeweyLoginUser,
   DeweyModifyPermissions,
   DeweyRegisterUser,
+  DeweyRegistration,
   DeweyRenameUser,
   DeweyUser,
   DeweyUserWithPermissions,
@@ -205,6 +207,22 @@ export const createApi = (
     ): Promise<ApiResponse<SeriesDetailed>> => {
       return _request(
         `/api/libraries/${libraryId}/series`,
+        "POST",
+        "json",
+        _mergeHeaders(defaultHeadersImpl, headers),
+        body,
+        [...defaultInterceptors, ...interceptors],
+        executor,
+        true
+      )
+    },
+    createUser: (
+      body: DeweyCreateUser<UpdateUserPermissions>,
+      headers: HeadersInit = {},
+      interceptors: ApiInterceptor[] = []
+    ): Promise<ApiResponse<DeweyUser>> => {
+      return _request(
+        `/api/auth/user`,
         "POST",
         "json",
         _mergeHeaders(defaultHeadersImpl, headers),
@@ -582,6 +600,21 @@ export const createApi = (
         [...defaultInterceptors, ...interceptors],
         executor,
         true
+      )
+    },
+    getRegistration: (
+      headers: HeadersInit = {},
+      interceptors: ApiInterceptor[] = []
+    ): Promise<ApiResponse<DeweyRegistration>> => {
+      return _request(
+        `/api/auth/register`,
+        "GET",
+        "json",
+        _mergeHeaders(defaultHeadersImpl, headers),
+        undefined,
+        [...defaultInterceptors, ...interceptors],
+        executor,
+        false
       )
     },
     getSeries: (

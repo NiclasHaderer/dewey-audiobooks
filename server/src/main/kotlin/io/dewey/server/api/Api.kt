@@ -1,6 +1,7 @@
 package io.dewey.server.api
 
 import io.dewey.auth.interactions.DeweyChangePasswordParams
+import io.dewey.auth.interactions.DeweyCreateUserParams
 import io.dewey.auth.interactions.DeweyCurrentUserParams
 import io.dewey.auth.interactions.DeweyDeleteUserParams
 import io.dewey.auth.interactions.DeweyDisplayUserParams
@@ -98,7 +99,13 @@ class Api {
             method = "POST",
             status = 201,
             command = "register",
-            description = "Create an account (the first account becomes an admin)",
+            description = "Create an account if the server allows it (the first account becomes an admin)",
+        )
+        @Summary(
+            "Get registration",
+            method = "GET",
+            description = "Whether anyone can create an account, which is always the case for the first one",
+            cli = false,
         )
         @Resource("register")
         data class Register(
@@ -123,11 +130,19 @@ class Api {
             private val parent: Auth,
         ) {
             @Summary("List users", method = "GET", description = "List all accounts (admins only)")
+            @Summary(
+                "Create user",
+                method = "POST",
+                status = 201,
+                description = "Create an account for someone else (admins only)",
+            )
             @Secured(Guards.Admin)
+            @Secured(Guards.AdminLogin, method = "POST")
             @Resource("")
             data class All(
                 private val parent: User,
-            ) : DeweyListUserParams
+            ) : DeweyListUserParams,
+                DeweyCreateUserParams
 
             @Summary(
                 "List sessions",

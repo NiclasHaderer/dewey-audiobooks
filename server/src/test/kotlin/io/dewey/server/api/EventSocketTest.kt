@@ -64,7 +64,7 @@ import kotlin.time.Duration.Companion.seconds
 import kotlin.uuid.Uuid
 
 class EventSocketTest : DeweyTest() {
-    override fun configure(dataDir: Path) = DeweyConfig(dataDir = dataDir, settleMillis = 50)
+    override fun configure(dataDir: Path) = DeweyConfig(dataDir = dataDir, settleMillis = 50, allowNewSignups = true)
 
     private suspend fun ApplicationTestBuilder.events(
         token: String?,
