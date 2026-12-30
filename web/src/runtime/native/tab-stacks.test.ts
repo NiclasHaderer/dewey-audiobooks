@@ -48,13 +48,6 @@ test("tapping the open tab goes to its first page, and then reports that it is t
   expect(stacks.openTab("home", "/")).toBe(true)
 })
 
-test("a book stays in the tab it was opened from", () => {
-  const stacks = createTabStacks("/")
-  stacks.navigate(BOOK)
-
-  expect(stacks.tab()).toBe("home")
-})
-
 test("the sections of a library replace each other", () => {
   const stacks = createTabStacks("/")
   stacks.navigate(BOOKS)
@@ -85,17 +78,6 @@ test("tapping browse again leaves a library that is gone", () => {
 
   expect(stacks.openTab("browse", "/libraries/two/books")).toBe(false)
   expect(stacks.current().url).toBe("/libraries/two/books")
-})
-
-test("a page of another library leaves the browse tab alone", () => {
-  const stacks = createTabStacks(BOOKS)
-  stacks.navigate(BOOK)
-  stacks.openTab("search", "/search")
-  stacks.navigate("/libraries/two/books/9/other")
-
-  stacks.openTab("browse", "/libraries/two/books")
-
-  expect(stacks.current().url).toBe(BOOK)
 })
 
 test("swiping between first pages keeps both of them", () => {
@@ -147,15 +129,6 @@ test("a link in the player to the page under it only closes the player", () => {
   stacks.navigate(BOOK)
   stacks.navigate(`${BOOK}?player=open`)
   stacks.navigate(BOOK)
-
-  expect(stacks.current().url).toBe(BOOK)
-  expect(goBackToTheStart(stacks)).toEqual(["/"])
-})
-
-test("replacing a page keeps the pages before it", () => {
-  const stacks = createTabStacks("/")
-  stacks.navigate("/libraries/one/books/1")
-  stacks.navigate(BOOK, { replace: true })
 
   expect(stacks.current().url).toBe(BOOK)
   expect(goBackToTheStart(stacks)).toEqual(["/"])

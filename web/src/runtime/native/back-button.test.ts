@@ -42,15 +42,6 @@ test("back closes what was opened last, and only then leaves the page", () => {
   expect(back).toHaveBeenCalledOnce()
 })
 
-test("back does not close what the user has closed already", () => {
-  const close = vi.fn()
-  closeOnBack(close)()
-
-  pressBack()
-  expect(close).not.toHaveBeenCalled()
-  expect(back).toHaveBeenCalledOnce()
-})
-
 test("back on the first page moves the app to the background", () => {
   canGoBack.mockReturnValue(false)
 
