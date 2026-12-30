@@ -23,9 +23,11 @@ const center = { x: (Math.min(...xs) + Math.max(...xs)) / 2, y: (Math.min(...ys)
 const circle = { ...center, r: Math.max(...corners.map(([x, y]) => Math.hypot(x - center.x, y - center.y))) }
 
 const round = (value: number) => Number(value.toFixed(2))
+// The triangles overlap by less than a pixel at launcher size, so the background shows through every edge between them.
+// A stroke in the color of the triangle closes these gaps. 3 is the smallest width that does so on a 2x screen.
 const paths = polygons.map(
   ({ fill, points: [first, ...rest] }) =>
-    `        <path android:fillColor="${fill}" android:pathData="M${first}L${rest.join(" ")}Z" />`
+    `        <path android:fillColor="${fill}" android:strokeColor="${fill}" android:strokeWidth="3" android:strokeLineJoin="round" android:pathData="M${first}L${rest.join(" ")}Z" />`
 )
 
 const drawable = (centerX: number, centerY: number, size: number) => {
