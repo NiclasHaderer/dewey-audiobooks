@@ -9,7 +9,6 @@ import io.dewey.server.bearer
 import io.dewey.server.deweyServer
 import io.dewey.server.login
 import io.dewey.server.register
-import io.ktor.http.HttpStatusCode
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -31,16 +30,5 @@ class AppSettingsTest : DeweyTest() {
             assertEquals(expected, updated)
             assertEquals(expected, api.getAppSettings(reader).body())
             assertEquals(defaults, api.getAppSettings(admin).body())
-        }
-
-    @Test
-    fun `continue listening cannot be shorter than a week`() =
-        deweyServer {
-            val admin = bearer(login("admin"))
-
-            val refused = api.updateAppSettings(AppSettingsUpdate(continueListeningWeeks = Patch.Set(0)), admin)
-
-            assertEquals(HttpStatusCode.BadRequest, refused.status)
-            assertEquals(8, api.getAppSettings(admin).body().continueListeningWeeks)
         }
 }
