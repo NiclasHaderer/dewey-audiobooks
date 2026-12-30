@@ -225,6 +225,23 @@ class ProgressRepositoryTest : DeweyTest() {
     }
 
     @Test
+    fun `a book whose files are gone is not offered, but the time listened to it stays`() {
+        val emma = newBook("Emma", libId)
+        val start = Clock.System.now() - 10.minutes
+        val session = ListeningSession(Uuid.random(), start, start + 1.minutes, 0, 60_000, 60_000)
+        progressRepository.upsert(userId, libId, emma, 60_000)
+        progressRepository.upsert(userId, libId, bookId, 60_000, sessions = listOf(session))
+        assertEquals(bookId, progressRepository.continueListening(principal(userId), limit = 1).single().id)
+
+        transaction { BookTable.update({ BookTable.id eq bookId }) { it[deferDeletionUntil] = Clock.System.now() } }
+
+        assertEquals(emma, progressRepository.continueListening(principal(userId), limit = 1).single().id)
+        val entry = progressRepository.history(principal(userId), limit = 10, offset = 0).single()
+        assertEquals(null, entry.book)
+        assertEquals(60_000, entry.session.listenedMs)
+    }
+
+    @Test
     fun `a progress row pointing outside the readable libraries surfaces nothing`() {
         val otherLib = newLibrary("other", folders = listOf("/media/other"))
         val otherBook = newBook("Top Secret", otherLib)

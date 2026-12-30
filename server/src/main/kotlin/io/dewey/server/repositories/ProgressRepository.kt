@@ -192,11 +192,12 @@ class ProgressRepositoryImpl :
             val readable = principal.readableLibraries
             val cutoff = Clock.System.now() - WEEK * config.continueListeningWeeks
             val rows =
-                UserBookProgressTable
-                    .selectAll()
+                (UserBookProgressTable innerJoin BookTable)
+                    .select(UserBookProgressTable.columns)
                     .where {
                         (UserBookProgressTable.user eq userId) and
                             (UserBookProgressTable.library inList readable) and
+                            BookTable.visible and
                             UserBookProgressTable.finishedAt.isNull() and
                             UserBookProgressTable.dismissedAt.isNull() and
                             (UserBookProgressTable.positionMs greater 0L) and
@@ -348,7 +349,7 @@ class ProgressRepositoryImpl :
         val rows =
             BookTable
                 .selectAll()
-                .where { (BookTable.id inList ids) and (BookTable.library inList readable) }
+                .where { (BookTable.id inList ids) and (BookTable.library inList readable) and BookTable.visible }
                 .map { it.toBookRow() }
         return booksToModels(rows, userId).associateBy { it.id }
     }

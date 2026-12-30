@@ -5,7 +5,7 @@ import kotlinx.serialization.Serializable
 
 @Serializable
 data class ListeningHistoryEntry(
-    @Description("Null once the book is deleted")
+    @Description("Null once the book or its files are deleted")
     val book: Book?,
     val session: ListeningSession,
 )
