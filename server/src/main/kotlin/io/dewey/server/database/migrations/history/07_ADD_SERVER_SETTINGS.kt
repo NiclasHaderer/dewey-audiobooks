@@ -1,0 +1,22 @@
+package io.dewey.server.database.migrations.history
+
+import io.dewey.server.database.migrations.Migration
+import org.jetbrains.exposed.v1.core.Table
+import org.jetbrains.exposed.v1.jdbc.SchemaUtils
+import org.jetbrains.exposed.v1.jdbc.insert
+
+class `07_ADD_SERVER_SETTINGS` : Migration() {
+    private object ServerSettings : Table("server_settings") {
+        val id = integer("id")
+        val scanCron = text("scan_cron").nullable()
+        override val primaryKey = PrimaryKey(id)
+    }
+
+    override fun migrate() {
+        SchemaUtils.create(ServerSettings)
+        ServerSettings.insert {
+            it[id] = 1
+            it[scanCron] = "0 2 * * *"
+        }
+    }
+}

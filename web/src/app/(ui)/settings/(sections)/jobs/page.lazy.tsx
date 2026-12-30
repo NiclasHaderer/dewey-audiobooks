@@ -1,5 +1,6 @@
 import { cn } from "cn"
 import {
+  CalendarClockIcon,
   ChevronDownIcon,
   ChevronRightIcon,
   CircleAlertIcon,
@@ -14,6 +15,7 @@ import { JobKind, JobSummary, ScanReason, TaskError, TaskSubject, UUID } from "@
 import { Progress } from "@dewey/components/generic/progress"
 import { Link } from "@dewey/components/link.tsx"
 import { JobToStart, RunJobDialog } from "@dewey/components/settings/run-job"
+import { ScanScheduleDialog } from "@dewey/components/settings/scan-schedule"
 import { SettingsSection } from "@dewey/components/settings/settings-section"
 import { Badge } from "@dewey/components/ui/badge"
 import { Button } from "@dewey/components/ui/button"
@@ -34,7 +36,8 @@ import { useJobs } from "@dewey/hooks/use-jobs"
 import { useNow } from "@dewey/hooks/use-now"
 import { ENTITIES, entityHref } from "@dewey/lib/entity-href"
 import { useLibrary } from "@dewey/queries/library-queries"
-import { formatDuration, pluralize, timeAgo } from "@dewey/utils/utils"
+import { useJobSchedule } from "@dewey/queries/system-queries"
+import { formatDateTime, formatDuration, pluralize, timeAgo } from "@dewey/utils/utils"
 
 type Task = JobKind["type"]
 
@@ -195,6 +198,31 @@ const lastRun = (job: JobSummary | undefined): ReactNode[] => {
   ]
 }
 
+const NextScan: FC = () => {
+  const { data: schedule } = useJobSchedule()
+  if (!schedule) return null
+  return (
+    <ItemDescription>
+      {schedule.nextScanAt ? `Next run ${formatDateTime(schedule.nextScanAt)}` : "Not on a schedule"}
+    </ItemDescription>
+  )
+}
+
+const EditScanSchedule: FC = () => {
+  const { data: schedule } = useJobSchedule()
+  const [open, setOpen] = useState(false)
+  if (!schedule) return null
+  return (
+    <>
+      <Button variant="outline" size="sm" aria-label="Change the scan schedule" onPress={() => setOpen(true)}>
+        <CalendarClockIcon />
+        <span className="max-sm:hidden">Schedule</span>
+      </Button>
+      <ScanScheduleDialog schedule={schedule} isOpen={open} onOpenChange={setOpen} />
+    </>
+  )
+}
+
 const TaskRow: FC<{ task: Task; runs: JobSummary[] }> = ({ task, runs }) => {
   const { label, description, start } = TASKS[task]
   const [running, setRunning] = useState(false)
@@ -220,10 +248,12 @@ const TaskRow: FC<{ task: Task; runs: JobSummary[] }> = ({ task, runs }) => {
                 <Separated parts={lastRun(runs.find(job => job.finishedAt))} />
               </ItemDescription>
             )}
+            {task === "scan" && <NextScan />}
           </ItemContent>
         </CollapsibleTrigger>
         <ItemActions className="gap-3">
           <RunStrip runs={runs} />
+          {task === "scan" && <EditScanSchedule />}
           {start && (
             <>
               <Button

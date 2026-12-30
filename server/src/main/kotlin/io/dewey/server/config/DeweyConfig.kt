@@ -1,10 +1,8 @@
 package io.dewey.server.config
 
-import com.cronutils.model.Cron
 import com.sksamuel.hoplite.ConfigLoaderBuilder
 import com.sksamuel.hoplite.addFileSource
 import com.sksamuel.hoplite.sources.EnvironmentVariablesPropertySource
-import io.dewey.server.common.extensions.toCron
 import java.nio.file.Path
 import kotlin.io.path.createDirectories
 
@@ -20,7 +18,6 @@ data class DeweyConfig(
     // If it is too high, a client can make up its address and guess without limit.
     val trustedProxies: Int = 0,
     val allowNewSignups: Boolean = true,
-    val fullScanCron: Cron = "0 2 * * *".toCron(),
     // 0 derives it from the CPU count. Keep low, if you have hdds if you have SSDs go wild
     val scanThreads: Int = 0,
     // How long a file has to keep the mtime before it is read
@@ -47,7 +44,6 @@ data class DeweyConfig(
                 ConfigLoaderBuilder
                     .default()
                     .withResolveTypesCaseInsensitive()
-                    .addDecoder(CronDecoder())
                     .addPropertySource(
                         EnvironmentVariablesPropertySource(
                             environmentVariableMap = { deweyEnvironment(environment) },

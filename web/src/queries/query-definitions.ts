@@ -195,6 +195,22 @@ export const queries = {
     queryFn: () => Api.getApiVersion(),
     meta: { action: "load the server's version" },
   }),
+  jobSchedule: queryOptions({
+    queryKey: ["job-schedule"] as const,
+    queryFn: () => Api.getJobSchedule(),
+    meta: { action: "load the schedule" },
+    // Asks again once the next run has started, and every minute until then, because a timeout cannot wait for weeks
+    refetchInterval: ({ state }) => {
+      const next = state.data?.nextScanAt
+      return next ? Math.min(Math.max(new Date(next).getTime() - Date.now(), 0) + 1000, 60_000) : false
+    },
+  }),
+  jobSchedulePreview: (scanCron: string) =>
+    queryOptions({
+      queryKey: ["job-schedule-preview", scanCron] as const,
+      queryFn: () => Api.previewJobSchedule({ scanCron }),
+      meta: { action: "check the schedule" },
+    }),
   serverLicenses: queryOptions({
     queryKey: ["licenses", "server"] as const,
     queryFn: () => Api.listThirdPartyLicenses(),
@@ -299,4 +315,5 @@ export const invalidates = {
   membership: [queries.libraries.queryKey, queries.currentUser.queryKey, queries.users.queryKey],
   sessions: [queries.sessions.queryKey],
   accessTokens: [queries.accessTokens.queryKey],
+  jobSchedule: [queries.jobSchedule.queryKey],
 }

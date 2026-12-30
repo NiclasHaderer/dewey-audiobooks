@@ -1,7 +1,6 @@
 package io.dewey.server.file.scanner
 
 import io.dewey.server.common.extensions.hasAudioExtension
-import io.dewey.server.common.extensions.nextExecution
 import io.dewey.server.config.DeweyConfig
 import io.dewey.server.database.tables.LibraryTable
 import io.dewey.server.file.TrackManager
@@ -11,6 +10,7 @@ import io.dewey.server.jobqueue.JobQueue
 import io.dewey.server.jobqueue.Queue
 import io.dewey.server.jobqueue.ScanReason
 import io.dewey.server.jobqueue.TaskSubject
+import io.dewey.server.schedules.ScanSchedule
 import io.github.oshai.kotlinlogging.KotlinLogging.logger
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.currentCoroutineContext
@@ -29,15 +29,12 @@ import java.nio.file.LinkOption
 import java.nio.file.NoSuchFileException
 import java.nio.file.Path
 import java.nio.file.attribute.BasicFileAttributes
-import java.time.Duration
-import java.time.LocalDateTime
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.locks.ReentrantLock
 import kotlin.concurrent.withLock
 import kotlin.io.path.getLastModifiedTime
 import kotlin.io.path.name
 import kotlin.io.path.readAttributes
-import kotlin.time.toKotlinDuration
 import kotlin.uuid.Uuid
 
 private sealed interface LibraryWork {
@@ -67,6 +64,7 @@ class LibraryImportPipeline : KoinComponent {
     private val roots by inject<LibraryRoots>()
     private val watcher by inject<LibraryWatcher>()
     private val cleanup by inject<LibraryCleanup>()
+    private val schedule by inject<ScanSchedule>()
 
     // Scans and watch changes share this queue, so its one active job at a time is what keeps them apart
     private val libraryWork =
@@ -100,7 +98,13 @@ class LibraryImportPipeline : KoinComponent {
     fun start() {
         // Here rather than in the loop, so only the libraries that exist at startup are scanned right away
         scanAll(ScanReason.STARTUP)
-        scope.launch { scanOnSchedule() }
+        scope.launch {
+            schedule.onEachRun {
+                // Or one failed lookup of the libraries would end the full scans for good
+                runCatching { scanAll(ScanReason.SCHEDULE) }
+                    .onFailure { log.error(it) { "Could not start the full scan" } }
+            }
+        }
     }
 
     fun enqueue(path: Path) {
@@ -160,14 +164,6 @@ class LibraryImportPipeline : KoinComponent {
                 cleanup.removeOrphans(library.id)
             }
         }
-
-    private suspend fun scanOnSchedule() {
-        while (true) {
-            delay(Duration.between(LocalDateTime.now(), config.fullScanCron.nextExecution()).toKotlinDuration())
-            // Or one failed lookup of the libraries would end the full scans for good
-            runCatching { scanAll(ScanReason.SCHEDULE) }.onFailure { log.error(it) { "Could not start the full scan" } }
-        }
-    }
 
     private fun scanAll(reason: ScanReason) = roots.all().forEach { scan(it.id, reason) }
 

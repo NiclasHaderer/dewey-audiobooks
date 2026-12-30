@@ -1,10 +1,5 @@
 package io.dewey.server.common.extensions
 
-import com.cronutils.model.Cron
-import com.cronutils.model.CronType
-import com.cronutils.model.definition.CronDefinitionBuilder
-import com.cronutils.parser.CronParser
-
 fun String.replaceAll(
     values: List<Regex>,
     newValue: String,
@@ -38,10 +33,4 @@ private fun String.splitOnDigits(): List<String> {
     }
     if (index < length) parts += substring(index)
     return parts
-}
-
-fun String.toCron(): Cron {
-    val cronDefinition = CronDefinitionBuilder.instanceDefinitionFor(CronType.UNIX)
-    val parser = CronParser(cronDefinition)
-    return parser.parse(this)
 }

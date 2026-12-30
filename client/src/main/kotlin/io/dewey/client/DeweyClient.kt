@@ -197,6 +197,12 @@ interface DeweyClient {
         onAfterRequest: OnAfterRequest<Unit, ByteArrayInputStream> = { _, _ -> },
     ): OpenApiHttpResponse<ByteArrayInputStream>
 
+    suspend fun getJobSchedule(
+        headers: Headers = Headers.Empty,
+        onBeforeRequest: OnBeforeRequest<Unit> = { _, _ -> },
+        onAfterRequest: OnAfterRequest<Unit, JobSchedule> = { _, _ -> },
+    ): OpenApiHttpResponse<JobSchedule>
+
     suspend fun getLibrary(
         libraryId: Uuid,
         headers: Headers = Headers.Empty,
@@ -430,6 +436,13 @@ interface DeweyClient {
         onAfterRequest: OnAfterRequest<Unit, Unit> = { _, _ -> },
     ): OpenApiHttpResponse<Unit>
 
+    suspend fun previewJobSchedule(
+        scanCron: String,
+        headers: Headers = Headers.Empty,
+        onBeforeRequest: OnBeforeRequest<Unit> = { _, _ -> },
+        onAfterRequest: OnAfterRequest<Unit, JobSchedulePreview> = { _, _ -> },
+    ): OpenApiHttpResponse<JobSchedulePreview>
+
     suspend fun registerUser(
         body: DeweyRegisterUser,
         headers: Headers = Headers.Empty,
@@ -574,6 +587,13 @@ interface DeweyClient {
         onBeforeRequest: OnBeforeRequest<BookUpdate> = { _, _ -> },
         onAfterRequest: OnAfterRequest<BookUpdate, Book> = { _, _ -> },
     ): OpenApiHttpResponse<Book>
+
+    suspend fun updateJobSchedule(
+        body: UpdateJobSchedule,
+        headers: Headers = Headers.Empty,
+        onBeforeRequest: OnBeforeRequest<UpdateJobSchedule> = { _, _ -> },
+        onAfterRequest: OnAfterRequest<UpdateJobSchedule, JobSchedule> = { _, _ -> },
+    ): OpenApiHttpResponse<JobSchedule>
 
     suspend fun updateLibrary(
         libraryId: Uuid,

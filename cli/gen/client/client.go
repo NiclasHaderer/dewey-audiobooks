@@ -310,6 +310,17 @@ func (c *Client) GetImageFile(ctx context.Context, id models.UUID, opts *GetImag
 	return c.stream(ctx, r)
 }
 
+func (c *Client) GetJobSchedule(ctx context.Context) (models.JobSchedule, error) {
+	r := request{
+		method:  "GET",
+		path:    "/api/jobs/schedule",
+		secured: true,
+	}
+	var out models.JobSchedule
+	err := c.json(ctx, r, &out)
+	return out, err
+}
+
 func (c *Client) GetLibrary(ctx context.Context, libraryID models.UUID) (models.Library, error) {
 	r := request{
 		method:  "GET",
@@ -860,6 +871,20 @@ func (c *Client) PingServer(ctx context.Context) error {
 	return c.json(ctx, r, nil)
 }
 
+func (c *Client) PreviewJobSchedule(ctx context.Context, scanCron string) (models.JobSchedulePreview, error) {
+	query := url.Values{}
+	query.Set("scanCron", queryValue(scanCron))
+	r := request{
+		method:  "GET",
+		path:    "/api/jobs/schedule/preview",
+		query:   query,
+		secured: true,
+	}
+	var out models.JobSchedulePreview
+	err := c.json(ctx, r, &out)
+	return out, err
+}
+
 func (c *Client) RegisterUser(ctx context.Context, body models.DeweyRegisterUser) (models.DeweyUser, error) {
 	r := request{
 		method:  "POST",
@@ -1121,6 +1146,19 @@ func (c *Client) UpdateBook(ctx context.Context, libraryID models.UUID, id model
 		secured: true,
 	}
 	var out models.Book
+	err := c.json(ctx, r, &out)
+	return out, err
+}
+
+func (c *Client) UpdateJobSchedule(ctx context.Context, body models.UpdateJobSchedule) (models.JobSchedule, error) {
+	r := request{
+		method:  "PUT",
+		path:    "/api/jobs/schedule",
+		body:    body,
+		hasBody: true,
+		secured: true,
+	}
+	var out models.JobSchedule
 	err := c.json(ctx, r, &out)
 	return out, err
 }
