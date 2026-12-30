@@ -6,8 +6,9 @@ import type { ReadyDownload } from "./book-downloads-store"
 import { readyEntries, readyEntry, replaceEntry, updateRecord } from "./download-entries"
 
 // The server derives the status from the position it stores, so until it has the kept one, its status is stale too.
-const localBook = ({ book, unsyncedPositionMs: positionMs }: ReadyDownload): BookDetailed => {
-  if (positionMs === undefined) return book
+const localBook = ({ book, unsynced }: ReadyDownload): BookDetailed => {
+  if (!unsynced) return book
+  const { positionMs } = unsynced
   return { ...book, positionMs, status: positionMs > 0 ? "IN_PROGRESS" : "UNPLAYED" }
 }
 

@@ -97,7 +97,7 @@ export const createApi = (
 ) => {
   const defaultHeadersImpl = new Headers(defaultHeaders)
   return {
-    apiVersion: "0.0.12",
+    apiVersion: "0.0.13",
     autoMatchAuthor: (
       { id, libraryId }: { id: UUID; libraryId: UUID },
       headers: HeadersInit = {},

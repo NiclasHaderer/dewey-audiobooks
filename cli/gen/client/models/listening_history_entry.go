@@ -2,11 +2,7 @@
 
 package models
 
-import "time"
-
 type ListeningHistoryEntry struct {
-	ID         UUID      `json:"id"`
-	Book       Book      `json:"book"`
-	PositionMs int64     `json:"positionMs"`
-	At         time.Time `json:"at"`
+	Book    Book             `json:"book"`
+	Session ListeningSession `json:"session"`
 }

@@ -299,7 +299,7 @@ class Api {
             "Get listening history",
             method = "GET",
             command = "history",
-            description = "List your saved listening progress, newest first",
+            description = "List when you listened to which book, newest first",
         )
         @Resource("history")
         data class History(

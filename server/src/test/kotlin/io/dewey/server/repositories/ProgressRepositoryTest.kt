@@ -1,15 +1,14 @@
 package io.dewey.server.repositories
 
 import io.dewey.models.LibraryPermissionLevel
+import io.dewey.models.ListeningSession
 import io.dewey.models.PlayStatus
 import io.dewey.openapi.ktor.errors.ErrorResponse
 import io.dewey.server.DeweyTest
 import io.dewey.server.config.DeweyConfig
-import io.dewey.server.database.tables.ProgressLogTable
 import io.dewey.server.database.tables.UserBookProgressRow
 import io.dewey.server.database.tables.UserBookProgressTable
 import io.dewey.server.database.tables.insert
-import io.dewey.server.database.tables.toProgressLogRow
 import io.dewey.server.newBook
 import io.dewey.server.newLibrary
 import io.dewey.server.newTrack
@@ -17,7 +16,6 @@ import io.dewey.server.newUser
 import io.dewey.server.plugins.auth.DeweyPrincipalImpl
 import org.jetbrains.exposed.v1.core.SortOrder
 import org.jetbrains.exposed.v1.core.eq
-import org.jetbrains.exposed.v1.jdbc.selectAll
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
 import org.jetbrains.exposed.v1.jdbc.update
 import org.koin.mp.KoinPlatform.getKoin
@@ -30,6 +28,7 @@ import kotlin.test.assertTrue
 import kotlin.time.Clock
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.days
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 import kotlin.uuid.Uuid
 
@@ -166,22 +165,38 @@ class ProgressRepositoryTest : DeweyTest() {
     }
 
     @Test
-    fun `every progress write appends one log row verbatim`() {
-        progressRepository.upsert(userId, libId, bookId, 0)
-        progressRepository.upsert(userId, libId, bookId, 30_000)
-        // A backward seek is recorded as-is; interpreting it is a query's job, not the writer's
-        progressRepository.upsert(userId, libId, bookId, 5_000)
+    fun `a session that goes on stays one entry in the history`() {
+        val start = Clock.System.now() - 10.minutes
+        val session = ListeningSession(Uuid.random(), start, start + 1.minutes, 0, 60_000, 60_000)
+        val later = session.copy(endedAt = start + 5.minutes, endPositionMs = 150_000, listenedMs = 150_000)
 
-        assertEquals(listOf(0L, 30_000L, 5_000L), logRows().map { it.positionMs })
-    }
-
-    @Test
-    fun `history exposes the log entries with their book`() {
-        progressRepository.upsert(userId, libId, bookId, 30_000)
+        for (update in listOf(session, later)) {
+            progressRepository.upsert(
+                userId,
+                libId,
+                bookId,
+                update.endPositionMs,
+                at = update.endedAt,
+                sessions = listOf(update),
+            )
+        }
 
         val entry = progressRepository.history(principal(userId), limit = 10, offset = 0).single()
         assertEquals(bookId, entry.book.id)
-        assertEquals(30_000, entry.positionMs)
+        assertEquals(150_000, entry.session.endPositionMs)
+        assertEquals(150_000, entry.session.listenedMs)
+        assertEquals(1, progressRepository.historyTotal(principal(userId)))
+    }
+
+    @Test
+    fun `a position kept offline does not replace a newer one, but its session is in the history`() {
+        progressRepository.upsert(userId, libId, bookId, 90_000)
+        val start = Clock.System.now() - 60.minutes
+        val offline = ListeningSession(Uuid.random(), start, start + 1.minutes, 0, 60_000, 60_000)
+
+        progressRepository.upsert(userId, libId, bookId, 60_000, at = offline.endedAt, sessions = listOf(offline))
+
+        assertEquals(90_000, progressOf().positionMs)
         assertEquals(1, progressRepository.historyTotal(principal(userId)))
     }
 
@@ -252,15 +267,6 @@ class ProgressRepositoryTest : DeweyTest() {
 
     /** Progress has no read endpoint of its own; it is read off the book. */
     private fun progressOf(book: Uuid = bookId) = bookRepository.get(userId, book, libId)
-
-    private fun logRows() =
-        transaction {
-            ProgressLogTable
-                .selectAll()
-                .where { ProgressLogTable.book eq bookId }
-                .orderBy(ProgressLogTable.at to SortOrder.ASC)
-                .map { it.toProgressLogRow() }
-        }
 
     private fun backdate(
         book: Uuid,

@@ -281,7 +281,7 @@ class BookFilesPlugin : Plugin() {
 
     private fun stored(dir: File): JSObject? =
         BookFolders.readRecord(dir)?.let {
-            JSObject().put("record", it).put("unsyncedPositionMs", BookFolders.readUnsyncedPosition(dir))
+            JSObject().put("record", it).put("unsyncedPositionMs", BookFolders.readUnsynced(dir)?.positionMs)
         }
 
     // Starts every unfinished download again right away, with the current Wi-Fi setting. They continue where they

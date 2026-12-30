@@ -87,7 +87,7 @@ class RecentlyAddedTest : DeweyTest() {
             api.setBookFinished(one, libId, SetFinished(true), token)
             assertEquals(listOf("Dune Messiah"), next())
 
-            api.setBookProgress(two, libId, ProgressUpdate(1_000), token)
+            api.setBookProgress(two, libId, ProgressUpdate(positionMs = 1_000, sessions = emptyList()), token)
             assertEquals(emptyList(), next(), "a started book is already in continue listening")
 
             api.setBookFinished(two, libId, SetFinished(true), token)

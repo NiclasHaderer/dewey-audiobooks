@@ -2,20 +2,20 @@ package io.dewey.server.repositories
 
 import io.dewey.models.Book
 import io.dewey.models.ListeningHistoryEntry
+import io.dewey.models.ListeningSession
 import io.dewey.models.PlayStatus
 import io.dewey.openapi.ktor.errors.ErrorResponse
 import io.dewey.server.config.DeweyConfig
 import io.dewey.server.database.rows.booksToModels
 import io.dewey.server.database.rows.toBookRow
 import io.dewey.server.database.tables.BookTable
-import io.dewey.server.database.tables.ProgressLogRow
-import io.dewey.server.database.tables.ProgressLogTable
+import io.dewey.server.database.tables.ListeningSessionTable
 import io.dewey.server.database.tables.SeriesBookTable
 import io.dewey.server.database.tables.TrackTable
 import io.dewey.server.database.tables.UserBookProgressRow
 import io.dewey.server.database.tables.UserBookProgressTable
 import io.dewey.server.database.tables.insert
-import io.dewey.server.database.tables.toProgressLogRow
+import io.dewey.server.database.tables.toListeningSession
 import io.dewey.server.database.tables.toUserBookProgressRow
 import io.dewey.server.database.tables.update
 import io.dewey.server.plugins.auth.DeweyPrincipalImpl
@@ -32,6 +32,7 @@ import org.jetbrains.exposed.v1.core.sum
 import org.jetbrains.exposed.v1.jdbc.select
 import org.jetbrains.exposed.v1.jdbc.selectAll
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
+import org.jetbrains.exposed.v1.jdbc.upsert
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
 import kotlin.time.Clock
@@ -60,6 +61,8 @@ interface ProgressRepository {
         libraryId: Uuid,
         bookId: Uuid,
         positionMs: Long,
+        at: Instant = Clock.System.now(),
+        sessions: List<ListeningSession> = emptyList(),
     )
 
     fun setFinished(
@@ -106,12 +109,18 @@ class ProgressRepositoryImpl :
         libraryId: Uuid,
         bookId: Uuid,
         positionMs: Long,
+        at: Instant,
+        sessions: List<ListeningSession>,
     ) {
         transaction {
             if (positionMs < 0) throw ErrorResponse.userError("positionMs must not be negative")
             val durationMs = durationOfBookIn(libraryId, bookId)
-            val now = Clock.System.now()
+            sessions.forEach { save(it, userId, libraryId, bookId) }
+
+            val reachedAt = minOf(at, Clock.System.now())
             val existing = row(userId, bookId)
+            // A device that was offline sends what it kept, and the book may have moved on elsewhere since
+            if (existing != null && existing.updatedAt > reachedAt) return@transaction
             val finished = durationMs > 0 && positionMs >= durationMs - FINISHED_THRESHOLD_MS
 
             val updated =
@@ -120,14 +129,13 @@ class ProgressRepositoryImpl :
                     book = bookId,
                     library = libraryId,
                     positionMs = positionMs,
-                    updatedAt = now,
+                    updatedAt = reachedAt,
                     // Seeking back out of the finished window means the book is being re-listened to
-                    finishedAt = if (finished) existing?.finishedAt ?: now else null,
+                    finishedAt = if (finished) existing?.finishedAt ?: reachedAt else null,
                     // Playing a dismissed book undoes the dismissal - it belongs back in continue listening
                     dismissedAt = null,
                 )
             write(existing, updated)
-            logProgress(updated, now)
         }
     }
 
@@ -268,53 +276,50 @@ class ProgressRepositoryImpl :
             val userId = principal.userId
             val readable = principal.readableLibraries
             val rows =
-                ProgressLogTable
+                ListeningSessionTable
                     .selectAll()
                     .where {
-                        (ProgressLogTable.user eq userId) and
-                            (ProgressLogTable.library inList readable)
-                    }.orderBy(ProgressLogTable.at to SortOrder.DESC)
+                        (ListeningSessionTable.user eq userId) and (ListeningSessionTable.library inList readable)
+                    }.orderBy(ListeningSessionTable.startedAt to SortOrder.DESC)
                     .offset(offset)
                     .limit(limit)
-                    .map { it.toProgressLogRow() }
+                    .toList()
 
-            val books = booksById(rows.map { it.book }, userId, readable)
+            val books = booksById(rows.map { it[ListeningSessionTable.book].value }, userId, readable)
             rows.mapNotNull { row ->
-                val book = books[row.book] ?: return@mapNotNull null
-                ListeningHistoryEntry(
-                    id = row.id,
-                    book = book,
-                    positionMs = row.positionMs,
-                    at = row.at,
-                )
+                val book = books[row[ListeningSessionTable.book].value] ?: return@mapNotNull null
+                ListeningHistoryEntry(book, row.toListeningSession())
             }
         }
 
     override fun historyTotal(principal: DeweyPrincipalImpl): Long =
         transaction {
-            ProgressLogTable
+            ListeningSessionTable
                 .selectAll()
                 .where {
-                    (ProgressLogTable.user eq principal.userId) and
-                        (ProgressLogTable.library inList principal.readableLibraries)
+                    (ListeningSessionTable.user eq principal.userId) and
+                        (ListeningSessionTable.library inList principal.readableLibraries)
                 }.count()
         }
 
     context(_: Transaction)
-    private fun logProgress(
-        progress: UserBookProgressRow,
-        now: Instant,
+    private fun save(
+        session: ListeningSession,
+        userId: Uuid,
+        libraryId: Uuid,
+        bookId: Uuid,
     ) {
-        ProgressLogTable.insert(
-            ProgressLogRow(
-                id = Uuid.random(),
-                user = progress.user,
-                book = progress.book,
-                library = progress.library,
-                positionMs = progress.positionMs,
-                at = now,
-            ),
-        )
+        ListeningSessionTable.upsert(where = { ListeningSessionTable.user eq userId }) {
+            it[id] = session.id
+            it[user] = userId
+            it[book] = bookId
+            it[library] = libraryId
+            it[startedAt] = session.startedAt
+            it[endedAt] = session.endedAt
+            it[startPositionMs] = session.startPositionMs
+            it[endPositionMs] = session.endPositionMs
+            it[listenedMs] = session.listenedMs
+        }
     }
 
     context(_: Transaction)
@@ -331,8 +336,7 @@ class ProgressRepositoryImpl :
         userId: Uuid,
         readable: Collection<Uuid>,
     ): Map<Uuid, Book> {
-        // The progress log holds one row per write, so a page of history is mostly the same few books
-        // repeated. Deduplicating keeps the IN list proportional to the books, not to the rows.
+        // A page of history is mostly the same few books repeated
         val ids = bookIds.distinct()
         if (ids.isEmpty()) return emptyMap()
         val rows =

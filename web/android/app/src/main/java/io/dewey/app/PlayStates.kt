@@ -7,12 +7,26 @@ import org.json.JSONObject
 import java.io.IOException
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.Executors
+import kotlin.time.Clock
+import kotlin.time.Instant
 
 // Sends positions to the server. A downloaded book keeps its position in its folder until the server has it, and until
 // then that position wins over the server's copy.
 object PlayStates {
     @Volatile
     var onChange: ((bookId: String, unsyncedPositionMs: Long?) -> Unit)? = null
+
+    @Serializable
+    data class Progress(
+        val positionMs: Long,
+        val at: Instant,
+        val sessions: List<ListeningSession>,
+    ) {
+        fun after(kept: Progress?): Progress {
+            val ids = sessions.map { it.id }
+            return copy(sessions = kept?.sessions.orEmpty().filter { it.id !in ids } + sessions)
+        }
+    }
 
     class Ref(
         val libraryId: String,
@@ -35,7 +49,7 @@ object PlayStates {
 
     // A book that is not downloaded has no folder to keep its position in, so it waits here until its send has been
     // tried once.
-    private val notDownloaded = HashMap<String, Long>()
+    private val notDownloaded = HashMap<String, Progress>()
 
     // One waiting send per book, which sends the newest position once it runs.
     private val queued = HashMap<String, CompletableFuture<Unit>>()
@@ -44,14 +58,16 @@ object PlayStates {
         context: Context,
         ref: Ref,
         positionMs: Long,
+        sessions: List<ListeningSession> = emptyList(),
     ): CompletableFuture<Outcome> {
+        val progress = Progress(positionMs, Clock.System.now(), sessions)
         val outcome = CompletableFuture<Outcome>()
         BookFolders.disk.execute {
             val dir = findBook(context, ref)
             if (dir == null) {
-                synchronized(notDownloaded) { notDownloaded[ref.bookId] = positionMs }
+                synchronized(notDownloaded) { notDownloaded[ref.bookId] = progress.after(notDownloaded[ref.bookId]) }
             } else {
-                BookFolders.writeUnsyncedPosition(dir, positionMs)
+                BookFolders.writeUnsynced(dir, progress.after(BookFolders.readUnsynced(dir)))
                 onChange?.invoke(ref.bookId, positionMs)
             }
             flush(context, ref).whenComplete { _, error ->
@@ -88,7 +104,7 @@ object PlayStates {
         context: Context,
         ref: Ref,
     ) {
-        val kept = onDisk { findBook(context, ref)?.let(BookFolders::readUnsyncedPosition) }
+        val kept = onDisk { findBook(context, ref)?.let(BookFolders::readUnsynced) }
         if (kept == null) {
             val pending = synchronized(notDownloaded) { notDownloaded.remove(ref.bookId) } ?: return
             return send(context, ref, pending)
@@ -97,8 +113,8 @@ object PlayStates {
         onDisk {
             val dir = findBook(context, ref) ?: return@onDisk
             // A newer position may have come in while this one was on its way.
-            if (BookFolders.readUnsyncedPosition(dir) != kept) return@onDisk
-            BookFolders.clearUnsyncedPosition(dir)
+            if (BookFolders.readUnsynced(dir) != kept) return@onDisk
+            BookFolders.clearUnsynced(dir)
             onChange?.invoke(ref.bookId, null)
         }
     }
@@ -113,10 +129,10 @@ object PlayStates {
     private fun send(
         context: Context,
         ref: Ref,
-        positionMs: Long,
+        progress: Progress,
     ) = ServerApi(context).send(
         "PUT",
         "/api/libraries/${ref.libraryId}/books/${ref.bookId}/progress",
-        JSONObject().put("positionMs", positionMs),
+        JSONObject(appJson.encodeToString(progress)),
     )
 }

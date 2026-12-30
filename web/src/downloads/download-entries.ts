@@ -26,7 +26,7 @@ export const updateRecord = (
 ): ReadyDownload => {
   const updated = { ...entry, ...patch }
   replaceEntry(updated)
-  const { book, files, authors, series, deletedOnServer, unsyncedPositionMs } = updated
-  bookFiles.save({ book, files, authors, series, deletedOnServer, unsyncedPositionMs }).catch(() => undefined)
+  const { book, files, authors, series, deletedOnServer, unsynced } = updated
+  bookFiles.save({ book, files, authors, series, deletedOnServer, unsynced }).catch(() => undefined)
   return updated
 }

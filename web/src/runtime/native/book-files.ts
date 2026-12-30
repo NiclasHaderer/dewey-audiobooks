@@ -20,7 +20,7 @@ const listen = () => {
 
 const fromNative = ({ record, unsyncedPositionMs }: NativeStoredBook): StoredBook => ({
   ...(JSON.parse(record) as StoredBook),
-  unsyncedPositionMs,
+  unsynced: unsyncedPositionMs === undefined ? undefined : { positionMs: unsyncedPositionMs },
 })
 
 const settled = (dir: string) =>
@@ -61,8 +61,7 @@ export const nativeBookFiles: OfflineBookFiles = {
     })
   },
 
-  save: stored =>
-    BookFiles.save({ dir: stored.files.dir, record: JSON.stringify({ ...stored, unsyncedPositionMs: undefined }) }),
+  save: stored => BookFiles.save({ dir: stored.files.dir, record: JSON.stringify({ ...stored, unsynced: undefined }) }),
 
   load: async () => (await BookFiles.load()).books.map(fromNative),
 

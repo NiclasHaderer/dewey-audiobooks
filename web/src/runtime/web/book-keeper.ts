@@ -11,6 +11,7 @@ import { host } from "../host"
 import { webAudioOutput } from "./audio-output"
 import { connectMediaSession } from "./media-session"
 import { webPlayStates } from "./play-states"
+import { createSessionTracker } from "./session-tracker"
 
 const PERSIST_INTERVAL = 15_000
 
@@ -24,6 +25,14 @@ const usePlaybackResume = create<{ resume: Resume | null }>()(
   persist((): { resume: Resume | null } => ({ resume: null }), { name: persistKey("playback-resume"), version: 1 })
 )
 
+const sessions = createSessionTracker()
+
+const trackSessions = () =>
+  usePlayback.subscribe(({ book, positionMs, paused, loading }) => {
+    if (book && !paused && !loading) sessions.update(book.id, Math.round(positionMs), Date.now())
+    else sessions.pause()
+  })
+
 const bookPositionMs = () => Math.round(webAudioOutput.positionMs())
 
 const writeResume = (book: PlayingBook) =>
@@ -33,7 +42,9 @@ const clearResume = () => usePlaybackResume.setState({ resume: null })
 
 // Refetch only after the write lands: the server derives the play state from the stored position.
 const syncProgress = async (book: PlayingBook, refresh: () => Promise<void>) => {
-  const outcome = await webPlayStates.setPosition(book, bookPositionMs()).catch(() => undefined)
+  const outcome = await webPlayStates
+    .setPosition(book, bookPositionMs(), sessions.current(book.id))
+    .catch(() => undefined)
   if (outcome === "sent") await refresh()
   if (outcome === "kept") await host().library.refreshBook(book)
 }
@@ -133,6 +144,7 @@ const restore = async () => {
 export const webBookKeeper: BookKeeper = {
   connect: () => {
     const disconnect = [
+      trackSessions(),
       persistWhilePlaying(),
       sleepCountdown(),
       sleepAtChapterEnd(),

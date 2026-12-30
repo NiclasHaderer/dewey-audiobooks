@@ -827,11 +827,11 @@ func getLibraryCommand(api API) *cobra.Command {
 func getListeningHistoryCommand(api API) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "history",
-		Short: "List your saved listening progress, newest first",
+		Short: "List when you listened to which book, newest first",
 		Args:  Args(),
 		Annotations: map[string]string{
 			"JSON FIELDS": "items   list of ListeningHistoryEntry\ntotal   integer\noffset  integer\nlimit   integer",
-			"TYPES":       "ListeningHistoryEntry\n  id          uuid\n  book        Book\n  positionMs  integer\n  at          date-time (RFC 3339)\nBook\n  id              uuid\n  libraryId       uuid\n  authors         list of NamedId\n  series          list of BookSeries\n  title           string\n  provider        string or null\n  providerID      string or null\n  providerRating  number or null\n  userRating      number or null\n  releaseDate     date (YYYY-MM-DD) or null\n  publisher       string or null\n  language        one of Spanish, English, German, French, Italian, Danish, Finnish, Norwegian, Swedish, Russian or null\n  description     string or null\n  narrators       list of string\n  isbn            string or null\n  asin            string or null\n  cover           Image or null\n  genres          list of string\n  durationMs      integer\n  positionMs      integer\n  status          one of UNPLAYED, IN_PROGRESS, FINISHED\n  addedAt         date-time (RFC 3339)\nNamedId\n  id    uuid\n  name  string\nBookSeries\n  id     uuid\n  title  string\n  index  number or null\nImage\n  id      uuid\n  width   integer or null\n  height  integer or null\n  blur    string or null",
+			"TYPES":       "ListeningHistoryEntry\n  book     Book\n  session  ListeningSession\nBook\n  id              uuid\n  libraryId       uuid\n  authors         list of NamedId\n  series          list of BookSeries\n  title           string\n  provider        string or null\n  providerID      string or null\n  providerRating  number or null\n  userRating      number or null\n  releaseDate     date (YYYY-MM-DD) or null\n  publisher       string or null\n  language        one of Spanish, English, German, French, Italian, Danish, Finnish, Norwegian, Swedish, Russian or null\n  description     string or null\n  narrators       list of string\n  isbn            string or null\n  asin            string or null\n  cover           Image or null\n  genres          list of string\n  durationMs      integer\n  positionMs      integer\n  status          one of UNPLAYED, IN_PROGRESS, FINISHED\n  addedAt         date-time (RFC 3339)\nListeningSession\n  id               uuid, Made up by the player, which sends the session again under the same id as it goes on\n  startedAt        date-time (RFC 3339)\n  endedAt          date-time (RFC 3339)\n  startPositionMs  integer\n  endPositionMs    integer\n  listenedMs       integer, How long the book really played, without the pauses\nNamedId\n  id    uuid\n  name  string\nBookSeries\n  id     uuid\n  title  string\n  index  number or null\nImage\n  id      uuid\n  width   integer or null\n  height  integer or null\n  blur    string or null",
 		},
 	}
 	flags := cmd.Flags()
@@ -2069,10 +2069,11 @@ func setBookProgressCommand(api API) *cobra.Command {
 		Use:     "set-progress <library-id> <id>",
 		Short:   "Save your position in a book, in milliseconds from the start",
 		Args:    Args("library-id", "id"),
-		Example: "$ dewey books set-progress <library-id> <id> --body '{\"positionMs\": 0}'",
+		Example: "$ dewey books set-progress <library-id> <id> --body '{\"positionMs\": 0, \"at\": \"2024-01-31T12:00:00Z\", \"sessions\": []}'",
 		Annotations: map[string]string{
 			"ARGUMENTS": "<library-id>  uuid\n<id>          uuid",
-			"BODY":      "positionMs  integer",
+			"BODY":      "positionMs  integer\nat          date-time (RFC 3339) or null, When the book was at this position, now if left out. An older position never replaces a newer one.\nsessions    list of ListeningSession, What was listened to since the last update, including sessions that are still going on",
+			"TYPES":     "ListeningSession\n  id               uuid, Made up by the player, which sends the session again under the same id as it goes on\n  startedAt        date-time (RFC 3339)\n  endedAt          date-time (RFC 3339)\n  startPositionMs  integer\n  endPositionMs    integer\n  listenedMs       integer, How long the book really played, without the pauses",
 		},
 	}
 	flags := cmd.Flags()
