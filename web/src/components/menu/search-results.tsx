@@ -7,6 +7,7 @@ import { CoverPlaceholder, PlaceholderKind } from "@dewey/components/generic/cov
 import { Link } from "@dewey/components/link.tsx"
 import { useBookDownload, useCoverSrc } from "@dewey/downloads"
 import { entityHref } from "@dewey/lib/entity-href"
+import { recentSearches } from "@dewey/state/recent-searches"
 
 const Highlight: FC<{ text: string; query: string }> = ({ text, query }) => {
   const needle = query.trim().toLowerCase()
@@ -45,7 +46,10 @@ const ResultRow: FC<{
   return (
     <Link
       href={href}
-      onClick={onClose}
+      onClick={() => {
+        recentSearches.add(query)
+        onClose()
+      }}
       aria-label={label}
       className="no-touch:hover:bg-foreground/5 focus-visible:bg-foreground/5 active:bg-foreground/5 flex items-center gap-3 rounded-lg px-2 py-1.5 outline-none"
     >
