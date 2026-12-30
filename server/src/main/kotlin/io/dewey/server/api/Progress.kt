@@ -1,6 +1,7 @@
 package io.dewey.server.api
 
 import io.dewey.models.Book
+import io.dewey.models.ListenedBook
 import io.dewey.models.ListeningDay
 import io.dewey.models.ListeningHistoryEntry
 import io.dewey.models.PaginatedResponse
@@ -12,10 +13,12 @@ import io.dewey.server.repositories.ProgressRepository
 import io.ktor.server.routing.Routing
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.IllegalTimeZoneException
+import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.atStartOfDayIn
 import kotlinx.datetime.plus
 import org.koin.ktor.ext.inject
+import kotlin.time.Instant
 
 fun Routing.progressRouting() {
     val progressRepository by inject<ProgressRepository>()
@@ -52,7 +55,7 @@ fun Routing.progressRouting() {
         val principal = deweyPrincipal()
         val timeZone = timeZone(route.timeZone)
         val from = route.day?.atStartOfDayIn(timeZone)
-        val to = route.day?.plus(1, DateTimeUnit.DAY)?.atStartOfDayIn(timeZone)
+        val to = route.day?.endIn(timeZone)
         PaginatedResponse(
             items = progressRepository.history(principal, route.limit, route.offset, from, to),
             total = progressRepository.historyTotal(principal, from, to),
@@ -64,7 +67,19 @@ fun Routing.progressRouting() {
     get<Api.Me.ListeningDays, List<ListeningDay>> { route ->
         progressRepository.listeningDays(deweyPrincipal(), timeZone(route.timeZone))
     }
+
+    get<Api.Me.ListenedBooks, List<ListenedBook>> { route ->
+        val timeZone = timeZone(route.timeZone)
+        progressRepository.listenedBooks(
+            deweyPrincipal(),
+            route.limit,
+            from = route.from?.atStartOfDayIn(timeZone),
+            to = route.to?.endIn(timeZone),
+        )
+    }
 }
+
+private fun LocalDate.endIn(timeZone: TimeZone): Instant = plus(1, DateTimeUnit.DAY).atStartOfDayIn(timeZone)
 
 private fun timeZone(id: String): TimeZone =
     try {

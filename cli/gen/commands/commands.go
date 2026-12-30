@@ -39,7 +39,7 @@ func Register(root *cobra.Command, api API) {
 	librariesGroup.AddCommand(createLibraryCommand(api), deleteLibraryCommand(api), getLibraryCommand(api), listLibrariesCommand(api), searchInAllLibrariesCommand(api), updateLibraryCommand(api))
 	root.AddCommand(librariesGroup)
 	meGroup := &cobra.Command{Use: "me", Short: "Your account and listening", GroupID: "account", RunE: Group}
-	meGroup.AddCommand(getAppSettingsCommand(api), getContinueListeningCommand(api), getCurrentUserCommand(api), getListeningDaysCommand(api), getListeningHistoryCommand(api), getNextInSeriesCommand(api), updateAppSettingsCommand(api))
+	meGroup.AddCommand(getAppSettingsCommand(api), getContinueListeningCommand(api), getCurrentUserCommand(api), getListeningDaysCommand(api), getListeningHistoryCommand(api), getNextInSeriesCommand(api), listListenedBooksCommand(api), updateAppSettingsCommand(api))
 	root.AddCommand(meGroup)
 	metadataGroup := &cobra.Command{Use: "metadata", Short: "Look up books, authors and series at the metadata agents", GroupID: "library", RunE: Group}
 	metadataGroup.AddCommand(getAuthorMetadataCommand(api), getBookChapterMetadataCommand(api), getBookMetadataCommand(api), getSeriesMetadataCommand(api), searchAuthorMetadataCommand(api), searchBookMetadataCommand(api), searchSeriesMetadataCommand(api))
@@ -1487,6 +1487,49 @@ func listLibrariesCommand(api API) *cobra.Command {
 			return err
 		}
 		out, err := c.ListLibraries(cmd.Context())
+		if err != nil {
+			return err
+		}
+		return printResult(cmd, out, *jsonFlag, *jqFlag)
+	}
+	return cmd
+}
+
+func listListenedBooksCommand(api API) *cobra.Command {
+	cmd := &cobra.Command{
+		Use:   "listened-books",
+		Short: "Rank books by how long you listened to them, leaving out deleted ones",
+		Args:  Args(),
+		Annotations: map[string]string{
+			"JSON FIELDS": "A list, each item with:\nbook        Book\nlistenedMs  integer",
+			"TYPES":       "Book\n  id              uuid\n  libraryId       uuid\n  authors         list of NamedId\n  series          list of BookSeries\n  title           string\n  provider        string or null\n  providerID      string or null\n  providerRating  number or null\n  userRating      number or null\n  releaseDate     date (YYYY-MM-DD) or null\n  publisher       string or null\n  language        one of Spanish, English, German, French, Italian, Danish, Finnish, Norwegian, Swedish, Russian or null\n  description     string or null\n  narrators       list of string\n  isbn            string or null\n  asin            string or null\n  cover           Image or null\n  genres          list of string\n  durationMs      integer\n  positionMs      integer\n  status          one of UNPLAYED, IN_PROGRESS, FINISHED\n  addedAt         date-time (RFC 3339)\nNamedId\n  id    uuid\n  name  string\nBookSeries\n  id     uuid\n  title  string\n  index  number or null\nImage\n  id      uuid\n  width   integer or null\n  height  integer or null\n  blur    string or null",
+		},
+	}
+	flags := cmd.Flags()
+	jsonFlag, jqFlag := outputFlags(flags, "book,listenedMs", ".[].book", "book", "listenedMs")
+	fromFlag := flag(flags, "from", dateKind[models.Date](), "Only count what you started listening to on this day or later")
+	limitFlag := flag(flags, "limit", intKind[int32](), "How many items to list, 20 by default")
+	timeZoneFlag := flag(flags, "time-zone", textKind, "The time zone the days start and end in, e.g. Europe/Vienna")
+	toFlag := flag(flags, "to", dateKind[models.Date](), "Only count what you started listening to on this day or earlier")
+	cmd.RunE = func(cmd *cobra.Command, args []string) error {
+		var opts client.ListListenedBooksOptions
+		if flags.Changed("from") {
+			opts.From = fromFlag
+		}
+		if flags.Changed("limit") {
+			opts.Limit = limitFlag
+		}
+		if flags.Changed("time-zone") {
+			opts.TimeZone = timeZoneFlag
+		}
+		if flags.Changed("to") {
+			opts.To = toFlag
+		}
+		c, err := api()
+		if err != nil {
+			return err
+		}
+		out, err := c.ListListenedBooks(cmd.Context(), &opts)
 		if err != nil {
 			return err
 		}

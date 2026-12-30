@@ -1,5 +1,5 @@
 import { expect, test } from "vitest"
-import { dayKey, formatListened, monthsSince } from "./listening-days"
+import { dayKey, formatListened, monthsSince, spanOfLastDays } from "./listening-days"
 
 test.each([
   [new Date(2026, 11, 30, 14), 36, 366 + 365 + 364],
@@ -25,4 +25,9 @@ test.each([
 
 test("a day is named by its local date", () => {
   expect(dayKey(new Date(2026, 0, 5, 23, 59))).toBe("2026-01-05")
+})
+
+test("the last days include today", () => {
+  expect(spanOfLastDays(1, new Date(2026, 11, 30, 23))).toEqual({ from: "2026-12-30" })
+  expect(spanOfLastDays(7, new Date(2027, 0, 3))).toEqual({ from: "2026-12-28" })
 })

@@ -1112,6 +1112,33 @@ abstract class DeweyClientImpl(
             )
         }
 
+    override suspend fun listListenedBooks(
+        from: LocalDate?,
+        limit: Int?,
+        timeZone: String?,
+        to: LocalDate?,
+        headers: Headers,
+        onBeforeRequest: OnBeforeRequest<Unit>,
+        onAfterRequest: OnAfterRequest<Unit, List<ListenedBook>>,
+    ): OpenApiHttpResponse<List<ListenedBook>> =
+        run {
+            makeRequest(
+                RequestMetadata(
+                    path = "/api/me/listened-books",
+                    method = HttpMethod("GET"),
+                    headers = headers,
+                    body = Unit,
+                    shouldLogin = true,
+                    securitySchema = "normal",
+                    queryParameters = mapOf("from" to from, "limit" to limit, "timeZone" to timeZone, "to" to to),
+                ),
+                typeInfo<Unit>(),
+                typeInfo<List<ListenedBook>>(),
+                onBeforeRequest = onBeforeRequest,
+                onAfterRequest = onAfterRequest,
+            )
+        }
+
     override suspend fun listMetadataAgents(
         headers: Headers,
         onBeforeRequest: OnBeforeRequest<Unit>,

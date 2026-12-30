@@ -46,6 +46,7 @@ import type {
   JobSchedulePreview,
   Library,
   LibrarySearchResult,
+  ListenedBook,
   ListeningDay,
   ListeningHistoryEntry,
   LoginSession,
@@ -815,6 +816,22 @@ export const createApi = (
     ): Promise<ApiResponse<Array<Library>>> => {
       return _request(
         `/api/libraries`,
+        "GET",
+        "json",
+        _mergeHeaders(defaultHeadersImpl, headers),
+        undefined,
+        [...defaultInterceptors, ...interceptors],
+        executor,
+        true
+      )
+    },
+    listListenedBooks: (
+      { from, limit, timeZone, to }: { from?: string | null; limit?: number; timeZone?: string; to?: string | null },
+      headers: HeadersInit = {},
+      interceptors: ApiInterceptor[] = []
+    ): Promise<ApiResponse<Array<ListenedBook>>> => {
+      return _request(
+        _createUrl(`/api/me/listened-books`, { from, limit, timeZone, to }),
         "GET",
         "json",
         _mergeHeaders(defaultHeadersImpl, headers),

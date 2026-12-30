@@ -22,6 +22,7 @@ type ExtractedSelectValue<T> = T extends SelectValue<infer U> ? SelectValue<U> :
 export type OptionSelectProps<T, MULTIPLE extends boolean = false> = {
   options: readonly SelectValue<T>[] | readonly T[]
   title: string
+  "aria-label"?: string
   displayValue?: (v: ExtractedSelectValue<T>) => string
   leftIcon?: ReactNode | undefined
   disabled?: boolean
@@ -76,6 +77,7 @@ export function OptionSelect<T, MULTIPLE extends boolean = false>({
   options,
   disabled,
   title,
+  "aria-label": ariaLabel,
   leftIcon,
   vDir = "bottom",
   hDir = "left",
@@ -133,6 +135,7 @@ export function OptionSelect<T, MULTIPLE extends boolean = false>({
   return (
     <ShadSelect
       {...useOpenUntilBack()}
+      aria-label={ariaLabel}
       isDisabled={disabled}
       placeholder={title}
       className={cn("h-fit", outerClassName)}

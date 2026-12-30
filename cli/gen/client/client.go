@@ -712,6 +712,40 @@ func (c *Client) ListLibraries(ctx context.Context) (models.List[models.Library]
 	return out, err
 }
 
+type ListListenedBooksOptions struct {
+	From     *models.Date
+	Limit    *int32
+	TimeZone *string
+	To       *models.Date
+}
+
+func (c *Client) ListListenedBooks(ctx context.Context, opts *ListListenedBooksOptions) (models.List[models.ListenedBook], error) {
+	query := url.Values{}
+	if opts != nil {
+		if opts.From != nil {
+			query.Set("from", queryValue(*opts.From))
+		}
+		if opts.Limit != nil {
+			query.Set("limit", queryValue(*opts.Limit))
+		}
+		if opts.TimeZone != nil {
+			query.Set("timeZone", queryValue(*opts.TimeZone))
+		}
+		if opts.To != nil {
+			query.Set("to", queryValue(*opts.To))
+		}
+	}
+	r := request{
+		method:  "GET",
+		path:    "/api/me/listened-books",
+		query:   query,
+		secured: true,
+	}
+	var out models.List[models.ListenedBook]
+	err := c.json(ctx, r, &out)
+	return out, err
+}
+
 func (c *Client) ListMetadataAgents(ctx context.Context) (models.List[models.MetadataAgentApiModel], error) {
 	r := request{
 		method:  "GET",

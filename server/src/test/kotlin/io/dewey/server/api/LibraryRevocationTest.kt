@@ -80,6 +80,7 @@ class LibraryRevocationTest : DeweyTest() {
                     .isEmpty(),
             )
             assertTrue(api.getListeningDays("UTC", token).body().isEmpty())
+            assertTrue(api.listListenedBooks(headers = token).body().isEmpty())
             assertTrue(api.listLibraries(token).body().isEmpty(), "the library itself must not be listed")
 
             val search = api.searchInAllLibraries(query = "Dune", headers = token).body()

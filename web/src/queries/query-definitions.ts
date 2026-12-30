@@ -3,6 +3,7 @@ import webLicensesUrl from "@dewey/assets/third-party-licenses.json?url"
 import { Api, MetadataAgentID, Order, PaginatedResponse, Sort, ThirdPartyLicense, UUID } from "@dewey/client"
 import { lastKnown, orOffline } from "@dewey/client/offline"
 import { bookDownloads, offlineLibrary } from "@dewey/downloads"
+import { DaySpan } from "@dewey/lib/listening-days"
 import { appSettings } from "@dewey/state/app-settings"
 
 type Resource = "books" | "series" | "authors"
@@ -19,6 +20,7 @@ type ListFn<T> = (params: {
 
 const PAGE_SIZE = 30
 const HISTORY_PAGE_SIZE = 50
+const RANKING_SIZE = 50
 const NAME_PAGE_SIZE = 50
 
 const timeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone
@@ -147,6 +149,13 @@ export const queries = {
       placeholderData: keepPreviousData,
       getNextPageParam: ({ offset, limit, total }) => (offset + limit < total ? offset + limit : undefined),
       meta: { action: "load your listening history" },
+    }),
+  listenedBooks: (span: DaySpan) =>
+    queryOptions({
+      queryKey: ["listened-books", span] as const,
+      queryFn: () => Api.listListenedBooks({ ...span, timeZone: timeZone(), limit: RANKING_SIZE }),
+      placeholderData: keepPreviousData,
+      meta: { action: "load the books you listened to" },
     }),
   sessions: queryOptions({
     queryKey: ["sessions"] as const,

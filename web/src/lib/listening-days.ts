@@ -23,6 +23,17 @@ const dayFormat = new Intl.DateTimeFormat(undefined, {
 
 export const formatDay = (date: Date): string => dayFormat.format(date)
 
+export type DaySpan = { from?: string; to?: string }
+
+export const spanOfLastDays = (count: number, today: Date): DaySpan => ({
+  from: dayKey(new Date(today.getFullYear(), today.getMonth(), today.getDate() - count + 1)),
+})
+
+export const spanOfYear = (year: number): DaySpan => ({ from: `${year}-01-01`, to: `${year}-12-31` })
+
+export const firstYearOf = (days: { date: string }[]): number =>
+  Math.min(new Date().getFullYear(), ...days.map(({ date }) => Number(date.slice(0, 4))))
+
 export const monthsSince = (year: number, today: Date): Date[][] =>
   Array.from({ length: (today.getFullYear() - year) * 12 + today.getMonth() + 1 }, (_, month) => {
     const lastDay = new Date(year, month + 1, 0)

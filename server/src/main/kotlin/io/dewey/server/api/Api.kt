@@ -330,6 +330,25 @@ class Api {
         )
 
         @Summary(
+            "List listened books",
+            method = "GET",
+            command = "listened-books",
+            description = "Rank books by how long you listened to them, leaving out deleted ones",
+        )
+        @Resource("listened-books")
+        data class ListenedBooks(
+            @Description("Only count what you started listening to on this day or later")
+            val from: LocalDate? = null,
+            @Description("Only count what you started listening to on this day or earlier")
+            val to: LocalDate? = null,
+            @Description(TIME_ZONE)
+            val timeZone: String = "UTC",
+            @Description(LIMIT)
+            val limit: Int = 20,
+            private val parent: Me,
+        )
+
+        @Summary(
             "Get app settings",
             method = "GET",
             command = "settings",

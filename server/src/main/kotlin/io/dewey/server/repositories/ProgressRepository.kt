@@ -1,6 +1,7 @@
 package io.dewey.server.repositories
 
 import io.dewey.models.Book
+import io.dewey.models.ListenedBook
 import io.dewey.models.ListeningDay
 import io.dewey.models.ListeningHistoryEntry
 import io.dewey.models.ListeningSession
@@ -116,6 +117,14 @@ interface ProgressRepository {
         principal: DeweyPrincipalImpl,
         timeZone: TimeZone,
     ): List<ListeningDay>
+
+    /** The books the user listened to the longest come first. */
+    fun listenedBooks(
+        principal: DeweyPrincipalImpl,
+        limit: Int,
+        from: Instant?,
+        to: Instant?,
+    ): List<ListenedBook>
 }
 
 class ProgressRepositoryImpl :
@@ -332,6 +341,27 @@ class ProgressRepositoryImpl :
                 .fold(0L) { listenedMs, session -> listenedMs + session[ListeningSessionTable.listenedMs] }
                 .map { (date, listenedMs) -> ListeningDay(date, listenedMs) }
                 .sortedBy { it.date }
+        }
+
+    override fun listenedBooks(
+        principal: DeweyPrincipalImpl,
+        limit: Int,
+        from: Instant?,
+        to: Instant?,
+    ): List<ListenedBook> =
+        transaction {
+            val listenedMs = ListeningSessionTable.listenedMs.sum()
+            val ranking =
+                (ListeningSessionTable innerJoin BookTable)
+                    .select(BookTable.id, listenedMs)
+                    .where { startedBetween(principal, from, to) and BookTable.visible }
+                    .groupBy(BookTable.id)
+                    .orderBy(listenedMs to SortOrder.DESC)
+                    .limit(limit)
+                    .map { it[BookTable.id].value to (it[listenedMs] ?: 0) }
+
+            val books = booksById(ranking.map { it.first }, principal.userId, principal.readableLibraries)
+            ranking.mapNotNull { (id, listened) -> books[id]?.let { ListenedBook(it, listened) } }
         }
 
     private fun startedBetween(

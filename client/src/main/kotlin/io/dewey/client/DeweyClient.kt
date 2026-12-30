@@ -365,6 +365,16 @@ interface DeweyClient {
         onAfterRequest: OnAfterRequest<Unit, List<Library>> = { _, _ -> },
     ): OpenApiHttpResponse<List<Library>>
 
+    suspend fun listListenedBooks(
+        from: LocalDate? = null,
+        limit: Int? = null,
+        timeZone: String? = null,
+        to: LocalDate? = null,
+        headers: Headers = Headers.Empty,
+        onBeforeRequest: OnBeforeRequest<Unit> = { _, _ -> },
+        onAfterRequest: OnAfterRequest<Unit, List<ListenedBook>> = { _, _ -> },
+    ): OpenApiHttpResponse<List<ListenedBook>>
+
     suspend fun listMetadataAgents(
         headers: Headers = Headers.Empty,
         onBeforeRequest: OnBeforeRequest<Unit> = { _, _ -> },
