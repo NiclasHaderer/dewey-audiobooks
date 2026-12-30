@@ -9,7 +9,7 @@ export const RequireLogin: FC<PropsWithChildren> = ({ children }) => {
 
   useEffect(() => {
     if (isLoggedIn) return
-    navigate(href("/login/:redirectPath?", { redirectPath: currentLocation }))
+    navigate(href("/login/:redirectPath?", { redirectPath: currentLocation }), { replace: true })
     // eslint-disable-next-line react-hooks/exhaustive-deps -- redirect once per session change, not per navigation
   }, [isLoggedIn])
   if (!isLoggedIn) return null

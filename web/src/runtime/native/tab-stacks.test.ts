@@ -73,6 +73,17 @@ test("a closed tab starts over", () => {
   expect(stacks.canGoBack()).toBe(false)
 })
 
+test("browse opens the first library after sending the admin to the settings to create it", () => {
+  const stacks = createTabStacks("/")
+  stacks.openTab("browse", "/libraries")
+  stacks.navigate("/settings/libraries", { replace: true })
+  stacks.openTab("home", "/")
+
+  stacks.openTab("browse", BOOKS)
+
+  expect(stacks.current().url).toBe(BOOKS)
+})
+
 test("tapping browse again leaves a library that is gone", () => {
   const stacks = createTabStacks(BOOKS)
 

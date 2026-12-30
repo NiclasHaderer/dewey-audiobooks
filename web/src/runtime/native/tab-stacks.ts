@@ -83,7 +83,9 @@ export const createTabStacks = (startUrl: string) => {
 
   const openTab = (tab: Tab, firstPage: string) => {
     if (tab !== state.tab) {
-      show(tab, state.stacks[tab] ?? [page(firstPage)])
+      const pages = state.stacks[tab]
+      // Without a library, browse sends admins to the settings instead.
+      show(tab, pages && isFirstPage(pages[0].url) ? pages : [page(firstPage)])
       return false
     }
     const [first] = stack()
