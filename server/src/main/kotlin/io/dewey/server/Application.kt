@@ -152,6 +152,6 @@ fun Application.routing() {
 fun Application.startBackgroundJobs() {
     get<LibraryWatcher>().start()
     get<LibraryImportPipeline>().start()
-    get<CoroutineScope>().launch { keepAddingImagePreviews(schedule = get<DeweyConfig>().fullScanCron) }
+    get<CoroutineScope>().launch { keepAddingImagePreviews() }
     monitor.subscribe(ApplicationStopping) { get<CoroutineScope>().stop() }
 }

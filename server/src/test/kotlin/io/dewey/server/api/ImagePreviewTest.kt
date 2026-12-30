@@ -4,16 +4,16 @@ import io.dewey.client.models.LibraryPermissionLevel
 import io.dewey.server.DeweyTest
 import io.dewey.server.api
 import io.dewey.server.bearer
-import io.dewey.server.common.extensions.toCron
 import io.dewey.server.common.imagePreview
 import io.dewey.server.common.thumbnail
+import io.dewey.server.copySettled
 import io.dewey.server.database.access.getOrCreateImage
-import io.dewey.server.database.access.imagePreviews
 import io.dewey.server.database.access.keepAddingImagePreviews
 import io.dewey.server.database.tables.AuthorTable
 import io.dewey.server.database.tables.BookTable
 import io.dewey.server.database.tables.ImagePreviewTable
 import io.dewey.server.deweyServer
+import io.dewey.server.file.scanner.LibraryImportPipeline
 import io.dewey.server.jpegBytes
 import io.dewey.server.newAuthor
 import io.dewey.server.newBook
@@ -21,6 +21,7 @@ import io.dewey.server.newLibrary
 import io.dewey.server.newSeries
 import io.dewey.server.pngBytes
 import io.dewey.server.registerWithAccess
+import io.dewey.server.scanToEnd
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
@@ -29,9 +30,12 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import org.jetbrains.exposed.v1.core.eq
+import org.jetbrains.exposed.v1.jdbc.deleteAll
 import org.jetbrains.exposed.v1.jdbc.selectAll
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
 import org.jetbrains.exposed.v1.jdbc.update
+import org.junit.jupiter.api.io.TempDir
+import org.koin.mp.KoinPlatform.getKoin
 import java.awt.Transparency
 import java.awt.color.ColorSpace
 import java.awt.image.BufferedImage
@@ -39,17 +43,19 @@ import java.awt.image.ComponentColorModel
 import java.awt.image.DataBuffer
 import java.awt.image.Raster
 import java.io.ByteArrayOutputStream
+import java.nio.file.Path
 import javax.imageio.IIOImage
 import javax.imageio.ImageIO
 import javax.imageio.stream.MemoryCacheImageOutputStream
 import kotlin.io.encoding.Base64
+import kotlin.io.path.createDirectories
+import kotlin.io.path.exists
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
-import kotlin.uuid.Uuid
 
 class ImagePreviewTest : DeweyTest() {
     @Test
@@ -79,24 +85,32 @@ class ImagePreviewTest : DeweyTest() {
         }
 
     @Test
-    fun `images from before the start and new ones get a preview`() =
+    fun `analyzing the files again adds a missing preview`(
+        @TempDir root: Path,
+    ) {
+        val fixture =
+            generateSequence(Path.of("").toAbsolutePath()) { it.parent }
+                .map { it.resolve("taglib/src/test/resources/pictures.mp3") }
+                .first { it.exists() }
+        fixture.copySettled(root.resolve("Author/Book").createDirectories().resolve("book.mp3"))
+        val libId = newLibrary("lib", folders = listOf(root.toString()), metadataAgents = emptyList())
+        val pipeline = getKoin().get<LibraryImportPipeline>()
         runBlocking {
-            val old = newImage(jpegBytes(width = 30, height = 20))
             whileAddingPreviews {
+                pipeline.scanToEnd(libId)
                 awaitPreviews(1)
-                val new = newImage(jpegBytes(width = 20, height = 30))
-                awaitPreviews(2)
-                assertEquals(setOf(old, new), transaction { imagePreviews(listOf(old, new)) }.keys)
+                transaction { ImagePreviewTable.deleteAll() }
+
+                pipeline.scanToEnd(libId, reanalyze = true)
+                awaitPreviews(1)
             }
         }
+    }
 
     @Test
-    fun `an image that cannot be decoded is done without a preview`() =
+    fun `an image that cannot be decoded has no preview`() =
         runBlocking {
-            val broken = newImage(pngBytes(1, 2, 3))
-            whileAddingPreviews { awaitPreviews(1) }
-
-            assertTrue(transaction { imagePreviews(listOf(broken)) }.isEmpty())
+            assertNull(imagePreview(pngBytes(1, 2, 3)))
         }
 
     @Test
@@ -147,11 +161,9 @@ class ImagePreviewTest : DeweyTest() {
         assertEquals(3 to 2, preview.width to preview.height)
     }
 
-    private fun newImage(bytes: ByteArray): Uuid = transaction { getOrCreateImage(bytes, null)!! }
-
     private suspend fun whileAddingPreviews(block: suspend () -> Unit) =
         withContext(Dispatchers.IO) {
-            val job = launch { keepAddingImagePreviews(schedule = "0 2 * * *".toCron()) }
+            val job = launch { keepAddingImagePreviews() }
             block()
             job.cancelAndJoin()
         }

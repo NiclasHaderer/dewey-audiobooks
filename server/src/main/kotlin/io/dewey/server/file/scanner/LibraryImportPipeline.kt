@@ -1,7 +1,7 @@
 package io.dewey.server.file.scanner
 
 import io.dewey.server.common.extensions.hasAudioExtension
-import io.dewey.server.common.extensions.untilNextExecution
+import io.dewey.server.common.extensions.nextExecution
 import io.dewey.server.config.DeweyConfig
 import io.dewey.server.database.tables.LibraryTable
 import io.dewey.server.file.TrackManager
@@ -29,12 +29,15 @@ import java.nio.file.LinkOption
 import java.nio.file.NoSuchFileException
 import java.nio.file.Path
 import java.nio.file.attribute.BasicFileAttributes
+import java.time.Duration
+import java.time.LocalDateTime
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.locks.ReentrantLock
 import kotlin.concurrent.withLock
 import kotlin.io.path.getLastModifiedTime
 import kotlin.io.path.name
 import kotlin.io.path.readAttributes
+import kotlin.time.toKotlinDuration
 import kotlin.uuid.Uuid
 
 private sealed interface LibraryWork {
@@ -160,7 +163,7 @@ class LibraryImportPipeline : KoinComponent {
 
     private suspend fun scanOnSchedule() {
         while (true) {
-            delay(config.fullScanCron.untilNextExecution())
+            delay(Duration.between(LocalDateTime.now(), config.fullScanCron.nextExecution()).toKotlinDuration())
             // Or one failed lookup of the libraries would end the full scans for good
             runCatching { scanAll(ScanReason.SCHEDULE) }.onFailure { log.error(it) { "Could not start the full scan" } }
         }
