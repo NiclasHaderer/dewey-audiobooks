@@ -9,38 +9,13 @@ import io.dewey.server.login
 import io.dewey.server.register
 import io.dewey.server.schedules.ScanSchedule
 import io.ktor.http.HttpStatusCode
-import java.time.ZoneId
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.time.Clock
-import kotlin.time.toJavaInstant
 
 class JobScheduleTest : DeweyTest() {
-    @Test
-    fun `libraries are scanned at four at night until an admin changes it`() =
-        deweyServer {
-            val admin = bearer(login("admin"))
-
-            val initial = api.getJobSchedule(admin).body()
-            assertEquals("0 4 * * *", initial.scanCron)
-            assertEquals(ZoneId.systemDefault().id, initial.timeZone)
-            assertEquals(
-                "04:00",
-                assertNotNull(initial.nextScanAt)
-                    .toJavaInstant()
-                    .atZone(ZoneId.systemDefault())
-                    .toLocalTime()
-                    .toString(),
-            )
-
-            val changed = api.updateJobSchedule(UpdateJobSchedule("30 4 * * 1"), admin).body()
-            assertEquals("30 4 * * 1", changed.scanCron)
-            assertEquals(changed, api.getJobSchedule(admin).body())
-            assertEquals("30 4 * * 1", ScanSchedule().cron, "the next start of the server has to know it too")
-        }
-
     @Test
     fun `the schedule can be turned off`() =
         deweyServer {

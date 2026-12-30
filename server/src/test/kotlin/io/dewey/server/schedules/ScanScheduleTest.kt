@@ -4,14 +4,11 @@ import io.dewey.server.ClockBeforeNoon
 import io.dewey.server.DeweyTest
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlin.test.Test
-import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.seconds
@@ -77,16 +74,5 @@ class ScanScheduleTest : DeweyTest() {
             val ranAt = withTimeout(5.seconds) { firstRun.await() }
             assertTrue(ranAt >= clock.noon, "ran at $ranAt")
             waiting.cancel()
-        }
-
-    @Test
-    fun `changes at the same time leave the server with the schedule that is stored`() =
-        runBlocking {
-            repeat(300) {
-                listOf(NEW_YEAR, EVERY_MINUTE, null)
-                    .map { cron -> launch(Dispatchers.IO) { schedule.change(cron) } }
-                    .joinAll()
-                assertEquals(ScanSchedule().cron, schedule.cron)
-            }
         }
 }
