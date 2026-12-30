@@ -260,7 +260,7 @@ const FullscreenPlayerBody: FC<{ player: FullscreenPlayerController; book: Playi
                   <div className="pt-6">
                     <ProgressBar
                       label="Seek"
-                      className="w-full"
+                      className="w-full [--bar-h:6px]"
                       trackClassName="rounded-full"
                       progress={progress}
                       onScrub={scrub}

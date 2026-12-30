@@ -1,3 +1,4 @@
+import { toast } from "sonner"
 import { create } from "zustand"
 import { persist } from "zustand/middleware"
 import type { UUID } from "@dewey/client"
@@ -107,6 +108,13 @@ const onEnded = () => {
   if (usePlayback.getState().sleep.afterChapter) host().playback.cancelSleep()
 }
 
+const onFailed = () => {
+  const { book } = usePlayback.getState()
+  if (!book) return
+  const message = `Could not load the audio of ${book.title}`
+  toast.error(message, { id: message })
+}
+
 const restore = async () => {
   const stored = usePlaybackResume.getState().resume
   if (!stored) return false
@@ -132,6 +140,7 @@ export const webBookKeeper: BookKeeper = {
       webAudioOutput.on("pause", persistNow),
       webAudioOutput.on("seeked", persistNow),
       webAudioOutput.on("ended", onEnded),
+      webAudioOutput.on("failed", onFailed),
     ]
     window.addEventListener("pagehide", persistNow)
     return () => {

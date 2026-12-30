@@ -206,8 +206,8 @@ export const MiniPlayer: FC<{ player: FullscreenPlayerController }> = ({ player 
                   <div data-dock-control className="absolute -top-[3px] right-0 left-0 z-10 max-md:pointer-events-none">
                     <ProgressBar
                       label="Seek"
-                      className="w-full"
-                      trackClassName="h-3.5 rounded-t-xl [--bar-h:0.25rem] md:[--bar-h:0.375rem]"
+                      className="w-full max-md:[--bar-h:2px]"
+                      trackClassName="h-3.5 rounded-t-xl"
                       progress={progress}
                       onScrub={scrub}
                       onScrubEnd={scrubEnd}
@@ -220,9 +220,12 @@ export const MiniPlayer: FC<{ player: FullscreenPlayerController }> = ({ player 
                         type="button"
                         aria-label="Open player"
                         onClick={player.open}
-                        className="focus-visible:ring-ring/50 shrink-0 cursor-pointer rounded-md outline-none focus-visible:ring-3"
+                        className="group/cover focus-visible:ring-ring/50 relative shrink-0 cursor-pointer rounded-md outline-none focus-visible:ring-3"
                       >
                         <Cover book={book} />
+                        <span className="touch:opacity-100 absolute inset-0 flex items-center justify-center rounded-md bg-black/45 text-white/90 opacity-0 transition-opacity duration-150 group-hover/cover:opacity-100 group-focus-visible/cover:opacity-100">
+                          <ChevronUpIcon className="size-6" />
+                        </span>
                       </button>
                       <ChapterLabel book={book} chapter={chapter} linked />
                     </div>
@@ -291,9 +294,6 @@ export const MiniPlayer: FC<{ player: FullscreenPlayerController }> = ({ player 
                         </PlayerButton>
                         <PlayerButton label="Stop" onPress={() => playback.stop()} className="size-10 rounded-full">
                           <SquareIcon className="size-5" />
-                        </PlayerButton>
-                        <PlayerButton label="Open player" onPress={player.open} className="size-10 rounded-full">
-                          <ChevronUpIcon className="size-5" />
                         </PlayerButton>
                       </>
                     ) : null}

@@ -11,7 +11,7 @@ export interface PlaybackSnapshot {
   sleep?: SleepTimer
 }
 
-export type PlaybackEvent = "play" | "pause" | "seeked" | "ended" | "stopped" | "synced" | "kept"
+export type PlaybackEvent = "play" | "pause" | "seeked" | "ended" | "failed" | "stopped" | "synced" | "kept"
 
 export interface AudioOutput {
   positionMs: () => number
