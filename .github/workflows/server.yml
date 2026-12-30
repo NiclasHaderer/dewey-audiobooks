@@ -30,7 +30,7 @@ jobs:
           java-version: 25
 
       - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v6
+        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
 
       - name: Generate the merged spec
         working-directory: head
@@ -55,7 +55,7 @@ jobs:
           fi
 
       - name: Check old clients work with new servers
-        uses: oasdiff/oasdiff-action/breaking@v0.1.22
+        uses: oasdiff/oasdiff-action/breaking@17214aea5113d728707fdd7d84bc811f4850fe3a # v0.1.22
         with:
           base: base/gen/openapi.yaml
           revision: head/gen/openapi.yaml
@@ -65,7 +65,7 @@ jobs:
 
       - name: Check new clients work with old servers
         if: ${{ !cancelled() && steps.gate.outcome == 'success' }}
-        uses: oasdiff/oasdiff-action/breaking@v0.1.22
+        uses: oasdiff/oasdiff-action/breaking@17214aea5113d728707fdd7d84bc811f4850fe3a # v0.1.22
         env:
           OASDIFF_CONFIG: head/.github/oasdiff/config.yaml
         with:
@@ -120,10 +120,10 @@ jobs:
           java-version: 25
 
       - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v6
+        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
 
       - name: Set up just
-        uses: extractions/setup-just@v4
+        uses: extractions/setup-just@53165ef7e734c5c07cb06b3c8e7b647c5aa16db3 # v4.0.0
 
       # On a cache hit this only gathers the restored libraries for the Docker upload
       - name: Build the native libraries
