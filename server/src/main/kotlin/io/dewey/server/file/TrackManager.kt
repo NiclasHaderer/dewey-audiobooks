@@ -49,6 +49,7 @@ import org.jetbrains.exposed.v1.jdbc.update
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
 import java.io.File
+import java.nio.file.LinkOption
 import java.nio.file.Path
 import java.nio.file.attribute.BasicFileAttributes
 import kotlin.io.path.absolute
@@ -83,7 +84,7 @@ class TrackManager : KoinComponent {
     ): AudioFileAnalysisResult? {
         val attrs =
             try {
-                path.readAttributes<BasicFileAttributes>()
+                path.readAttributes<BasicFileAttributes>(LinkOption.NOFOLLOW_LINKS)
             } catch (_: Throwable) {
                 // Disappeared between being queued and being picked up, which is normal operation
                 return null
@@ -96,7 +97,17 @@ class TrackManager : KoinComponent {
             return null
         }
 
-        return analyzers.forNames(library.fileScanners, library.combineFileScannerFields).analyze(path, attrs, root)
+        val result =
+            analyzers.forNames(library.fileScanners, library.combineFileScannerFields).analyze(path, attrs, root)
+                ?: return null
+        // Neither the scan nor the watcher hands over a link, but a listed file or a folder above it can be swapped for
+        // one before it is read. The track is stored and served under the path the file resolved to, so that path
+        // is the one that has to lie in the library. Checking the path that was asked for would say nothing about it.
+        if (library.folders.none { Path.of(result.path).startsWith(it) }) {
+            log.warn { "Not importing '$path' into library '${library.name}', it resolves to '${result.path}'" }
+            return null
+        }
+        return result
     }
 
     fun insert(
