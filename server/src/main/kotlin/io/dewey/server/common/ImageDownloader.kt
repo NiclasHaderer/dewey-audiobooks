@@ -1,11 +1,16 @@
 package io.dewey.server.common
 
 import io.dewey.openapi.ktor.errors.ErrorResponse
+import io.github.oshai.kotlinlogging.KotlinLogging.logger
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.URLBuilder
 import io.ktor.http.Url
 import io.ktor.http.takeFrom
+import java.io.IOException
+import java.net.UnknownHostException
 import java.util.Base64
+
+private val log = logger {}
 
 /**
  * Fetches cover art from a URL which is untrusted input pointing at an unknown host
@@ -15,7 +20,14 @@ import java.util.Base64
 class ImageDownloader {
     private val http = OutboundHttpClient()
 
-    suspend fun download(source: String?): ByteArray? {
+    suspend fun download(source: String?): ByteArray? =
+        try {
+            load(source)
+        } catch (e: RequestFailed) {
+            throw e.asUserError()
+        }
+
+    private suspend fun load(source: String?): ByteArray? {
         if (source == null) return null
         val bytes = if (source.startsWith("data:")) {
             decodeDataUrl(source)
@@ -26,6 +38,21 @@ class ImageDownloader {
             throw ErrorResponse.userError("Image is not a png, jpeg, gif, webp, avif or bmp")
         }
         return bytes
+    }
+
+    /** Still throws when a connection breaks or times out, because trying again later can help then. */
+    suspend fun downloadOrNull(source: String?): ByteArray? {
+        val failure =
+            try {
+                return load(source)
+            } catch (e: ErrorResponse) {
+                e
+            } catch (e: RequestFailed) {
+                if (e.cause is IOException && e.cause !is UnknownHostException) throw e.asUserError()
+                e.asUserError()
+            }
+        log.warn { "Ignoring the cover at ${source?.take(200)}: ${failure.error}" }
+        return null
     }
 
     private fun decodeDataUrl(dataUrl: String): ByteArray {
@@ -46,18 +73,15 @@ class ImageDownloader {
     }
 
     private suspend fun fetch(source: String): ByteArray {
-        val answer =
-            try {
-                http.get(httpUrl(source), MAX_IMAGE_BYTES.toLong())
-            } catch (e: RequestFailed) {
-                throw ErrorResponse.userError("Image URL ${e.message}")
-            }
+        val answer = http.get(httpUrl(source), MAX_IMAGE_BYTES.toLong())
         if (answer.status != HttpStatusCode.OK) {
             throw ErrorResponse.userError("Image URL returned ${answer.status.value}")
         }
         return answer.bytes
     }
 }
+
+private fun RequestFailed.asUserError() = ErrorResponse.userError("Image URL $message")
 
 private fun imageTooLarge() = ErrorResponse.userError("Image is larger than ${MAX_IMAGE_BYTES / (1024 * 1024)} MiB")
 

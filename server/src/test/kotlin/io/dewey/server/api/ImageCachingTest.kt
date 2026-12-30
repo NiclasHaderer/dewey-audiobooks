@@ -8,7 +8,6 @@ import io.dewey.server.bearer
 import io.dewey.server.cookie
 import io.dewey.server.database.access.getOrCreateImage
 import io.dewey.server.database.tables.BookTable
-import io.dewey.server.database.tables.ImageTable
 import io.dewey.server.deweyServer
 import io.dewey.server.newBook
 import io.dewey.server.newLibrary
@@ -20,8 +19,6 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.testing.ApplicationTestBuilder
 import org.jetbrains.exposed.v1.core.eq
-import org.jetbrains.exposed.v1.core.statements.api.ExposedBlob
-import org.jetbrains.exposed.v1.jdbc.insertAndGetId
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
 import org.jetbrains.exposed.v1.jdbc.update
 import kotlin.test.Test
@@ -79,7 +76,6 @@ class ImageCachingTest : DeweyTest() {
             assertTrue(response.headers["Content-Security-Policy"]!!.contains("sandbox"))
         }
 
-    // The bytes are written straight to the table, because getOrCreateImage refuses anything that is not an image
     private fun withCover(
         bytes: ByteArray,
         block: suspend ApplicationTestBuilder.(String, Uuid) -> Unit,
@@ -88,9 +84,7 @@ class ImageCachingTest : DeweyTest() {
         val bookId = newBook("Dune", libId)
         val imageId =
             transaction {
-                val id =
-                    getOrCreateImage(bytes, null)
-                        ?: ImageTable.insertAndGetId { it[image] = ExposedBlob(bytes) }.value
+                val id = getOrCreateImage(bytes, null)!!
                 BookTable.update({ BookTable.id eq bookId }) { it[coverId] = id }
                 id
             }
