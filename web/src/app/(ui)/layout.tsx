@@ -87,7 +87,7 @@ export const UiLayout: FC<{ children: ReactNode }> = ({ children }) => {
             </div>
             <div
               ref={nav}
-              className="bg-card/60 touch:bg-card border-border/60 no-touch:backdrop-blur-xl origin-bottom border-t-[0.5px] pb-[env(safe-area-inset-bottom)] will-change-[transform,opacity] md:hidden"
+              className="bg-card/60 border-border/60 origin-bottom border-t-[0.5px] pb-[env(safe-area-inset-bottom)] backdrop-blur-xl will-change-[transform,opacity] md:hidden"
             >
               <MobileTabBar />
             </div>
