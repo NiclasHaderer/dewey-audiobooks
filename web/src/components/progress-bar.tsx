@@ -41,7 +41,7 @@ export const ProgressBar: FC<{
   useEvent(input, "change", end)
 
   return (
-    <div className={cn("group relative pt-[3px] pb-2", className)}>
+    <div className={cn("group relative pt-[3px] pb-2 [--bar-h:4px]", className)}>
       {/* 1px thumb: a range input insets the pointer mapping by half its thumb width. */}
       <input
         ref={input}
@@ -63,16 +63,16 @@ export const ProgressBar: FC<{
           "[&::-webkit-slider-thumb]:w-px [&::-webkit-slider-thumb]:appearance-none"
         )}
       />
-      <div ref={track} className={cn("relative h-1.5 overflow-hidden", trackClassName)}>
-        <div className="bg-secondary/60 absolute inset-x-0 top-0 h-[var(--bar-h,0.375rem)]" />
+      <div ref={track} className={cn("relative h-(--bar-h) overflow-hidden", trackClassName)}>
+        <div className="bg-secondary/60 absolute inset-x-0 top-0 h-(--bar-h)" />
         <motion.div
-          className="bg-primary absolute inset-x-0 top-0 h-[var(--bar-h,0.375rem)] rounded-r-full"
+          className="bg-primary absolute inset-x-0 top-0 h-(--bar-h) rounded-r-full"
           style={{ x: fillOffset }}
         />
       </div>
       <motion.div
         className={cn(
-          "bg-primary ring-ring/50 pointer-events-none absolute top-0 size-3 -translate-x-1/2 rounded-full",
+          "bg-primary ring-ring/50 pointer-events-none absolute top-[calc(3px+var(--bar-h)/2)] size-3 -translate-1/2 rounded-full",
           "opacity-0 transition-opacity group-hover:opacity-100",
           "peer-focus-visible:opacity-100 peer-focus-visible:ring-3",
           scrubbing && "opacity-100"

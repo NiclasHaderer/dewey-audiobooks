@@ -47,6 +47,12 @@ const media = (): HTMLAudioElement => {
   created.addEventListener("waiting", () => {
     if (created.getAttribute("src") !== srcOf(tracks[trackIndex])) show(positionMs(), true)
   })
+  // The browser does not pause audio that fails to load. While paused, nobody is waiting for it, and playing tries again.
+  created.addEventListener("error", () => {
+    if (created.paused) return
+    created.pause()
+    created.dispatchEvent(new Event("failed"))
+  })
   return (element = created)
 }
 
@@ -62,7 +68,7 @@ const show = (positionMs: number, autoplay: boolean) => {
   const { index, offsetMs } = locateTrack(tracks, positionMs)
   trackIndex = index
   const src = srcOf(tracks[index])
-  if (target.getAttribute("src") !== src) target.src = src
+  if (target.error || target.getAttribute("src") !== src) target.src = src
   target.currentTime = offsetMs / 1000
   if (autoplay) play()
 }
@@ -74,6 +80,7 @@ export const webAudioOutput: AudioOutput = {
   setPlaying: (shouldPlay: boolean) => {
     if (!shouldPlay) return media().pause()
     if (media().ended && trackIndex === tracks.length - 1) show(0, true)
+    else if (media().error) show(positionMs(), true)
     else play()
   },
   load: (book, at, autoplay) => {
