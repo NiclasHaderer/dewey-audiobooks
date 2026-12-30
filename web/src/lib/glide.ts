@@ -12,6 +12,8 @@ export interface GlideOptions {
   stiffness: number
   damping: number
   mass?: number
+  // In units per second. Defaults to how fast the value is moving already.
+  velocity?: number
 }
 
 // Two samples per frame at 60 Hz, so the straight lines between them still look like a curve at 120 Hz.
@@ -28,9 +30,10 @@ const joins = new WeakMap<MotionValue<number>, (follower: Follower) => void>()
 // The value itself does not change on the way, so nothing that subscribes to it runs. get() still returns where it is,
 // and stop() or a drag takes over from there. The promise only resolves when the value arrives.
 export const glide = async (value: MotionValue<number>, target: number, options: GlideOptions): Promise<void> => {
-  if (value.get() === target) return value.jump(target)
+  if (value.get() === target && !options.velocity) return value.jump(target)
   return value.start(finish => {
-    const generator = spring({ keyframes: [value.get(), target], velocity: value.getVelocity(), ...options })
+    const velocity = options.velocity ?? value.getVelocity()
+    const generator = spring({ keyframes: [value.get(), target], ...options, velocity })
     const samples: number[] = []
     const duration = calcGeneratorDuration(generator, SAMPLE_MS, undefined, samples)
     const animations: Animation[] = []
@@ -85,12 +88,12 @@ export const glide = async (value: MotionValue<number>, target: number, options:
 // glides. The style function has to stay the same between renders unless its result changes. The ref cannot go on a
 // motion component, because motion overwrites the transform of its elements, for example during a drag.
 export const useGlideStyle = (
-  value: MotionValue<number>,
+  value: MotionValue<number> | undefined,
   style: (value: number) => Style
 ): RefCallback<HTMLDivElement> =>
   useCallback(
     element => {
-      if (!element) return
+      if (!element || !value) return
       const follower = { element, style }
       const write = (latest: number) => void Object.assign(element.style, style(latest))
       const all = followers.get(value) ?? new Set()
