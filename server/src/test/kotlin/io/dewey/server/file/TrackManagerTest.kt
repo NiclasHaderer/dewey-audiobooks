@@ -205,7 +205,7 @@ class TrackManagerTest : DeweyTest() {
 
             trackManager.insert(scanWithCover(pngBytes(7, 7, 7)), libId)
 
-            assertEquals(edited, theBook(token).coverID, "the file's embedded art must not replace an edited cover")
+            assertEquals(edited, theBook(token).cover?.id, "the file's embedded art must not replace an edited cover")
             assertEquals(images, transaction { ImageTable.selectAll().count() }, "and the skipped art is not stored")
         }
 
@@ -225,11 +225,11 @@ class TrackManagerTest : DeweyTest() {
     fun `art that changed on disk replaces the cover`() =
         imported { token ->
             trackManager.insert(scanWithCover(pngBytes(1, 2, 3)), libId)
-            val first = theBook(token).coverID
+            val first = theBook(token).cover?.id
 
             trackManager.insert(scanWithCover(pngBytes(4, 5, 6)), libId)
 
-            assertNotEquals(first, theBook(token).coverID, "re-importing a file with new art must update the cover")
+            assertNotEquals(first, theBook(token).cover?.id, "re-importing a file with new art must update the cover")
         }
 
     private fun taggedWithSeries(series: String?) =

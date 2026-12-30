@@ -8,10 +8,8 @@ import kotlin.uuid.Uuid
 data class Series(
     val addedAt: Instant,
     val authors: List<NamedId>,
-    val bookCoverIDs: List<Uuid>,
-    val bookCoverPreviews: List<ImagePreview?>,
-    val coverID: Uuid? = null,
-    val coverPreview: ImagePreview? = null,
+    val bookCovers: List<Image>,
+    val cover: Image? = null,
     val description: String? = null,
     val genres: List<String>,
     val id: Uuid,

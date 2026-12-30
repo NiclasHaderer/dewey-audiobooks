@@ -52,7 +52,7 @@ const nativeBook = (book: PlayingBook): NativeBook => ({
   id: book.id,
   title: book.title,
   artist: book.authors.map(author => author.name).join(", "),
-  artwork: book.coverID ? host().server.url(coverPath(book.coverID)) : undefined,
+  artwork: book.cover ? host().server.url(coverPath(book.cover.id)) : undefined,
   skipBackMs: SKIP_BACK * 1000,
   skipForwardMs: SKIP_FORWARD * 1000,
   restartMs: RESTART_THRESHOLD * 1000,

@@ -1,6 +1,6 @@
 import { cn } from "cn"
 import { CSSProperties, FC, useLayoutEffect, useRef } from "react"
-import { ImagePreview, ImageSize } from "@dewey/client"
+import { Image, ImageSize } from "@dewey/client"
 import { CoverPlaceholder, PlaceholderKind } from "@dewey/components/generic/cover-placeholder"
 import { useCoverSrc } from "@dewey/downloads"
 
@@ -9,9 +9,7 @@ const FADE_MS = 200
 const LAYER = "absolute inset-0 size-full [object-fit:inherit]"
 
 interface CoverImageProps {
-  id: string | null | undefined
-  // Missing for images the server has made no preview for, and in downloads stored before it sent them.
-  preview?: ImagePreview | null
+  image: Image | null | undefined
   alt: string
   size?: ImageSize
   kind?: PlaceholderKind
@@ -21,9 +19,8 @@ interface CoverImageProps {
 
 // Its blur takes the place of a cover until that is decoded, and then the cover fades in over it. A cover the browser
 // still has in memory shows immediately, so going back to a page does not fade all of them in again.
-const LoadedCover: FC<Omit<CoverImageProps, "kind" | "iconClassName"> & { id: string }> = ({
-  id,
-  preview,
+const LoadedCover: FC<Omit<CoverImageProps, "kind" | "iconClassName"> & { image: Image }> = ({
+  image: { id, width, height, blur },
   alt,
   size = "SMALL",
   className,
@@ -33,7 +30,7 @@ const LoadedCover: FC<Omit<CoverImageProps, "kind" | "iconClassName"> & { id: st
   const small = cover(id, "SMALL")
   const image = useRef<HTMLImageElement>(null)
   const below = useRef<HTMLSpanElement>(null)
-  const hasPreview = Boolean(preview)
+  const hasBlur = Boolean(blur)
 
   useLayoutEffect(() => {
     const img = image.current
@@ -59,31 +56,35 @@ const LoadedCover: FC<Omit<CoverImageProps, "kind" | "iconClassName"> & { id: st
     // Only once, because src also changes when a download finishes, and then the same cover is already showing.
     img.addEventListener("load", () => void img.decode().then(show, show), { signal, once: true })
     // Without a blur, the alt text is all there is to see of a cover that fails to load.
-    if (!hasPreview) img.addEventListener("error", show, { signal, once: true })
+    if (!hasBlur) img.addEventListener("error", show, { signal, once: true })
     return () => {
       cleanup.abort()
       img.style.opacity = ""
     }
-  }, [hasPreview])
+  }, [hasBlur])
 
   return (
     <span
-      style={preview ? ({ "--cover-ratio": `${preview.width} / ${preview.height}` } as CSSProperties) : undefined}
-      className={cn("relative block overflow-hidden object-cover", preview && "aspect-(--cover-ratio)", className)}
+      style={width && height ? ({ "--cover-ratio": `${width} / ${height}` } as CSSProperties) : undefined}
+      className={cn(
+        "relative block overflow-hidden object-cover",
+        width && height && "aspect-(--cover-ratio)",
+        className
+      )}
     >
       <span ref={below} aria-hidden className={LAYER}>
-        {preview ? <img src={preview.blur} alt="" className={LAYER} /> : null}
-        {/* Without a preview the server may not be able to shrink the image, and then this would load all of it twice. */}
-        {preview && small !== src ? <img src={small} alt="" className={LAYER} /> : null}
+        {blur ? <img src={blur} alt="" className={LAYER} /> : null}
+        {/* Without a blur the server may not be able to shrink the image, and then this would load all of it twice. */}
+        {blur && small !== src ? <img src={small} alt="" className={LAYER} /> : null}
       </span>
       <img ref={image} loading="lazy" src={src} alt={alt} className="relative block size-full [object-fit:inherit]" />
     </span>
   )
 }
 
-export const CoverImage: FC<CoverImageProps> = ({ id, kind, iconClassName, ...cover }) =>
-  id ? (
-    <LoadedCover key={id} id={id} {...cover} />
+export const CoverImage: FC<CoverImageProps> = ({ image, kind, iconClassName, ...cover }) =>
+  image ? (
+    <LoadedCover key={image.id} image={image} {...cover} />
   ) : (
     <CoverPlaceholder kind={kind} className={cn("aspect-square", cover.className)} iconClassName={iconClassName} />
   )

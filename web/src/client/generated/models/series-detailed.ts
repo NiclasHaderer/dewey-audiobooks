@@ -1,5 +1,5 @@
 import type { Book } from "./book"
-import type { ImagePreview } from "./image-preview"
+import type { Image } from "./image"
 import type { NamedId } from "./named-id"
 import type { SeriesField } from "./series-field"
 import type { UUID } from "./uuid"
@@ -8,11 +8,9 @@ import type { YearRange } from "./year-range"
 export interface SeriesDetailed {
   addedAt: string
   authors: Array<NamedId>
-  bookCoverIDs: Array<UUID>
-  bookCoverPreviews: Array<ImagePreview | null>
+  bookCovers: Array<Image>
   books: Array<Book>
-  coverID: UUID | null
-  coverPreview: ImagePreview | null
+  cover: Image | null
   description: string | null
   genres: Array<string>
   id: UUID

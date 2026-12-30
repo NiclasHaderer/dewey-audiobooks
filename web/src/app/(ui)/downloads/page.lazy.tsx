@@ -89,13 +89,7 @@ const DownloadRow: FC<{ entry: BookDownload }> = ({ entry }) => {
     <div role="listitem" className="-mx-3 select-none [-webkit-touch-callout:none]">
       <Item className="no-touch:hover:bg-muted has-[a:active]:bg-muted has-[a:focus-visible]:ring-ring/50 relative has-[a:focus-visible]:ring-3">
         <ItemMedia variant="image" className="relative size-14 rounded-lg">
-          <CoverImage
-            id={book.coverID}
-            preview={book.coverPreview}
-            className="size-full"
-            iconClassName="size-5"
-            alt=""
-          />
+          <CoverImage image={book.cover} className="size-full" iconClassName="size-5" alt="" />
         </ItemMedia>
 
         <ItemContent className="min-w-0">

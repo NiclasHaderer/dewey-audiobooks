@@ -11,8 +11,7 @@ type AuthorDetailed struct {
 	Provider       *string           `json:"provider"`
 	ProviderID     *string           `json:"providerID"`
 	Biography      *string           `json:"biography"`
-	ImageID        *UUID             `json:"imageID"`
-	ImagePreview   *ImagePreview     `json:"imagePreview"`
+	Image          *Image            `json:"image"`
 	ImageSizeBytes *int64            `json:"imageSizeBytes"`
 	Website        *string           `json:"website"`
 	BornIn         *string           `json:"bornIn"`

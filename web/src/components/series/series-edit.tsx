@@ -23,7 +23,7 @@ const mergeMetaIntoSeries = ({ ...series }: SeriesUpdate, seriesMetadata: Metada
 
 const seriesToUpdate = (series: Series): SeriesUpdate => {
   return {
-    cover: series.coverID,
+    cover: series.cover?.id ?? null,
     description: series.description,
     primaryWorks: series.primaryWorks,
     provider: series.provider,

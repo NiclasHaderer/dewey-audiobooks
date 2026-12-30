@@ -3,7 +3,7 @@ package io.dewey.server.database.rows
 import io.dewey.models.ChangeType
 import io.dewey.models.NamedId
 import io.dewey.models.Series
-import io.dewey.server.database.access.imagePreviews
+import io.dewey.server.database.access.images
 import io.dewey.server.database.tables.AuthorBookTable
 import io.dewey.server.database.tables.AuthorTable
 import io.dewey.server.database.tables.BookTable
@@ -90,9 +90,8 @@ fun seriesToModels(
     val ids = rows.map { it.id }
     val authors = seriesAuthors(ids)
     val books = seriesBooks(ids)
-    val bookCovers = books.mapValues { (_, books) -> books.mapNotNull { it.coverID } }
-    val stacks = bookCovers.mapValues { (_, covers) -> covers.take(STACKED_COVERS) }
-    val previews = imagePreviews(rows.map { it.coverID } + stacks.values.flatten())
+    val stacks = books.mapValues { (_, books) -> books.mapNotNull { it.coverID }.take(STACKED_COVERS) }
+    val covers = images(rows.map { it.coverID } + stacks.values.flatten())
     return rows.map { row ->
         val ownBooks = books[row.id].orEmpty()
         Series(
@@ -102,8 +101,7 @@ fun seriesToModels(
             description = row.description,
             providerID = row.providerID,
             provider = row.provider,
-            coverID = row.coverID,
-            coverPreview = previews[row.coverID],
+            cover = covers[row.coverID],
             primaryWorks = row.primaryWorks,
             totalBooks = row.totalBooks,
             authors =
@@ -111,8 +109,7 @@ fun seriesToModels(
                     .sortedBy { it.name.lowercase() }
                     .let { if (authorOrder == SortOrder.DESC) it.reversed() else it },
             genres = ownBooks.flatMap { it.genres }.distinctBy { it.lowercase() },
-            bookCoverIDs = bookCovers[row.id].orEmpty(),
-            bookCoverPreviews = stacks[row.id].orEmpty().map { previews[it] },
+            bookCovers = stacks[row.id].orEmpty().mapNotNull { covers[it] },
             addedAt = row.addedAt,
         )
     }

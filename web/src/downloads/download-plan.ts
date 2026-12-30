@@ -18,8 +18,10 @@ export const planFiles = (record: BookRecord, serverUrl: (path: string) => strin
   })
   // The server sends an image's size whenever it sends its id.
   const files: FileToFetch[] = [
-    ...(book.coverID ? [image("cover", book.coverID, book.coverSizeBytes!)] : []),
-    ...authors.flatMap(({ name, imageID, imageSizeBytes }) => (imageID ? [image(name, imageID, imageSizeBytes!)] : [])),
+    ...(book.cover ? [image("cover", book.cover.id, book.coverSizeBytes!)] : []),
+    ...authors.flatMap(({ name, image: photo, imageSizeBytes }) =>
+      photo ? [image(name, photo.id, imageSizeBytes!)] : []
+    ),
     ...book.tracks.map(track => ({
       id: track.id,
       name: trackFileName(track),

@@ -53,7 +53,7 @@ const describe = (book: PlayingBook, located: ReturnType<typeof locateChapter> |
   title: located?.chapter ? chapterTitle(located.chapter, located.index) : book.title,
   artist: book.authors.map(author => author.name).join(", "),
   album: book.title,
-  artwork: book.coverID ? [{ src: localUrl(book.coverID) ?? host().server.url(coverPath(book.coverID)) }] : [],
+  artwork: book.cover ? [{ src: localUrl(book.cover.id) ?? host().server.url(coverPath(book.cover.id)) }] : [],
 })
 
 const showPosition = (controls: MediaControls, { book, speed }: PlaybackState) => {

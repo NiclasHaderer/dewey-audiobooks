@@ -14,12 +14,10 @@ open class Series(
     val providerID: String?,
     val totalBooks: Int?,
     val primaryWorks: Int?,
-    val coverID: Uuid?,
-    val coverPreview: ImagePreview?,
+    val cover: Image?,
     val description: String?,
     val genres: List<String>,
-    val bookCoverIDs: List<Uuid>,
-    // Only of the first few bookCoverIDs, which are the ones a client draws
-    val bookCoverPreviews: List<ImagePreview?>,
+    // Only of the first few books, which are the ones a client draws
+    val bookCovers: List<Image>,
     val addedAt: Instant,
 )

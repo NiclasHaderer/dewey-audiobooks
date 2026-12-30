@@ -25,7 +25,7 @@ const authorToUpdateModel = (author: Author): AuthorUpdate => {
     birthDate: author.birthDate,
     bornIn: author.bornIn,
     deathDate: author.deathDate,
-    image: author.imageID,
+    image: author.image?.id ?? null,
     name: author.name,
     provider: author.provider,
     providerID: author.providerID,

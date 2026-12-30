@@ -8,11 +8,9 @@ import kotlin.uuid.Uuid
 data class SeriesDetailed(
     val addedAt: Instant,
     val authors: List<NamedId>,
-    val bookCoverIDs: List<Uuid>,
-    val bookCoverPreviews: List<ImagePreview?>,
+    val bookCovers: List<Image>,
     val books: List<Book>,
-    val coverID: Uuid? = null,
-    val coverPreview: ImagePreview? = null,
+    val cover: Image? = null,
     val description: String? = null,
     val genres: List<String>,
     val id: Uuid,

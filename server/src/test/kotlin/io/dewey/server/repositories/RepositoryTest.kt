@@ -346,7 +346,7 @@ class RepositoryTest : DeweyTest() {
                 bookRenamedTo("Covered").copy(cover = Patch.Set(cover.toString())),
             )
 
-        assertEquals(cover, result.coverID, "echoing the current cover id back must not touch the image")
+        assertEquals(cover, result.cover?.id, "echoing the current cover id back must not touch the image")
     }
 
     @Test

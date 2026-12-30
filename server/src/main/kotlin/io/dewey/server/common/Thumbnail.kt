@@ -5,7 +5,6 @@ import com.twelvemonkeys.imageio.metadata.jpeg.JPEG
 import com.twelvemonkeys.imageio.metadata.jpeg.JPEGSegmentUtil
 import com.twelvemonkeys.imageio.metadata.tiff.TIFF
 import com.twelvemonkeys.imageio.metadata.tiff.TIFFReader
-import io.dewey.models.ImagePreview
 import io.github.oshai.kotlinlogging.KotlinLogging.logger
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -47,6 +46,12 @@ private val decoding =
     )
 
 private val log = logger {}
+
+class ImagePreview(
+    val width: Int,
+    val height: Int,
+    val blur: String,
+)
 
 // In a container this is the memory the container may use
 private fun memoryBytes(): Long =

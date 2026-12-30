@@ -2,7 +2,7 @@ package io.dewey.server.database.rows
 
 import io.dewey.models.Author
 import io.dewey.models.ChangeType
-import io.dewey.server.database.access.imagePreviews
+import io.dewey.server.database.access.images
 import io.dewey.server.database.tables.AuthorField
 import io.dewey.server.database.tables.AuthorTable
 import kotlinx.datetime.LocalDate
@@ -36,7 +36,7 @@ fun AuthorRow.toModel(): Author = authorsToModels(listOf(this)).single()
 context(_: Transaction)
 fun authorsToModels(rows: List<AuthorRow>): List<Author> {
     if (rows.isEmpty()) return emptyList()
-    val previews = imagePreviews(rows.map { it.imageID })
+    val images = images(rows.map { it.imageID })
     return rows.map { row ->
         Author(
             id = row.id,
@@ -47,8 +47,7 @@ fun authorsToModels(rows: List<AuthorRow>): List<Author> {
             birthDate = row.birthDate,
             bornIn = row.bornIn,
             deathDate = row.deathDate,
-            imageID = row.imageID,
-            imagePreview = previews[row.imageID],
+            image = images[row.imageID],
             website = row.website,
             providerID = row.providerID,
             addedAt = row.addedAt,

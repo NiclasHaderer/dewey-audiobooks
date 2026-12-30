@@ -1,6 +1,6 @@
 import { CheckIcon, ImageOffIcon, PlayIcon } from "lucide-react"
 import { FC, forwardRef, ReactNode } from "react"
-import { ImagePreview, UUID } from "@dewey/client"
+import { Image, UUID } from "@dewey/client"
 import { CoverImage } from "@dewey/components/generic/cover-image"
 import { CoverProgress } from "@dewey/components/generic/cover-progress"
 import { ContextMenuTarget } from "@dewey/components/generic/resource-actions"
@@ -13,10 +13,8 @@ interface GenericPreviewProps {
   libraryId: UUID
   label: string
   subtitle?: ReactNode
-  imageId?: UUID | null
-  imagePreview?: ImagePreview | null
-  stackImageIds?: UUID[]
-  stackPreviews?: (ImagePreview | null)[]
+  image?: Image | null
+  stack?: Image[]
   type: EntityType
   size: "small" | "normal"
   round?: boolean
@@ -39,14 +37,13 @@ const STACK_PLACEHOLDER_BG = [
   "bg-[color-mix(in_oklab,var(--background),black_6%)] dark:bg-[color-mix(in_oklab,var(--background),black_25%)]",
 ]
 
-const CoverStack: FC<{ ids: UUID[]; previews?: (ImagePreview | null)[]; alt: string }> = ({ ids, previews, alt }) => (
+const CoverStack: FC<{ covers: Image[]; alt: string }> = ({ covers, alt }) => (
   <>
     {[2, 1, 0].map(index =>
-      ids[index] ? (
+      covers[index] ? (
         <CoverImage
           key={index}
-          id={ids[index]}
-          preview={previews?.[index]}
+          image={covers[index]}
           className={`absolute rounded-lg shadow-md ring-1 ring-black/40 transition-[filter] duration-200 ${STACK_POSITIONS[index]} ${STACK_DIMMING[index]} ${
             index === 0 ? "group-focus-visible:brightness-110 group-active:brightness-110" : ""
           }`}
@@ -69,28 +66,13 @@ const CoverStack: FC<{ ids: UUID[]; previews?: (ImagePreview | null)[]; alt: str
 
 export const GenericPreview = forwardRef<HTMLDivElement, GenericPreviewProps>(
   (
-    {
-      size,
-      round = false,
-      stackImageIds,
-      className,
-      subtitle,
-      onPlay,
-      progress,
-      finished,
-      badge,
-      menu,
-      contextMenu,
-      ...item
-    },
+    { size, round = false, stack, className, subtitle, onPlay, progress, finished, badge, menu, contextMenu, ...item },
     ref
   ) => {
     const { containerClasses, widthClasses, heightClasses } = getSizing(size)
     const roundedClasses = round ? "rounded-full" : "rounded-xl"
     const labelCenter = round ? "text-center" : "text-left"
     const href = entityHref(item.type, item.libraryId, item.id, item.label)
-    const stack = stackImageIds
-    const imageId = item.imageId
     return (
       <div className={`${className} ${containerClasses}`} ref={ref}>
         <div className={`group relative w-full ${contextMenu ? "select-none [-webkit-touch-callout:none]" : ""}`}>
@@ -101,7 +83,7 @@ export const GenericPreview = forwardRef<HTMLDivElement, GenericPreviewProps>(
                   stack
                     ? ""
                     : `group-active:ring-primary group-focus-within:ring-primary group-focus-within:ring-2 group-active:ring-2 ${
-                        imageId
+                        item.image
                           ? "bg-popover overflow-hidden shadow-md group-focus-visible:shadow-xl group-active:shadow-xl"
                           : "overflow-hidden shadow-[0_1px_5px_rgba(0,0,0,0.4)]"
                       }`
@@ -109,7 +91,7 @@ export const GenericPreview = forwardRef<HTMLDivElement, GenericPreviewProps>(
               >
                 {stack ? (
                   <>
-                    <CoverStack ids={stack} previews={item.stackPreviews} alt={item.label} />
+                    <CoverStack covers={stack} alt={item.label} />
                     <div
                       aria-hidden
                       className="ring-primary pointer-events-none absolute inset-0 rounded-xl opacity-0 ring-2 transition-opacity duration-200 group-focus-within:opacity-100 group-active:opacity-100"
@@ -117,8 +99,7 @@ export const GenericPreview = forwardRef<HTMLDivElement, GenericPreviewProps>(
                   </>
                 ) : (
                   <CoverImage
-                    id={imageId}
-                    preview={item.imagePreview}
+                    image={item.image}
                     kind={item.type === "authors" ? "person" : "cover"}
                     className={`size-full transition-[filter] duration-200 ${
                       onPlay ? "" : "group-focus-visible:brightness-110 group-active:brightness-110"

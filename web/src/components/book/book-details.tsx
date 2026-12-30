@@ -105,8 +105,7 @@ const CoverIndicators: FC<{ book: Book }> = ({ book }) => {
 const Cover: FC<CoverProps> = ({ book, className }) => (
   <div className={cn("relative overflow-hidden rounded-lg", className)}>
     <CoverImage
-      id={book.coverID}
-      preview={book.coverPreview}
+      image={book.cover}
       size="ORIGINAL"
       className="border-border w-full rounded-lg border"
       alt={book.title}
@@ -237,7 +236,7 @@ const MobileHeader: FC<HeaderProps> = ({ book, libraryId, runtime, chaptersLabel
   return (
     <MobileDetailHeader
       title={book.title}
-      backdrop={book.coverID ? { id: book.coverID, preview: book.coverPreview } : undefined}
+      backdrop={book.cover}
       art={<Cover book={book} className="w-full" />}
       actions={actions}
       revealTop={

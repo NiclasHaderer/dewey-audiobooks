@@ -100,8 +100,7 @@ const SwipeDock: FC<
 
 const Cover: FC<{ book: PlayingBook }> = ({ book }) => (
   <CoverImage
-    id={book.coverID}
-    preview={book.coverPreview}
+    image={book.cover}
     className="size-12 shrink-0 rounded-md md:size-16"
     iconClassName="size-5"
     alt={book.title}

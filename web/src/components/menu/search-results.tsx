@@ -1,7 +1,7 @@
 import { cn } from "cn"
 import { CircleArrowDownIcon } from "lucide-react"
 import { FC, ReactNode } from "react"
-import { ImagePreview, LibrarySearchResult, NamedId, UUID } from "@dewey/client"
+import { Image, LibrarySearchResult, NamedId, UUID } from "@dewey/client"
 import { detailLabel } from "@dewey/components/detail/detail-layout"
 import { CoverImage } from "@dewey/components/generic/cover-image"
 import { PlaceholderKind } from "@dewey/components/generic/cover-placeholder"
@@ -36,13 +36,12 @@ const ResultRow: FC<{
   href: string
   label: string
   query: string
-  imageId: UUID | null
-  preview?: ImagePreview | null
+  image: Image | null | undefined
   kind?: PlaceholderKind
   subtitle?: string
   trailing?: ReactNode
   onClose: () => void
-}> = ({ href, label, query, imageId, preview, kind = "cover", subtitle, trailing, onClose }) => {
+}> = ({ href, label, query, image, kind = "cover", subtitle, trailing, onClose }) => {
   const shape = kind === "person" ? "rounded-full" : "rounded-md"
   return (
     <Link
@@ -55,8 +54,7 @@ const ResultRow: FC<{
       className="no-touch:hover:bg-foreground/5 focus-visible:bg-foreground/5 active:bg-foreground/5 flex items-center gap-3 rounded-lg px-2 py-1.5 outline-none"
     >
       <CoverImage
-        id={imageId}
-        preview={preview}
+        image={image}
         kind={kind}
         className={cn("size-10 shrink-0 shadow-sm", shape)}
         iconClassName="size-4"
@@ -103,8 +101,7 @@ export const SearchResults: FC<{ search: LibrarySearchResult; query: string; onC
               href={entityHref("books", book.libraryId, book.id, book.title)}
               label={book.title}
               query={query}
-              imageId={book.coverID}
-              preview={book.coverPreview}
+              image={book.cover}
               subtitle={names(book.authors)}
               trailing={<DownloadDot bookId={book.id} />}
               onClose={onClose}
@@ -120,8 +117,7 @@ export const SearchResults: FC<{ search: LibrarySearchResult; query: string; onC
               href={entityHref("authors", author.libraryId, author.id, author.name)}
               label={author.name}
               query={query}
-              imageId={author.imageID}
-              preview={author.imagePreview}
+              image={author.image}
               kind="person"
               onClose={onClose}
             />
@@ -136,8 +132,7 @@ export const SearchResults: FC<{ search: LibrarySearchResult; query: string; onC
               href={entityHref("series", series.libraryId, series.id, series.title)}
               label={series.title}
               query={query}
-              imageId={series.bookCoverIDs[0] ?? null}
-              preview={series.bookCoverPreviews?.[0]}
+              image={series.bookCovers[0]}
               subtitle={names(series.authors)}
               onClose={onClose}
             />

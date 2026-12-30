@@ -2,21 +2,16 @@ import { cn } from "cn"
 import { ChevronDownIcon } from "lucide-react"
 import { motion } from "motion/react"
 import { FC, ReactNode, useState } from "react"
-import { ImagePreview, UUID } from "@dewey/client"
+import { Image } from "@dewey/client"
 import { BlurredCover } from "@dewey/components/blurred-cover"
 import { CoverImage } from "@dewey/components/generic/cover-image"
 import { PlaceholderKind } from "@dewey/components/generic/cover-placeholder"
 import { useBreakpoint } from "@dewey/hooks/use-media-query"
 
-interface DetailImage {
-  id: UUID
-  preview: ImagePreview | null | undefined
-}
-
 export interface DetailLayoutProps {
   title: string
   titleClassName?: string
-  image?: DetailImage
+  image?: Image | null
   placeholder?: PlaceholderKind
   round?: boolean
   subtitle?: ReactNode
@@ -58,7 +53,7 @@ const ArtFrame: FC<{ expanded: boolean; onClick?: () => void; children: ReactNod
 export interface MobileDetailHeaderProps {
   title: string
   titleClassName?: string
-  backdrop?: DetailImage
+  backdrop?: Image | null
   art?: ReactNode
   stats?: ReactNode
   revealTop?: ReactNode
@@ -91,7 +86,7 @@ export const MobileDetailHeader: FC<MobileDetailHeaderProps> = ({
     <div className="relative">
       {backdrop ? (
         <div aria-hidden className="pointer-events-none absolute -inset-x-5 -top-24 h-96 overflow-hidden">
-          <BlurredCover {...backdrop} className="h-full w-full scale-125 object-cover opacity-45 saturate-150" />
+          <BlurredCover image={backdrop} className="h-full w-full scale-125 object-cover opacity-45 saturate-150" />
           <div className="to-background absolute inset-0 bg-gradient-to-b from-transparent" />
         </div>
       ) : null}
@@ -157,8 +152,7 @@ export const DetailLayout: FC<DetailLayoutProps> = ({
   const art = (sizeClass: string) =>
     image || placeholder ? (
       <CoverImage
-        id={image?.id}
-        preview={image?.preview}
+        image={image}
         size="ORIGINAL"
         kind={placeholder}
         className={cn(

@@ -181,13 +181,9 @@ const FullscreenPlayerBody: FC<{ player: FullscreenPlayerController; book: Playi
         }}
         className="flex h-full touch-none flex-col"
       >
-        {book.coverID ? (
+        {book.cover ? (
           <div aria-hidden className="pointer-events-none absolute inset-0">
-            <BlurredCover
-              id={book.coverID}
-              preview={book.coverPreview}
-              className="h-full w-full scale-125 object-cover opacity-40"
-            />
+            <BlurredCover image={book.cover} className="h-full w-full scale-125 object-cover opacity-40" />
             <div className="from-background/40 to-background/75 absolute inset-0 bg-gradient-to-b" />
           </div>
         ) : null}
@@ -235,13 +231,12 @@ const FullscreenPlayerBody: FC<{ player: FullscreenPlayerController; book: Playi
                 <div className="flex w-1/2 min-w-0 flex-col px-6 md:px-12 md:pb-6">
                   <div className="flex min-h-0 grow items-center justify-center py-6">
                     <CoverImage
-                      id={book.coverID}
-                      preview={book.coverPreview}
+                      image={book.cover}
                       size="ORIGINAL"
                       className={cn(
                         "max-h-full w-full max-w-sm rounded-2xl object-contain shadow-2xl shadow-black/40 md:aspect-square md:max-h-none md:w-[min(28rem,100%,100dvh-28rem)] md:max-w-none md:object-cover 2xl:w-[min(32rem,100%,100dvh-28rem)]",
                         // max-h-full would cut the cover off instead of shrinking it without any ratio.
-                        !book.coverPreview && "aspect-square"
+                        !book.cover?.width && "aspect-square"
                       )}
                       alt={book.title}
                     />

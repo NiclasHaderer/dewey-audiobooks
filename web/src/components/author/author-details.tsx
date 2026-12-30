@@ -51,7 +51,7 @@ export const AuthorDetails: FC<{ authorId: UUID; libraryId: UUID }> = ({ authorI
   return (
     <DetailLayout
       title={author.name}
-      image={author.imageID ? { id: author.imageID, preview: author.imagePreview } : undefined}
+      image={author.image}
       placeholder="person"
       round
       subtitle={lifespan}

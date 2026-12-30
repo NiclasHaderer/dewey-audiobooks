@@ -6,13 +6,10 @@ import io.dewey.server.api
 import io.dewey.server.bearer
 import io.dewey.server.common.imagePreview
 import io.dewey.server.common.thumbnail
-import io.dewey.server.copySettled
 import io.dewey.server.database.access.getOrCreateImage
 import io.dewey.server.database.tables.AuthorTable
 import io.dewey.server.database.tables.BookTable
-import io.dewey.server.database.tables.ImagePreviewTable
 import io.dewey.server.deweyServer
-import io.dewey.server.file.scanner.LibraryImportPipeline
 import io.dewey.server.jpegBytes
 import io.dewey.server.newAuthor
 import io.dewey.server.newBook
@@ -20,15 +17,10 @@ import io.dewey.server.newLibrary
 import io.dewey.server.newSeries
 import io.dewey.server.pngBytes
 import io.dewey.server.registerWithAccess
-import io.dewey.server.scanToEnd
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.exposed.v1.core.eq
-import org.jetbrains.exposed.v1.jdbc.deleteAll
-import org.jetbrains.exposed.v1.jdbc.selectAll
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
 import org.jetbrains.exposed.v1.jdbc.update
-import org.junit.jupiter.api.io.TempDir
-import org.koin.mp.KoinPlatform.getKoin
 import java.awt.Transparency
 import java.awt.color.ColorSpace
 import java.awt.image.BufferedImage
@@ -36,13 +28,10 @@ import java.awt.image.ComponentColorModel
 import java.awt.image.DataBuffer
 import java.awt.image.Raster
 import java.io.ByteArrayOutputStream
-import java.nio.file.Path
 import javax.imageio.IIOImage
 import javax.imageio.ImageIO
 import javax.imageio.stream.MemoryCacheImageOutputStream
 import kotlin.io.encoding.Base64
-import kotlin.io.path.createDirectories
-import kotlin.io.path.exists
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -63,34 +52,31 @@ class ImagePreviewTest : DeweyTest() {
             }
             val token = bearer(registerWithAccess("listener", libId, LibraryPermissionLevel.READONLY))
 
-            val preview = api.getBook(bookId, libId, token).body().coverPreview!!
-            assertEquals(300 to 200, preview.width to preview.height)
-            assertTrue(preview.blur.startsWith("data:image/jpeg;base64,"))
-            assertTrue(
-                preview.blur.length < 1200,
-                "every list carries it, so it has to stay small: ${preview.blur.length}",
-            )
-            assertEquals(preview, api.getAuthor(authorId, libId, token).body().imagePreview)
-            assertEquals(listOf(preview), api.getSeries(seriesId, libId, token).body().bookCoverPreviews)
+            val cover = api.getBook(bookId, libId, token).body().cover!!
+            assertEquals(imageId, cover.id)
+            assertEquals(300 to 200, cover.width to cover.height)
+            val blur = cover.blur!!
+            assertTrue(blur.startsWith("data:image/jpeg;base64,"))
+            assertTrue(blur.length < 1200, "every list carries it, so it has to stay small: ${blur.length}")
+            assertEquals(cover, api.getAuthor(authorId, libId, token).body().image)
+            assertEquals(listOf(cover), api.getSeries(seriesId, libId, token).body().bookCovers)
         }
 
     @Test
-    fun `analyzing the files again adds a missing preview`(
-        @TempDir root: Path,
-    ) {
-        val fixture =
-            generateSequence(Path.of("").toAbsolutePath()) { it.parent }
-                .map { it.resolve("taglib/src/test/resources/pictures.mp3") }
-                .first { it.exists() }
-        fixture.copySettled(root.resolve("Author/Book").createDirectories().resolve("book.mp3"))
-        val libId = newLibrary("lib", folders = listOf(root.toString()), metadataAgents = emptyList())
-        val pipeline = getKoin().get<LibraryImportPipeline>()
-        pipeline.scanToEnd(libId)
-        transaction { ImagePreviewTable.deleteAll() }
+    fun `a cover that cannot be decoded still has its id`() =
+        deweyServer {
+            val libId = newLibrary("lib")
+            val bookId = newBook("Dune", libId)
+            val imageId = transaction { getOrCreateImage(pngBytes(1, 2, 3), null)!! }
+            transaction { BookTable.update({ BookTable.id eq bookId }) { it[coverId] = imageId } }
+            val token = bearer(registerWithAccess("listener", libId, LibraryPermissionLevel.READONLY))
 
-        pipeline.scanToEnd(libId, reanalyze = true)
-        assertEquals(1, transaction { ImagePreviewTable.selectAll().count() })
-    }
+            val cover = api.getBook(bookId, libId, token).body().cover!!
+            assertEquals(imageId, cover.id)
+            assertNull(cover.width)
+            assertNull(cover.height)
+            assertNull(cover.blur)
+        }
 
     @Test
     fun `an image that cannot be decoded has no preview`() {
