@@ -3,6 +3,7 @@ import { JobSchedule } from "@dewey/client"
 import { FieldGroup, FieldRow } from "@dewey/components/input/field-line"
 import { LabeledInput } from "@dewey/components/input/labeled-input"
 import { OptionSelect } from "@dewey/components/input/option-select"
+import { TimeInput } from "@dewey/components/input/time-input"
 import { TitledDialog } from "@dewey/components/titled-dialog"
 import { Button } from "@dewey/components/ui/button"
 import { ScheduleFields, ScheduleType, toCron, toFields, WEEKDAYS } from "@dewey/lib/scan-schedule"
@@ -32,9 +33,12 @@ const ScanScheduleForm: FC<{ schedule: JobSchedule; onSaved: () => void }> = ({ 
   const [fields, setFields] = useState(() => toFields(schedule.scanCron))
   const update = useUpdateJobSchedule()
   const cron = toCron(fields)
-  const { data: preview, isPlaceholderData, isError } = useJobSchedulePreview(cron)
-  // Without a preview the server still checks the cron when it is saved
-  const valid = cron === null || (cron !== "" && (isError || (!isPlaceholderData && !!preview?.nextScanAt)))
+  const { data: preview } = useJobSchedulePreview(cron)
+  const timeZone = (
+    <span title="The server's time zone" className="pr-2 text-xs font-normal">
+      {schedule.timeZone}
+    </span>
+  )
   const change = (changed: Partial<ScheduleFields>) => setFields({ ...fields, ...changed })
 
   return (
@@ -42,7 +46,7 @@ const ScanScheduleForm: FC<{ schedule: JobSchedule; onSaved: () => void }> = ({ 
       className="flex flex-col gap-4"
       onSubmit={event => {
         event.preventDefault()
-        if (valid) update.mutate({ scanCron: cron }, { onSuccess: onSaved })
+        update.mutate({ scanCron: cron }, { onSuccess: onSaved })
       }}
     >
       <FieldGroup className="md:flex md:flex-col md:gap-3">
@@ -70,7 +74,7 @@ const ScanScheduleForm: FC<{ schedule: JobSchedule; onSaved: () => void }> = ({ 
           </FieldRow>
         )}
         {(fields.type === "daily" || fields.type === "weekly") && (
-          <LabeledInput label="Time" type="time" hideError value={fields.time} onValue={time => change({ time })} />
+          <TimeInput label="Time" rightIcon={timeZone} value={fields.time} onValue={time => change({ time })} />
         )}
         {fields.type === "custom" && (
           <LabeledInput
@@ -80,30 +84,26 @@ const ScanScheduleForm: FC<{ schedule: JobSchedule; onSaved: () => void }> = ({ 
             spellCheck={false}
             autoCapitalize="none"
             className="font-mono"
+            rightIcon={timeZone}
             value={fields.cron}
             onValue={cron => change({ cron })}
           />
         )}
       </FieldGroup>
-      <div className="text-muted-foreground flex flex-col gap-1 text-sm">
+      <div className="text-muted-foreground text-sm">
         {cron === null ? (
           <p>Changed files are still picked up while the server runs.</p>
         ) : (
-          <>
-            <p role="status">
-              {cron === "" || preview?.nextScanAt === null ? (
-                <span className="text-destructive">This never runs</span>
-              ) : isError ? (
-                "Could not check when this runs"
-              ) : (
-                <>Next run {preview?.nextScanAt ? formatDateTime(preview.nextScanAt) : "..."}</>
-              )}
-            </p>
-            <p>The schedule is in the server&apos;s time zone, {schedule.timeZone}.</p>
-          </>
+          <p role="status">
+            {preview?.nextScanAt === null ? (
+              <span className="text-destructive">This never runs</span>
+            ) : (
+              <>Next run {preview?.nextScanAt ? formatDateTime(preview.nextScanAt) : "..."}</>
+            )}
+          </p>
         )}
       </div>
-      <Button type="submit" className="self-end" isDisabled={!valid || update.isPending}>
+      <Button type="submit" className="self-end" isDisabled={update.isPending}>
         Save
       </Button>
     </form>

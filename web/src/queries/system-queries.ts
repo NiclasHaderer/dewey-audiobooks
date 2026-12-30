@@ -14,7 +14,7 @@ export const useJobSchedule = () => useQuery(queries.jobSchedule)
 export const useJobSchedulePreview = (scanCron: string | null) =>
   useQuery({
     ...queries.jobSchedulePreview(scanCron ?? ""),
-    enabled: !!scanCron,
+    enabled: scanCron !== null,
     placeholderData: keepPreviousData,
   })
 

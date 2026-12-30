@@ -24,19 +24,11 @@ export const toFields = (cron: string | null): ScheduleFields => {
   return day === "*" ? { ...fields, type: "daily" } : { ...fields, type: "weekly", day: Number(day) % 7 }
 }
 
-/** Null turns the schedule off. A time or cron that is still empty gives an empty cron, which is never valid. */
+/** Null turns the schedule off. A time that is still empty gives an empty cron, which the server refuses. */
 export const toCron = ({ type, time, day, cron }: ScheduleFields): string | null => {
   if (type === "off") return null
   if (type === "custom") return cron.trim()
   if (time === "") return ""
   const [hour, minute] = time.split(":").map(Number)
   return `${minute} ${hour} * * ${type === "daily" ? "*" : day}`
-}
-
-/** Asks again right after the next run has started, and at least every minute, because a timeout cannot wait for weeks. */
-export const nextScanRefetchInterval = (nextScanAt: string | null | undefined, now: number) => {
-  if (!nextScanAt) return false
-  const wait = new Date(nextScanAt).getTime() - now
-  // A run in the past means the server cannot be reached or its clock is behind, and asking faster helps with neither
-  return wait > 0 ? Math.min(wait + 1000, 60_000) : 60_000
 }
