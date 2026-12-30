@@ -8,8 +8,6 @@ import {
   LanguagesIcon,
   LibraryIcon,
   ChevronLeftIcon,
-  RadarIcon,
-  ScanLineIcon,
 } from "lucide-react"
 import { AnimatePresence, motion } from "motion/react"
 import { FC, useState } from "react"
@@ -18,6 +16,7 @@ import { FolderManager } from "@dewey/components/file-manager"
 import { FieldGroup } from "@dewey/components/input/field-line"
 import { InputError } from "@dewey/components/input/input-error"
 import { ManagedInput } from "@dewey/components/input/managed-input"
+import { PriorityList } from "@dewey/components/input/priority-list"
 import { SelectLine } from "@dewey/components/input/select-line"
 import { EditBody, useEditDone } from "@dewey/components/settings/settings-edit"
 import { Button } from "@dewey/components/ui/button"
@@ -78,7 +77,6 @@ const EMPTY: LibraryFormValues = {
   folders: [],
   metadataAgents: [],
   fileScanners: [],
-  // TODO add these to the library creation dialog
   combineMetadataAgentFields: false,
   combineFileScannerFields: false,
   icon: null,
@@ -138,23 +136,24 @@ export const LibraryForm: FC<{ library?: Library }> = ({ library }) => {
             { label: "External", value: false },
           ]}
         />
-        <SelectLine
-          title={"Metadata scanners"}
-          label="Metadata"
-          name="metadataAgents"
-          icon={<RadarIcon />}
-          multiple={true}
-          options={availableAgents?.map(agent => ({ value: { name: agent.name }, label: agent.name })) ?? []}
-        />
-        <SelectLine
-          label="File"
-          icon={<ScanLineIcon />}
-          name="fileScanners"
-          title={"File scanners"}
-          multiple={true}
-          options={fileScanners?.map(a => ({ value: a, label: a.name })) ?? []}
-        />
       </FieldGroup>
+
+      <div className="mt-4 flex flex-col gap-6">
+        <PriorityList
+          title="File scanners"
+          description="Read your files. The first one that understands a file is used."
+          name="fileScanners"
+          combineName="combineFileScannerFields"
+          options={fileScanners ?? []}
+        />
+        <PriorityList
+          title="Metadata scanners"
+          description="Look your books up online. The first one with a match is used."
+          name="metadataAgents"
+          combineName="combineMetadataAgentFields"
+          options={availableAgents ?? []}
+        />
+      </div>
 
       <div className="mt-4 flex flex-col gap-2">
         <div className="flex items-center justify-between">
