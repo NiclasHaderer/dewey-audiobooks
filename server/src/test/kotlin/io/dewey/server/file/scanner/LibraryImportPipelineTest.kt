@@ -3,6 +3,7 @@ package io.dewey.server.file.scanner
 import io.dewey.models.BookUpdate
 import io.dewey.models.FileScanner
 import io.dewey.openapi.common.Patch
+import io.dewey.server.ClockBeforeNoon
 import io.dewey.server.DeweyTest
 import io.dewey.server.common.extensions.canonical
 import io.dewey.server.common.stop
@@ -25,6 +26,7 @@ import io.dewey.server.newLibrary
 import io.dewey.server.newUser
 import io.dewey.server.repositories.BookRepository
 import io.dewey.server.scanToEnd
+import io.dewey.server.schedules.ScanSchedule
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
@@ -35,6 +37,7 @@ import org.jetbrains.exposed.v1.jdbc.select
 import org.jetbrains.exposed.v1.jdbc.selectAll
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
 import org.jetbrains.exposed.v1.jdbc.update
+import org.koin.dsl.module
 import org.koin.mp.KoinPlatform.getKoin
 import java.lang.management.ManagementFactory
 import java.nio.file.Files
@@ -206,6 +209,22 @@ class LibraryImportPipelineTest : DeweyTest() {
                 .sortedBy { it.progress.jobId }
         assertEquals(listOf(JobKind.Scan(id, reanalyze = true, ScanReason.REQUESTED)), jobs.map { it.kind })
         assertEquals(1, jobs.single().progress.total)
+    }
+
+    @Test
+    fun `libraries are scanned when the schedule says so`() {
+        val schedule = ScanSchedule(ClockBeforeNoon())
+        getKoin().loadModules(listOf(module { single { schedule } }), allowOverride = true)
+        schedule.change("* * * * *")
+        pipeline.start()
+        // Only added now, so the scan at startup does not know it
+        val id = library(dataDir.resolve("library").also { it.createDirectories() })
+
+        eventually(describe = { "a scan of the library on schedule" }) {
+            runBlocking { getKoin().get<JobQueue>().watch(Duration.ZERO).first() }
+                .changed
+                .any { it.kind == JobKind.Scan(id, reanalyze = false, ScanReason.SCHEDULE) }
+        }
     }
 
     @Test

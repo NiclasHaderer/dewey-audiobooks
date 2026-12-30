@@ -33,7 +33,7 @@ func Register(root *cobra.Command, api API) {
 	genresGroup.AddCommand(getGenreCommand(api), listGenresCommand(api))
 	root.AddCommand(genresGroup)
 	jobsGroup := &cobra.Command{Use: "jobs", Short: "Background work like scans and auto matching", GroupID: "server", RunE: Group}
-	jobsGroup.AddCommand(startJobsCommand(api))
+	jobsGroup.AddCommand(getJobScheduleCommand(api), previewJobScheduleCommand(api), startJobsCommand(api), updateJobScheduleCommand(api))
 	root.AddCommand(jobsGroup)
 	librariesGroup := &cobra.Command{Use: "libraries", Short: "Libraries, the folders the server scans for audiobooks", GroupID: "library", RunE: Group}
 	librariesGroup.AddCommand(createLibraryCommand(api), deleteLibraryCommand(api), getLibraryCommand(api), listLibrariesCommand(api), searchInAllLibrariesCommand(api), updateLibraryCommand(api))
@@ -764,6 +764,31 @@ func getImageFileCommand(api API) *cobra.Command {
 			return err
 		}
 		return CopyOut(cmd, out, *outputFlag)
+	}
+	return cmd
+}
+
+func getJobScheduleCommand(api API) *cobra.Command {
+	cmd := &cobra.Command{
+		Use:   "schedule",
+		Short: "Show when all libraries are scanned on their own",
+		Args:  Args(),
+		Annotations: map[string]string{
+			"JSON FIELDS": "scanCron    string or null, The cron expression all libraries are scanned by, or none if they are not scanned on a schedule\nnextScanAt  date-time (RFC 3339) or null\ntimeZone    string, The time zone of the server, which the cron expression is in",
+		},
+	}
+	flags := cmd.Flags()
+	jsonFlag, jqFlag := outputFlags(flags, "scanCron,nextScanAt", ".scanCron", "scanCron", "nextScanAt", "timeZone")
+	cmd.RunE = func(cmd *cobra.Command, args []string) error {
+		c, err := api()
+		if err != nil {
+			return err
+		}
+		out, err := c.GetJobSchedule(cmd.Context())
+		if err != nil {
+			return err
+		}
+		return printResult(cmd, out, *jsonFlag, *jqFlag)
 	}
 	return cmd
 }
@@ -1704,6 +1729,36 @@ func pingServerCommand(api API) *cobra.Command {
 	return cmd
 }
 
+func previewJobScheduleCommand(api API) *cobra.Command {
+	cmd := &cobra.Command{
+		Use:   "preview-schedule <scan-cron>",
+		Short: "Show when a cron expression would run next, without changing the schedule",
+		Args:  Args("scan-cron"),
+		Annotations: map[string]string{
+			"ARGUMENTS":   "<scan-cron>  The cron expression to try, e.g. '0 4 * * *' (string)",
+			"JSON FIELDS": "nextScanAt  date-time (RFC 3339) or null, None if the cron expression is wrong or never runs",
+		},
+	}
+	flags := cmd.Flags()
+	jsonFlag, jqFlag := outputFlags(flags, "nextScanAt", ".nextScanAt", "nextScanAt")
+	cmd.RunE = func(cmd *cobra.Command, args []string) error {
+		scanCron, err := arg(args[0], "scan-cron", textKind)
+		if err != nil {
+			return err
+		}
+		c, err := api()
+		if err != nil {
+			return err
+		}
+		out, err := c.PreviewJobSchedule(cmd.Context(), scanCron)
+		if err != nil {
+			return err
+		}
+		return printResult(cmd, out, *jsonFlag, *jqFlag)
+	}
+	return cmd
+}
+
 func registerUserCommand(api API) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:     "register",
@@ -2220,6 +2275,39 @@ func updateBookCommand(api API) *cobra.Command {
 			return err
 		}
 		out, err := c.UpdateBook(cmd.Context(), libraryID, id, requestBody)
+		if err != nil {
+			return err
+		}
+		return printResult(cmd, out, *jsonFlag, *jqFlag)
+	}
+	return cmd
+}
+
+func updateJobScheduleCommand(api API) *cobra.Command {
+	cmd := &cobra.Command{
+		Use:     "set-schedule",
+		Short:   "Change when all libraries are scanned on their own, or turn it off with null",
+		Args:    Args(),
+		Example: "$ dewey jobs set-schedule --body '{\"scanCron\": \"...\"}'",
+		Annotations: map[string]string{
+			"BODY":        "scanCron  string or null, A cron expression like '0 4 * * *', or null to not scan on a schedule",
+			"JSON FIELDS": "scanCron    string or null, The cron expression all libraries are scanned by, or none if they are not scanned on a schedule\nnextScanAt  date-time (RFC 3339) or null\ntimeZone    string, The time zone of the server, which the cron expression is in",
+		},
+	}
+	flags := cmd.Flags()
+	jsonFlag, jqFlag := outputFlags(flags, "scanCron,nextScanAt", ".scanCron", "scanCron", "nextScanAt", "timeZone")
+	bodyFlag := flags.String("body", "", bodyUsage)
+	_ = cmd.MarkFlagRequired("body")
+	cmd.RunE = func(cmd *cobra.Command, args []string) error {
+		requestBody, err := readJSON[models.UpdateJobSchedule](cmd, *bodyFlag)
+		if err != nil {
+			return err
+		}
+		c, err := api()
+		if err != nil {
+			return err
+		}
+		out, err := c.UpdateJobSchedule(cmd.Context(), requestBody)
 		if err != nil {
 			return err
 		}

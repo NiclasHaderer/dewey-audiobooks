@@ -589,6 +589,28 @@ abstract class DeweyClientImpl(
             )
         }
 
+    override suspend fun getJobSchedule(
+        headers: Headers,
+        onBeforeRequest: OnBeforeRequest<Unit>,
+        onAfterRequest: OnAfterRequest<Unit, JobSchedule>,
+    ): OpenApiHttpResponse<JobSchedule> =
+        run {
+            makeRequest(
+                RequestMetadata(
+                    path = "/api/jobs/schedule",
+                    method = HttpMethod("GET"),
+                    headers = headers,
+                    body = Unit,
+                    shouldLogin = true,
+                    securitySchema = "admin",
+                ),
+                typeInfo<Unit>(),
+                typeInfo<JobSchedule>(),
+                onBeforeRequest = onBeforeRequest,
+                onAfterRequest = onAfterRequest,
+            )
+        }
+
     override suspend fun getLibrary(
         libraryId: Uuid,
         headers: Headers,
@@ -1334,6 +1356,30 @@ abstract class DeweyClientImpl(
             )
         }
 
+    override suspend fun previewJobSchedule(
+        scanCron: String,
+        headers: Headers,
+        onBeforeRequest: OnBeforeRequest<Unit>,
+        onAfterRequest: OnAfterRequest<Unit, JobSchedulePreview>,
+    ): OpenApiHttpResponse<JobSchedulePreview> =
+        run {
+            makeRequest(
+                RequestMetadata(
+                    path = "/api/jobs/schedule/preview",
+                    method = HttpMethod("GET"),
+                    headers = headers,
+                    body = Unit,
+                    shouldLogin = true,
+                    securitySchema = "admin",
+                    queryParameters = mapOf("scanCron" to scanCron),
+                ),
+                typeInfo<Unit>(),
+                typeInfo<JobSchedulePreview>(),
+                onBeforeRequest = onBeforeRequest,
+                onAfterRequest = onAfterRequest,
+            )
+        }
+
     override suspend fun registerUser(
         body: DeweyRegisterUser,
         headers: Headers,
@@ -1757,6 +1803,29 @@ abstract class DeweyClientImpl(
                 ),
                 typeInfo<BookUpdate>(),
                 typeInfo<Book>(),
+                onBeforeRequest = onBeforeRequest,
+                onAfterRequest = onAfterRequest,
+            )
+        }
+
+    override suspend fun updateJobSchedule(
+        body: UpdateJobSchedule,
+        headers: Headers,
+        onBeforeRequest: OnBeforeRequest<UpdateJobSchedule>,
+        onAfterRequest: OnAfterRequest<UpdateJobSchedule, JobSchedule>,
+    ): OpenApiHttpResponse<JobSchedule> =
+        run {
+            makeRequest(
+                RequestMetadata(
+                    path = "/api/jobs/schedule",
+                    method = HttpMethod("PUT"),
+                    headers = headers,
+                    body = body,
+                    shouldLogin = true,
+                    securitySchema = "admin",
+                ),
+                typeInfo<UpdateJobSchedule>(),
+                typeInfo<JobSchedule>(),
                 onBeforeRequest = onBeforeRequest,
                 onAfterRequest = onAfterRequest,
             )

@@ -195,6 +195,19 @@ export const queries = {
     queryFn: () => Api.getApiVersion(),
     meta: { action: "load the server's version" },
   }),
+  jobSchedule: queryOptions({
+    queryKey: ["job-schedule"] as const,
+    queryFn: () => Api.getJobSchedule(),
+    meta: { action: "load the schedule" },
+    // The next run moves on once it has started
+    refetchInterval: 60_000,
+  }),
+  jobSchedulePreview: (scanCron: string) =>
+    queryOptions({
+      queryKey: ["job-schedule-preview", scanCron] as const,
+      queryFn: () => Api.previewJobSchedule({ scanCron }),
+      meta: { action: "check the schedule" },
+    }),
   serverLicenses: queryOptions({
     queryKey: ["licenses", "server"] as const,
     queryFn: () => Api.listThirdPartyLicenses(),
@@ -299,4 +312,5 @@ export const invalidates = {
   membership: [queries.libraries.queryKey, queries.currentUser.queryKey, queries.users.queryKey],
   sessions: [queries.sessions.queryKey],
   accessTokens: [queries.accessTokens.queryKey],
+  jobSchedule: [queries.jobSchedule.queryKey],
 }

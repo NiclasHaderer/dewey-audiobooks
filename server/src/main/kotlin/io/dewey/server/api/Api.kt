@@ -1098,6 +1098,36 @@ class Api {
         data class Watch(
             private val parent: Jobs,
         )
+
+        @Summary(
+            "Get job schedule",
+            method = "GET",
+            command = "schedule",
+            description = "Show when all libraries are scanned on their own",
+        )
+        @Summary(
+            "Update job schedule",
+            method = "PUT",
+            command = "set-schedule",
+            description = "Change when all libraries are scanned on their own, or turn it off with null",
+        )
+        @Resource("schedule")
+        data class Schedule(
+            private val parent: Jobs,
+        ) {
+            @Summary(
+                "Preview job schedule",
+                method = "GET",
+                command = "preview-schedule",
+                description = "Show when a cron expression would run next, without changing the schedule",
+            )
+            @Resource("preview")
+            data class Preview(
+                @Description("The cron expression to try, e.g. '0 4 * * *'")
+                val scanCron: String,
+                private val parent: Schedule,
+            )
+        }
     }
 
     @Secured(Guards.Media)

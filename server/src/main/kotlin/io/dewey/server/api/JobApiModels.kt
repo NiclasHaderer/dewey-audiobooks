@@ -6,7 +6,29 @@ import io.dewey.openapi.ktor.errors.ErrorResponse
 import io.ktor.server.routing.RoutingContext
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlin.time.Instant
 import kotlin.uuid.Uuid
+
+@Serializable
+data class JobSchedule(
+    @Description("The cron expression all libraries are scanned by, or none if they are not scanned on a schedule")
+    val scanCron: String?,
+    val nextScanAt: Instant?,
+    @Description("The time zone of the server, which the cron expression is in")
+    val timeZone: String,
+)
+
+@Serializable
+data class UpdateJobSchedule(
+    @Description("A cron expression like '0 4 * * *', or null to not scan on a schedule")
+    val scanCron: String?,
+)
+
+@Serializable
+data class JobSchedulePreview(
+    @Description("None if the cron expression is wrong or never runs")
+    val nextScanAt: Instant?,
+)
 
 @Serializable
 sealed interface StartJobs : ValidateObject {

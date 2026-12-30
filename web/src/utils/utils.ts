@@ -79,6 +79,15 @@ export const timeAgo = (iso: string): string => {
   return unit === "second" ? "just now" : relative.format(Math.round(seconds / size), unit)
 }
 
+export const formatDateTime = (iso: string): string =>
+  new Date(iso).toLocaleString(undefined, {
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  })
+
 export const formatDuration = (from: string, to: string): string => {
   const ms = new Date(to).getTime() - new Date(from).getTime()
   if (ms < 1000) return `${ms} ms`

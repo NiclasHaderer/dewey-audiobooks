@@ -38,6 +38,7 @@ import io.dewey.server.repositories.SessionRepositoryImpl
 import io.dewey.server.repositories.SettingsRepository
 import io.dewey.server.repositories.SettingsRepositoryImpl
 import io.dewey.server.schedules.AutoMatcher
+import io.dewey.server.schedules.ScanSchedule
 import org.koin.core.context.startKoin
 import org.koin.dsl.module
 import kotlin.time.Duration.Companion.milliseconds
@@ -69,6 +70,7 @@ fun deweyModule(config: DeweyConfig) =
         single<SessionRepository> { SessionRepositoryImpl() }
         single<SettingsRepository> { SettingsRepositoryImpl() }
         single { AutoMatcher() }
+        single { ScanSchedule() }
         single { ChangeEvents() }
     }
 

@@ -1,5 +1,6 @@
 import { cn } from "cn"
 import {
+  CalendarClockIcon,
   ChevronDownIcon,
   ChevronRightIcon,
   CircleAlertIcon,
@@ -14,6 +15,7 @@ import { JobKind, JobSummary, ScanReason, TaskError, TaskSubject, UUID } from "@
 import { Progress } from "@dewey/components/generic/progress"
 import { Link } from "@dewey/components/link.tsx"
 import { JobToStart, RunJobDialog } from "@dewey/components/settings/run-job"
+import { ScanScheduleDialog } from "@dewey/components/settings/scan-schedule"
 import { SettingsSection } from "@dewey/components/settings/settings-section"
 import { Badge } from "@dewey/components/ui/badge"
 import { Button } from "@dewey/components/ui/button"
@@ -34,26 +36,27 @@ import { useJobs } from "@dewey/hooks/use-jobs"
 import { useNow } from "@dewey/hooks/use-now"
 import { ENTITIES, entityHref } from "@dewey/lib/entity-href"
 import { useLibrary } from "@dewey/queries/library-queries"
-import { formatDuration, pluralize, timeAgo } from "@dewey/utils/utils"
+import { useJobSchedule } from "@dewey/queries/system-queries"
+import { formatDateTime, formatDuration, pluralize, timeAgo } from "@dewey/utils/utils"
 
 type Task = JobKind["type"]
 
 const TASKS: Record<Task, { label: string; description: string; unit: string; start?: JobToStart }> = {
   scan: {
     label: "Scan",
-    description: "Reads the library folders for new, changed and removed files",
+    description: "Looks for changed files",
     unit: "files",
     start: { type: "scan", reanalyze: false },
   },
   "auto-match": {
     label: "Auto match",
-    description: "Looks up metadata for books, authors and series that have no match yet",
+    description: "Finds missing metadata",
     unit: "items",
     start: { type: "auto-match" },
   },
   "file-changes": {
     label: "File changes",
-    description: "Runs on its own whenever files in a library change",
+    description: "Runs on its own when files change",
     unit: "changes",
   },
 }
@@ -75,8 +78,7 @@ const DOT: Record<JobSummary["progress"]["status"], string> = {
 
 const isRunning = (job: JobSummary) => job.progress.status === "ACTIVE" || job.progress.status === "WAITING"
 
-const took = (job: JobSummary) =>
-  job.finishedAt && `took ${formatDuration(job.startedAt ?? job.createdAt, job.finishedAt)}`
+const duration = (job: JobSummary) => job.finishedAt && formatDuration(job.startedAt ?? job.createdAt, job.finishedAt)
 
 const LibraryName: FC<{ libraryId: UUID }> = ({ libraryId }) => useLibrary(libraryId).data?.name ?? "Deleted library"
 
@@ -97,14 +99,17 @@ const Subject: FC<{ subject: TaskSubject }> = ({ subject }) => {
   }
 }
 
+// Every part starts with a dot, and the negative margin pushes the one at the start of each line out of view
 const Separated: FC<{ parts: ReactNode[] }> = ({ parts }) => (
-  <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
-    {parts.filter(Boolean).map((part, index) => (
-      <span key={index} className="flex items-center gap-x-2">
-        {index > 0 && <span aria-hidden className="bg-muted-foreground/60 size-1 rounded-full" />}
-        {part}
-      </span>
-    ))}
+  <span className="block min-w-0 overflow-hidden">
+    <span className="-ml-3 flex flex-wrap items-center gap-x-2 gap-y-0.5">
+      {parts.filter(Boolean).map((part, index) => (
+        <span key={index} className="flex items-center gap-x-2">
+          <span aria-hidden className="bg-muted-foreground/60 size-1 shrink-0 rounded-full" />
+          {part}
+        </span>
+      ))}
+    </span>
   </span>
 )
 
@@ -186,13 +191,38 @@ const LiveRun: FC<{ job: JobSummary }> = ({ job }) => {
   )
 }
 
-const lastRun = (job: JobSummary | undefined): ReactNode[] => {
-  if (!job?.finishedAt) return ["Never ran"]
-  return [
-    `Last ran ${timeAgo(job.finishedAt)}`,
-    took(job),
-    job.progress.failed > 0 && <span className="text-amber-600 dark:text-amber-500">{job.progress.failed} failed</span>,
-  ]
+const LastRun: FC<{ job: JobSummary | undefined }> = ({ job }) => (
+  <Badge
+    variant="outline"
+    className="text-muted-foreground h-7 rounded-[min(var(--radius-md),12px)] px-2.5 text-[0.8rem] font-normal [&>svg]:size-3.5!"
+  >
+    {job?.finishedAt ? (
+      <>
+        <StatusIcon job={job} />
+        Ran {timeAgo(job.finishedAt)}
+        {job.progress.failed > 0 && (
+          <span className="text-amber-600 dark:text-amber-500">{job.progress.failed} failed</span>
+        )}
+      </>
+    ) : (
+      "Never ran"
+    )}
+  </Badge>
+)
+
+const ScanScheduleButton: FC = () => {
+  const { data: schedule } = useJobSchedule()
+  const [open, setOpen] = useState(false)
+  if (!schedule) return null
+  return (
+    <>
+      <Button variant="secondary" size="sm" className="font-normal" onPress={() => setOpen(true)}>
+        <CalendarClockIcon />
+        {schedule.nextScanAt ? `Next ${formatDateTime(schedule.nextScanAt)}` : "Not on a schedule"}
+      </Button>
+      <ScanScheduleDialog schedule={schedule} isOpen={open} onOpenChange={setOpen} />
+    </>
+  )
 }
 
 const TaskRow: FC<{ task: Task; runs: JobSummary[] }> = ({ task, runs }) => {
@@ -204,7 +234,7 @@ const TaskRow: FC<{ task: Task; runs: JobSummary[] }> = ({ task, runs }) => {
   return (
     <Collapsible isExpanded={expanded} onExpandedChange={setExpanded} isDisabled={runs.length === 0}>
       <Item role="listitem" className="items-start gap-3 rounded-none p-4">
-        <CollapsibleTrigger className="flex min-w-0 grow items-start gap-3 text-left outline-none">
+        <CollapsibleTrigger className="flex min-w-0 flex-1 items-start gap-3 text-left outline-none">
           <ChevronRightIcon
             className={cn(
               "text-muted-foreground mt-0.5 size-4 shrink-0 transition-transform",
@@ -215,11 +245,6 @@ const TaskRow: FC<{ task: Task; runs: JobSummary[] }> = ({ task, runs }) => {
           <ItemContent className="gap-0.5">
             <ItemTitle className="text-base">{label}</ItemTitle>
             <ItemDescription>{description}</ItemDescription>
-            {live.length === 0 && (
-              <ItemDescription>
-                <Separated parts={lastRun(runs.find(job => job.finishedAt))} />
-              </ItemDescription>
-            )}
           </ItemContent>
         </CollapsibleTrigger>
         <ItemActions className="gap-3">
@@ -239,6 +264,12 @@ const TaskRow: FC<{ task: Task; runs: JobSummary[] }> = ({ task, runs }) => {
             </>
           )}
         </ItemActions>
+        {(live.length === 0 || task === "scan") && (
+          <ItemFooter className="flex-wrap justify-start pl-7">
+            {live.length === 0 && <LastRun job={runs.find(job => job.finishedAt)} />}
+            {task === "scan" && <ScanScheduleButton />}
+          </ItemFooter>
+        )}
         {live.length > 0 && (
           <ItemFooter className="flex-col items-stretch gap-3 pl-7">
             {live.map(job => (
@@ -248,7 +279,7 @@ const TaskRow: FC<{ task: Task; runs: JobSummary[] }> = ({ task, runs }) => {
         )}
       </Item>
       <CollapsibleContent>
-        <ItemGroup className="bg-muted/30 gap-0 divide-y border-t">
+        <ItemGroup className="bg-muted/30 mx-4 mb-4 w-auto gap-0 divide-y overflow-hidden rounded-lg border sm:ml-11">
           {runs.map(job => (
             <RunRow key={job.progress.jobId} job={job} />
           ))}
@@ -290,7 +321,7 @@ const RunRow: FC<{ job: JobSummary }> = ({ job }) => {
   const { kind, progress } = job
   const [open, setOpen] = useState(false)
   return (
-    <Item role="listitem" size="sm" className="items-start rounded-none py-2.5 pr-4 pl-11">
+    <Item role="listitem" size="sm" className="items-start rounded-none px-3 py-2.5">
       <ItemMedia className="mt-0.5">
         <StatusIcon job={job} />
       </ItemMedia>
@@ -306,7 +337,7 @@ const RunRow: FC<{ job: JobSummary }> = ({ job }) => {
           <Separated
             parts={[
               libraryId && timeAgo(job.startedAt ?? job.createdAt),
-              took(job),
+              duration(job),
               progress.status !== "WAITING" &&
                 `${progress.succeeded + progress.failed}/${progress.total} ${TASKS[kind.type].unit}`,
             ]}

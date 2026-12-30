@@ -42,6 +42,8 @@ import type {
   GenreDetailed,
   ImageSize,
   JobChanges,
+  JobSchedule,
+  JobSchedulePreview,
   Library,
   LibrarySearchResult,
   ListeningHistoryEntry,
@@ -75,6 +77,7 @@ import type {
   TitledId,
   UUID,
   UpdateAccessToken,
+  UpdateJobSchedule,
   UpdateLibrary,
   UpdateUserPermissions,
   UserPermissions,
@@ -94,7 +97,7 @@ export const createApi = (
 ) => {
   const defaultHeadersImpl = new Headers(defaultHeaders)
   return {
-    apiVersion: "0.0.11",
+    apiVersion: "0.0.12",
     autoMatchAuthor: (
       { id, libraryId }: { id: UUID; libraryId: UUID },
       headers: HeadersInit = {},
@@ -471,6 +474,21 @@ export const createApi = (
         _createUrl(`/api/stream/images/${id}`, { size }),
         "GET",
         "blob",
+        _mergeHeaders(defaultHeadersImpl, headers),
+        undefined,
+        [...defaultInterceptors, ...interceptors],
+        executor,
+        true
+      )
+    },
+    getJobSchedule: (
+      headers: HeadersInit = {},
+      interceptors: ApiInterceptor[] = []
+    ): Promise<ApiResponse<JobSchedule>> => {
+      return _request(
+        `/api/jobs/schedule`,
+        "GET",
+        "json",
         _mergeHeaders(defaultHeadersImpl, headers),
         undefined,
         [...defaultInterceptors, ...interceptors],
@@ -953,6 +971,22 @@ export const createApi = (
         false
       )
     },
+    previewJobSchedule: (
+      { scanCron }: { scanCron: string },
+      headers: HeadersInit = {},
+      interceptors: ApiInterceptor[] = []
+    ): Promise<ApiResponse<JobSchedulePreview>> => {
+      return _request(
+        _createUrl(`/api/jobs/schedule/preview`, { scanCron }),
+        "GET",
+        "json",
+        _mergeHeaders(defaultHeadersImpl, headers),
+        undefined,
+        [...defaultInterceptors, ...interceptors],
+        executor,
+        true
+      )
+    },
     registerUser: (
       body: DeweyRegisterUser,
       headers: HeadersInit = {},
@@ -1250,6 +1284,22 @@ export const createApi = (
       return _request(
         `/api/libraries/${libraryId}/books/${id}`,
         "PATCH",
+        "json",
+        _mergeHeaders(defaultHeadersImpl, headers),
+        body,
+        [...defaultInterceptors, ...interceptors],
+        executor,
+        true
+      )
+    },
+    updateJobSchedule: (
+      body: UpdateJobSchedule,
+      headers: HeadersInit = {},
+      interceptors: ApiInterceptor[] = []
+    ): Promise<ApiResponse<JobSchedule>> => {
+      return _request(
+        `/api/jobs/schedule`,
+        "PUT",
         "json",
         _mergeHeaders(defaultHeadersImpl, headers),
         body,
