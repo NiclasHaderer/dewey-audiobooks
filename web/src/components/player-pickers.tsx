@@ -1,12 +1,14 @@
 import { cn } from "cn"
 import { CheckIcon, GaugeIcon, MoonIcon } from "lucide-react"
 import { FC, ReactNode } from "react"
+import { useShallow } from "zustand/react/shallow"
 import { BottomSheet } from "@dewey/components/bottom-sheet"
 import { SheetTrigger } from "@dewey/components/ui/sheet"
 import { useOpenUntilBack } from "@dewey/hooks/use-close-on-back"
 import { useNow } from "@dewey/hooks/use-now"
 import { rowInteraction } from "@dewey/lib/interaction-styles"
 import { playback, usePlayback } from "@dewey/playback"
+import { SLEEP_MINUTES } from "@dewey/playback/playback-constants"
 import { toReadableTime } from "./track/track-time-format"
 import { Button } from "./ui/button"
 
@@ -68,10 +70,8 @@ const PickerSheet: FC<{
   )
 }
 
-const SLEEP_OPTIONS = [5, 10, 15, 30, 45, 60]
-
 export const SleepTimerPicker: FC = () => {
-  const { minutes, endsAt, afterChapter } = usePlayback(s => s.sleep)
+  const { minutes, endsAt, afterChapter } = usePlayback(useShallow(s => s.sleep))
   const now = useNow(endsAt ? 1000 : null)
 
   const active = Boolean(endsAt) || afterChapter
@@ -79,7 +79,7 @@ export const SleepTimerPicker: FC = () => {
   const label = endsAt ? toReadableTime(remaining) : afterChapter ? "Chapter" : "Off"
 
   const options: PickerOption[] = [
-    ...SLEEP_OPTIONS.map(option => ({
+    ...SLEEP_MINUTES.map(option => ({
       label: `${option} minutes`,
       active: minutes === option,
       onSelect: () => playback.sleepIn(option),

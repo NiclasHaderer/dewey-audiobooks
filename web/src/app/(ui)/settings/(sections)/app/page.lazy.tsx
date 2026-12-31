@@ -1,16 +1,20 @@
+import { cn } from "cn"
 import { LucideIcon, MonitorIcon, MoonIcon, SunIcon } from "lucide-react"
 import { FC, ReactNode } from "react"
 import { Radio, RadioGroup } from "react-aria-components"
+import type { AutoSleep } from "@dewey/client"
 import { OptionSelect } from "@dewey/components/input/option-select"
+import { SavedTimeBox } from "@dewey/components/input/time-input"
 import { SettingsGroup, SettingsRow, SettingsSwitchRow } from "@dewey/components/settings/settings-group"
 import { SettingsSection } from "@dewey/components/settings/settings-section"
 import { QueryView } from "@dewey/components/status-page"
 import { continueListeningOptions } from "@dewey/lib/continue-listening"
+import { SLEEP_MINUTES } from "@dewey/playback/playback-constants"
 import { useAppSettings, useUpdateAppSettings } from "@dewey/queries/app-settings-queries"
 import { useServerVersion } from "@dewey/queries/system-queries"
 import { RELEASE } from "@dewey/release"
 import { runtime, type Theme } from "@dewey/runtime"
-import { continueListeningWeeks } from "@dewey/state/app-settings"
+import { autoSleep, continueListeningWeeks } from "@dewey/state/app-settings"
 import { Accent, accents, preferences, usePreferences } from "@dewey/state/preferences"
 
 const themeOptions: Record<Theme, { label: string; Icon: LucideIcon }> = {
@@ -71,6 +75,51 @@ const Appearance = () => {
   )
 }
 
+// The API takes any number of minutes, so one that is not offered is listed too, or the select could not show it
+const sleepOptions = (minutes: number) =>
+  [...new Set([...SLEEP_MINUTES, minutes])].sort((a, b) => a - b).map(value => ({ value, label: `${value} min` }))
+
+const inlineControl = "bg-muted dark:bg-muted dark:hover:bg-muted text-foreground h-8 w-auto min-w-0 border-transparent"
+
+const AutoSleepRow: FC<{ value: AutoSleep; onChange: (value: AutoSleep) => void }> = ({ value, onChange }) => {
+  const { enabled, from, to, minutes } = value
+  return (
+    <div>
+      <SettingsSwitchRow
+        label="Automatic sleep timer"
+        isOn={enabled}
+        onChange={enabled => onChange({ ...value, enabled })}
+      />
+      {enabled ? (
+        <div className="text-muted-foreground flex flex-wrap items-center gap-1.5 px-4 pb-3 text-sm">
+          <OptionSelect
+            title="Length of the sleep timer"
+            aria-label="Length of the sleep timer"
+            placeholderButtonClassName={inlineControl}
+            options={sleepOptions(minutes)}
+            value={minutes}
+            onChange={minutes => onChange({ ...value, minutes })}
+          />
+          from
+          <SavedTimeBox
+            label="From"
+            className={cn(inlineControl, "px-2")}
+            value={from}
+            onValue={from => onChange({ ...value, from })}
+          />
+          to
+          <SavedTimeBox
+            label="To"
+            className={cn(inlineControl, "px-2")}
+            value={to}
+            onValue={to => onChange({ ...value, to })}
+          />
+        </div>
+      ) : null}
+    </div>
+  )
+}
+
 const Playback = () => {
   const update = useUpdateAppSettings()
   return (
@@ -78,6 +127,7 @@ const Playback = () => {
       <QueryView query={useAppSettings()}>
         {settings => {
           const weeks = continueListeningWeeks(settings)
+          const sleep = autoSleep(settings)
           return (
             <>
               <SettingsSwitchRow
@@ -97,6 +147,9 @@ const Playback = () => {
                   />
                 )}
               </SettingsRow>
+              {runtime.canSleepAutomatically && sleep ? (
+                <AutoSleepRow value={sleep} onChange={autoSleep => update.mutate({ autoSleep })} />
+              ) : null}
             </>
           )
         }}

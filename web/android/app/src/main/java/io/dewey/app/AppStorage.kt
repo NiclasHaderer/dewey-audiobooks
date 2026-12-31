@@ -27,7 +27,7 @@ class AppStorage(
 
     fun login(): Login? = getItem("dewey.login")?.let(::parseLogin)
 
-    fun wholeBookProgress(): Boolean = getItem("dewey.app-settings")?.let(::parseWholeBookProgress) ?: false
+    fun appSettings(): AppSettings = getItem("dewey.app-settings")?.let(::parseAppSettings) ?: AppSettings()
 }
 
 @Serializable
@@ -50,20 +50,18 @@ private class StoredSettings(
 ) {
     @Serializable
     class State(
-        val settings: Settings?,
-    )
-
-    @Serializable
-    class Settings(
-        val wholeBookProgress: Boolean = false,
+        val settings: AppSettings?,
     )
 }
 
-internal fun parseWholeBookProgress(stored: String): Boolean =
-    appJson
-        .decodeFromString<StoredSettings>(stored)
-        .state.settings
-        ?.wholeBookProgress ?: false
+@Serializable
+class AppSettings(
+    val wholeBookProgress: Boolean = false,
+    val autoSleep: AutoSleep? = null,
+)
+
+internal fun parseAppSettings(stored: String): AppSettings? =
+    appJson.decodeFromString<StoredSettings>(stored).state.settings
 
 class Login(
     val server: HttpUrl,

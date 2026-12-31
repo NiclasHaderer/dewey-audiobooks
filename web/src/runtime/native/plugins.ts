@@ -1,7 +1,8 @@
 import { registerPlugin } from "@capacitor/core"
 import type { ProgressUpdate, UUID } from "@dewey/client"
-import type { PlayingBook } from "@dewey/playback/playback-store"
+import type { PlayingBook, SleepTimer } from "@dewey/playback/playback-store"
 import type { LocalNetwork, Theme } from "../app-runtime"
+import type { PlaybackSnapshot } from "../audio-output"
 
 export interface NativeTrack {
   uri: string
@@ -29,32 +30,26 @@ export interface NativeBook {
   pageBook: PlayingBook
 }
 
-export interface NativeSnapshot {
-  positionMs: number
-  paused: boolean
-  loading: boolean
-  volume: number
-  speed: number
-  asleepAt: number | null
-  asleepAfterChapter: boolean
-}
-
 export type NativePlayerEvent = "play" | "pause" | "seeked" | "ended" | "stopped" | "progress"
 
 export type PlayStateOutcome = "sent" | "kept"
 
 interface AudioPlugin {
-  current: () => Promise<{ snapshot: NativeSnapshot; pageBook?: PlayingBook }>
+  current: () => Promise<{ snapshot: Required<PlaybackSnapshot>; pageBook?: PlayingBook }>
   load: (options: { book: NativeBook; positionMs: number; autoplay: boolean }) => Promise<void>
   unload: (options: { sync: boolean }) => Promise<void>
   setPlaying: (options: { playing: boolean }) => Promise<void>
   seek: (options: { positionMs: number }) => Promise<void>
   setSpeed: (options: { speed: number }) => Promise<void>
   setVolume: (options: { volume: number }) => Promise<void>
-  sleep: (options: { endsAt: number | null; afterChapter: boolean }) => Promise<void>
+  sleep: (sleep: SleepTimer) => Promise<void>
   addListener(
     event: "change",
-    listener: (change: { snapshot: NativeSnapshot; event?: NativePlayerEvent; progress?: PlayStateOutcome }) => void
+    listener: (change: {
+      snapshot: Required<PlaybackSnapshot>
+      event?: NativePlayerEvent
+      progress?: PlayStateOutcome
+    }) => void
   ): Promise<unknown>
 }
 

@@ -11,11 +11,28 @@ import kotlinx.serialization.Serializable
 private const val CONTINUE_LISTENING_WEEKS =
     "A book not listened to for this many weeks drops out of continue listening, but keeps its position"
 
+private const val AUTO_SLEEP = "Starts a sleep timer by itself when a book plays in the Android app between two times"
+
+private val TIME = Regex("([01]\\d|2[0-3]):[0-5]\\d")
+
+@Serializable
+data class AutoSleep(
+    val enabled: Boolean,
+    @Description("Local time like 22:00")
+    val from: String,
+    @Description("Local time like 06:00, on the next day if it is before from")
+    val to: String,
+    @Description("How long the sleep timer runs")
+    val minutes: Int,
+)
+
 @Serializable
 data class AppSettings(
     val wholeBookProgress: Boolean,
     @Description(CONTINUE_LISTENING_WEEKS)
     val continueListeningWeeks: Int,
+    @Description(AUTO_SLEEP)
+    val autoSleep: AutoSleep,
 )
 
 @Serializable
@@ -23,10 +40,18 @@ data class AppSettingsUpdate(
     val wholeBookProgress: Patch<Boolean> = Patch.Absent,
     @Description(CONTINUE_LISTENING_WEEKS)
     val continueListeningWeeks: Patch<Int> = Patch.Absent,
+    @Description(AUTO_SLEEP)
+    val autoSleep: Patch<AutoSleep> = Patch.Absent,
 ) : ValidateObject {
     override suspend fun RoutingContext.validateBody() {
         continueListeningWeeks.ifSet {
             if (it < 1) throw ErrorResponse.userError("Books have to stay in continue listening for at least 1 week")
+        }
+        autoSleep.ifSet {
+            if (!TIME.matches(it.from) || !TIME.matches(it.to)) {
+                throw ErrorResponse.userError("The automatic sleep timer needs times like 22:00")
+            }
+            if (it.minutes < 1) throw ErrorResponse.userError("The automatic sleep timer needs at least 1 minute")
         }
     }
 }

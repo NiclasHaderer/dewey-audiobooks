@@ -31,6 +31,7 @@ import kotlinx.serialization.Transient
 import kotlinx.serialization.json.JsonElement
 import java.io.File
 import java.time.Duration
+import java.time.LocalTime
 import kotlin.time.Clock
 
 // Plays a book without needing the page, which Android may freeze or end at any time. ExoPlayer only takes calls on the
@@ -122,7 +123,9 @@ class BookPlayer private constructor(
 
     private val listeningSessions = ListeningSessionTracker()
 
-    private var sleep: Sleep? = null
+    private var sleep = Sleep.OFF
+
+    private val autoSleepStart = AutoSleepStart()
 
     // When the paused book was last heard. A seek clears it, because the listener picked that place.
     private var pausedAt: Long? = null
@@ -202,9 +205,21 @@ class BookPlayer private constructor(
         val loading: Boolean,
         val volume: Float,
         val speed: Float,
-        val asleepAt: Long?,
-        val asleepAfterChapter: Boolean,
+        val sleep: Sleep,
     )
+
+    @Serializable
+    class Sleep(
+        val minutes: Int?,
+        val endsAt: Long?,
+        val afterChapter: Boolean,
+    ) {
+        val isOff get() = endsAt == null && !afterChapter
+
+        companion object {
+            val OFF = Sleep(null, null, false)
+        }
+    }
 
     @Serializable
     enum class Event {
@@ -234,11 +249,6 @@ class BookPlayer private constructor(
         val progress: PlayStates.Outcome? = null,
     )
 
-    private class Sleep(
-        val endsAt: Long?,
-        val afterChapter: Boolean,
-    )
-
     private val tick =
         object : Runnable {
             private var lastMs: Long? = null
@@ -253,11 +263,12 @@ class BookPlayer private constructor(
             }
         }
 
-    private val persistWhilePlaying =
+    private val slowTick =
         object : Runnable {
             override fun run() {
                 persist()
-                if (exo.isPlaying) main.postDelayed(this, PERSIST_MS)
+                sleepAutomatically()
+                if (exo.isPlaying) main.postDelayed(this, SLOW_TICK_MS)
             }
         }
 
@@ -279,6 +290,8 @@ class BookPlayer private constructor(
                     if (playWhenReady) {
                         heard = false
                         if (ended) seek(0) else rewindAfterPause()
+                        autoSleepStart.played()
+                        sleepAutomatically()
                     } else {
                         if (heard) pausedAt = System.currentTimeMillis()
                         persist()
@@ -310,12 +323,12 @@ class BookPlayer private constructor(
 
                 override fun onIsPlayingChanged(isPlaying: Boolean) {
                     main.removeCallbacks(tick)
-                    main.removeCallbacks(persistWhilePlaying)
+                    main.removeCallbacks(slowTick)
                     // The rewind on play can already have stopped the player to load again when this arrives.
                     if (exo.isPlaying) heard = true else listeningSessions.pause()
                     if (isPlaying) {
                         main.postDelayed(tick, TICK_MS)
-                        main.postDelayed(persistWhilePlaying, PERSIST_MS)
+                        main.postDelayed(slowTick, SLOW_TICK_MS)
                     }
                     emit()
                 }
@@ -355,8 +368,7 @@ class BookPlayer private constructor(
             loading = exo.playWhenReady && exo.playbackState == Player.STATE_BUFFERING,
             volume = exo.volume,
             speed = exo.playbackParameters.speed,
-            asleepAt = sleep?.endsAt,
-            asleepAfterChapter = sleep?.afterChapter ?: false,
+            sleep = sleep,
         )
 
     private fun emit(event: Event? = null) {
@@ -427,8 +439,10 @@ class BookPlayer private constructor(
     fun unload(sync: Boolean) {
         if (sync) persist()
         book = null
-        sleep = null
+        sleep = Sleep.OFF
         main.removeCallbacks(sleepTimer)
+        // Stopping leaves the player set to play, so the next book would not count as a new start.
+        exo.playWhenReady = false
         exo.stop()
         exo.clearMediaItems()
         resumePoints.edit().remove(RESUME).apply()
@@ -469,19 +483,23 @@ class BookPlayer private constructor(
         exo.volume = volume
     }
 
-    fun sleep(
-        endsAt: Long?,
-        afterChapter: Boolean,
-    ) {
+    fun sleep(next: Sleep) {
         main.removeCallbacks(sleepTimer)
-        sleep = if (endsAt == null && !afterChapter) null else Sleep(endsAt, afterChapter)
-        endsAt?.let { main.postDelayed(sleepTimer, (it - System.currentTimeMillis()).coerceAtLeast(0)) }
+        sleep = next
+        next.endsAt?.let { main.postDelayed(sleepTimer, (it - System.currentTimeMillis()).coerceAtLeast(0)) }
         emit()
     }
 
     private fun fallAsleep() {
-        sleep(null, false)
+        sleep(Sleep.OFF)
         exo.playWhenReady = false
+    }
+
+    private fun sleepAutomatically() {
+        val autoSleep = AppStorage(context).appSettings().autoSleep ?: return
+        if (!autoSleepStart.isDue(autoSleep.isSleepTime(LocalTime.now()), timerRuns = !sleep.isOff)) return
+        val endsAt = System.currentTimeMillis() + autoSleep.minutes * MINUTE_MS
+        sleep(Sleep(autoSleep.minutes, endsAt, afterChapter = false))
     }
 
     // The position grows by a fraction of a second between ticks while playing, more only for a seek. A seek past the
@@ -491,7 +509,7 @@ class BookPlayer private constructor(
         positionMs: Long,
     ) {
         val playing = book ?: return
-        if (sleep?.afterChapter != true || lastMs == null) return
+        if (!sleep.afterChapter || lastMs == null) return
         val step = positionMs - lastMs
         if (step <= 0 || step > NATURAL_STEP_MS) return
         if (playing.chapterAt(positionMs) != playing.chapterAt(lastMs)) fallAsleep()
@@ -522,7 +540,7 @@ class BookPlayer private constructor(
             val book = player.book ?: return null
             val index = book.chapterAt(player.positionMs())
             val chapter = book.chapters.getOrNull(index)
-            val wholeBook = AppStorage(player.context).wholeBookProgress()
+            val wholeBook = AppStorage(player.context).appSettings().wholeBookProgress
             if (wholeBook || chapter == null) return Span(index, 0, book.durationMs, chapter?.title)
             return Span(index, chapter.startMs, chapter.endMs - chapter.startMs, chapter.title)
         }
@@ -622,7 +640,7 @@ class BookPlayer private constructor(
 
     companion object {
         private const val TICK_MS = 250L
-        private const val PERSIST_MS = 15_000L
+        private const val SLOW_TICK_MS = 15_000L
         private const val NATURAL_STEP_MS = 5_000L
         private const val RESUME = "resume"
         private const val MIN_BUFFER_MS = 120_000

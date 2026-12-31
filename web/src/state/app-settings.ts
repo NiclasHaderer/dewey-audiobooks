@@ -1,6 +1,6 @@
 import { create } from "zustand"
 import { persist } from "zustand/middleware"
-import { Api, AppSettings, AppSettingsUpdate, isNetworkError } from "@dewey/client"
+import { Api, AppSettings, AppSettingsUpdate, AutoSleep, isNetworkError } from "@dewey/client"
 import { orOffline } from "@dewey/client/offline"
 import { persisted } from "./persisted"
 
@@ -30,8 +30,9 @@ const flush = () => (sending = sending.catch(() => undefined).then(send))
 
 export const wholeBookProgress = (settings: AppSettings | null | undefined) => settings?.wholeBookProgress ?? false
 
-// Settings stored by an app or sent by a server from before this one do not have it yet
+// Settings stored by an app or sent by a server from before these do not have them yet
 export const continueListeningWeeks = (settings: AppSettings) => settings.continueListeningWeeks ?? 8
+export const autoSleep = (settings: AppSettings): AutoSleep | undefined => settings.autoSleep
 
 export const appSettings = {
   stored: () => useStoredSettings.getState().settings ?? undefined,
