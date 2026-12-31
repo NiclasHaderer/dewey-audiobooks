@@ -1,28 +1,17 @@
-import {
-  ChevronsRightIcon,
-  ChevronsLeftIcon,
-  SparklesIcon,
-  XIcon,
-  FolderIcon,
-  GlobeIcon,
-  LanguagesIcon,
-  LibraryIcon,
-  ChevronLeftIcon,
-} from "lucide-react"
-import { AnimatePresence, motion } from "motion/react"
+import { ArrowLeftIcon, XIcon, FolderIcon, GlobeIcon, LanguagesIcon, LibraryIcon } from "lucide-react"
 import { FC, useState } from "react"
 import { FileScanner, Library, MetadataLanguage, MetadataRegion, NamedMetadataAgent } from "@dewey/client"
 import { FolderManager } from "@dewey/components/file-manager"
 import { FieldGroup } from "@dewey/components/input/field-line"
 import { InputError } from "@dewey/components/input/input-error"
 import { ManagedInput } from "@dewey/components/input/managed-input"
-import { PriorityList } from "@dewey/components/input/priority-list"
+import { PriorityList, PriorityListCheckbox } from "@dewey/components/input/priority-list"
 import { SelectLine } from "@dewey/components/input/select-line"
-import { EditBody, useEditDone } from "@dewey/components/settings/settings-edit"
+import { EditBody, useEditDone, useEditInPage } from "@dewey/components/settings/settings-edit"
 import { Button } from "@dewey/components/ui/button"
+import { DialogClose } from "@dewey/components/ui/dialog"
 import { useCloseOnBack } from "@dewey/hooks/use-close-on-back"
 import { Form, useForm } from "@dewey/hooks/use-form"
-import { useBreakpoint } from "@dewey/hooks/use-media-query"
 import { useCreateLibrary, useUpdateLibrary } from "@dewey/queries/library-queries"
 import { useFileScanners, useMetadataAgents } from "@dewey/queries/system-queries"
 import { changedFields } from "@dewey/utils/changed-fields"
@@ -82,15 +71,18 @@ const EMPTY: LibraryFormValues = {
   icon: null,
 }
 
+/** Label column wide enough for "Metadata scanners" */
+const LABEL = "md:w-36 md:text-sm md:leading-8"
+
 export const LibraryForm: FC<{ library?: Library }> = ({ library }) => {
   const { data: availableAgents } = useMetadataAgents()
   const { data: fileScanners } = useFileScanners()
-  const [browserOpen, setBrowserOpen] = useState(false)
-  useCloseOnBack(browserOpen, () => setBrowserOpen(false))
-  const isDesktop = useBreakpoint("sm")
+  const [isFolderStep, setIsFolderStep] = useState(false)
+  useCloseOnBack(isFolderStep, () => setIsFolderStep(false))
   const createLibrary = useCreateLibrary()
   const updateLibrary = useUpdateLibrary()
   const done = useEditDone()
+  const inPage = useEditInPage()
   // The library as it was when the form opened. Changes are diffed against this copy and not the live list,
   // where a refetch during the edit would make fields the user never touched look modified.
   const [original] = useState(library)
@@ -107,6 +99,7 @@ export const LibraryForm: FC<{ library?: Library }> = ({ library }) => {
   })
 
   const onSubmit = ({ language, region, ...values }: LibraryFormValues) => {
+    if (!isFolderStep) return setIsFolderStep(true)
     if (!language || !region) return
     const handlers = { onSuccess: done }
     const submitted = { ...values, language, region }
@@ -114,130 +107,88 @@ export const LibraryForm: FC<{ library?: Library }> = ({ library }) => {
     else createLibrary.mutate(submitted, handlers)
   }
 
-  const formFields = (
-    <>
-      <FieldGroup>
-        <ManagedInput
-          label="Library name"
-          name="name"
-          leftIcon={<LibraryIcon />}
-          placeholder="Enter a name for the library"
-          autoFocus
-        />
-        <SelectLine label="Language" icon={<LanguagesIcon />} name="language" title={"Language"} options={LANGUAGES} />
-        <SelectLine label="Region" icon={<GlobeIcon />} name="region" title={"Region"} options={REGIONS} />
-        <SelectLine
-          title="Metadata preference"
-          label="Metadata"
-          name="preferEmbeddedMetadata"
-          icon={<SparklesIcon />}
-          options={[
-            { label: "Embedded", value: true },
-            { label: "External", value: false },
-          ]}
-        />
-      </FieldGroup>
+  const settings = (
+    <FieldGroup>
+      <ManagedInput
+        label="Library name"
+        labelClassName={LABEL}
+        name="name"
+        leftIcon={<LibraryIcon />}
+        placeholder="Enter a name for the library"
+        autoFocus
+      />
+      <PriorityList
+        title="File scanners"
+        labelClassName={LABEL}
+        description="Drag the source you trust most to the top."
+        name="fileScanners"
+        combineName="combineFileScannerFields"
+        options={fileScanners ?? []}
+      />
+      <PriorityList
+        title="Metadata scanners"
+        labelClassName={LABEL}
+        description="Drag the provider you trust most to the top."
+        name="metadataAgents"
+        combineName="combineMetadataAgentFields"
+        options={availableAgents ?? []}
+      >
+        <PriorityListCheckbox name="preferEmbeddedMetadata" label="Prefer local to online metadata" />
+      </PriorityList>
+      <SelectLine
+        label="Language"
+        labelClassName={LABEL}
+        icon={<LanguagesIcon />}
+        name="language"
+        title={"Language"}
+        options={LANGUAGES}
+      />
+      <SelectLine
+        label="Region"
+        labelClassName={LABEL}
+        icon={<GlobeIcon />}
+        name="region"
+        title={"Region"}
+        options={REGIONS}
+      />
+    </FieldGroup>
+  )
 
-      <div className="mt-4 flex flex-col gap-6">
-        <PriorityList
-          title="File scanners"
-          description="Read your files. The first one that understands a file is used."
-          name="fileScanners"
-          combineName="combineFileScannerFields"
-          options={fileScanners ?? []}
-        />
-        <PriorityList
-          title="Metadata scanners"
-          description="Look your books up online. The first one with a match is used."
-          name="metadataAgents"
-          combineName="combineMetadataAgentFields"
-          options={availableAgents ?? []}
-        />
-      </div>
+  const removeFolder = (path: string) =>
+    form.setFields({ folders: form.fields.folders.filter(folder => folder !== path) })
 
-      <div className="mt-4 flex flex-col gap-2">
-        <div className="flex items-center justify-between">
-          <h3 className="text-muted-foreground text-sm font-medium">Folders</h3>
-          <Button
-            variant="secondary"
-            size="icon-sm"
-            aria-label={browserOpen ? "Close folder browser" : "Add folder"}
-            onPress={() => setBrowserOpen(!browserOpen)}
-          >
-            {browserOpen ? <ChevronsLeftIcon /> : <ChevronsRightIcon />}
-          </Button>
-        </div>
+  const folders = (
+    <div className="animate-in fade-in slide-in-from-right-4 flex min-w-0 flex-col gap-4 duration-200">
+      <div>
         {form.fields.folders.length === 0 ? (
-          <Button
-            variant="ghost"
-            isDisabled={browserOpen}
-            onPress={() => setBrowserOpen(true)}
-            className="text-muted-foreground h-32 w-full rounded-lg text-sm font-normal"
-          >
-            No folders added yet
-          </Button>
+          <p className="text-muted-foreground flex min-h-10 items-center text-sm">No folders added yet</p>
         ) : (
-          <div className="h-32 overflow-auto">
-            <div className="flex w-max min-w-full flex-col gap-1.5">
-              {form.fields.folders.map((folder, index) => (
-                <div
-                  key={index}
-                  className="bg-card flex items-center gap-2 rounded px-2 py-1 text-sm whitespace-nowrap"
+          <ul aria-label="Added folders" className="flex flex-col gap-1.5">
+            {form.fields.folders.map(folder => (
+              <li key={folder} className="bg-card flex min-h-10 items-center gap-2 rounded-xl py-1 pr-1 pl-4 text-sm">
+                <FolderIcon className="size-4 shrink-0" aria-hidden />
+                <span className="min-w-0 grow break-all">{folder}</span>
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  className="shrink-0"
+                  aria-label={`Remove folder ${folder}`}
+                  onPress={() => removeFolder(folder)}
                 >
-                  <FolderIcon className="size-4 shrink-0" aria-hidden />
-                  <span className="grow" title={folder}>
-                    {folder}
-                  </span>
-                  <Button
-                    variant="ghost"
-                    size="icon-sm"
-                    className="shrink-0"
-                    aria-label={`Remove folder ${folder}`}
-                    onPress={() => {
-                      const folders = [...form.fields.folders]
-                      folders.splice(index, 1)
-                      form.setFields({ folders })
-                    }}
-                  >
-                    <XIcon />
-                  </Button>
-                </div>
-              ))}
-            </div>
-          </div>
+                  <XIcon />
+                </Button>
+              </li>
+            ))}
+          </ul>
         )}
         <InputError errors={form.errors["folders"]} show={form.touched.folders} className="justify-start" />
       </div>
-    </>
-  )
-
-  const folderBrowser = (
-    <>
-      {/* Desktop: chevron sitting on the column divider. */}
-      <Button
-        variant="outline"
-        size="icon-sm"
-        aria-label="Close folder browser"
-        onPress={() => setBrowserOpen(false)}
-        className="bg-popover hover:bg-accent dark:bg-popover dark:hover:bg-accent absolute top-1/2 left-0 z-10 hidden size-6 -translate-x-1/2 -translate-y-1/2 rounded-full sm:flex"
-      >
-        <ChevronLeftIcon />
-      </Button>
-      {/* Mobile: back button. */}
-      <Button variant="ghost" size="sm" onPress={() => setBrowserOpen(false)} className="mb-2 self-start sm:hidden">
-        <ChevronLeftIcon />
-        Back
-      </Button>
       <FolderManager
-        onSelectFolder={path => {
-          form.setFields({ folders: unique([...form.fields.folders, path]) })
-        }}
-        onRemoveFolder={path => {
-          form.setFields({ folders: form.fields.folders.filter(folder => folder !== path) })
-        }}
+        onSelectFolder={path => form.setFields({ folders: unique([...form.fields.folders, path]) })}
+        onRemoveFolder={removeFolder}
         selectedFolders={form.fields.folders}
       />
-    </>
+    </div>
   )
 
   return (
@@ -245,54 +196,33 @@ export const LibraryForm: FC<{ library?: Library }> = ({ library }) => {
       form={form}
       onSubmit={onSubmit}
       onSubmitError={errors => {
-        if ("folders" in errors) setBrowserOpen(true)
+        const onlyFolders = Object.keys(errors).every(field => field === "folders")
+        // Missing folders are no mistake before the user got to pick them
+        if (onlyFolders && !isFolderStep) form.setTouched({ folders: false })
+        setIsFolderStep(onlyFolders)
       }}
     >
       <EditBody
         title={original ? "Edit Library" : "Create new Library"}
-        submit={{
-          label: original ? "Save" : "Create library",
-          isPending: createLibrary.isPending || updateLibrary.isPending,
-        }}
-      >
-        {isDesktop ? (
-          <div data-wide={browserOpen || undefined} className="flex max-h-[70vh] min-w-0 gap-4 overflow-y-auto p-1">
-            <div className={`flex min-w-0 flex-col ${browserOpen ? "w-2/5 shrink-0" : "grow"}`}>{formFields}</div>
-            {browserOpen && (
-              <div className="border-border animate-in fade-in slide-in-from-right-4 relative flex min-w-0 flex-1 flex-col border-l pl-4 duration-200">
-                {folderBrowser}
-              </div>
+        description={isFolderStep ? "Pick the folders with your audiobooks." : undefined}
+        footer={
+          <>
+            {isFolderStep ? (
+              <Button variant="outline" onPress={() => setIsFolderStep(false)}>
+                <ArrowLeftIcon /> Back
+              </Button>
+            ) : (
+              !inPage && <DialogClose>Cancel</DialogClose>
             )}
-          </div>
-        ) : (
-          <div className="relative min-w-0 overflow-hidden">
-            <AnimatePresence initial={false} mode="popLayout">
-              {browserOpen ? (
-                <motion.div
-                  key="browser"
-                  initial={{ x: "100%" }}
-                  animate={{ x: 0 }}
-                  exit={{ x: "100%" }}
-                  transition={{ duration: 0.2 }}
-                  className="relative flex max-h-[70vh] min-w-0 flex-col overflow-y-auto p-1"
-                >
-                  {folderBrowser}
-                </motion.div>
-              ) : (
-                <motion.div
-                  key="form"
-                  initial={{ x: "-100%" }}
-                  animate={{ x: 0 }}
-                  exit={{ x: "-100%" }}
-                  transition={{ duration: 0.2 }}
-                  className="flex max-h-[70vh] min-w-0 flex-col overflow-y-auto p-1"
-                >
-                  {formFields}
-                </motion.div>
-              )}
-            </AnimatePresence>
-          </div>
-        )}
+            <Button type="submit" isDisabled={createLibrary.isPending || updateLibrary.isPending}>
+              {!isFolderStep ? "Next" : original ? "Save" : "Create library"}
+            </Button>
+          </>
+        }
+      >
+        {/* Stays mounted, because the lists remember where unticked scanners were dragged to */}
+        <div hidden={isFolderStep}>{settings}</div>
+        {isFolderStep && folders}
       </EditBody>
     </Form>
   )

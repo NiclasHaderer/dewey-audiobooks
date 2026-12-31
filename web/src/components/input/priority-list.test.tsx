@@ -13,27 +13,38 @@ const FormWith = ({ scanners }: { scanners: string[] }) => {
         combineName="combine"
         title="File scanners"
         description="Read your files."
-        options={[{ name: "tags" }, { name: "folders" }]}
+        options={[
+          { name: "tags", label: "Tag scanner" },
+          { name: "folders", label: "Folder scanner" },
+        ]}
       />
     </Form>
   )
 }
 
 const render = (scanners: string[]) => renderToStaticMarkup(<FormWith scanners={scanners} />)
-const rows = (html: string) => [...html.matchAll(/aria-label="Move (\w+),/g)].map(match => match[1])
+const rows = (html: string) => [...html.matchAll(/aria-label="Move ([\w ]+),/g)].map(match => match[1])
 
 test("the order of the form is kept, not the order of the options", () => {
-  expect(rows(render(["folders", "tags"]))).toEqual(["folders", "tags"])
+  expect(rows(render(["folders", "tags"]))).toEqual(["Folder scanner", "Tag scanner"])
 })
 
 test("scanners that are not used are listed last", () => {
-  expect(rows(render(["folders"]))).toEqual(["folders", "tags"])
-  expect(rows(render([]))).toEqual(["tags", "folders"])
+  expect(rows(render(["folders"]))).toEqual(["Folder scanner", "Tag scanner"])
+  expect(rows(render([]))).toEqual(["Tag scanner", "Folder scanner"])
+})
+
+test("a scanner the server does not know is shown by its name", () => {
+  expect(rows(render(["gone"]))).toEqual(["gone", "Tag scanner", "Folder scanner"])
 })
 
 test("gaps can only be filled when there is a next one", () => {
-  expect(render(["folders", "tags"])).toContain("Fill missing metadata")
-  expect(render(["folders"])).not.toContain("Fill missing metadata")
+  const isDisabled = (html: string) => / disabled=""/.test(html)
+  expect(isDisabled(render(["folders", "tags"]))).toBe(false)
+  expect(isDisabled(render(["folders"]))).toBe(true)
+  expect(render(["folders"])).toContain("Fill missing metadata")
+  expect(render(["folders"])).toContain("Why is this disabled?")
+  expect(render(["folders", "tags"])).not.toContain("Why is this disabled?")
 })
 
 test("no label sits inside another one", () => {

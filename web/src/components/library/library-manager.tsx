@@ -12,6 +12,7 @@ import { DialogClose, DialogDescription, DialogFooter } from "@dewey/components/
 import { useDialog } from "@dewey/hooks/use-dialog"
 import { href } from "@dewey/hrefs"
 import { useDeleteLibrary, useLibraries } from "@dewey/queries/library-queries"
+import { useFileScanners, useMetadataAgents } from "@dewey/queries/system-queries"
 
 const libraryHref = (library: Library | "new") =>
   library === "new"
@@ -25,9 +26,12 @@ export const LibraryManager = () => {
   const libraryToDelete = deleting.item
   const deleteLibrary = useDeleteLibrary()
 
+  const { data: fileScanners } = useFileScanners()
+  const { data: metadataAgents } = useMetadataAgents()
+
   const columns = useMemo(
-    () => libraryColumns({ onEdit: edit.open, onDelete: deleting.open }),
-    [edit.open, deleting.open]
+    () => libraryColumns({ onEdit: edit.open, onDelete: deleting.open, fileScanners, metadataAgents }),
+    [edit.open, deleting.open, fileScanners, metadataAgents]
   )
 
   return (
@@ -49,12 +53,7 @@ export const LibraryManager = () => {
         />
       </div>
       {edit.item && (
-        <EditDialog
-          key={edit.key}
-          isOpen={edit.isOpen}
-          onClose={edit.close}
-          className="sm:max-w-2xl sm:has-data-wide:max-w-[min(95vw,72rem)]"
-        >
+        <EditDialog key={edit.key} isOpen={edit.isOpen} onClose={edit.close} className="sm:max-w-2xl">
           <LibraryForm library={edit.item === "new" ? undefined : edit.item} />
         </EditDialog>
       )}
