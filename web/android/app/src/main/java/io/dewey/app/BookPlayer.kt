@@ -231,10 +231,12 @@ class BookPlayer private constructor(
         val progress: PlayStates.Outcome? = null,
     )
 
-    private class Sleep(
+    class Sleep(
         val endsAt: Long?,
         val afterChapter: Boolean,
-    )
+    ) {
+        fun isOver(now: Long) = endsAt != null && endsAt <= now
+    }
 
     private val tick =
         object : Runnable {
@@ -274,6 +276,11 @@ class BookPlayer private constructor(
                     wasPlaying = playWhenReady
                     if (playWhenReady) {
                         heard = false
+                        // The timer's callback stands still while a paused phone is in deep sleep, so it is set again.
+                        sleep?.let {
+                            val isOver = it.isOver(System.currentTimeMillis())
+                            sleep(it.endsAt.takeUnless { isOver }, it.afterChapter)
+                        }
                         if (ended) seek(0) else rewindAfterPause()
                     } else {
                         if (heard) pausedAt = System.currentTimeMillis()
