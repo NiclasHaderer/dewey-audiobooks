@@ -17,7 +17,7 @@ Dewey runs in Docker on `amd64` and `arm64`. Follow the [Docker guide](https://d
 
 I like to manage my development environment with [Nix](https://nixos.org/) and [direnv](https://direnv.net/). You can of course also do it more conventionally. In that case, you need to install:
 
-- [just](https://just.systems/) - as a command runner
+- just - as a command runner
 - JDK 25 - for the server
 - CMake 3.20 or newer and a C++17 compiler, like Clang or GCC - for the native libraries of the server
 - Node.js 24 - for the ui
