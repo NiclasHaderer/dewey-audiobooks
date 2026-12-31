@@ -98,7 +98,7 @@ class TrackManager : KoinComponent {
         }
 
         val result =
-            analyzers.forNames(library.fileScanners, library.combineFileScannerFields).analyze(path, attrs, root)
+            analyzers.forNames(library.fileScanners, library.combineFileScannerFields).analyze(path, root)
                 ?: return null
         // Neither the scan nor the watcher hands over a link, but a listed file or a folder above it can be swapped for
         // one before it is read. The track is stored and served under the path the file resolved to, so that path
@@ -134,8 +134,8 @@ class TrackManager : KoinComponent {
                 book = bookId,
                 library = library.id,
                 scanIndex = library.scanIndex,
-                trackNr = scan.trackNr,
-                discNr = scan.discNr,
+                trackNr = scan.metadata.trackNr,
+                discNr = scan.metadata.discNr,
                 chapters = scan.chapters,
             )
         if (track != null) TrackTable.update(row) else TrackTable.insert(row)
@@ -228,15 +228,19 @@ class TrackManager : KoinComponent {
             book,
             book.copy(
                 title = write.value(BookField.TITLE, book.title) { scan.book },
-                coverID = write.value(BookField.COVER_ID, book.coverID) { getOrCreateImage(scan.cover, it) },
-                language = write.value(BookField.LANGUAGE, book.language) { scan.language },
-                description = write.value(BookField.DESCRIPTION, book.description) { scan.description },
-                narrators = write.value(BookField.NARRATORS, book.narrators) { scan.narrators.ifEmpty { null } },
-                releaseDate = write.value(BookField.RELEASE_DATE, book.releaseDate) { scan.date },
-                asin = write.value(BookField.ASIN, book.asin) { scan.asin },
-                isbn = write.value(BookField.ISBN, book.isbn) { scan.isbn },
-                publisher = write.value(BookField.PUBLISHER, book.publisher) { scan.publisher },
-                genres = write.value(BookField.GENRES, book.genres) { normalizeGenres(scan.genres).ifEmpty { null } },
+                coverID = write.value(BookField.COVER_ID, book.coverID) { getOrCreateImage(scan.metadata.cover, it) },
+                language = write.value(BookField.LANGUAGE, book.language) { scan.metadata.language },
+                description = write.value(BookField.DESCRIPTION, book.description) { scan.metadata.description },
+                narrators = write.value(BookField.NARRATORS, book.narrators) {
+                    scan.metadata.narrators.ifEmpty { null }
+                },
+                releaseDate = write.value(BookField.RELEASE_DATE, book.releaseDate) { scan.metadata.date },
+                asin = write.value(BookField.ASIN, book.asin) { scan.metadata.asin },
+                isbn = write.value(BookField.ISBN, book.isbn) { scan.metadata.isbn },
+                publisher = write.value(BookField.PUBLISHER, book.publisher) { scan.metadata.publisher },
+                genres = write.value(BookField.GENRES, book.genres) {
+                    normalizeGenres(scan.metadata.genres).ifEmpty { null }
+                },
             ),
         )
         // Agents never name authors or series, so for these the files are the only source and only a lock stops them
@@ -244,9 +248,9 @@ class TrackManager : KoinComponent {
             if (write.mayWrite(BookField.AUTHORS)) authorIds.also { replaceBookAuthors(bookId, it) } else emptyList()
         val linkedSeries =
             if (write.mayWrite(BookField.SERIES)) {
-                val seriesId = scan.series?.let { seriesRepository.getOrCreate(it, library.id).id }
+                val seriesId = scan.metadata.series?.let { seriesRepository.getOrCreate(it, library.id).id }
                 // Like any other tag, an index that disappears from the files leaves the one it wrote
-                val index = scan.seriesIndex ?: seriesLinksOfBook(bookId).find { it.id == seriesId }?.index
+                val index = scan.metadata.seriesIndex ?: seriesLinksOfBook(bookId).find { it.id == seriesId }?.index
                 replaceBookSeries(bookId, listOfNotNull(seriesId).associateWith { index })
                 listOfNotNull(seriesId)
             } else {
@@ -265,7 +269,7 @@ class TrackManager : KoinComponent {
         scan: AudioFileAnalysisResult,
         library: LibraryRow,
     ): List<Uuid> =
-        scan.authors.map { author ->
+        scan.metadata.authors.map { author ->
             authorRepository.findByTaggedName(author, library.id)?.id ?: run {
                 log.info { "Creating author: $author" }
                 authorRepository.create(author, library.id).id

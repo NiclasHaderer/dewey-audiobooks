@@ -22,6 +22,8 @@ internal fun orderedTracks(bookId: Uuid): List<Pair<TrackRow, Int>> {
             .selectAll()
             .where { TrackTable.book eq bookId }
             .map { it.toTrackRow() }
+    // Its number could only say which track of the book it is
+    if (tracks.size == 1) return listOf(tracks.single() to 1)
     val numbered = tracks.mapNotNull { row -> row.trackNr?.let { row to it } }
     // Incomplete numbering cannot be trusted
     val isNumbered = numbered.size == tracks.size
@@ -36,11 +38,14 @@ internal fun orderedTracks(bookId: Uuid): List<Pair<TrackRow, Int>> {
         if (isMixed) {
             byPath
         } else {
-            // Every disc or part may start at track 1 again
+            // Every disc or part may start at track 1 again, but numbers that repeat within one say nothing about its order
+            val isOrdered =
+                isNumbered &&
+                    tracks.distinctBy { Triple(it.partFolder(), it.disc(), it.trackNr) }.size == tracks.size
             byPath.sortedWith(
                 compareBy<TrackRow, String>(naturalOrder) { it.partFolder() }
                     .thenBy { it.disc() }
-                    .thenBy { row -> row.trackNr.takeIf { isNumbered } },
+                    .thenBy { row -> row.trackNr.takeIf { isOrdered } },
             )
         }
     return ordered.mapIndexed { index, row -> row to index + 1 }

@@ -13,7 +13,8 @@ import io.dewey.server.database.tables.BookTable
 import io.dewey.server.database.tables.ImageTable
 import io.dewey.server.database.tables.TrackTable
 import io.dewey.server.deweyServer
-import io.dewey.server.file.analyzer.AudioFileAnalysisResultImpl
+import io.dewey.server.file.analyzer.AudioFileAnalysisResult
+import io.dewey.server.file.analyzer.FileMetadata
 import io.dewey.server.file.scanner.LibraryRoots
 import io.dewey.server.newLibrary
 import io.dewey.server.pngBytes
@@ -130,12 +131,15 @@ class TrackManagerTest : DeweyTest() {
             fun volume(
                 book: String,
                 index: Float,
-            ) = AudioFileAnalysisResultImpl(
+            ) = AudioFileAnalysisResult(
                 title = book,
-                authors = listOf("Dan Brown"),
                 book = book,
-                series = "Robert Langdon",
-                seriesIndex = index,
+                metadata = FileMetadata(
+                    authors = listOf("Dan Brown"),
+                    book = book,
+                    series = "Robert Langdon",
+                    seriesIndex = index,
+                ),
                 durationMs = 60_000,
                 path = "${bookWithSeries.absolutePathString()}.$book",
                 lastModified = Instant.fromEpochMilliseconds(0),
@@ -175,16 +179,19 @@ class TrackManagerTest : DeweyTest() {
     private fun scanWithCover(
         cover: ByteArray,
         fileName: String = bookWithSeries.absolutePathString(),
-    ) = AudioFileAnalysisResultImpl(
+    ) = AudioFileAnalysisResult(
         title = "Angels and Demons",
-        authors = listOf("Dan Brown"),
         book = "Angels and Demons",
-        series = "Robert Langdon",
+        metadata = FileMetadata(
+            authors = listOf("Dan Brown"),
+            book = "Angels and Demons",
+            series = "Robert Langdon",
+            cover = cover,
+        ),
         durationMs = 60_000,
         path = fileName,
         lastModified = Instant.fromEpochMilliseconds(0),
         sizeBytes = 0,
-        cover = cover,
     )
 
     @Test
@@ -233,11 +240,14 @@ class TrackManagerTest : DeweyTest() {
         }
 
     private fun taggedWithSeries(series: String?) =
-        AudioFileAnalysisResultImpl(
+        AudioFileAnalysisResult(
             title = "Angels and Demons",
-            authors = listOf("Dan Brown"),
             book = "Angels and Demons",
-            series = series,
+            metadata = FileMetadata(
+                authors = listOf("Dan Brown"),
+                book = "Angels and Demons",
+                series = series,
+            ),
             durationMs = 60_000,
             path = bookWithSeries.absolutePathString(),
             lastModified = Instant.fromEpochMilliseconds(0),
@@ -263,18 +273,21 @@ class TrackManagerTest : DeweyTest() {
         vararg genres: String,
         publisher: String? = null,
         isbn: String? = null,
-    ) = AudioFileAnalysisResultImpl(
+    ) = AudioFileAnalysisResult(
         title = "Angels and Demons",
-        authors = listOf("Dan Brown"),
         book = "Angels and Demons",
-        series = "Robert Langdon",
+        metadata = FileMetadata(
+            authors = listOf("Dan Brown"),
+            book = "Angels and Demons",
+            series = "Robert Langdon",
+            genres = genres.toList(),
+            publisher = publisher,
+            isbn = isbn,
+        ),
         durationMs = 60_000,
         path = bookWithSeries.absolutePathString(),
         lastModified = Instant.fromEpochMilliseconds(0),
         sizeBytes = 0,
-        genres = genres.toList(),
-        publisher = publisher,
-        isbn = isbn,
     )
 
     @Test

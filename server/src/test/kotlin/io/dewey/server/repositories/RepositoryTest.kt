@@ -441,6 +441,21 @@ class RepositoryTest : DeweyTest() {
     }
 
     @Test
+    fun `numbers that repeat within a folder do not change the order of the names`() {
+        val id = bookWithTracks("Mixed sources", "01.mp3" to 1, "02.mp3" to 2, "03.mp3" to 1, "04.mp3" to 2)
+        assertEquals(
+            listOf("01.mp3", "02.mp3", "03.mp3", "04.mp3"),
+            bookRepository.get(userId, id, libId).tracks.map { it.title },
+        )
+    }
+
+    @Test
+    fun `the only file of a book is track 1`() {
+        val id = bookWithTracks("Single", "3-Body Problem.m4b" to 3)
+        assertEquals(listOf(1), bookRepository.get(userId, id, libId).tracks.map { it.trackNr })
+    }
+
+    @Test
     fun `discs with different names are played in order without track numbers`() {
         val id = bookWithTracks("Mixed", "CD 2/a.mp3" to null, "Disc 1/b.mp3" to null)
         assertEquals(

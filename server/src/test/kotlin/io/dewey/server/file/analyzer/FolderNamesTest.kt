@@ -1,9 +1,11 @@
 package io.dewey.server.file.analyzer
 
 import io.dewey.server.file.analyzer.impl.FolderNames
+import io.dewey.server.file.analyzer.impl.TrackName
 import io.dewey.server.file.analyzer.impl.discNumberInFileName
 import io.dewey.server.file.analyzer.impl.folderNames
 import io.dewey.server.file.analyzer.impl.parseNames
+import io.dewey.server.file.analyzer.impl.trackName
 import java.nio.file.Path
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -174,4 +176,43 @@ class FolderNamesTest {
             "John Gottman, Ph.D., Nan Silver" to listOf("John Gottman Ph.D.", "Nan Silver"),
             "\u6751\u4e0a\u6625\u6a39, \u5ddd\u4e0a" to listOf("\u6751\u4e0a\u6625\u6a39", "\u5ddd\u4e0a"),
         ).forEach { (names, expected) -> assertEquals(expected, parseNames(names), names) }
+
+    @Test
+    fun `a file name can hold the number of the track`() =
+        listOf(
+            "01" to TrackName(null, 1),
+            "01 - Ebb" to TrackName("Ebb", 1),
+            "10 Ebb" to TrackName("Ebb", 10),
+            "3. Ebb" to TrackName("Ebb", 3),
+            "04_Ebb" to TrackName("Ebb", 4),
+            "05-Ebb" to TrackName("Ebb", 5),
+            "06 - 1984" to TrackName("1984", 6),
+            "07 \u2013 Ebb" to TrackName("Ebb", 7),
+            "Tides 07" to TrackName(null, 7),
+            "tides - 08 - Ebb" to TrackName("Ebb", 8),
+            "Tides 9 of 12" to TrackName(null, 9),
+            "Disc 1 - 02" to TrackName(null, 2),
+            "Tides CD2 03" to TrackName(null, 3),
+            "01 - The CD 9 Affair" to TrackName("The CD 9 Affair", 1),
+            "00 Intro" to TrackName("Intro", null),
+            "Tides" to TrackName(null, null),
+            "1-02 Ebb" to TrackName("1-02 Ebb", null),
+            "1984" to TrackName("1984", null),
+            "7th Night" to TrackName("7th Night", null),
+            "Chapter 5" to TrackName("Chapter 5", null),
+        ).forEach { (file, expected) ->
+            assertEquals(expected, trackName(Path.of("Author/Tides/CD 1/$file.mp3"), "Tides"), file)
+        }
+
+    @Test
+    fun `a number in the title of the book is not the number of the track`() {
+        fun number(
+            path: String,
+            book: String,
+        ) = trackName(Path.of(path), book).number
+        assertNull(number("Author/12 Rules/12 Rules.m4b", "12 Rules"))
+        assertNull(number("Author/12 Rules - An Antidote/12 Rules.m4b", "12 Rules - An Antidote"))
+        assertNull(number("Author/Series/3 - Mort/3 - Mort.m4b", "Mort"))
+        assertEquals(2, number("Author/12 Rules/12 Rules 02.mp3", "12 Rules"))
+    }
 }

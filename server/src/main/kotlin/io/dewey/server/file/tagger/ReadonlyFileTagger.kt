@@ -12,7 +12,6 @@ import io.dewey.taglib.TagLibFile
 import kotlinx.datetime.LocalDate
 import java.nio.file.Path
 import kotlin.io.path.fileSize
-import kotlin.io.path.nameWithoutExtension
 import kotlin.time.Instant
 
 class ReadonlyFileTagger(
@@ -40,8 +39,8 @@ class ReadonlyFileTagger(
         }
     }
 
-    val title: String
-        get() = first("TITLE") ?: Path.of(path).nameWithoutExtension
+    val title: String?
+        get() = first("TITLE")
 
     val description: String?
         get() = first("PODCASTDESC") ?: first("DESCRIPTION") ?: first("COMMENT")

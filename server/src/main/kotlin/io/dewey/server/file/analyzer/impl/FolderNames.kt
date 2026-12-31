@@ -2,6 +2,7 @@ package io.dewey.server.file.analyzer.impl
 
 import java.nio.file.Path
 import kotlin.io.path.name
+import kotlin.io.path.nameWithoutExtension
 
 data class FolderNames(
     val book: String,
@@ -31,6 +32,41 @@ fun folderNames(relativePath: Path): FolderNames? {
         folders.last().replace(LONG_DASH, SEPARATOR),
         series,
         parseNames(author).ifEmpty { listOf(author) },
+    )
+}
+
+data class TrackName(
+    val title: String?,
+    val number: Int?,
+)
+
+private val TRACK_NUMBER =
+    (
+        "[\\s_.:,-]*(?:${DISC.pattern}[\\s_.:,-]*)?" +
+            "(?<number>\\d{1,3})(?:\\s+of\\s+\\d{1,3})?" +
+            "(?:$|[.:)_]\\s*(?!\\d)|-(?!\\d)|\\s+(?:[-_:]\\s+)?)(?<title>.*)"
+    ).toRegex(RegexOption.IGNORE_CASE)
+
+/** Reads names like "01", "01 - Title", "Book 01" and "Disc 1 - 01". */
+fun trackName(
+    relativePath: Path,
+    book: String,
+): TrackName {
+    val name = relativePath.nameWithoutExtension.replace(LONG_DASH, SEPARATOR)
+    val folder =
+        relativePath
+            .map { it.name.replace(LONG_DASH, SEPARATOR) }
+            .dropLast(1)
+            .last { discNumber(it) == null }
+    // The number of "12 Rules for Life" belongs to the book and not to the file
+    if (name.any { it.isLetter() } && folder.contains(name, ignoreCase = true)) return TrackName(null, null)
+
+    val prefix = listOf(folder, book).firstOrNull { name.startsWith(it, ignoreCase = true) }.orEmpty()
+    val groups = TRACK_NUMBER.matchEntire(name.drop(prefix.length))?.groups ?: return TrackName(name, null)
+    return TrackName(
+        title = groups["title"]?.value?.trim()?.ifEmpty { null },
+        // An intro numbered 0 would be shown as track 0
+        number = groups["number"]!!.value.toInt().takeIf { it > 0 },
     )
 }
 

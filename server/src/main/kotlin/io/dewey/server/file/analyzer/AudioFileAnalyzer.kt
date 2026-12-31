@@ -4,17 +4,15 @@ import io.dewey.server.file.analyzer.impl.AudioFileAnalyzerWrapper
 import io.dewey.server.file.tagger.ReadonlyFileTagger
 import io.github.oshai.kotlinlogging.KotlinLogging.logger
 import java.nio.file.Path
-import java.nio.file.attribute.BasicFileAttributes
 
 interface AudioFileAnalyzer {
     val name: String
 
     fun analyze(
         filePath: Path,
-        attrs: BasicFileAttributes,
         tags: ReadonlyFileTagger,
         libraryPath: Path,
-    ): AudioFileAnalysisResult?
+    ): FileMetadata?
 }
 
 class AudioFileAnalyzers(
