@@ -35,6 +35,8 @@ This starts the server and the web app on http://localhost:5173 with a few test 
 
 Run `just` to see all commands. `just lint` and `just test` check your changes.
 
+The website and documentation live in [their own repository](https://github.com/NiclasHaderer/dewey-docs).
+
 ## License
 
 [AGPL-3.0](./LICENSE)
