@@ -7,6 +7,7 @@ import io.dewey.client.models.BookUpdate
 import io.dewey.client.models.CreateAccessToken
 import io.dewey.client.models.DeweyChangePassword
 import io.dewey.client.models.DeweyCreateUser
+import io.dewey.client.models.DeweyLoginUser
 import io.dewey.client.models.DeweyModifyPermissions
 import io.dewey.client.models.DeweyRenameUser
 import io.dewey.client.models.LibraryPermissionLevel
@@ -366,6 +367,31 @@ class AccessTokenTest : DeweyTest() {
             assertEquals(HttpStatusCode.NoContent, api.updatePassword(userId("admin"), revoking, session).status)
             assertEquals(HttpStatusCode.Unauthorized, api.listLibraries(token.headers).status)
             assertEquals(emptyList(), api.listAccessTokens(session).body())
+        }
+
+    @Test
+    fun `an admin gives another user a new password and revokes only their tokens`() =
+        deweyServer {
+            register("alice")
+            val admin = bearer(login("admin"))
+            val alice = bearer(login("alice"))
+            val adminToken = token(admin)
+            val aliceToken = token(alice, isAdmin = false)
+            val change =
+                DeweyChangePassword(
+                    currentPassword = TEST_PASSWORD,
+                    newPassword = "another password",
+                    logoutOtherDevices = false,
+                    revokeAccessTokens = true,
+                )
+
+            assertEquals(HttpStatusCode.NoContent, api.updatePassword(userId("alice"), change, admin).status)
+
+            assertEquals(HttpStatusCode.OK, api.loginUser(DeweyLoginUser("another password", "alice")).status)
+            assertEquals(HttpStatusCode.BadRequest, api.loginUser(DeweyLoginUser(TEST_PASSWORD, "alice")).status)
+            assertEquals(HttpStatusCode.OK, api.listLibraries(alice).status)
+            assertEquals(HttpStatusCode.Unauthorized, api.listLibraries(aliceToken.headers).status)
+            assertEquals(HttpStatusCode.OK, api.listLibraries(adminToken.headers).status)
         }
 
     @Test
