@@ -6,5 +6,6 @@ import kotlinx.serialization.Serializable
 @Serializable
 data class MetadataAgentApiModel(
     val name: String,
+    val label: String,
     val supportedRegions: List<MetadataRegion>,
 )

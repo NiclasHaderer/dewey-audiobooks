@@ -359,8 +359,8 @@ interface DeweyClient {
     suspend fun listFileScanners(
         headers: Headers = Headers.Empty,
         onBeforeRequest: OnBeforeRequest<Unit> = { _, _ -> },
-        onAfterRequest: OnAfterRequest<Unit, List<FileScanner>> = { _, _ -> },
-    ): OpenApiHttpResponse<List<FileScanner>>
+        onAfterRequest: OnAfterRequest<Unit, List<FileScannerApiModel>> = { _, _ -> },
+    ): OpenApiHttpResponse<List<FileScannerApiModel>>
 
     suspend fun listFoldersAtACertainPath(
         path: String,

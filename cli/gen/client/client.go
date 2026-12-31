@@ -675,13 +675,13 @@ func (c *Client) ListBooksInAllLibraries(ctx context.Context, opts *ListBooksInA
 	return out, err
 }
 
-func (c *Client) ListFileScanners(ctx context.Context) (models.List[models.FileScanner], error) {
+func (c *Client) ListFileScanners(ctx context.Context) (models.List[models.FileScannerApiModel], error) {
 	r := request{
 		method:  "GET",
 		path:    "/api/scanners",
 		secured: true,
 	}
-	var out models.List[models.FileScanner]
+	var out models.List[models.FileScannerApiModel]
 	err := c.json(ctx, r, &out)
 	return out, err
 }

@@ -38,7 +38,7 @@ import type {
   DeweyUser,
   DeweyUserWithPermissions,
   Empty,
-  FileScanner,
+  FileScannerApiModel,
   FileSystemItem,
   Genre,
   GenreDetailed,
@@ -822,7 +822,7 @@ export const createApi = (
     listFileScanners: (
       headers: HeadersInit = {},
       interceptors: ApiInterceptor[] = []
-    ): Promise<ApiResponse<Array<FileScanner>>> => {
+    ): Promise<ApiResponse<Array<FileScannerApiModel>>> => {
       return _request(
         `/api/scanners`,
         "GET",

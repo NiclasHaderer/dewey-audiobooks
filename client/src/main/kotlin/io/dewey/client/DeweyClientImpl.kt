@@ -1094,8 +1094,8 @@ abstract class DeweyClientImpl(
     override suspend fun listFileScanners(
         headers: Headers,
         onBeforeRequest: OnBeforeRequest<Unit>,
-        onAfterRequest: OnAfterRequest<Unit, List<FileScanner>>,
-    ): OpenApiHttpResponse<List<FileScanner>> =
+        onAfterRequest: OnAfterRequest<Unit, List<FileScannerApiModel>>,
+    ): OpenApiHttpResponse<List<FileScannerApiModel>> =
         run {
             makeRequest(
                 RequestMetadata(
@@ -1107,7 +1107,7 @@ abstract class DeweyClientImpl(
                     securitySchema = "admin",
                 ),
                 typeInfo<Unit>(),
-                typeInfo<List<FileScanner>>(),
+                typeInfo<List<FileScannerApiModel>>(),
                 onBeforeRequest = onBeforeRequest,
                 onAfterRequest = onAfterRequest,
             )

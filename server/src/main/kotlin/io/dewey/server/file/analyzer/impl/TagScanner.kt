@@ -7,6 +7,7 @@ import java.nio.file.Path
 
 class TagScanner : AudioFileAnalyzer {
     override val name: String = "TagScanner"
+    override val label = "Tag scanner"
 
     override fun analyze(
         filePath: Path,

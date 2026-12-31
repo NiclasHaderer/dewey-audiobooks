@@ -1399,11 +1399,11 @@ func listFileScannersCommand(api API) *cobra.Command {
 		Short: "List the file scanners",
 		Args:  Args(),
 		Annotations: map[string]string{
-			"JSON FIELDS": "A list, each item with:\nname  string",
+			"JSON FIELDS": "A list, each item with:\nname   string\nlabel  string",
 		},
 	}
 	flags := cmd.Flags()
-	jsonFlag, jqFlag := outputFlags(flags, "name", ".[].name", "name")
+	jsonFlag, jqFlag := outputFlags(flags, "name,label", ".[].name", "name", "label")
 	cmd.RunE = func(cmd *cobra.Command, args []string) error {
 		c, err := api()
 		if err != nil {
@@ -1576,11 +1576,11 @@ func listMetadataAgentsCommand(api API) *cobra.Command {
 		Short: "List the metadata agents, like Audible",
 		Args:  Args(),
 		Annotations: map[string]string{
-			"JSON FIELDS": "A list, each item with:\nname              string\nsupportedRegions  list of any of AU, CA, DE, ES, FR, IN, IT, JP, US, UK",
+			"JSON FIELDS": "A list, each item with:\nname              string\nlabel             string\nsupportedRegions  list of any of AU, CA, DE, ES, FR, IN, IT, JP, US, UK",
 		},
 	}
 	flags := cmd.Flags()
-	jsonFlag, jqFlag := outputFlags(flags, "name,supportedRegions", ".[].name", "name", "supportedRegions")
+	jsonFlag, jqFlag := outputFlags(flags, "name,label", ".[].name", "name", "label", "supportedRegions")
 	cmd.RunE = func(cmd *cobra.Command, args []string) error {
 		c, err := api()
 		if err != nil {

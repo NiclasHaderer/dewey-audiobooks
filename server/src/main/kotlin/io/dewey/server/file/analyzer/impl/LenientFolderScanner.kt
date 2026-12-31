@@ -27,7 +27,7 @@ private val ONLY_BRACKETS = "(?:\\([^()]*\\)|\\[[^\\[\\]]*]|\\s)*".toRegex()
 private val DASH = " -(?= )".toRegex()
 
 /** Reads folders that are named in many ways, and takes as much as it can out of them. */
-class LenientFolderScanner : BaseFolderScanner("LenientFolderScanner") {
+class LenientFolderScanner : BaseFolderScanner("LenientFolderScanner", "Messy folder scanner") {
     /** Reads names like "Vol 3 - 1994 - Title [B07XK4M2QD]". What is in front of the title is taken off it. */
     override fun readBookName(
         name: String,
