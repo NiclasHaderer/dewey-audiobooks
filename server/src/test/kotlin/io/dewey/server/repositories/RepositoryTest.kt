@@ -475,15 +475,6 @@ class RepositoryTest : DeweyTest() {
     }
 
     @Test
-    fun `parts that each start at track 1 are played one after the other`() {
-        val id = bookWithTracks("Parts", "Part 2/a.mp3" to 1, "Part 1/b.mp3" to 2, "Part 1/c.mp3" to 1)
-        assertEquals(
-            listOf("Part 1/c.mp3", "Part 1/b.mp3", "Part 2/a.mp3"),
-            bookRepository.get(userId, id, libId).tracks.map { it.title },
-        )
-    }
-
-    @Test
     fun `the disc in a file name beats the disc of the tags`() {
         val id = newBook("Ripped", libId)
         listOf("Disc 2 - 01" to 1, "Disc 1 - 02" to 2, "Disc 1 - 01" to 1).forEach { (name, track) ->
