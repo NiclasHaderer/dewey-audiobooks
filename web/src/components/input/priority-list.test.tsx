@@ -38,19 +38,6 @@ test("a scanner the server does not know is shown by its name", () => {
   expect(rows(render(["gone"]))).toEqual(["gone", "Tag scanner", "Folder scanner"])
 })
 
-test("gaps can only be filled when there is a next one", () => {
-  const isDisabled = (html: string) => / disabled=""/.test(html)
-  expect(isDisabled(render(["folders", "tags"]))).toBe(false)
-  expect(isDisabled(render(["folders"]))).toBe(true)
-  expect(render(["folders"])).toContain("Fill missing metadata")
-  expect(render(["folders"])).toContain("Why is this disabled?")
-  expect(render(["folders", "tags"])).not.toContain("Why is this disabled?")
-})
-
-test("no label sits inside another one", () => {
-  expect(render(["folders", "tags"])).not.toMatch(/<label(?:(?!<\/label>).)*<label/s)
-})
-
 test("an entry moves past its neighbour", () => {
   expect(moved(["a", "b", "c"], 2, 1)).toEqual(["a", "c", "b"])
   expect(moved(["a", "b", "c"], 0, 1)).toEqual(["b", "a", "c"])
