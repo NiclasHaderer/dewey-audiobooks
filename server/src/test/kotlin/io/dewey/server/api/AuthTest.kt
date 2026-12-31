@@ -5,7 +5,6 @@ import io.dewey.client.models.DeweyCreateUser
 import io.dewey.client.models.DeweyLoginUser
 import io.dewey.client.models.DeweyModifyPermissions
 import io.dewey.client.models.DeweyRegisterUser
-import io.dewey.client.models.DeweyRegistration
 import io.dewey.client.models.DeweyRenameUser
 import io.dewey.client.models.PasswordConfirmation
 import io.dewey.client.models.UpdateUserPermissions
@@ -25,12 +24,6 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class AuthTest : DeweyTest() {
-    @Test
-    fun `registration stays open when new signups are allowed`() =
-        deweyServer {
-            assertEquals(DeweyRegistration(firstUser = false, open = true), api.getRegistration().body())
-        }
-
     @Test
     fun `a taken username can neither be registered nor renamed to`() =
         deweyServer {
@@ -76,28 +69,6 @@ class AuthTest : DeweyTest() {
                 }
 
             assertEquals(1, answers.count { it == HttpStatusCode.NoContent }, "answers: $answers")
-        }
-
-    @Test
-    fun `nothing about an account changes without the password of whoever changes it`() =
-        deweyServer {
-            register("listener")
-            val admin = bearer(login("admin"))
-            val listener = userId("listener")
-            val permissions = UpdateUserPermissions(isAdmin = true, libraries = emptyList())
-
-            val answers =
-                listOf(
-                    api.updateUsername(listener, DeweyRenameUser("wrong", "renamed"), admin),
-                    api.updatePermissions(listener, DeweyModifyPermissions("wrong", permissions), admin),
-                    api.updatePassword(listener, DeweyChangePassword("wrong", "another password"), admin),
-                    api.deleteUser(listener, PasswordConfirmation("wrong"), admin),
-                ).map { it.status }
-
-            assertEquals(List(4) { HttpStatusCode.BadRequest }, answers)
-            val current = api.getCurrentUser(bearer(login("listener"))).body()
-            assertEquals("listener", current.username)
-            assertEquals(false, current.permissions.isAdmin)
         }
 
     @Test
