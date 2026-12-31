@@ -9,7 +9,7 @@ import { useOnlineOnly } from "@dewey/components/generic/online-only"
 import { CheckboxLine } from "@dewey/components/input/checkbox-line"
 import { FieldGroup, WIDE_LABEL } from "@dewey/components/input/field-line"
 import { ManagedInput } from "@dewey/components/input/managed-input"
-import { requirePassword } from "@dewey/components/input/own-password"
+import { OwnPassword, requirePassword } from "@dewey/components/input/own-password"
 import { usePasswordToggle } from "@dewey/components/input/password-toggle"
 import { Link } from "@dewey/components/link.tsx"
 import {
@@ -200,14 +200,14 @@ export const PasswordForm: FC<{ user: User }> = ({ user }) => {
       }
     )
 
-  const passwordInput = (name: keyof typeof form.fields, label: string, autoComplete: string) => (
+  const newPasswordInput = (name: "newPassword" | "confirmPassword", label: string) => (
     <ManagedInput
       name={name}
       label={label}
       labelClassName={PASSWORD_FORM_LABEL}
       type={password.type}
       leftIcon={<LockIcon />}
-      autoComplete={autoComplete}
+      autoComplete="new-password"
       rightIcon={password.toggle}
     />
   )
@@ -219,9 +219,9 @@ export const PasswordForm: FC<{ user: User }> = ({ user }) => {
         submit={{ label: "Update password", isPending: updatePassword.isPending }}
       >
         <FieldGroup>
-          {passwordInput("ownPassword", isOwn ? "Current password" : "Your password", "current-password")}
-          {passwordInput("newPassword", "New password", "new-password")}
-          {passwordInput("confirmPassword", "Confirm password", "new-password")}
+          <OwnPassword name="ownPassword" labelClassName={PASSWORD_FORM_LABEL} />
+          {newPasswordInput("newPassword", "New password")}
+          {newPasswordInput("confirmPassword", "Confirm password")}
           <CheckboxLine
             name="logoutOtherDevices"
             label={isOwn ? "Log out other devices" : "Log out all devices"}
