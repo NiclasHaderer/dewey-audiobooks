@@ -32,8 +32,8 @@ test("scanners that are not used are listed last", () => {
 })
 
 test("gaps can only be filled when there is a next one", () => {
-  expect(render(["folders", "tags"])).toContain("Fill gaps")
-  expect(render(["folders"])).not.toContain("Fill gaps")
+  expect(render(["folders", "tags"])).toContain("Fill missing metadata")
+  expect(render(["folders"])).not.toContain("Fill missing metadata")
 })
 
 test("no label sits inside another one", () => {

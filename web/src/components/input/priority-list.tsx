@@ -136,7 +136,11 @@ export function PriorityList({
       </Reorder.Group>
       {selected.length > 1 && (
         <div className="flex h-8 items-center px-3 text-sm">
-          <LabelledCheckbox label="Fill gaps from the next one" value={combine.value} onChange={combine.setValue} />
+          <LabelledCheckbox
+            label="Fill missing metadata from the next scanner"
+            value={combine.value}
+            onChange={combine.setValue}
+          />
         </div>
       )}
       <InputError errors={errors} show={touched} className="justify-start" />
