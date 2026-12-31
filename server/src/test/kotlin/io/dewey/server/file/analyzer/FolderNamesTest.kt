@@ -51,6 +51,9 @@ class FolderNamesTest {
             "Author/Series/Book/Disc 02/1.mp3" to FolderNames("Book", listOf("Author"), "Series"),
             "Author/Book/disk 3/1.mp3" to FolderNames("Book", listOf("Author")),
             "Author/Book/CD 1 of 2/1.mp3" to FolderNames("Book", listOf("Author")),
+            "Author/Book/part 1/1.mp3" to FolderNames("Book", listOf("Author")),
+            "Author/Series/Book/Part 1/CD 2/1.mp3" to FolderNames("Book", listOf("Author"), "Series"),
+            "Author/Series/Part 1 - Dawn/1.mp3" to FolderNames("Part 1 - Dawn", listOf("Author"), "Series"),
             "Author/Book/Disc 1 - Dawn/1.mp3" to FolderNames("Book", listOf("Author")),
             "Author/Book/CD Extras/1.mp3" to FolderNames("CD Extras", listOf("Author"), "Book"),
         )
@@ -133,7 +136,7 @@ class FolderNamesTest {
             "1994 - 1 - Title" to inSeries("Title", seriesIndex = 1f, year = 1994),
             "1994 - Book 1 - Title" to inSeries("Title", seriesIndex = 1f, year = 1994),
             "Title {Ada Moss}" to inSeries("Title", narrators = listOf("Ada Moss")),
-            "Title {Moss, Ada & Holt, Ben}" to inSeries("Title", narrators = listOf("Ada Moss", "Ben Holt")),
+            "Title {Ada Moss & Ben Holt}" to inSeries("Title", narrators = listOf("Ada Moss", "Ben Holt")),
             "Title [B07XK4M2QD]" to inSeries("Title", asin = "B07XK4M2QD"),
             "Title[B07XK4M2QD]" to inSeries("Title", asin = "B07XK4M2QD"),
             "2 \u2013 1994 \u2014 Title" to inSeries("Title", seriesIndex = 2f, year = 1994),
@@ -141,6 +144,8 @@ class FolderNamesTest {
             "[B07XK4M2QD] - Title" to inSeries("Title", asin = "B07XK4M2QD"),
             "Title [UNABRIDGED]" to inSeries("Title [UNABRIDGED]"),
             "[B07XK4M2QD]" to inSeries("[B07XK4M2QD]", asin = "B07XK4M2QD"),
+            "Vol 4 - 1987 - Mort [B07XK4M2QD] {Ada Moss, Ben Holt}" to
+                inSeries("Mort", 4f, 1987, listOf("Ada Moss", "Ben Holt"), "B07XK4M2QD"),
             "Vol 3 - 1987 - Winter - Tide [B07XK4M2QD] {Ada Moss}" to
                 inSeries(
                     "Winter - Tide",
@@ -152,7 +157,7 @@ class FolderNamesTest {
         )
 
     @Test
-    fun `several names are told apart, whichever name comes first`() =
+    fun `several names are told apart`() =
         listOf(
             "Terry Pratchett" to listOf("Terry Pratchett"),
             "Terry Pratchett, Neil Gaiman" to listOf("Terry Pratchett", "Neil Gaiman"),
@@ -160,15 +165,9 @@ class FolderNamesTest {
             "Terry Pratchett and Neil Gaiman" to listOf("Terry Pratchett", "Neil Gaiman"),
             "Terry Pratchett; Neil Gaiman" to listOf("Terry Pratchett", "Neil Gaiman"),
             "Ann Leckie, Bo Li & Cy Orr" to listOf("Ann Leckie", "Bo Li", "Cy Orr"),
-            "Pratchett, Terry" to listOf("Terry Pratchett"),
-            "Pratchett, Terry, Gaiman, Neil" to listOf("Terry Pratchett", "Neil Gaiman"),
-            "Pratchett, Terry & Gaiman, Neil" to listOf("Terry Pratchett", "Neil Gaiman"),
-            "Le Guin, Ursula K." to listOf("Ursula K. Le Guin"),
-            "Garcia Marquez, Gabriel" to listOf("Gabriel Garcia Marquez"),
+            "Plato, Homer" to listOf("Plato", "Homer"),
+            "Ada Moss, Ada Moss," to listOf("Ada Moss"),
             "Kurt Vonnegut, Jr." to listOf("Kurt Vonnegut Jr."),
-            "Vonnegut, Kurt, Jr." to listOf("Kurt Vonnegut Jr."),
-            "Vonnegut, Jr., Kurt" to listOf("Kurt Vonnegut Jr."),
-            "King, Martin Luther, Jr." to listOf("Martin Luther King Jr."),
             "Brandon Sanderson" to listOf("Brandon Sanderson"),
             "Ada   Moss" to listOf("Ada Moss"),
             "Peter Attia, MD, Bill Gifford" to listOf("Peter Attia MD", "Bill Gifford"),
@@ -212,7 +211,7 @@ class FolderNamesTest {
         ) = trackName(Path.of(path), book).number
         assertNull(number("Author/12 Rules/12 Rules.m4b", "12 Rules"))
         assertNull(number("Author/12 Rules - An Antidote/12 Rules.m4b", "12 Rules - An Antidote"))
-        assertNull(number("Author/Series/3 - Mort/3 - Mort.m4b", "Mort"))
+        assertEquals(TrackName("Mort", 3), trackName(Path.of("Author/Series/3 - Mort/3 - Mort.mp3"), "Mort"))
         assertEquals(2, number("Author/12 Rules/12 Rules 02.mp3", "12 Rules"))
     }
 }

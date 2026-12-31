@@ -29,7 +29,7 @@ class FileMetadata(
         // An index only means something in its own series
         val isSameSeries = series == null || other.series == null || series.equals(other.series, ignoreCase = true)
         // A folder only names the year, which is stored as its first day
-        val isOnlyYear = date != null && date.day == 1 && date.month.ordinal == 0 && date.year == other.date?.year
+        val isOnlyYear = date != null && date == other.date?.let { LocalDate(it.year, 1, 1) }
         return FileMetadata(
             title = title ?: other.title,
             authors = authors.ifEmpty { other.authors },

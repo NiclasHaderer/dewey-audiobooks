@@ -95,7 +95,7 @@ class ReadonlyFileTaggerTest {
 
     @Test
     fun `several people in one tag are told apart`() {
-        val tags = flac("ARTIST=Terry Pratchett, Neil Gaiman", "COMPOSER=Moss, Ada & Ben Holt")
+        val tags = flac("ARTIST=Terry Pratchett, Neil Gaiman", "COMPOSER=Ada Moss & Ben Holt")
         assertEquals(listOf("Terry Pratchett", "Neil Gaiman"), tags.authors)
         assertEquals(listOf("Ada Moss", "Ben Holt"), tags.narrators)
     }

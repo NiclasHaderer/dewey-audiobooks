@@ -5,8 +5,10 @@ import io.dewey.server.file.analyzer.impl.AudioTagScanner
 import io.dewey.server.file.scanner.hostileFlac
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
+import java.nio.file.attribute.PosixFilePermission
 import kotlin.io.path.createSymbolicLinkPointingTo
 import kotlin.io.path.deleteExisting
+import kotlin.io.path.getPosixFilePermissions
 import kotlin.io.path.setPosixFilePermissions
 import kotlin.io.path.writeBytes
 import kotlin.io.path.writeText
@@ -112,6 +114,21 @@ class AudioFolderScannerTest {
         assertNull(analyze(track).metadata.cover)
         val next = image("Ada Moss/Tides/folder.jpg", "folder")
         assertContentEquals(next, analyze(track).metadata.cover)
+    }
+
+    @Test
+    fun `a folder that cannot be listed does not stop the file`() {
+        val track = "Ada Moss/Tides/1.flac"
+        analyze(track)
+        val book = root.resolve("Ada Moss/Tides")
+        val permissions = book.getPosixFilePermissions()
+        book.setPosixFilePermissions(permissions.filter { it != PosixFilePermission.OWNER_READ }.toSet())
+        try {
+            val result = analyzers.forNames(listOf("AudioFolderScanner")).analyze(root.resolve(track), root)
+            assertEquals("Tides" to null, result?.book to result?.metadata?.cover)
+        } finally {
+            book.setPosixFilePermissions(permissions)
+        }
     }
 
     @Test

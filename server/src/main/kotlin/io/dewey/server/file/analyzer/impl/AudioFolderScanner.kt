@@ -8,7 +8,6 @@ import io.dewey.server.file.analyzer.FileMetadata
 import io.dewey.server.file.tagger.ReadonlyFileTagger
 import io.github.oshai.kotlinlogging.KotlinLogging.logger
 import kotlinx.datetime.LocalDate
-import java.io.IOException
 import java.nio.file.LinkOption
 import java.nio.file.Path
 import kotlin.io.path.extension
@@ -70,7 +69,7 @@ private fun <T> readable(
 ): T? =
     try {
         path.read()
-    } catch (e: IOException) {
+    } catch (e: Exception) {
         log.warn(e) { "Could not read '$path' while looking for a cover" }
         null
     }

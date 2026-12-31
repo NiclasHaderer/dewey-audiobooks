@@ -16,8 +16,12 @@ data class FolderNames(
 
 private val DISC = "(?<![a-z])(?:cd|dis[ck])[\\s_-]*(\\d{1,3})(?!\\d)".toRegex(RegexOption.IGNORE_CASE)
 
-/** The number of a folder like "CD 1" or "Disc 02" that holds a part of a book, or null for any other folder. */
-fun discNumber(folder: String): Int? = DISC.matchAt(folder, 0)?.let { it.groupValues[1].toInt() }
+private val PART = "part[\\s_-]*(\\d{1,3})".toRegex(RegexOption.IGNORE_CASE)
+
+/** The number of a folder like "CD 1", "Disc 02" or "Part 3" that holds a part of a book, or null for any other folder. */
+fun discNumber(folder: String): Int? =
+    // "Part 1 - The Gathering" can be a book
+    (DISC.matchAt(folder, 0) ?: PART.matchEntire(folder))?.let { it.groupValues[1].toInt() }
 
 /** The number of the disc in a file name like "Disc 1 - 01" or "Good Omens CD2 05". */
 fun discNumberInFileName(name: String): Int? = DISC.find(name)?.let { it.groupValues[1].toInt() }
@@ -59,9 +63,10 @@ fun trackName(
             .dropLast(1)
             .last { discNumber(it) == null }
     // The number of "12 Rules for Life" belongs to the book and not to the file
-    if (name.any { it.isLetter() } && folder.contains(name, ignoreCase = true)) return TrackName(null, null)
+    if (name.any { it.isLetter() } && book.contains(name, ignoreCase = true)) return TrackName(null, null)
 
-    val prefix = listOf(folder, book).firstOrNull { name.startsWith(it, ignoreCase = true) }.orEmpty()
+    val prefix =
+        listOf(folder, book).firstOrNull { it.length < name.length && name.startsWith(it, ignoreCase = true) }.orEmpty()
     val groups = TRACK_NUMBER.matchEntire(name.drop(prefix.length))?.groups ?: return TrackName(name, null)
     return TrackName(
         title = groups["title"]?.value?.trim()?.ifEmpty { null },
@@ -159,36 +164,16 @@ internal fun splitSeriesIndex(series: String): Pair<String, Float?> =
         ?: (series to null)
 
 private val WHITESPACE = "\\s+".toRegex()
-private val NAME_GROUPS = "\\s*[&;]\\s*|\\s+and\\s+".toRegex(RegexOption.IGNORE_CASE)
-private const val SUFFIX = "(?:Jr|Sr|II|III|IV|Ph\\.?\\s?D|M\\.?D)"
-private val COMMA_BEFORE_SUFFIX = ",\\s*(?=$SUFFIX\\b)".toRegex(RegexOption.IGNORE_CASE)
-private val NAME_SUFFIX = "\\s+$SUFFIX\\.?$".toRegex(RegexOption.IGNORE_CASE)
-private val EAST_ASIAN = "[\\p{IsHan}\\p{IsHiragana}\\p{IsKatakana}\\p{IsHangul}]".toRegex()
-private val SURNAME =
-    "(?:(?:von|van|de|der|den|del|della|di|da|dos|du|la|le|al|el|bin|ibn) )*\\S+".toRegex(RegexOption.IGNORE_CASE)
+private val NAME_SEPARATOR = "[,&;]|\\s+and\\s+".toRegex(RegexOption.IGNORE_CASE)
+private val COMMA_BEFORE_SUFFIX =
+    ",\\s*(?=(?:Jr|Sr|II|III|IV|Ph\\.?\\s?D|M\\.?D)\\b)".toRegex(RegexOption.IGNORE_CASE)
 
-/** Understands "Ada Moss, Ben Holt", "Moss, Ada" and "Moss, Ada & Holt, Ben", and returns "Ada Moss" for all. */
+/** Splits names like "Ada Moss, Ben Holt" and "Ada Moss & Ben Holt", but keeps "Ada Moss, Jr." together. */
 internal fun parseNames(names: String): List<String> =
     names
         .replace(WHITESPACE, " ")
         .replace(COMMA_BEFORE_SUFFIX, " ")
-        .split(NAME_GROUPS)
-        .flatMap { group ->
-            val parts = group.split(',').map { it.trim() }.filter { it.isNotEmpty() }
-            if (isLastNameFirst(parts)) parts.chunked(2) { (last, first) -> firstNameFirst(last, first) } else parts
-        }.distinct()
-
-private fun isLastNameFirst(parts: List<String>): Boolean {
-    if (parts.isEmpty() || parts.size % 2 != 0 || parts.first().contains(EAST_ASIAN)) return false
-    val (last, first) = parts.map { it.replace(NAME_SUFFIX, "") }
-    // One word is no full name, so in "Garcia Marquez, Gabriel" it has to be the first name
-    return SURNAME.matches(last) || (parts.size == 2 && ' ' !in first)
-}
-
-private fun firstNameFirst(
-    last: String,
-    first: String,
-): String {
-    val suffix = NAME_SUFFIX.find(first)?.value.orEmpty()
-    return "${first.removeSuffix(suffix)} $last$suffix"
-}
+        .split(NAME_SEPARATOR)
+        .map { it.trim() }
+        .filter { it.isNotEmpty() }
+        .distinct()

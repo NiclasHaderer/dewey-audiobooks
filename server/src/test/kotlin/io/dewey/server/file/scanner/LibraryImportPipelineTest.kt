@@ -167,7 +167,7 @@ class LibraryImportPipelineTest : DeweyTest() {
         val root = dataDir.resolve("library").also { it.createDirectories() }
         val untagged = testResources.resolve("not-enough-information/no-tags.mp3")
         listOf("CD1", "CD2").forEach { disc ->
-            val folder = root.resolve("Pratchett, Terry & Gaiman, Neil/Good Omens/$disc")
+            val folder = root.resolve("Terry Pratchett & Neil Gaiman/Good Omens/$disc")
             untagged.copySettled(folder.createDirectories().resolve("1.mp3"))
         }
 
