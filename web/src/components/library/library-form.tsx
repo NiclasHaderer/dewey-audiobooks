@@ -159,6 +159,11 @@ export const LibraryForm: FC<{ library?: Library }> = ({ library }) => {
 
   const folders = (
     <div className="animate-in fade-in slide-in-from-right-4 flex min-w-0 flex-col gap-4 duration-200">
+      <FolderManager
+        onSelectFolder={path => form.setFields({ folders: unique([...form.fields.folders, path]) })}
+        onRemoveFolder={removeFolder}
+        selectedFolders={form.fields.folders}
+      />
       <div>
         {form.fields.folders.length === 0 ? (
           <p className="text-muted-foreground flex min-h-10 items-center text-sm">No folders added yet</p>
@@ -183,11 +188,6 @@ export const LibraryForm: FC<{ library?: Library }> = ({ library }) => {
         )}
         <InputError errors={form.errors["folders"]} show={form.touched.folders} className="justify-start" />
       </div>
-      <FolderManager
-        onSelectFolder={path => form.setFields({ folders: unique([...form.fields.folders, path]) })}
-        onRemoveFolder={removeFolder}
-        selectedFolders={form.fields.folders}
-      />
     </div>
   )
 
