@@ -168,16 +168,19 @@ fun Application.configureAuthentication() {
             }
         }
 
-        updatePassword { user, newPassword, keptSession ->
+        updatePassword { user, update ->
             transaction {
                 UserTable.update({ UserTable.id eq user.id }) {
-                    it[passwordHash] = newPassword
+                    it[passwordHash] = update.passwordHash
                     it[tokenVersion] = tokenVersion + 1
                 }
-                AccessTokenTable.deleteWhere { AccessTokenTable.user eq user.id }
-                SessionTable.deleteWhere {
-                    val ofUser = SessionTable.user eq user.id
-                    if (keptSession == null) ofUser else ofUser and (SessionTable.id neq keptSession)
+                if (update.revokeAccessTokens) AccessTokenTable.deleteWhere { AccessTokenTable.user eq user.id }
+                if (update.endSessions) {
+                    val keptSession = update.keptSession
+                    SessionTable.deleteWhere {
+                        val ofUser = SessionTable.user eq user.id
+                        if (keptSession == null) ofUser else ofUser and (SessionTable.id neq keptSession)
+                    }
                 }
                 userRow(user.id)!!.toExternalUser()
             }

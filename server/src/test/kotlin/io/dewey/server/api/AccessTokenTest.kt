@@ -7,7 +7,6 @@ import io.dewey.client.models.BookUpdate
 import io.dewey.client.models.CreateAccessToken
 import io.dewey.client.models.DeweyChangePassword
 import io.dewey.client.models.DeweyCreateUser
-import io.dewey.client.models.DeweyLoginUser
 import io.dewey.client.models.DeweyModifyPermissions
 import io.dewey.client.models.DeweyRenameUser
 import io.dewey.client.models.LibraryPermissionLevel
@@ -348,18 +347,25 @@ class AccessTokenTest : DeweyTest() {
         }
 
     @Test
-    fun `changing the password revokes every token`() =
+    fun `changing the password revokes the tokens only when asked to`() =
         deweyServer {
             val session = bearer(login("admin"))
             val token = token(session)
+            val change =
+                DeweyChangePassword(
+                    ownPassword = TEST_PASSWORD,
+                    newPassword = TEST_PASSWORD,
+                    logoutOtherDevices = true,
+                    revokeAccessTokens = false,
+                )
 
-            val change = DeweyChangePassword(ownPassword = TEST_PASSWORD, newPassword = "another password")
-            val changed = api.updatePassword(userId("admin"), change, session)
+            assertEquals(HttpStatusCode.NoContent, api.updatePassword(userId("admin"), change, session).status)
+            assertEquals(HttpStatusCode.OK, api.listLibraries(token.headers).status)
 
-            assertEquals(HttpStatusCode.NoContent, changed.status)
+            val revoking = change.copy(revokeAccessTokens = true)
+            assertEquals(HttpStatusCode.NoContent, api.updatePassword(userId("admin"), revoking, session).status)
             assertEquals(HttpStatusCode.Unauthorized, api.listLibraries(token.headers).status)
-            val newSession = api.loginUser(DeweyLoginUser(password = "another password", username = "admin")).body()
-            assertEquals(emptyList(), api.listAccessTokens(bearer(newSession.accessToken)).body())
+            assertEquals(emptyList(), api.listAccessTokens(session).body())
         }
 
     @Test
@@ -368,7 +374,13 @@ class AccessTokenTest : DeweyTest() {
             val token = token(bearer(login("admin")))
             val adminId = userId("admin")
 
-            val change = DeweyChangePassword(ownPassword = TEST_PASSWORD, newPassword = "another password")
+            val change =
+                DeweyChangePassword(
+                    ownPassword = TEST_PASSWORD,
+                    newPassword = "another password",
+                    logoutOtherDevices = false,
+                    revokeAccessTokens = false,
+                )
             val password = api.updatePassword(adminId, change, token.headers)
             val created =
                 api.createAccessToken(

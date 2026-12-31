@@ -75,7 +75,13 @@ class AuthTest : DeweyTest() {
             val answers =
                 coroutineScope {
                     List(4) {
-                        val change = DeweyChangePassword(ownPassword = TEST_PASSWORD, newPassword = "new password $it")
+                        val change =
+                            DeweyChangePassword(
+                                ownPassword = TEST_PASSWORD,
+                                newPassword = "new password $it",
+                                logoutOtherDevices = false,
+                                revokeAccessTokens = false,
+                            )
                         async { api.updatePassword(adminId, change, session).status }
                     }.awaitAll()
                 }
@@ -106,15 +112,18 @@ class AuthTest : DeweyTest() {
             val access = UpdateUserPermissions(isAdmin = false, libraries = emptyList())
             api.createUser(DeweyCreateUser(TEST_PASSWORD, "their password", access, "listener"), admin)
             val listener = userId("listener")
+            val passwordChange =
+                DeweyChangePassword(
+                    ownPassword = "their password",
+                    newPassword = "their password",
+                    logoutOtherDevices = false,
+                    revokeAccessTokens = false,
+                )
 
             suspend fun answersTo(password: String) =
                 listOf(
                     api.updatePermissions(listener, DeweyModifyPermissions(password, access), admin),
-                    api.updatePassword(
-                        listener,
-                        DeweyChangePassword(ownPassword = password, newPassword = "their password"),
-                        admin,
-                    ),
+                    api.updatePassword(listener, passwordChange.copy(ownPassword = password), admin),
                     api.deleteUser(listener, PasswordConfirmation(password), admin),
                 ).map { it.status }
 
