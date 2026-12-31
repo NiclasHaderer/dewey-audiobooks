@@ -14,6 +14,20 @@ import { DropdownMenu, DropdownMenuItem, DropdownMenuTrigger } from "@dewey/comp
 import { useOpenUntilBack } from "@dewey/hooks/use-close-on-back"
 import { useFolders } from "@dewey/queries/system-queries"
 
+const PathSegment: FC<{ name: string; label?: string; isCurrent: boolean; onOpen: () => void }> = ({
+  name,
+  label = name,
+  isCurrent,
+  onOpen,
+}) =>
+  isCurrent ? (
+    <BreadcrumbPage className="px-1 leading-7">{name}</BreadcrumbPage>
+  ) : (
+    <BreadcrumbLink className="cursor-pointer px-1 leading-7" aria-label={`Go to ${label}`} onPress={onOpen}>
+      {name}
+    </BreadcrumbLink>
+  )
+
 export const FolderManager: FC<{
   onSelectFolder: (path: string) => void
   onRemoveFolder: (path: string) => void
@@ -38,14 +52,22 @@ export const FolderManager: FC<{
       <Breadcrumb className="max-w-full overflow-hidden p-2">
         <BreadcrumbList>
           <BreadcrumbItem>
-            <Button variant="ghost" size="icon-sm" aria-label="Go to root folder" onPress={() => setCurrentPath("/")}>
-              /
-            </Button>
+            <PathSegment
+              name="/"
+              label="root folder"
+              isCurrent={segments.length === 0}
+              onOpen={() => setCurrentPath("/")}
+            />
           </BreadcrumbItem>
           {collapse && (
             <BreadcrumbItem>
               <DropdownMenuTrigger {...collapsedMenu}>
-                <Button variant="ghost" size="icon-sm" aria-label="Show collapsed folders">
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  className="hover:bg-transparent aria-expanded:bg-transparent dark:hover:bg-transparent"
+                  aria-label="Show collapsed folders"
+                >
                   <BreadcrumbEllipsis />
                 </Button>
                 <DropdownMenu placement="bottom start">
@@ -60,14 +82,13 @@ export const FolderManager: FC<{
           )}
           {trailing.map((path, index) => {
             const realIndex = trailingStart + index
-            const isLast = realIndex === segments.length - 1
             return (
               <BreadcrumbItem key={realIndex}>
-                {isLast ? (
-                  <BreadcrumbPage>{path}</BreadcrumbPage>
-                ) : (
-                  <BreadcrumbLink onPress={() => setCurrentPath(pathAt(realIndex))}>{path}</BreadcrumbLink>
-                )}
+                <PathSegment
+                  name={path}
+                  isCurrent={realIndex === segments.length - 1}
+                  onOpen={() => setCurrentPath(pathAt(realIndex))}
+                />
               </BreadcrumbItem>
             )
           })}

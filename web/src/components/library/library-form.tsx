@@ -167,7 +167,7 @@ export const LibraryForm: FC<{ library?: Library }> = ({ library }) => {
             {form.fields.folders.map(folder => (
               <li key={folder} className="bg-card flex min-h-10 items-center gap-2 rounded-xl py-1 pr-1 pl-4 text-sm">
                 <FolderIcon className="size-4 shrink-0" aria-hidden />
-                <span className="min-w-0 grow break-all">{folder}</span>
+                <span className="no-scrollbar min-w-0 grow overflow-x-auto whitespace-nowrap">{folder}</span>
                 <Button
                   variant="ghost"
                   size="icon-sm"
