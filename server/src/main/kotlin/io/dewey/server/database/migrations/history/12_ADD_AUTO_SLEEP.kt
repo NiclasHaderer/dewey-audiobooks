@@ -8,7 +8,7 @@ import org.jetbrains.exposed.v1.jdbc.transactions.TransactionManager
 class `12_ADD_AUTO_SLEEP` : Migration() {
     private object UserSettings : Table("user_settings") {
         val autoSleep =
-            text("auto_sleep").default("""{"enabled":false,"from":"22:00","to":"06:00","minutes":30}""")
+            text("auto_sleep").default("""{"enabled":false,"from":"22:00","to":"07:00","minutes":15}""")
     }
 
     override fun migrate() {

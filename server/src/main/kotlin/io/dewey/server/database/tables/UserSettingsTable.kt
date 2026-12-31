@@ -11,7 +11,7 @@ object UserSettingsTable : Table("user_settings") {
     val continueListeningWeeks = integer("continue_listening_weeks").default(8)
     val autoSleep =
         json<AutoSleep>("auto_sleep")
-            .default(AutoSleep(enabled = false, from = "22:00", to = "06:00", minutes = 30))
+            .default(AutoSleep(enabled = false, from = "22:00", to = "07:00", minutes = 15))
 
     override val primaryKey = PrimaryKey(user)
 }

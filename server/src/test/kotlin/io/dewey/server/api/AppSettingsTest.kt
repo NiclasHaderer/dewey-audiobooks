@@ -26,7 +26,7 @@ class AppSettingsTest : DeweyTest() {
                 AppSettings(
                     wholeBookProgress = false,
                     continueListeningWeeks = 8,
-                    autoSleep = AutoSleep(enabled = false, from = "22:00", to = "06:00", minutes = 30),
+                    autoSleep = AutoSleep(enabled = false, from = "22:00", to = "07:00", minutes = 15),
                 )
             assertEquals(defaults, api.getAppSettings(reader).body())
 
