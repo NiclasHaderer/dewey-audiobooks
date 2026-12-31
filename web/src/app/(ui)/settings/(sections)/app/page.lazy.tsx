@@ -126,13 +126,13 @@ const Playback = () => {
                 )}
               </Row>
               <Row
-                label="Keep in continue listening"
-                description="Books you have not listened to for this long disappear from the list. Your position is kept."
+                label="Show recent books for"
+                description="How long a book stays in continue listening after you last played it."
               >
                 {() => (
                   <OptionSelect
-                    title="Keep in continue listening"
-                    aria-label="Keep in continue listening"
+                    title="Show recent books for"
+                    aria-label="Show recent books for"
                     hDir="right"
                     options={continueListeningOptions(weeks)}
                     value={weeks}
