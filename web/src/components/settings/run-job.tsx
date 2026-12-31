@@ -1,7 +1,7 @@
 import { PlayIcon } from "lucide-react"
 import { useState } from "react"
 import { StartJobs, UUID } from "@dewey/client"
-import { ControlledCheckboxLine } from "@dewey/components/input/checkbox-line"
+import { LabelledCheckbox } from "@dewey/components/input/checkbox-line"
 import { OptionSelect } from "@dewey/components/input/option-select"
 import { TitledDialog } from "@dewey/components/titled-dialog"
 import { Button } from "@dewey/components/ui/button"
@@ -75,11 +75,13 @@ const RunJobForm = ({ job, onStarted }: { job: JobToStart; onStarted: () => void
         onChange={next => setChosen(previous => pick(previous, next))}
       />
       {options.type === "scan" && (
-        <ControlledCheckboxLine
-          label="Reanalyze every file"
-          value={options.reanalyze}
-          onChange={reanalyze => setOptions({ ...options, reanalyze })}
-        />
+        <div className="flex min-h-8 items-center px-2.5 text-sm">
+          <LabelledCheckbox
+            label="Reanalyze every file"
+            value={options.reanalyze}
+            onChange={reanalyze => setOptions({ ...options, reanalyze })}
+          />
+        </div>
       )}
       {options.type === "auto-match" && (
         <ControlledCheckboxLine
