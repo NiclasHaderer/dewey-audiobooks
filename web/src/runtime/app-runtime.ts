@@ -40,8 +40,8 @@ export interface AppRuntime {
   asksForServer: boolean
   // Whether downloads can wait for Wi-Fi. A page in the browser cannot tell which network it is on.
   canDownloadOnWifiOnly: boolean
-  // Whether the player starts the automatic sleep timer.
-  canSleepAutomatically: boolean
+  // Whether the player runs the sleep timer itself, so it can start it by itself and restart it on activity.
+  runsSleepTimer: boolean
   // Whether every page can be opened without the network.
   hasPagesOffline: () => boolean
   // Deletes what was kept from the server, other than the downloads and the storage.

@@ -335,12 +335,12 @@ func getAppSettingsCommand(api API) *cobra.Command {
 		Short: "Show your app settings, which every device you sign in on shares",
 		Args:  Args(),
 		Annotations: map[string]string{
-			"JSON FIELDS": "wholeBookProgress       boolean\ncontinueListeningWeeks  integer, A book not listened to for this many weeks drops out of continue listening, but keeps its position\nautoSleep               AutoSleepSettings, Starts a sleep timer by itself when a book plays in the Android app between two times",
+			"JSON FIELDS": "wholeBookProgress       boolean\ncontinueListeningWeeks  integer, A book not listened to for this many weeks drops out of continue listening, but keeps its position\nautoSleep               AutoSleepSettings, Starts a sleep timer by itself when a book plays in the Android app between two times\nresetSleepOnActivity    boolean, Starts a running sleep timer over when the phone with the Android app is moved, unlocked or used\nmotionSensitivity       one of LOW, MEDIUM, HIGH, How easily movement starts the sleep timer over. The higher it is, the less movement it takes",
 			"TYPES":       "AutoSleepSettings\n  enabled  boolean\n  from     string, Local time like 22:00\n  to       string, Local time like 06:00, on the next day if it is earlier than `from`\n  minutes  integer, How long the sleep timer runs",
 		},
 	}
 	flags := cmd.Flags()
-	jsonFlag, jqFlag := outputFlags(flags, "wholeBookProgress,continueListeningWeeks", ".wholeBookProgress", "wholeBookProgress", "continueListeningWeeks", "autoSleep")
+	jsonFlag, jqFlag := outputFlags(flags, "wholeBookProgress,continueListeningWeeks", ".wholeBookProgress", "wholeBookProgress", "continueListeningWeeks", "autoSleep", "resetSleepOnActivity", "motionSensitivity")
 	cmd.RunE = func(cmd *cobra.Command, args []string) error {
 		c, err := api()
 		if err != nil {
@@ -2285,13 +2285,13 @@ func updateAppSettingsCommand(api API) *cobra.Command {
 		Args:    Args(),
 		Example: "$ dewey me update-settings --body '{\"wholeBookProgress\": true}'",
 		Annotations: map[string]string{
-			"BODY":        "wholeBookProgress       boolean, optional\ncontinueListeningWeeks  integer, optional, A book not listened to for this many weeks drops out of continue listening, but keeps its position\nautoSleep               AutoSleepSettings, optional, Starts a sleep timer by itself when a book plays in the Android app between two times",
-			"JSON FIELDS": "wholeBookProgress       boolean\ncontinueListeningWeeks  integer, A book not listened to for this many weeks drops out of continue listening, but keeps its position\nautoSleep               AutoSleepSettings, Starts a sleep timer by itself when a book plays in the Android app between two times",
+			"BODY":        "wholeBookProgress       boolean, optional\ncontinueListeningWeeks  integer, optional, A book not listened to for this many weeks drops out of continue listening, but keeps its position\nautoSleep               AutoSleepSettings, optional, Starts a sleep timer by itself when a book plays in the Android app between two times\nresetSleepOnActivity    boolean, optional, Starts a running sleep timer over when the phone with the Android app is moved, unlocked or used\nmotionSensitivity       one of LOW, MEDIUM, HIGH, optional, How easily movement starts the sleep timer over. The higher it is, the less movement it takes",
+			"JSON FIELDS": "wholeBookProgress       boolean\ncontinueListeningWeeks  integer, A book not listened to for this many weeks drops out of continue listening, but keeps its position\nautoSleep               AutoSleepSettings, Starts a sleep timer by itself when a book plays in the Android app between two times\nresetSleepOnActivity    boolean, Starts a running sleep timer over when the phone with the Android app is moved, unlocked or used\nmotionSensitivity       one of LOW, MEDIUM, HIGH, How easily movement starts the sleep timer over. The higher it is, the less movement it takes",
 			"TYPES":       "AutoSleepSettings\n  enabled  boolean\n  from     string, Local time like 22:00\n  to       string, Local time like 06:00, on the next day if it is earlier than `from`\n  minutes  integer, How long the sleep timer runs",
 		},
 	}
 	flags := cmd.Flags()
-	jsonFlag, jqFlag := outputFlags(flags, "wholeBookProgress,continueListeningWeeks", ".wholeBookProgress", "wholeBookProgress", "continueListeningWeeks", "autoSleep")
+	jsonFlag, jqFlag := outputFlags(flags, "wholeBookProgress,continueListeningWeeks", ".wholeBookProgress", "wholeBookProgress", "continueListeningWeeks", "autoSleep", "resetSleepOnActivity", "motionSensitivity")
 	bodyFlag := flags.String("body", "", bodyUsage)
 	_ = cmd.MarkFlagRequired("body")
 	cmd.RunE = func(cmd *cobra.Command, args []string) error {

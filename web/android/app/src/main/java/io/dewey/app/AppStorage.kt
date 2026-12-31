@@ -58,6 +58,8 @@ private class StoredSettings(
 class AppSettings(
     val wholeBookProgress: Boolean = false,
     val autoSleep: AutoSleepSettings? = null,
+    val resetSleepOnActivity: Boolean = false,
+    val motionSensitivity: MotionSensitivity = MotionSensitivity.MEDIUM,
 )
 
 private fun parseAppSettings(stored: String): AppSettings? =

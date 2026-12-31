@@ -3,6 +3,7 @@ package io.dewey.server.api
 import io.dewey.client.models.AppSettings
 import io.dewey.client.models.AppSettingsUpdate
 import io.dewey.client.models.AutoSleepSettings
+import io.dewey.client.models.MotionSensitivity
 import io.dewey.openapi.common.Patch
 import io.dewey.server.DeweyTest
 import io.dewey.server.api
@@ -27,15 +28,26 @@ class AppSettingsTest : DeweyTest() {
                     wholeBookProgress = false,
                     continueListeningWeeks = 8,
                     autoSleep = AutoSleepSettings(enabled = false, from = "22:00", to = "07:00", minutes = 15),
+                    resetSleepOnActivity = false,
+                    motionSensitivity = MotionSensitivity.MEDIUM,
                 )
             assertEquals(defaults, api.getAppSettings(reader).body())
 
             val autoSleep = AutoSleepSettings(enabled = true, from = "21:30", to = "05:00", minutes = 45)
             api.updateAppSettings(AppSettingsUpdate(wholeBookProgress = Patch.Set(true)), reader)
             api.updateAppSettings(AppSettingsUpdate(autoSleep = Patch.Set(autoSleep)), reader)
+            api.updateAppSettings(AppSettingsUpdate(resetSleepOnActivity = Patch.Set(true)), reader)
+            api.updateAppSettings(AppSettingsUpdate(motionSensitivity = Patch.Set(MotionSensitivity.LOW)), reader)
             val updated = api.updateAppSettings(AppSettingsUpdate(continueListeningWeeks = Patch.Set(2)), reader).body()
 
-            val expected = AppSettings(wholeBookProgress = true, continueListeningWeeks = 2, autoSleep = autoSleep)
+            val expected =
+                AppSettings(
+                    wholeBookProgress = true,
+                    continueListeningWeeks = 2,
+                    autoSleep = autoSleep,
+                    resetSleepOnActivity = true,
+                    motionSensitivity = MotionSensitivity.LOW,
+                )
             assertEquals(expected, updated)
             assertEquals(expected, api.getAppSettings(reader).body())
             assertEquals(defaults, api.getAppSettings(admin).body())

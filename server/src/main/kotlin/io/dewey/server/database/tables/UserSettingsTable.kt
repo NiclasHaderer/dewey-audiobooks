@@ -1,6 +1,7 @@
 package io.dewey.server.database.tables
 
 import io.dewey.models.AutoSleepSettings
+import io.dewey.models.MotionSensitivity
 import io.dewey.server.database.extensions.json
 import org.jetbrains.exposed.v1.core.ReferenceOption
 import org.jetbrains.exposed.v1.core.Table
@@ -12,6 +13,9 @@ object UserSettingsTable : Table("user_settings") {
     val autoSleep =
         json<AutoSleepSettings>("auto_sleep")
             .default(AutoSleepSettings(enabled = false, from = "22:00", to = "07:00", minutes = 15))
+    val resetSleepOnActivity = bool("reset_sleep_on_activity").default(false)
+    val motionSensitivity =
+        enumerationByName<MotionSensitivity>("motion_sensitivity", 16).default(MotionSensitivity.MEDIUM)
 
     override val primaryKey = PrimaryKey(user)
 }

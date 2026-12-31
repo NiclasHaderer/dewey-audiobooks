@@ -30,7 +30,7 @@ export const webRuntime: AppRuntime = {
   localNetwork: { isGranted: granted, request: granted },
   asksForServer: false,
   canDownloadOnWifiOnly: false,
-  canSleepAutomatically: false,
+  runsSleepTimer: false,
   // The service worker precaches every page.
   hasPagesOffline: () => navigator.serviceWorker?.controller != null,
   clearCaches: () => Promise.resolve(),

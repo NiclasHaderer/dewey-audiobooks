@@ -151,6 +151,8 @@ class BookPlayer private constructor(
     // Kept across a stall, because a chapter can end during one.
     private var lastPositionMs: Long? = null
 
+    private val phone = PhoneActivity(this.context, ::restartSleep)
+
     @Serializable
     class Track(
         val uri: String,
@@ -227,6 +229,14 @@ class BookPlayer private constructor(
 
         fun isOver(now: Long) = endsAt != null && endsAt <= now
 
+        // Null if there is no time to start over. A moving phone asks several times a second, and the timer only has to
+        // be right to the second.
+        fun restarted(now: Long): SleepState? {
+            if (minutes == null || endsAt == null || isOver(now)) return null
+            val next = now + minutes * MINUTE_MS
+            return if (next - endsAt < SECOND_MS) null else SleepState(minutes, next, afterChapter = false)
+        }
+
         companion object {
             val OFF = SleepState(null, null, false)
         }
@@ -290,6 +300,7 @@ class BookPlayer private constructor(
                         if (ended) seek(0) else rewindAfterPause()
                         autoSleepTrigger.played()
                         sleepAutomatically()
+                        restartSleep()
                     } else {
                         if (heard) pausedAt = System.currentTimeMillis()
                         persist()
@@ -315,6 +326,7 @@ class BookPlayer private constructor(
                     if (reason != Player.DISCONTINUITY_REASON_SEEK) return emit()
                     pausedAt = null
                     ended = false
+                    restartSleep()
                     persist()
                     emit(Event.SEEKED)
                 }
@@ -333,9 +345,12 @@ class BookPlayer private constructor(
                                     }
                                     persist()
                                     sleepAutomatically()
+                                    listenForActivity()
+                                    if (phone.inUse) restartSleep()
                                 }
                             }
                     }
+                    listenForActivity()
                     emit()
                 }
 
@@ -501,6 +516,7 @@ class BookPlayer private constructor(
                     fallAsleep()
                 }
             }
+        listenForActivity()
         emit()
     }
 
@@ -514,6 +530,17 @@ class BookPlayer private constructor(
         if (!autoSleepTrigger.isDue(autoSleep.isSleepTime(LocalTime.now()), timerRuns = !sleep.isOff)) return
         val endsAt = System.currentTimeMillis() + autoSleep.minutes * MINUTE_MS
         setSleep(SleepState(autoSleep.minutes, endsAt, afterChapter = false))
+    }
+
+    private fun listenForActivity() {
+        val timerRuns = exo.isPlaying && sleep.endsAt != null
+        val settings = AppStorage(context).appSettings()
+        phone.listen(settings.motionSensitivity.takeIf { timerRuns && settings.resetSleepOnActivity })
+    }
+
+    private fun restartSleep() {
+        val restarted = sleep.restarted(System.currentTimeMillis()) ?: return
+        if (AppStorage(context).appSettings().resetSleepOnActivity) setSleep(restarted)
     }
 
     // The position grows by a fraction of a second between checks while playing, more only for a seek. A seek past the
@@ -669,6 +696,7 @@ class BookPlayer private constructor(
                 else -> 0
             }
 
+        private const val SECOND_MS = 1000L
         private const val MINUTE_MS = 60_000L
         private const val HOUR_MS = 60 * MINUTE_MS
 

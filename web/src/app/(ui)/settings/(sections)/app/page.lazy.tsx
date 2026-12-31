@@ -1,7 +1,7 @@
 import { LucideIcon, MonitorIcon, MoonIcon, SunIcon } from "lucide-react"
 import { FC, ReactNode } from "react"
 import { Radio, RadioGroup } from "react-aria-components"
-import type { AutoSleepSettings } from "@dewey/client"
+import type { AutoSleepSettings, MotionSensitivity } from "@dewey/client"
 import { OptionSelect } from "@dewey/components/input/option-select"
 import { SettingsGroup, SettingsRow, SettingsSwitchRow } from "@dewey/components/settings/settings-group"
 import { SettingsSection } from "@dewey/components/settings/settings-section"
@@ -146,6 +146,12 @@ const AutoSleepRow: FC<{ value: AutoSleepSettings; onChange: (value: AutoSleepSe
   )
 }
 
+const sensitivityOptions: { value: MotionSensitivity; label: string }[] = [
+  { value: "LOW", label: "Low" },
+  { value: "MEDIUM", label: "Medium" },
+  { value: "HIGH", label: "High" },
+]
+
 const Playback = () => {
   const update = useUpdateAppSettings()
   return (
@@ -173,8 +179,27 @@ const Playback = () => {
                   />
                 )}
               </SettingsRow>
-              {runtime.canSleepAutomatically && sleep ? (
+              {runtime.runsSleepTimer && sleep ? (
                 <AutoSleepRow value={sleep} onChange={autoSleep => update.mutate({ autoSleep })} />
+              ) : null}
+              {runtime.runsSleepTimer ? (
+                <SettingsSwitchRow
+                  label="Restart sleep timer on activity"
+                  isOn={settings.resetSleepOnActivity}
+                  onChange={resetSleepOnActivity => update.mutate({ resetSleepOnActivity })}
+                  disabledHint="Turn on the restart first."
+                >
+                  Motion sensitivity
+                  <OptionSelect
+                    title="Motion sensitivity"
+                    aria-label="Motion sensitivity"
+                    {...inlineSelect}
+                    disabled={!settings.resetSleepOnActivity}
+                    options={sensitivityOptions}
+                    value={settings.motionSensitivity}
+                    onChange={motionSensitivity => update.mutate({ motionSensitivity })}
+                  />
+                </SettingsSwitchRow>
               ) : null}
             </>
           )
