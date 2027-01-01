@@ -31,11 +31,9 @@ class CoversPlugin : Plugin() {
         bridge.webViewClient = CoverWebViewClient(bridge, client)
     }
 
-    // This can fail, for example on a full phone. The covers that stay behind are harmless, because they are only found by
-    // their ID.
     @PluginMethod
     fun clear(call: PluginCall) {
-        runCatching { cache().evictAll() }
+        cache().evictAll()
         call.resolve()
     }
 
