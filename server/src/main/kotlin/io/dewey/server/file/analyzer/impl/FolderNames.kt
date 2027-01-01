@@ -156,6 +156,7 @@ private fun readParts(
     parts: List<String>,
     inSeries: Boolean,
 ): List<NamePart> {
+    val sureYear = parts.find { YEAR_IN_PARENTHESES.matches(it) }
     val read = mutableListOf<NamePart>()
     val unread = ArrayDeque(parts)
     while (unread.isNotEmpty()) {
@@ -164,10 +165,10 @@ private fun readParts(
         // Without a series a number further back belongs to the title
         val canBePosition = (isInFront || inSeries) && read.none { it is NamePart.Position }
         val position = if (canBePosition) readPosition(part, isInFront) else null
-        // The "1984" of "1984 - Book 1" and "1984 (1949) - Unabridged" is the title
+        // The "1984" of "1984 - Book 1" and the "2001" of "2001 - A Space Odyssey (1968)" belong to the title
         val isYearBeforeTitle =
             isInFront && YEAR.matches(part) && read.none { it is NamePart.Year } && unread.any(::isTitle) &&
-                !YEAR_IN_PARENTHESES.matches(unread.first())
+                (sureYear == null || sureYear == "($part)")
         val isYear = isYearBeforeTitle || YEAR_IN_PARENTHESES.matches(part)
         read += if (isYear) NamePart.Year(part) else position ?: NamePart.Title(part)
         if (position != null) unread.addAll(0, splitParts(position.behind))
