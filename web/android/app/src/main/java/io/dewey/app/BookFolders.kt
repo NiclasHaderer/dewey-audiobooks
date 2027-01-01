@@ -10,11 +10,10 @@ import java.io.IOException
 
 // Each downloaded book is a folder of its own. The record is written once every file is in, so a folder without one
 // is a download that never finished. Until then its request file holds what the worker needs, and why it failed if it
-// did. The record is the page's own, so a position the server does not have yet is kept in a file next to it.
+// did.
 object BookFolders {
     const val RECORD = "book.json"
     const val REQUEST = "download.json"
-    private const val UNSYNCED = "unsynced.json"
 
     // Set while the app's page is open. The worker runs without it.
     @Volatile
@@ -24,11 +23,6 @@ object BookFolders {
     val disk: CoroutineDispatcher = Dispatchers.IO.limitedParallelism(1)
 
     fun root(context: Context) = File(context.filesDir, "books")
-
-    fun findBook(
-        root: File,
-        bookId: String,
-    ): File? = root.listFiles().orEmpty().find { dir -> readRecord(dir)?.let(::bookId) == bookId }
 
     // The page ends every file name in the id of its track or cover.
     fun findFile(
@@ -115,21 +109,9 @@ object BookFolders {
 
     fun bookId(record: String): String = appJson.decodeFromString<Record>(record).book.id
 
-    fun readUnsynced(dir: File): PlayStates.Progress? =
-        File(dir, UNSYNCED).takeIf { it.isFile }?.readText()?.let(appJson::decodeFromString)
-
-    fun writeUnsynced(
-        dir: File,
-        progress: PlayStates.Progress,
-    ) = write(dir, UNSYNCED, appJson.encodeToString(progress))
-
-    fun clearUnsynced(dir: File) {
-        File(dir, UNSYNCED).delete()
-    }
-
     // Renamed into place, so a write cut off halfway leaves the previous version whole. Synced first, because after a
     // power loss the new name could otherwise point to an empty file.
-    private fun write(
+    fun write(
         dir: File,
         name: String,
         text: String,

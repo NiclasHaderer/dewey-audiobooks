@@ -12,12 +12,13 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import org.json.JSONObject
+import java.io.File
 import java.io.IOException
 import kotlin.time.Clock
 import kotlin.time.Instant
 
-// Sends positions to the server. A downloaded book keeps its position in its folder until the server has it, and until
-// then that position wins over the server's copy.
+// Sends positions to the server. Each one is kept on the phone until the server has it, and until then a downloaded
+// book shows it instead of the server's copy.
 object PlayStates {
     @Volatile
     var onChange: ((bookId: String, unsynced: Progress?) -> Unit)? = null
@@ -45,7 +46,7 @@ object PlayStates {
         @SerialName("sent")
         SENT,
 
-        // A downloaded book waits to send it.
+        // It waits on the phone to be sent.
         @SerialName("kept")
         KEPT,
     }
@@ -53,18 +54,16 @@ object PlayStates {
     // Not bound to a page or a player, so a position is still saved and sent after either is gone.
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
-    // It runs one task at a time, and the maps below are only used on it, so they need no lock.
+    // It runs one task at a time, and the map below is only used on it, so that needs no lock.
     private val disk = BookFolders.disk
 
     // One send at a time, so an older position of a book never arrives after a newer one.
     private val sending = Mutex()
 
-    // A book that is not downloaded has no folder to keep its position in, so it waits here until its send has been
-    // tried once.
-    private val notDownloaded = HashMap<String, Progress>()
-
     // One waiting send per book, which sends the newest position once it runs.
     private val queued = HashMap<String, Deferred<Unit>>()
+
+    fun unsent(context: Context) = UnsentPositions(File(context.filesDir, "positions"))
 
     fun setPosition(
         context: Context,
@@ -74,19 +73,14 @@ object PlayStates {
     ): Deferred<Outcome> {
         val progress = Progress(positionMs, Clock.System.now(), sessions)
         return scope.async(disk) {
-            val dir = findBook(context, ref)
-            if (dir == null) {
-                notDownloaded[ref.bookId] = progress.after(notDownloaded[ref.bookId])
-            } else {
-                val unsynced = progress.after(BookFolders.readUnsynced(dir))
-                BookFolders.writeUnsynced(dir, unsynced)
-                onChange?.invoke(ref.bookId, unsynced)
-            }
+            val positions = unsent(context)
+            val unsynced = progress.after(positions.read(ref.bookId)?.progress)
+            positions.write(ref.bookId, UnsentPositions.Entry(ref.libraryId, unsynced))
+            onChange?.invoke(ref.bookId, unsynced)
             try {
-                queueSend(context, ref).await()
+                queueSend(context, ref.bookId).await()
                 Outcome.SENT
-            } catch (error: IOException) {
-                if (dir == null) throw error
+            } catch (_: IOException) {
                 Outcome.KEPT
             }
         }
@@ -94,45 +88,47 @@ object PlayStates {
 
     fun flush(
         context: Context,
-        ref: Ref,
-    ): Deferred<Unit> = scope.async(disk) { queueSend(context, ref).await() }
+        bookId: String,
+    ): Deferred<Unit> = scope.async(disk) { queueSend(context, bookId).await() }
+
+    // Gives up once the server cannot be reached, but a position it refuses does not hold up the others.
+    fun flushAll(context: Context): Deferred<Int> =
+        scope.async(disk) {
+            unsent(context).bookIds().count { bookId ->
+                try {
+                    queueSend(context, bookId).await()
+                    true
+                } catch (_: ServerApi.Failed) {
+                    false
+                }
+            }
+        }
 
     private fun queueSend(
         context: Context,
-        ref: Ref,
-    ) = queued.getOrPut(ref.bookId) { scope.async { sending.withLock { sendNewest(context, ref) } } }
+        bookId: String,
+    ) = queued.getOrPut(bookId) { scope.async { sending.withLock { sendNewest(context, bookId) } } }
 
     private suspend fun sendNewest(
         context: Context,
-        ref: Ref,
+        bookId: String,
     ) {
+        val positions = unsent(context)
         val newest =
             withContext(disk) {
-                queued.remove(ref.bookId)
-                findBook(context, ref)?.let(BookFolders::readUnsynced) ?: notDownloaded.remove(ref.bookId)
+                queued.remove(bookId)
+                positions.read(bookId)
             } ?: return
-        send(context, ref, newest)
+        ServerApi(context).send(
+            "PUT",
+            "/api/libraries/${newest.libraryId}/books/$bookId/progress",
+            JSONObject(appJson.encodeToString(newest.progress)),
+        )
         withContext(disk) {
-            val dir = findBook(context, ref) ?: return@withContext
             // A newer position may have come in while this one was on its way.
-            if (BookFolders.readUnsynced(dir) != newest) return@withContext
-            BookFolders.clearUnsynced(dir)
-            onChange?.invoke(ref.bookId, null)
+            if (positions.read(bookId) != newest) return@withContext
+            positions.remove(bookId)
+            onChange?.invoke(bookId, null)
         }
     }
-
-    private fun findBook(
-        context: Context,
-        ref: Ref,
-    ) = BookFolders.findBook(BookFolders.root(context), ref.bookId)
-
-    private fun send(
-        context: Context,
-        ref: Ref,
-        progress: Progress,
-    ) = ServerApi(context).send(
-        "PUT",
-        "/api/libraries/${ref.libraryId}/books/${ref.bookId}/progress",
-        JSONObject(appJson.encodeToString(progress)),
-    )
 }

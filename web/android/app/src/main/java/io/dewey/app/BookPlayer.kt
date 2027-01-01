@@ -416,7 +416,10 @@ class BookPlayer private constructor(
         pausedAt: Long? = null,
         ended: Boolean = false,
     ) {
-        if (book?.id != next.id) persist()
+        if (book?.id != next.id) {
+            persist()
+            autoSleepTrigger.played()
+        }
         book = next
         heard = false
         this.pausedAt = pausedAt
@@ -455,7 +458,7 @@ class BookPlayer private constructor(
         book = null
         sleep = SleepState.OFF
         sleepTimer?.cancel()
-        // Stopping leaves the player set to play, so the next book would not count as a new start.
+        // Stopping alone leaves the player set to play, and starting the next book would then not count as pressing play.
         exo.playWhenReady = false
         exo.stop()
         exo.clearMediaItems()

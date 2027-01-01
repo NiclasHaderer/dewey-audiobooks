@@ -279,10 +279,9 @@ class BookFilesPlugin : Plugin() {
     }
 
     private fun stored(dir: File): JSObject? =
-        BookFolders.readRecord(dir)?.let {
-            JSObject()
-                .put("record", it)
-                .put("unsynced", BookFolders.readUnsynced(dir)?.let { unsynced -> toPage(unsynced) })
+        BookFolders.readRecord(dir)?.let { record ->
+            val unsent = PlayStates.unsent(context).read(BookFolders.bookId(record))
+            JSObject().put("record", record).put("unsynced", unsent?.let { toPage(it.progress) })
         }
 
     // Starts every unfinished download again right away, with the current Wi-Fi setting. They continue where they
@@ -366,10 +365,9 @@ class BookFilesPlugin : Plugin() {
         onDisk(call) {
             work.cancelAllWorkByTag(BookDownloadWorker.TAG).result.get()
             BookFolders.root(context).deleteRecursively()
+            PlayStates.unsent(context).clear()
             null
         }
-
-    private fun ref(call: PluginCall) = PlayStates.Ref(call.getString("libraryId")!!, call.getString("bookId")!!)
 
     @Serializable
     private class PositionAnswer(
@@ -378,7 +376,8 @@ class BookFilesPlugin : Plugin() {
 
     @PluginMethod
     fun setPosition(call: PluginCall) {
-        val saved = PlayStates.setPosition(context, ref(call), (call.data.get("positionMs") as Number).toLong())
+        val ref = PlayStates.Ref(call.getString("libraryId")!!, call.getString("bookId")!!)
+        val saved = PlayStates.setPosition(context, ref, (call.data.get("positionMs") as Number).toLong())
         scope.launch {
             runCatching { saved.await() }
                 .onSuccess { call.resolve(toPage(PositionAnswer(it))) }
@@ -388,13 +387,23 @@ class BookFilesPlugin : Plugin() {
 
     @PluginMethod
     fun flushPosition(call: PluginCall) {
-        val sent = PlayStates.flush(context, ref(call))
+        val sent = PlayStates.flush(context, call.getString("bookId")!!)
         scope.launch {
             runCatching { sent.await() }
                 .onSuccess { call.resolve() }
                 .onFailure {
                     call.reject(it.message, if (it is IOException && it !is ServerApi.Failed) OFFLINE else null)
                 }
+        }
+    }
+
+    @PluginMethod
+    fun flushPositions(call: PluginCall) {
+        val sent = PlayStates.flushAll(context)
+        scope.launch {
+            runCatching { sent.await() }
+                .onSuccess { call.resolve(JSObject().put("sent", it)) }
+                .onFailure { call.reject(it.message) }
         }
     }
 
