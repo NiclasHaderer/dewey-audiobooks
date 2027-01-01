@@ -1,17 +1,20 @@
 import { LucideIcon, MonitorIcon, MoonIcon, SunIcon } from "lucide-react"
 import { FC, ReactNode } from "react"
 import { Radio, RadioGroup } from "react-aria-components"
+import type { AutoSleepSettings } from "@dewey/client"
 import { OptionSelect } from "@dewey/components/input/option-select"
 import { SettingsGroup, SettingsRow, SettingsSwitchRow } from "@dewey/components/settings/settings-group"
 import { SettingsSection } from "@dewey/components/settings/settings-section"
 import { QueryView } from "@dewey/components/status-page"
 import { continueListeningOptions } from "@dewey/lib/continue-listening"
+import { SLEEP_MINUTES } from "@dewey/playback/playback-constants"
 import { useAppSettings, useUpdateAppSettings } from "@dewey/queries/app-settings-queries"
 import { useServerVersion } from "@dewey/queries/system-queries"
 import { RELEASE } from "@dewey/release"
 import { runtime, type Theme } from "@dewey/runtime"
-import { continueListeningWeeks } from "@dewey/state/app-settings"
+import { autoSleep, continueListeningWeeks } from "@dewey/state/app-settings"
 import { Accent, accents, preferences, usePreferences } from "@dewey/state/preferences"
+import { formatTime } from "@dewey/utils/utils"
 
 const themeOptions: Record<Theme, { label: string; Icon: LucideIcon }> = {
   system: { label: "System", Icon: MonitorIcon },
@@ -71,6 +74,78 @@ const Appearance = () => {
   )
 }
 
+// The API takes more than what is offered here, so another value is listed too, or the select could not show it
+const sleepOptions = (minutes: number) =>
+  [...new Set([...SLEEP_MINUTES, minutes])].sort((a, b) => a - b).map(value => ({ value, label: `${value} min` }))
+
+const HALF_HOURS = Array.from({ length: 48 }, (_, index) => {
+  const hour = String(Math.floor(index / 2)).padStart(2, "0")
+  return `${hour}:${index % 2 ? "30" : "00"}`
+})
+
+const timeOptions = (time: string) =>
+  [...new Set([...HALF_HOURS, time])].sort().map(value => ({ value, label: formatTime(`2000-01-01T${value}`) }))
+
+// The arrows are hidden so that the options of a row fit on one line of most phones. The row fades its options together,
+// so a select does not fade once more by itself.
+const inlineSelect = {
+  outerClassName: "grow",
+  placeholderClassName: "*:justify-center",
+  placeholderButtonClassName:
+    "bg-background dark:bg-background dark:hover:bg-background text-foreground h-8 min-w-0 border-transparent px-2.5 disabled:opacity-100 [&_svg]:hidden",
+}
+
+// The height is fixed up front because the list scrolls to the chosen time before the popover shrinks to the free space.
+// 40dvh is what fits above or below a select in the middle of a phone held sideways.
+const timeList = "max-h-[min(18rem,40dvh)]!"
+
+const AutoSleepRow: FC<{ value: AutoSleepSettings; onChange: (value: AutoSleepSettings) => void }> = ({
+  value,
+  onChange,
+}) => {
+  const { enabled, from, to, minutes } = value
+  return (
+    <SettingsSwitchRow
+      label="Automatic sleep timer"
+      isOn={enabled}
+      onChange={enabled => onChange({ ...value, enabled })}
+      disabledHint="Turn on the sleep timer first."
+    >
+      <OptionSelect
+        title="Length of the sleep timer"
+        aria-label="Length of the sleep timer"
+        {...inlineSelect}
+        disabled={!enabled}
+        options={sleepOptions(minutes)}
+        value={minutes}
+        onChange={minutes => onChange({ ...value, minutes })}
+      />
+      from
+      <OptionSelect
+        title="From"
+        aria-label="From"
+        {...inlineSelect}
+        optionListClassName={timeList}
+        disabled={!enabled}
+        options={timeOptions(from)}
+        value={from}
+        onChange={from => onChange({ ...value, from })}
+      />
+      to
+      <OptionSelect
+        title="To"
+        aria-label="To"
+        {...inlineSelect}
+        optionListClassName={timeList}
+        disabled={!enabled}
+        options={timeOptions(to)}
+        value={to}
+        onChange={to => onChange({ ...value, to })}
+      />
+    </SettingsSwitchRow>
+  )
+}
+
 const Playback = () => {
   const update = useUpdateAppSettings()
   return (
@@ -78,6 +153,7 @@ const Playback = () => {
       <QueryView query={useAppSettings()}>
         {settings => {
           const weeks = continueListeningWeeks(settings)
+          const sleep = autoSleep(settings)
           return (
             <>
               <SettingsSwitchRow
@@ -97,6 +173,9 @@ const Playback = () => {
                   />
                 )}
               </SettingsRow>
+              {runtime.canSleepAutomatically && sleep ? (
+                <AutoSleepRow value={sleep} onChange={autoSleep => update.mutate({ autoSleep })} />
+              ) : null}
             </>
           )
         }}

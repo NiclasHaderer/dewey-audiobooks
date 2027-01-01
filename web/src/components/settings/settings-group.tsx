@@ -1,5 +1,6 @@
 import { cn } from "cn"
 import { FC, ReactNode, useId } from "react"
+import { DisabledHint } from "@dewey/components/input/disabled-hint"
 import { Switch } from "@dewey/components/ui/switch"
 
 export const SettingsGroup: FC<{ title: string; children: ReactNode }> = ({ title, children }) => (
@@ -34,11 +35,23 @@ export const SettingsSwitchRow: FC<{
   label: string
   isOn: boolean
   onChange: (isOn: boolean) => void
-}> = ({ label, isOn, onChange }) => {
+  disabledHint?: string
+  children?: ReactNode
+}> = ({ label, isOn, onChange, disabledHint, children }) => {
   const switchId = useId()
   return (
-    <SettingsRow label={label} htmlFor={switchId}>
-      {() => <Switch id={switchId} isSelected={isOn} onChange={onChange} />}
-    </SettingsRow>
+    <div>
+      <SettingsRow label={label} htmlFor={switchId}>
+        {() => <Switch id={switchId} isSelected={isOn} onChange={onChange} />}
+      </SettingsRow>
+      {children ? (
+        <div className="relative mx-4 -mt-1 mb-3">
+          <div className={cn("text-muted-foreground flex flex-wrap items-center gap-2 text-sm", !isOn && "opacity-50")}>
+            {children}
+          </div>
+          {!isOn && disabledHint ? <DisabledHint>{disabledHint}</DisabledHint> : null}
+        </div>
+      ) : null}
+    </div>
   )
 }

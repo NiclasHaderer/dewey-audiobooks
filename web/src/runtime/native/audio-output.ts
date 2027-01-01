@@ -1,25 +1,10 @@
 import { coverPath, trackPath } from "@dewey/client/media-paths"
 import { RESTART_THRESHOLD, SKIP_BACK, SKIP_FORWARD } from "@dewey/playback/playback-constants"
-import { NO_SLEEP, PlayingBook, SleepTimer } from "@dewey/playback/playback-store"
+import type { PlayingBook, SleepTimer } from "@dewey/playback/playback-store"
 import { chapterTitle } from "@dewey/playback/sections"
 import type { AudioOutput, PlaybackEvent, PlaybackSnapshot } from "../audio-output"
 import { host } from "../host"
-import { native, NativeBook, NativeSnapshot } from "./plugins"
-
-// The minutes are the page's choice, which the player only knows as the time they run out.
-let sleepMinutes: number | null = null
-
-const fromNative = (snapshot: NativeSnapshot): PlaybackSnapshot => ({
-  positionMs: snapshot.positionMs,
-  paused: snapshot.paused,
-  loading: snapshot.loading,
-  volume: snapshot.volume,
-  speed: snapshot.speed,
-  sleep:
-    snapshot.asleepAt === null && !snapshot.asleepAfterChapter
-      ? NO_SLEEP
-      : { minutes: sleepMinutes, endsAt: snapshot.asleepAt, afterChapter: snapshot.asleepAfterChapter },
-})
+import { native, NativeBook } from "./plugins"
 
 let state: PlaybackSnapshot = { positionMs: 0, paused: true, loading: false, volume: 1, speed: 1 }
 
@@ -34,7 +19,7 @@ const send = (call: () => Promise<unknown>) => void (queue = queue.then(call).ca
 
 export const connectNativeAudio = () =>
   native.audio.addListener("change", ({ snapshot, event, progress }) => {
-    state = fromNative(snapshot)
+    state = snapshot
     changeListeners.forEach(listener => listener())
     if (event === "progress") {
       if (progress === "sent") fire("synced")
@@ -65,14 +50,11 @@ const nativeBook = (book: PlayingBook): NativeBook => ({
   pageBook: book,
 })
 
-export const sleepNatively = ({ minutes, endsAt, afterChapter }: SleepTimer) => {
-  sleepMinutes = minutes
-  send(() => native.audio.sleep({ endsAt, afterChapter }))
-}
+export const sleepNatively = (sleep: SleepTimer) => send(() => native.audio.sleep(sleep))
 
 export const playingNatively = async () => {
   const { snapshot, pageBook } = await native.audio.current()
-  state = fromNative(snapshot)
+  state = snapshot
   return pageBook
 }
 

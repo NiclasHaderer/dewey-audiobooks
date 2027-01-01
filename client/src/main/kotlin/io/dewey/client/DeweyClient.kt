@@ -14,7 +14,7 @@ import kotlin.uuid.Uuid
 
 interface DeweyClient {
     val apiVersion: String
-        get() = "0.0.16"
+        get() = "0.0.17"
 
     suspend fun autoMatchAuthor(
         id: Uuid,

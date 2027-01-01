@@ -32,10 +32,12 @@ class SettingsRepositoryImpl : SettingsRepository {
                 AppSettings(
                     wholeBookProgress = update.wholeBookProgress.orElse(current.wholeBookProgress),
                     continueListeningWeeks = update.continueListeningWeeks.orElse(current.continueListeningWeeks),
+                    autoSleep = update.autoSleep.orElse(current.autoSleep),
                 )
             UserSettingsTable.update({ UserSettingsTable.user eq userId }) {
                 it[wholeBookProgress] = updated.wholeBookProgress
                 it[continueListeningWeeks] = updated.continueListeningWeeks
+                it[autoSleep] = updated.autoSleep
             }
             updated
         }
@@ -49,6 +51,7 @@ class SettingsRepositoryImpl : SettingsRepository {
                 AppSettings(
                     wholeBookProgress = it[UserSettingsTable.wholeBookProgress],
                     continueListeningWeeks = it[UserSettingsTable.continueListeningWeeks],
+                    autoSleep = it[UserSettingsTable.autoSleep],
                 )
             }
 }
