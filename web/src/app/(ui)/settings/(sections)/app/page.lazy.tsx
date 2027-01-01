@@ -130,7 +130,7 @@ const Versions = () => {
 
 export const SettingsAppOutlet = () => (
   <SettingsSection title="App">
-    <div className="flex flex-col gap-8">
+    <div className="mx-auto flex w-full max-w-3xl flex-col gap-8">
       <Appearance />
       <Playback />
       {runtime.canDownloadOnWifiOnly ? <Downloads /> : null}
