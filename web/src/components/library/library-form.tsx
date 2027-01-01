@@ -12,6 +12,7 @@ import { Button } from "@dewey/components/ui/button"
 import { DialogClose } from "@dewey/components/ui/dialog"
 import { useCloseOnBack } from "@dewey/hooks/use-close-on-back"
 import { Form, useForm } from "@dewey/hooks/use-form"
+import { useTouch } from "@dewey/hooks/use-media-query"
 import { useCreateLibrary, useUpdateLibrary } from "@dewey/queries/library-queries"
 import { useFileScanners, useMetadataAgents } from "@dewey/queries/system-queries"
 import { changedFields } from "@dewey/utils/changed-fields"
@@ -83,6 +84,7 @@ export const LibraryForm: FC<{ library?: Library }> = ({ library }) => {
   const updateLibrary = useUpdateLibrary()
   const done = useEditDone()
   const inPage = useEditInPage()
+  const isTouch = useTouch()
   // The library as it was when the form opened. Changes are diffed against this copy and not the live list,
   // where a refetch during the edit would make fields the user never touched look modified.
   const [original] = useState(library)
@@ -115,7 +117,7 @@ export const LibraryForm: FC<{ library?: Library }> = ({ library }) => {
         name="name"
         leftIcon={<LibraryIcon />}
         placeholder="Enter a name for the library"
-        autoFocus
+        autoFocus={!isTouch}
       />
       <PriorityList
         title="File scanners"

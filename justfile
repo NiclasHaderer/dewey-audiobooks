@@ -135,9 +135,9 @@ _with-server server command:
         "folders": ["'"$PWD"'/test-resources"],
         "preferEmbeddedMetadata": false,
         "metadataAgents": [{"name": "audible"}],
-        "combineMetadataAgentFields": true,
+        "combineMetadataAgentFields": false,
         "fileScanners": [{"name": "TagScanner"}, {"name": "FolderScanner"}],
-        "combineFileScannerFields": true,
+        "combineFileScannerFields": false,
         "language": "English",
         "region": "US"
       }' "{{ api }}/libraries"
