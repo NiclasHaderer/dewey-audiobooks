@@ -6,6 +6,7 @@ import { webBookFiles } from "./book-files"
 import { webBookKeeper } from "./book-keeper"
 import { webNavigation } from "./navigation"
 import { webPlayStates } from "./play-states"
+import { unsentPositions } from "./unsent-positions"
 
 const granted = () => Promise.resolve({ granted: true })
 
@@ -13,7 +14,7 @@ export const webRuntime: AppRuntime = {
   start: host => {
     setHost(host)
     registerAppUpdates()
-    return Promise.resolve()
+    return unsentPositions.load()
   },
   onRendered: () => {},
   storage: localStorage,

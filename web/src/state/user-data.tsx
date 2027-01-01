@@ -12,6 +12,8 @@ import { appSettings } from "@dewey/state/app-settings"
 import { recentSearches } from "@dewey/state/recent-searches"
 import { decodeJWT } from "@dewey/utils/jwt"
 
+const SEND_POSITIONS_MS = 5_000
+
 const RESET_PENDING = persistKey("reset-pending")
 
 const resetPending = () => runtime.storage.getItem(RESET_PENDING) !== null
@@ -44,6 +46,12 @@ export const register = async (server: string, credentials: DeweyLoginUser): Pro
 
 export const logout = async (): Promise<void> => {
   const { server, token } = storedLogin()
+  // The reset deletes the positions that were not sent, and sending them needs the login. A server that never answers
+  // must not keep the user logged in.
+  await Promise.race([
+    runtime.playStates.flushAll().catch(() => undefined),
+    new Promise(resolve => setTimeout(resolve, SEND_POSITIONS_MS)),
+  ])
   storeLogin({ server })
   await Promise.all([
     resetUserData(),

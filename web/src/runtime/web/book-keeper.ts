@@ -42,11 +42,9 @@ const clearResume = () => usePlaybackResume.setState({ resume: null })
 
 // Refetch only after the write lands: the server derives the play state from the stored position.
 const syncProgress = async (book: PlayingBook, refresh: () => Promise<void>) => {
-  const outcome = await webPlayStates
-    .setPosition(book, bookPositionMs(), listeningSessions.current(book.id))
-    .catch(() => undefined)
+  const outcome = await webPlayStates.setPosition(book, bookPositionMs(), listeningSessions.current(book.id))
   if (outcome === "sent") await refresh()
-  if (outcome === "kept") await host().library.refreshBook(book)
+  else await host().library.refreshBook(book)
 }
 
 // While a book plays, only continue listening follows its position. The rest of the library catches up when the book

@@ -2,13 +2,7 @@ import type { UUID } from "@dewey/client"
 import { planFiles } from "@dewey/downloads/download-plan"
 import type { BookRecord, BookStorage, OpenedFiles, PlannedDownload, StoredBook } from "../book-files"
 import { host } from "../host"
-import { BOOKS_DIR as ROOT, booksDir, RECORD, RECORD_COPY, writeRecord } from "./book-folder"
-
-const supported =
-  typeof navigator !== "undefined" &&
-  typeof navigator.storage?.getDirectory === "function" &&
-  typeof FileSystemFileHandle !== "undefined" &&
-  "createWritable" in FileSystemFileHandle.prototype
+import { BOOKS_DIR as ROOT, booksDir, isNotFound, RECORD, RECORD_COPY, supported, writeRecord } from "./book-folder"
 
 const opened = new Map<string, OpenedFiles>()
 
@@ -35,8 +29,6 @@ export const planDownload = async (record: BookRecord): Promise<PlannedDownload>
 
 // Writes of one record queue, so an older one cannot land after a newer one.
 const recordWrites = new Map<string, Promise<unknown>>()
-
-const isNotFound = (error: unknown) => error instanceof DOMException && error.name === "NotFoundError"
 
 const readRecord = async (dir: FileSystemDirectoryHandle): Promise<StoredBook | "missing" | undefined> => {
   let missing = true

@@ -25,8 +25,8 @@ export interface StoredBook extends BookPeople {
   book: BookDetailed
   files: StoredFiles
   deletedOnServer?: boolean
-  // Played offline and not taken by the server yet. It wins over the book's own position and status until the server
-  // has it.
+  // Not taken by the server yet. It wins over the book's own position and status until the server has it. Only filled
+  // in when the download is loaded, because it is kept apart from it and outlives it.
   unsynced?: ProgressUpdate
 }
 

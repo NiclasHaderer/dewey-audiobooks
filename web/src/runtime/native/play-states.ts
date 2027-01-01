@@ -1,5 +1,5 @@
 import { DeweyApiError } from "@dewey/client/api-error"
-import { readyEntry, replaceEntry } from "@dewey/downloads/download-entries"
+import { showUnsynced } from "@dewey/downloads/download-entries"
 import type { PlayStates } from "../app-runtime"
 import { host } from "../host"
 import { native } from "./plugins"
@@ -21,7 +21,4 @@ export const nativePlayStates: PlayStates = {
 }
 
 export const followNativePlayStates = () =>
-  native.bookFiles.addListener("position", ({ bookId, unsynced }) => {
-    const entry = readyEntry(bookId)
-    if (entry) replaceEntry({ ...entry, unsynced: unsynced ?? undefined })
-  })
+  native.bookFiles.addListener("position", ({ bookId, unsynced }) => showUnsynced(bookId, unsynced ?? undefined))
