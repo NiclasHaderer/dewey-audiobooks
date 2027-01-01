@@ -1,11 +1,10 @@
-import { cn } from "cn"
 import { LucideIcon, MonitorIcon, MoonIcon, SunIcon } from "lucide-react"
-import { FC, ReactNode, useId } from "react"
+import { FC, ReactNode } from "react"
 import { Radio, RadioGroup } from "react-aria-components"
 import { OptionSelect } from "@dewey/components/input/option-select"
+import { SettingsGroup, SettingsRow, SettingsSwitchRow } from "@dewey/components/settings/settings-group"
 import { SettingsSection } from "@dewey/components/settings/settings-section"
 import { QueryView } from "@dewey/components/status-page"
-import { Switch } from "@dewey/components/ui/switch"
 import { continueListeningOptions } from "@dewey/lib/continue-listening"
 import { useAppSettings, useUpdateAppSettings } from "@dewey/queries/app-settings-queries"
 import { useServerVersion } from "@dewey/queries/system-queries"
@@ -20,42 +19,12 @@ const themeOptions: Record<Theme, { label: string; Icon: LucideIcon }> = {
   dark: { label: "Dark", Icon: MoonIcon },
 }
 
-const Group: FC<{ title: string; children: ReactNode }> = ({ title, children }) => (
-  <section className="flex flex-col gap-2">
-    <h3 className="px-1 text-sm font-medium">{title}</h3>
-    <div className="bg-card flex flex-col divide-y rounded-xl">{children}</div>
-  </section>
-)
-
-const Row: FC<{
-  label: string
-  description?: string
-  htmlFor?: string
-  children: (labelId: string) => ReactNode
-}> = ({ label, description, htmlFor, children }) => {
-  const labelId = useId()
-  const Text = htmlFor ? "label" : "div"
-  return (
-    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 px-4 py-3">
-      <Text
-        id={labelId}
-        htmlFor={htmlFor}
-        className={cn("flex min-w-0 grow basis-48 flex-col gap-0.5", htmlFor && "cursor-pointer")}
-      >
-        <span className="text-sm font-medium">{label}</span>
-        {description ? <span className="text-muted-foreground text-sm">{description}</span> : null}
-      </Text>
-      {children(labelId)}
-    </div>
-  )
-}
-
 const Appearance = () => {
   const theme = usePreferences(state => state.theme)
   const accent = usePreferences(state => state.accent)
   return (
-    <Group title="Appearance">
-      <Row label="Theme">
+    <SettingsGroup title="Appearance">
+      <SettingsRow label="Theme">
         {labelId => (
           <RadioGroup
             aria-labelledby={labelId}
@@ -76,8 +45,8 @@ const Appearance = () => {
             ))}
           </RadioGroup>
         )}
-      </Row>
-      <Row label="Accent color">
+      </SettingsRow>
+      <SettingsRow label="Accent color">
         {labelId => (
           <RadioGroup
             aria-labelledby={labelId}
@@ -97,38 +66,26 @@ const Appearance = () => {
             ))}
           </RadioGroup>
         )}
-      </Row>
-    </Group>
+      </SettingsRow>
+    </SettingsGroup>
   )
 }
 
 const Playback = () => {
   const update = useUpdateAppSettings()
-  const wholeBookId = useId()
   return (
-    <Group title="Playback">
+    <SettingsGroup title="Playback">
       <QueryView query={useAppSettings()}>
         {settings => {
           const weeks = continueListeningWeeks(settings)
           return (
             <>
-              <Row
-                label="Whole book progress"
-                description="The seek bar spans the whole book instead of the current chapter."
-                htmlFor={wholeBookId}
-              >
-                {() => (
-                  <Switch
-                    id={wholeBookId}
-                    isSelected={settings.wholeBookProgress}
-                    onChange={wholeBookProgress => update.mutate({ wholeBookProgress })}
-                  />
-                )}
-              </Row>
-              <Row
-                label="Show recent books for"
-                description="How long a book stays in continue listening after you last played it."
-              >
+              <SettingsSwitchRow
+                label="Seek bar shows whole book"
+                isOn={settings.wholeBookProgress}
+                onChange={wholeBookProgress => update.mutate({ wholeBookProgress })}
+              />
+              <SettingsRow label="Show recent books for">
                 {() => (
                   <OptionSelect
                     title="Show recent books for"
@@ -139,42 +96,35 @@ const Playback = () => {
                     onChange={continueListeningWeeks => update.mutate({ continueListeningWeeks })}
                   />
                 )}
-              </Row>
+              </SettingsRow>
             </>
           )
         }}
       </QueryView>
-    </Group>
+    </SettingsGroup>
   )
 }
 
 const Downloads = () => {
   const wifiOnly = usePreferences(state => state.downloadOnWifiOnly)
-  const wifiOnlyId = useId()
   return (
-    <Group title="Downloads">
-      <Row
-        label="Only on Wi-Fi"
-        description="Downloads wait while the phone uses mobile data or a metered hotspot."
-        htmlFor={wifiOnlyId}
-      >
-        {() => <Switch id={wifiOnlyId} isSelected={wifiOnly} onChange={preferences.setDownloadOnWifiOnly} />}
-      </Row>
-    </Group>
+    <SettingsGroup title="Downloads">
+      <SettingsSwitchRow label="Only on Wi-Fi" isOn={wifiOnly} onChange={preferences.setDownloadOnWifiOnly} />
+    </SettingsGroup>
   )
 }
 
 const Version: FC<{ label: string; children: ReactNode }> = ({ label, children }) => (
-  <Row label={label}>{() => <span className="text-muted-foreground text-sm">{children}</span>}</Row>
+  <SettingsRow label={label}>{() => <span className="text-muted-foreground text-sm">{children}</span>}</SettingsRow>
 )
 
 const Versions = () => {
   const server = useServerVersion()
   return (
-    <Group title="Versions">
+    <SettingsGroup title="Versions">
       <Version label="This app">{RELEASE}</Version>
       <Version label="Server">{server.data?.release ?? (server.isError ? "Not reachable" : null)}</Version>
-    </Group>
+    </SettingsGroup>
   )
 }
 

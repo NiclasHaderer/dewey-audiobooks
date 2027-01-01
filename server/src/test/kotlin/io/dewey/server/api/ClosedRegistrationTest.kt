@@ -4,24 +4,24 @@ import io.dewey.client.models.DeweyCreateUser
 import io.dewey.client.models.DeweyRegisterUser
 import io.dewey.client.models.DeweyRegistration
 import io.dewey.client.models.LibraryPermissionLevel
+import io.dewey.client.models.ServerSettings
 import io.dewey.client.models.UpdateLibraryPermissions
 import io.dewey.client.models.UpdateUserPermissions
 import io.dewey.server.DeweyTest
 import io.dewey.server.TEST_PASSWORD
 import io.dewey.server.api
 import io.dewey.server.bearer
-import io.dewey.server.config.DeweyConfig
 import io.dewey.server.deweyServer
 import io.dewey.server.login
 import io.dewey.server.newLibrary
 import io.dewey.server.plugins
+import io.dewey.server.register
 import io.dewey.server.routing
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.testing.testApplication
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
-import java.nio.file.Path
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -29,8 +29,6 @@ import kotlin.test.assertTrue
 import kotlin.uuid.Uuid
 
 class ClosedRegistrationTest : DeweyTest() {
-    override fun configure(dataDir: Path) = DeweyConfig(dataDir = dataDir)
-
     private fun account(
         username: String,
         password: String = TEST_PASSWORD,
@@ -67,11 +65,41 @@ class ClosedRegistrationTest : DeweyTest() {
         }
 
     @Test
-    fun `an admin creates users who can log in with the given access`() =
+    fun `an admin opens and closes registration while the server runs`() =
+        deweyServer {
+            val admin = bearer(login("admin"))
+
+            for (open in listOf(false, true)) {
+                val settings = ServerSettings(allowNewSignups = open)
+                assertEquals(settings, api.updateServerSettings(settings, admin).body())
+                assertEquals(settings, api.getServerSettings(admin).body())
+                assertEquals(DeweyRegistration(firstUser = false, open = open), api.getRegistration().body())
+
+                val answer = api.registerUser(DeweyRegisterUser(username = "friend", password = TEST_PASSWORD)).status
+                assertEquals(if (open) HttpStatusCode.Created else HttpStatusCode.BadRequest, answer)
+            }
+        }
+
+    @Test
+    fun `only admins see and change the server settings`() =
+        deweyServer {
+            register("listener")
+            val listener = bearer(login("listener"))
+
+            assertEquals(HttpStatusCode.Forbidden, api.getServerSettings(listener).status)
+            assertEquals(
+                HttpStatusCode.Forbidden,
+                api.updateServerSettings(ServerSettings(allowNewSignups = false), listener).status,
+            )
+        }
+
+    @Test
+    fun `an admin creates users with the given access while registration is closed`() =
         deweyServer {
             val library = newLibrary("lib", folders = listOf("/media/books"))
             val admin = bearer(login("admin"))
             val access = listOf(UpdateLibraryPermissions(library, LibraryPermissionLevel.READONLY))
+            api.updateServerSettings(ServerSettings(allowNewSignups = false), admin)
 
             assertEquals(HttpStatusCode.Created, api.createUser(account("reader", libraries = access), admin).status)
             assertEquals(HttpStatusCode.Created, api.createUser(account("second", isAdmin = true), admin).status)

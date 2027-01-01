@@ -397,6 +397,26 @@ class Api {
         private val parent: Api,
     )
 
+    @Summary(
+        "Get server settings",
+        method = "GET",
+        command = "settings",
+        description = "Show the settings of the server (admins only)",
+    )
+    @Summary(
+        "Update server settings",
+        method = "PUT",
+        command = "set-settings",
+        description = "Change the settings of the server (admins only)",
+    )
+    @Secured(Guards.Admin)
+    @Secured(Guards.AdminLogin, method = "PUT")
+    @Tagged("Server")
+    @Resource("settings")
+    data class Settings(
+        private val parent: Api,
+    )
+
     @Secured(Guards.Normal)
     @Summary(
         "List third party licenses",

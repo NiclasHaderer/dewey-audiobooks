@@ -20,6 +20,7 @@ import io.dewey.server.database.tables.UserTable
 import io.dewey.server.database.tables.insert
 import io.dewey.server.database.tables.toUserRow
 import io.dewey.server.repositories.AccessTokenRepository
+import io.dewey.server.repositories.ServerSettingsRepository
 import io.dewey.server.repositories.SessionRepository
 import io.ktor.resources.href
 import io.ktor.resources.serialization.ResourcesFormat
@@ -77,6 +78,7 @@ fun Application.configureAuthentication() {
     val deweyConfig by inject<DeweyConfig>()
     val accessTokens by inject<AccessTokenRepository>()
     val sessionRepository by inject<SessionRepository>()
+    val serverSettings by inject<ServerSettingsRepository>()
     val keyPair = getOrCreateKeyPair(deweyConfig.jwtKeyFile)
 
     install(DeweyAuthenticationPlugin.build<UserPermissions, UpdateUserPermissions, AccessTokenPermissions>()) {
@@ -123,7 +125,7 @@ fun Application.configureAuthentication() {
             }
         }
 
-        allowNewSignups { deweyConfig.allowNewSignups }
+        allowNewSignups { serverSettings.get().allowNewSignups }
 
         getUserById { transaction { userRow(it)?.toExternalUser() } }
 

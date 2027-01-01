@@ -5,6 +5,7 @@ import {
   ListChecksIcon,
   LucideIcon,
   ScaleIcon,
+  ServerIcon,
   SlidersHorizontalIcon,
   UserIcon,
   UsersIcon,
@@ -36,5 +37,6 @@ export const adminItems: NavEntry[] = [
   librariesItem,
   { href: href("/settings/users"), Icon: UsersIcon, label: "Users", needsServer: true },
   { href: href("/settings/jobs"), Icon: ListChecksIcon, label: "Jobs", needsServer: true },
+  { href: href("/settings/server"), Icon: ServerIcon, label: "Server", needsServer: true },
 ]
 export const adminPaths = adminItems.map(i => i.href)

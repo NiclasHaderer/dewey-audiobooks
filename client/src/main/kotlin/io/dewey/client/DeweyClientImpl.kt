@@ -862,6 +862,28 @@ abstract class DeweyClientImpl(
             )
         }
 
+    override suspend fun getServerSettings(
+        headers: Headers,
+        onBeforeRequest: OnBeforeRequest<Unit>,
+        onAfterRequest: OnAfterRequest<Unit, ServerSettings>,
+    ): OpenApiHttpResponse<ServerSettings> =
+        run {
+            makeRequest(
+                RequestMetadata(
+                    path = "/api/settings",
+                    method = HttpMethod("GET"),
+                    headers = headers,
+                    body = Unit,
+                    shouldLogin = true,
+                    securitySchema = "admin",
+                ),
+                typeInfo<Unit>(),
+                typeInfo<ServerSettings>(),
+                onBeforeRequest = onBeforeRequest,
+                onAfterRequest = onAfterRequest,
+            )
+        }
+
     override suspend fun getUser(
         id: Uuid,
         headers: Headers,
@@ -2030,6 +2052,29 @@ abstract class DeweyClientImpl(
                 ),
                 typeInfo<SeriesUpdate>(),
                 typeInfo<Series>(),
+                onBeforeRequest = onBeforeRequest,
+                onAfterRequest = onAfterRequest,
+            )
+        }
+
+    override suspend fun updateServerSettings(
+        body: ServerSettings,
+        headers: Headers,
+        onBeforeRequest: OnBeforeRequest<ServerSettings>,
+        onAfterRequest: OnAfterRequest<ServerSettings, ServerSettings>,
+    ): OpenApiHttpResponse<ServerSettings> =
+        run {
+            makeRequest(
+                RequestMetadata(
+                    path = "/api/settings",
+                    method = HttpMethod("PUT"),
+                    headers = headers,
+                    body = body,
+                    shouldLogin = true,
+                    securitySchema = "admin-login",
+                ),
+                typeInfo<ServerSettings>(),
+                typeInfo<ServerSettings>(),
                 onBeforeRequest = onBeforeRequest,
                 onAfterRequest = onAfterRequest,
             )

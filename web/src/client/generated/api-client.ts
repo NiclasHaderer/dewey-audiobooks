@@ -72,6 +72,7 @@ import type {
   SeriesCreate,
   SeriesDetailed,
   SeriesUpdate,
+  ServerSettings,
   SetDismissed,
   SetFinished,
   SetRating,
@@ -657,6 +658,21 @@ export const createApi = (
     ): Promise<ApiResponse<MetadataSeries>> => {
       return _request(
         _createUrl(`/api/libraries/${libraryId}/metadata/series/${id}`, { provider }),
+        "GET",
+        "json",
+        _mergeHeaders(defaultHeadersImpl, headers),
+        undefined,
+        [...defaultInterceptors, ...interceptors],
+        executor,
+        true
+      )
+    },
+    getServerSettings: (
+      headers: HeadersInit = {},
+      interceptors: ApiInterceptor[] = []
+    ): Promise<ApiResponse<ServerSettings>> => {
+      return _request(
+        `/api/settings`,
         "GET",
         "json",
         _mergeHeaders(defaultHeadersImpl, headers),
@@ -1442,6 +1458,22 @@ export const createApi = (
       return _request(
         `/api/libraries/${libraryId}/series/${id}`,
         "PATCH",
+        "json",
+        _mergeHeaders(defaultHeadersImpl, headers),
+        body,
+        [...defaultInterceptors, ...interceptors],
+        executor,
+        true
+      )
+    },
+    updateServerSettings: (
+      body: ServerSettings,
+      headers: HeadersInit = {},
+      interceptors: ApiInterceptor[] = []
+    ): Promise<ApiResponse<ServerSettings>> => {
+      return _request(
+        `/api/settings`,
+        "PUT",
         "json",
         _mergeHeaders(defaultHeadersImpl, headers),
         body,

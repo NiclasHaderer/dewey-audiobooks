@@ -227,6 +227,11 @@ export const queries = {
     queryFn: () => Api.getApiVersion(),
     meta: { action: "load the server's version" },
   }),
+  serverSettings: queryOptions({
+    queryKey: ["server-settings"] as const,
+    queryFn: () => Api.getServerSettings(),
+    meta: { action: "load the server settings" },
+  }),
   jobSchedule: queryOptions({
     queryKey: ["job-schedule"] as const,
     queryFn: () => Api.getJobSchedule(),
@@ -345,4 +350,5 @@ export const invalidates = {
   sessions: [queries.sessions.queryKey],
   accessTokens: [queries.accessTokens.queryKey],
   jobSchedule: [queries.jobSchedule.queryKey],
+  serverSettings: [queries.serverSettings.queryKey, queries.registration.queryKey],
 }

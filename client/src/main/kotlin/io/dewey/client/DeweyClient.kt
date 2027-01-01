@@ -283,6 +283,12 @@ interface DeweyClient {
         onAfterRequest: OnAfterRequest<Unit, MetadataSeries> = { _, _ -> },
     ): OpenApiHttpResponse<MetadataSeries>
 
+    suspend fun getServerSettings(
+        headers: Headers = Headers.Empty,
+        onBeforeRequest: OnBeforeRequest<Unit> = { _, _ -> },
+        onAfterRequest: OnAfterRequest<Unit, ServerSettings> = { _, _ -> },
+    ): OpenApiHttpResponse<ServerSettings>
+
     suspend fun getUser(
         id: Uuid,
         headers: Headers = Headers.Empty,
@@ -662,6 +668,13 @@ interface DeweyClient {
         onBeforeRequest: OnBeforeRequest<SeriesUpdate> = { _, _ -> },
         onAfterRequest: OnAfterRequest<SeriesUpdate, Series> = { _, _ -> },
     ): OpenApiHttpResponse<Series>
+
+    suspend fun updateServerSettings(
+        body: ServerSettings,
+        headers: Headers = Headers.Empty,
+        onBeforeRequest: OnBeforeRequest<ServerSettings> = { _, _ -> },
+        onAfterRequest: OnAfterRequest<ServerSettings, ServerSettings> = { _, _ -> },
+    ): OpenApiHttpResponse<ServerSettings>
 
     suspend fun updateUsername(
         id: Uuid,

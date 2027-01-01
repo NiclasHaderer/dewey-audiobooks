@@ -10,6 +10,7 @@ import io.dewey.server.database.migrations.history.`07_ADD_IMAGE_SIZE_AND_BLUR`
 import io.dewey.server.database.migrations.history.`08_ADD_SERVER_SETTINGS`
 import io.dewey.server.database.migrations.history.`09_ADD_LISTENING_SESSION`
 import io.dewey.server.database.migrations.history.`10_ADD_CONTINUE_LISTENING_WEEKS`
+import io.dewey.server.database.migrations.history.`11_ADD_ALLOW_NEW_SIGNUPS`
 import io.github.oshai.kotlinlogging.KotlinLogging.logger
 import org.jetbrains.exposed.v1.core.SortOrder
 import org.jetbrains.exposed.v1.jdbc.SchemaUtils
@@ -62,6 +63,7 @@ class DatabaseMigrator {
                 `08_ADD_SERVER_SETTINGS`(),
                 `09_ADD_LISTENING_SESSION`(),
                 `10_ADD_CONTINUE_LISTENING_WEEKS`(),
+                `11_ADD_ALLOW_NEW_SIGNUPS`(),
             ).map {
                 val versionMatch =
                     classNameMatcher.matchEntire(it.javaClass.simpleName)

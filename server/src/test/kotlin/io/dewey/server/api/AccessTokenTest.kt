@@ -13,6 +13,7 @@ import io.dewey.client.models.DeweyRenameUser
 import io.dewey.client.models.LibraryPermissionLevel
 import io.dewey.client.models.PartialUpdateLibrary
 import io.dewey.client.models.PasswordConfirmation
+import io.dewey.client.models.ServerSettings
 import io.dewey.client.models.StartJobsScan
 import io.dewey.client.models.UpdateAccessToken
 import io.dewey.client.models.UpdateUserPermissions
@@ -116,6 +117,18 @@ class AccessTokenTest : DeweyTest() {
             assertEquals(
                 HttpStatusCode.Forbidden,
                 api.deleteUser(adminId, PasswordConfirmation(TEST_PASSWORD), token.headers).status,
+            )
+        }
+
+    @Test
+    fun `an admin token sees the server settings but cannot open registration`() =
+        deweyServer {
+            val token = token(bearer(login("admin")))
+
+            assertEquals(HttpStatusCode.OK, api.getServerSettings(token.headers).status)
+            assertEquals(
+                HttpStatusCode.Forbidden,
+                api.updateServerSettings(ServerSettings(allowNewSignups = true), token.headers).status,
             )
         }
 

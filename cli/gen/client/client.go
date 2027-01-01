@@ -479,6 +479,17 @@ func (c *Client) GetSeriesMetadata(ctx context.Context, libraryID models.UUID, i
 	return out, err
 }
 
+func (c *Client) GetServerSettings(ctx context.Context) (models.ServerSettings, error) {
+	r := request{
+		method:  "GET",
+		path:    "/api/settings",
+		secured: true,
+	}
+	var out models.ServerSettings
+	err := c.json(ctx, r, &out)
+	return out, err
+}
+
 func (c *Client) GetUser(ctx context.Context, id models.UUID) (models.DeweyUser, error) {
 	r := request{
 		method:  "GET",
@@ -1289,6 +1300,19 @@ func (c *Client) UpdateSeries(ctx context.Context, libraryID models.UUID, id mod
 		secured: true,
 	}
 	var out models.Series
+	err := c.json(ctx, r, &out)
+	return out, err
+}
+
+func (c *Client) UpdateServerSettings(ctx context.Context, body models.ServerSettings) (models.ServerSettings, error) {
+	r := request{
+		method:  "PUT",
+		path:    "/api/settings",
+		body:    body,
+		hasBody: true,
+		secured: true,
+	}
+	var out models.ServerSettings
 	err := c.json(ctx, r, &out)
 	return out, err
 }

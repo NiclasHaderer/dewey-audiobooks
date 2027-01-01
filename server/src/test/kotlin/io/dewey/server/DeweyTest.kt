@@ -31,7 +31,7 @@ abstract class DeweyTest {
 
     private lateinit var dataSource: HikariDataSource
 
-    protected open fun configure(dataDir: Path) = DeweyConfig(dataDir = dataDir, allowNewSignups = true)
+    protected open fun configure(dataDir: Path) = DeweyConfig(dataDir = dataDir)
 
     @BeforeTest
     fun startApplication() {
