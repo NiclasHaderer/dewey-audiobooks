@@ -1,4 +1,4 @@
 export interface DeweyModifyPermissions<PERMISSIONS> {
-  currentPassword: string
+  ownPassword: string
   permissions: PERMISSIONS
 }

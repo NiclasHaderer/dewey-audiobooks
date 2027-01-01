@@ -8,7 +8,6 @@ import { ConfirmPasswordDialog } from "@dewey/components/confirm-password-dialog
 import { useOnlineOnly } from "@dewey/components/generic/online-only"
 import { FieldGroup, WIDE_LABEL } from "@dewey/components/input/field-line"
 import { ManagedInput } from "@dewey/components/input/managed-input"
-import { OwnPassword, requirePassword } from "@dewey/components/input/own-password"
 import { usePasswordToggle } from "@dewey/components/input/password-toggle"
 import { Link } from "@dewey/components/link.tsx"
 import {
@@ -119,19 +118,13 @@ export const UsernameForm: FC<{ user: User }> = ({ user }) => {
   const updateUsername = useUpdateUsername()
   const done = useEditDone()
   const form = useForm(
-    { username: user.username, currentPassword: "" },
-    {
-      keepWhitespace: ["currentPassword"],
-      validate: {
-        username: value => value.length >= 3 || "Username must be at least 3 characters",
-        currentPassword: requirePassword,
-      },
-    }
+    { username: user.username },
+    { validate: { username: value => value.length >= 3 || "Username must be at least 3 characters" } }
   )
 
-  const submit = ({ username, currentPassword }: typeof form.fields) =>
+  const submit = ({ username }: typeof form.fields) =>
     updateUsername.mutate(
-      { id: user.id, username, currentPassword },
+      { id: user.id, username },
       {
         onSuccess: () => {
           toast.success("Username updated")
@@ -156,7 +149,6 @@ export const UsernameForm: FC<{ user: User }> = ({ user }) => {
             autoComplete="username"
             leftIcon={<IdCardIcon />}
           />
-          <OwnPassword name="currentPassword" />
         </FieldGroup>
       </EditBody>
     </Form>
@@ -169,11 +161,11 @@ export const PasswordForm: FC<{ user: User }> = ({ user }) => {
   const password = usePasswordToggle()
   const newPasswordRef = useRef("")
   const form = useForm(
-    { currentPassword: "", newPassword: "", confirmPassword: "" },
+    { ownPassword: "", newPassword: "", confirmPassword: "" },
     {
-      keepWhitespace: ["currentPassword", "newPassword", "confirmPassword"],
+      keepWhitespace: ["ownPassword", "newPassword", "confirmPassword"],
       validate: {
-        currentPassword: value => value.length > 0 || "Current password is required",
+        ownPassword: value => value.length > 0 || "Current password is required",
         newPassword: value => value.length >= 6 || "Password must be at least 6 characters",
         confirmPassword: value => {
           if (value.length === 0) return "Please confirm your password"
@@ -186,9 +178,9 @@ export const PasswordForm: FC<{ user: User }> = ({ user }) => {
     newPasswordRef.current = form.fields.newPassword
   }, [form.fields.newPassword])
 
-  const submit = ({ currentPassword, newPassword }: typeof form.fields) =>
+  const submit = ({ ownPassword, newPassword }: typeof form.fields) =>
     updatePassword.mutate(
-      { id: user.id, currentPassword, newPassword },
+      { id: user.id, ownPassword, newPassword },
       {
         onSuccess: () => {
           toast.success("Password updated")
@@ -217,7 +209,7 @@ export const PasswordForm: FC<{ user: User }> = ({ user }) => {
         submit={{ label: "Update password", isPending: updatePassword.isPending }}
       >
         <FieldGroup>
-          {passwordInput("currentPassword", "Current password", "current-password")}
+          {passwordInput("ownPassword", "Current password", "current-password")}
           {passwordInput("newPassword", "New password", "new-password")}
           {passwordInput("confirmPassword", "Confirm password", "new-password")}
         </FieldGroup>

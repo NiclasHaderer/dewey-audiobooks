@@ -4,7 +4,7 @@ import kotlinx.serialization.Serializable
 
 @Serializable
 data class DeweyCreateUser<PERMISSIONS>(
-    val currentPassword: String,
+    val ownPassword: String,
     val password: String,
     val permissions: PERMISSIONS,
     val username: String,

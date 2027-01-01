@@ -1,5 +1,14 @@
 import { useMutation, useQuery } from "@tanstack/react-query"
-import { Api, DeweyCreateUser, DeweyRenameUser, UUID, UpdateUserPermissions } from "@dewey/client"
+import {
+  Api,
+  DeweyChangePassword,
+  DeweyCreateUser,
+  DeweyModifyPermissions,
+  DeweyRenameUser,
+  UUID,
+  UpdateUserPermissions,
+} from "@dewey/client"
+import { invalidate } from "@dewey/client/query-client"
 import { invalidates, queries } from "./query-definitions"
 
 export const useUsers = () => useQuery(queries.users)
@@ -21,17 +30,14 @@ export const useUpdateUser = () =>
     mutationFn: async ({
       id,
       username,
-      currentPassword,
-      permissions,
-    }: {
-      id: UUID
-      username: string
-      currentPassword: string
-      permissions: UpdateUserPermissions
-    }) => {
-      await Api.updateUsername({ id }, { username, currentPassword })
-      return Api.updatePermissions({ id }, { permissions, currentPassword })
+      ...access
+    }: { id: UUID } & DeweyRenameUser & DeweyModifyPermissions<UpdateUserPermissions>) => {
+      // First, because only this checks the password, and a wrong one must not rename the user either
+      await Api.updatePermissions({ id }, access)
+      return Api.updateUsername({ id }, { username })
     },
+    // The permissions are already saved when only the new name is refused
+    onError: () => invalidate(invalidates.membership),
   })
 
 export const useUpdateUsername = () =>
@@ -44,8 +50,7 @@ export const useUpdateUsername = () =>
 export const useUpdatePassword = () =>
   useMutation({
     meta: { action: "change the password", invalidates: [...invalidates.accessTokens, ...invalidates.sessions] },
-    mutationFn: ({ id, currentPassword, newPassword }: { id: UUID; currentPassword: string; newPassword: string }) =>
-      Api.updatePassword({ id }, { currentPassword, newPassword }),
+    mutationFn: ({ id, ...change }: { id: UUID } & DeweyChangePassword) => Api.updatePassword({ id }, change),
   })
 
 export const useDeleteUser = () =>

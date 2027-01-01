@@ -6,6 +6,7 @@ import io.dewey.auth.models.DeweyUser
 import io.dewey.auth.utils.DeweyPrincipal
 import io.dewey.auth.utils.deweyPrincipal
 import io.dewey.auth.utils.wrap
+import io.dewey.auth.withUserMutation
 import io.dewey.openapi.ktor.errors.ErrorResponse
 import io.ktor.server.routing.RoutingContext
 import kotlin.uuid.Uuid
@@ -14,7 +15,7 @@ interface DeweyRenameUserParams {
     val id: Uuid
 }
 
-suspend fun RoutingContext.renameUser(
+fun RoutingContext.renameUser(
     params: DeweyRenameUserParams,
     renamedUser: DeweyRenameUser,
 ): DeweyUser {
@@ -31,7 +32,7 @@ suspend fun RoutingContext.renameUser(
         }
     }
 
-    return withConfirmedPassword(renamedUser.currentPassword) {
+    return withUserMutation {
         val user = config.getUserById(params.id) ?: throw ErrorResponse.notFound("User", params.id)
         config.renameUser(user, renamedUser.username).wrap()
     }

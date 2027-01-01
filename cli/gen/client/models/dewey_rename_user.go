@@ -3,6 +3,5 @@
 package models
 
 type DeweyRenameUser struct {
-	Username        string `json:"username"`
-	CurrentPassword string `json:"currentPassword"`
+	Username string `json:"username"`
 }

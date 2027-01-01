@@ -16,7 +16,7 @@ import { useCreateUser, useUpdateUser } from "@dewey/queries/user-queries"
 type UserFormValues = {
   username: string
   password: string
-  currentPassword: string
+  ownPassword: string
   admin: boolean
   libraries: LibraryGrant[]
 }
@@ -31,22 +31,22 @@ export const UserForm: FC<{ user?: UserRow }> = ({ user }) => {
     {
       username: user?.username ?? "",
       password: "",
-      currentPassword: "",
+      ownPassword: "",
       admin: user?.permissions.isAdmin ?? false,
       libraries: user?.permissions.libraries.map(({ id, permissions }) => ({ id, permissions })) ?? [],
     },
     {
-      keepWhitespace: ["password", "currentPassword"],
+      keepWhitespace: ["password", "ownPassword"],
       validate: {
         username: (username: string) => username.length >= 3 || "Username must be at least 3 characters",
         password: (password: string) =>
           user !== undefined || password.length >= 6 || "Password must be at least 6 characters",
-        currentPassword: requirePassword,
+        ownPassword: requirePassword,
       },
     }
   )
 
-  const submit = ({ username, password, currentPassword, admin, libraries }: UserFormValues) => {
+  const submit = ({ username, password, ownPassword, admin, libraries }: UserFormValues) => {
     const permissions = { isAdmin: admin, libraries }
     const finish = (message: string) => ({
       onSuccess: () => {
@@ -54,8 +54,8 @@ export const UserForm: FC<{ user?: UserRow }> = ({ user }) => {
         done()
       },
     })
-    if (user) updateUser.mutate({ id: user.id, username, currentPassword, permissions }, finish("User updated"))
-    else createUser.mutate({ username, password, currentPassword, permissions }, finish("User created"))
+    if (user) updateUser.mutate({ id: user.id, username, ownPassword, permissions }, finish("User updated"))
+    else createUser.mutate({ username, password, ownPassword, permissions }, finish("User created"))
   }
 
   return (
@@ -97,7 +97,7 @@ export const UserForm: FC<{ user?: UserRow }> = ({ user }) => {
               />
             )}
           </FieldRow>
-          <OwnPassword name="currentPassword" />
+          <OwnPassword name="ownPassword" />
         </FieldGroup>
       </EditBody>
     </Form>

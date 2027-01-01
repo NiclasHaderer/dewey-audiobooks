@@ -4,6 +4,6 @@ import kotlinx.serialization.Serializable
 
 @Serializable
 data class DeweyChangePassword(
-    val currentPassword: String,
     val newPassword: String,
+    val ownPassword: String,
 )

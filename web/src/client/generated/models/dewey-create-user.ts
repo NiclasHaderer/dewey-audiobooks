@@ -1,5 +1,5 @@
 export interface DeweyCreateUser<PERMISSIONS> {
-  currentPassword: string
+  ownPassword: string
   password: string
   permissions: PERMISSIONS
   username: string

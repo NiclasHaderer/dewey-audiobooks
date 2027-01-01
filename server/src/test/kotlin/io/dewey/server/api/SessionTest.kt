@@ -123,7 +123,7 @@ class SessionTest : DeweyTest() {
             val elsewhere = login("alice")
             val admin = login("admin")
 
-            val change = DeweyChangePassword(currentPassword = TEST_PASSWORD, newPassword = TEST_PASSWORD)
+            val change = DeweyChangePassword(ownPassword = TEST_PASSWORD, newPassword = TEST_PASSWORD)
             assertEquals(HttpStatusCode.NoContent, api.updatePassword(userId("alice"), change, bearer(here)).status)
 
             assertEquals(HttpStatusCode.OK, statusOf(here))
@@ -148,7 +148,7 @@ class SessionTest : DeweyTest() {
                         .mapIndexed { index, session ->
                             val change =
                                 DeweyChangePassword(
-                                    currentPassword = TEST_PASSWORD,
+                                    ownPassword = TEST_PASSWORD,
                                     newPassword = "new password $index",
                                 )
                             async { api.updatePassword(id, change, bearer(session)).status }

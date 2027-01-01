@@ -4,6 +4,6 @@ import kotlinx.serialization.Serializable
 
 @Serializable
 data class DeweyModifyPermissions<PERMISSIONS>(
-    val currentPassword: String,
+    val ownPassword: String,
     val permissions: PERMISSIONS,
 )

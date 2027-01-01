@@ -25,7 +25,7 @@ suspend fun <UPDATE_PERMISSIONS> RoutingContext.modifyUserPermissions(
         throw ErrorResponse.forbidden("Only admins can modify permissions")
     }
 
-    return withConfirmedPassword(body.currentPassword) {
+    return withConfirmedPassword(body.ownPassword) {
         val user = config.getUserById(params.id) ?: throw ErrorResponse.notFound("User", params.id)
         config.updateUserPermissions(user, body.permissions).wrap()
     }

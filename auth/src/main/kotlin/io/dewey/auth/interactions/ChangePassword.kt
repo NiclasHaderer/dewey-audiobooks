@@ -31,7 +31,7 @@ suspend fun RoutingContext.changeUserPassword(
         }
     }
 
-    val confirmed = confirmPassword(passwordChange.currentPassword)
+    val confirmed = confirmPassword(passwordChange.ownPassword)
     val newPassword = hashPassword(passwordChange.newPassword)
     val keptSession = if (principal.userId == params.id) call.sessionId(config) else null
     whilePasswordUnchanged(confirmed) {

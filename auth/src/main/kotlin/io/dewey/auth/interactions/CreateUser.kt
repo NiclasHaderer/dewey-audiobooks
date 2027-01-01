@@ -22,7 +22,7 @@ suspend fun <UPDATE_PERMISSIONS> RoutingContext.createUser(
         throw ErrorResponse.forbidden("Only admins can create users")
     }
 
-    val confirmed = confirmPassword(user.currentPassword)
+    val confirmed = confirmPassword(user.ownPassword)
     val passwordHash = config.hashNewAccount(user.username, user.password)
 
     return whilePasswordUnchanged(confirmed) {

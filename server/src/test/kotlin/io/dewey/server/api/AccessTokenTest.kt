@@ -96,11 +96,11 @@ class AccessTokenTest : DeweyTest() {
             assertEquals(HttpStatusCode.Forbidden, api.updatePermissions(listenerId, permissions, token.headers).status)
             assertEquals(
                 HttpStatusCode.Forbidden,
-                api.updateUsername(listenerId, DeweyRenameUser(TEST_PASSWORD, "x"), token.headers).status,
+                api.updateUsername(listenerId, DeweyRenameUser("x"), token.headers).status,
             )
             assertEquals(
                 HttpStatusCode.Forbidden,
-                api.updateUsername(adminId, DeweyRenameUser(TEST_PASSWORD, "x"), token.headers).status,
+                api.updateUsername(adminId, DeweyRenameUser("x"), token.headers).status,
             )
             assertEquals(
                 HttpStatusCode.Forbidden,
@@ -353,8 +353,8 @@ class AccessTokenTest : DeweyTest() {
             val session = bearer(login("admin"))
             val token = token(session)
 
-            val changed =
-                api.updatePassword(userId("admin"), DeweyChangePassword(TEST_PASSWORD, "another password"), session)
+            val change = DeweyChangePassword(ownPassword = TEST_PASSWORD, newPassword = "another password")
+            val changed = api.updatePassword(userId("admin"), change, session)
 
             assertEquals(HttpStatusCode.NoContent, changed.status)
             assertEquals(HttpStatusCode.Unauthorized, api.listLibraries(token.headers).status)
@@ -368,8 +368,8 @@ class AccessTokenTest : DeweyTest() {
             val token = token(bearer(login("admin")))
             val adminId = userId("admin")
 
-            val password =
-                api.updatePassword(adminId, DeweyChangePassword(TEST_PASSWORD, "another password"), token.headers)
+            val change = DeweyChangePassword(ownPassword = TEST_PASSWORD, newPassword = "another password")
+            val password = api.updatePassword(adminId, change, token.headers)
             val created =
                 api.createAccessToken(
                     CreateAccessToken(

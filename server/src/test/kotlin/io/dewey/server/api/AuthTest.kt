@@ -32,9 +32,21 @@ class AuthTest : DeweyTest() {
             val registered = api.registerUser(DeweyRegisterUser(password = TEST_PASSWORD, username = "admin"))
             assertEquals(HttpStatusCode.Conflict, registered.status)
 
-            val renamed =
-                api.updateUsername(userId("listener"), DeweyRenameUser(TEST_PASSWORD, "admin"), bearer(login("admin")))
+            val renamed = api.updateUsername(userId("listener"), DeweyRenameUser("admin"), bearer(login("admin")))
             assertEquals(HttpStatusCode.Conflict, renamed.status)
+        }
+
+    @Test
+    fun `users can rename themselves but nobody else`() =
+        deweyServer {
+            register("listener")
+            val listener = bearer(login("listener"))
+
+            val other = api.updateUsername(userId("admin"), DeweyRenameUser("renamed"), listener)
+            val own = api.updateUsername(userId("listener"), DeweyRenameUser("renamed"), listener)
+
+            assertEquals(HttpStatusCode.Forbidden, other.status)
+            assertEquals(HttpStatusCode.OK, own.status)
         }
 
     @Test
@@ -47,7 +59,7 @@ class AuthTest : DeweyTest() {
 
             val registered = api.registerUser(DeweyRegisterUser(password = TEST_PASSWORD, username = tooLong))
             val loggedIn = api.loginUser(DeweyLoginUser(password = TEST_PASSWORD, username = tooLong))
-            val renamed = api.updateUsername(userId(longest), DeweyRenameUser(TEST_PASSWORD, tooLong), session)
+            val renamed = api.updateUsername(userId(longest), DeweyRenameUser(tooLong), session)
 
             assertEquals(HttpStatusCode.BadRequest, registered.status)
             assertEquals(HttpStatusCode.BadRequest, loggedIn.status)
@@ -63,7 +75,7 @@ class AuthTest : DeweyTest() {
             val answers =
                 coroutineScope {
                     List(4) {
-                        val change = DeweyChangePassword(TEST_PASSWORD, "new password $it")
+                        val change = DeweyChangePassword(ownPassword = TEST_PASSWORD, newPassword = "new password $it")
                         async { api.updatePassword(adminId, change, session).status }
                     }.awaitAll()
                 }
@@ -77,9 +89,12 @@ class AuthTest : DeweyTest() {
             register("listener")
             val admin = bearer(login("admin"))
             val listener = userId("listener")
+            val access = UpdateUserPermissions(isAdmin = false, libraries = emptyList())
 
             val answers =
-                List(15) { api.updateUsername(listener, DeweyRenameUser(TEST_PASSWORD, "user$it"), admin).status }
+                List(15) {
+                    api.updatePermissions(listener, DeweyModifyPermissions(TEST_PASSWORD, access), admin).status
+                }
 
             assertEquals(List(15) { HttpStatusCode.OK }, answers)
         }
@@ -94,15 +109,18 @@ class AuthTest : DeweyTest() {
 
             suspend fun answersTo(password: String) =
                 listOf(
-                    api.updateUsername(listener, DeweyRenameUser(password, "renamed"), admin),
                     api.updatePermissions(listener, DeweyModifyPermissions(password, access), admin),
-                    api.updatePassword(listener, DeweyChangePassword(password, "their password"), admin),
+                    api.updatePassword(
+                        listener,
+                        DeweyChangePassword(ownPassword = password, newPassword = "their password"),
+                        admin,
+                    ),
                     api.deleteUser(listener, PasswordConfirmation(password), admin),
                 ).map { it.status }
 
-            assertEquals(List(4) { HttpStatusCode.BadRequest }, answersTo("their password"))
+            assertEquals(List(3) { HttpStatusCode.BadRequest }, answersTo("their password"))
             assertEquals(
-                listOf(HttpStatusCode.OK, HttpStatusCode.OK, HttpStatusCode.NoContent, HttpStatusCode.NoContent),
+                listOf(HttpStatusCode.OK, HttpStatusCode.NoContent, HttpStatusCode.NoContent),
                 answersTo(TEST_PASSWORD),
             )
         }

@@ -3,8 +3,8 @@
 package models
 
 type DeweyCreateUser[PERMISSIONS any] struct {
-	Username        string      `json:"username"`
-	Password        string      `json:"password"`
-	Permissions     PERMISSIONS `json:"permissions"`
-	CurrentPassword string      `json:"currentPassword"`
+	Username    string      `json:"username"`
+	Password    string      `json:"password"`
+	Permissions PERMISSIONS `json:"permissions"`
+	OwnPassword string      `json:"ownPassword"`
 }

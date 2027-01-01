@@ -3,6 +3,6 @@
 package models
 
 type DeweyChangePassword struct {
-	CurrentPassword string `json:"currentPassword"`
-	NewPassword     string `json:"newPassword"`
+	OwnPassword string `json:"ownPassword"`
+	NewPassword string `json:"newPassword"`
 }

@@ -34,9 +34,9 @@ class ClosedRegistrationTest : DeweyTest() {
         password: String = TEST_PASSWORD,
         isAdmin: Boolean = false,
         libraries: List<UpdateLibraryPermissions> = emptyList(),
-        currentPassword: String = TEST_PASSWORD,
+        ownPassword: String = TEST_PASSWORD,
     ) = DeweyCreateUser(
-        currentPassword = currentPassword,
+        ownPassword = ownPassword,
         username = username,
         password = password,
         permissions = UpdateUserPermissions(isAdmin = isAdmin, libraries = libraries),
@@ -134,7 +134,7 @@ class ClosedRegistrationTest : DeweyTest() {
             assertEquals(HttpStatusCode.Conflict, api.createUser(account("admin"), admin).status)
             assertEquals(
                 HttpStatusCode.BadRequest,
-                api.createUser(account("reader", currentPassword = "not mine"), admin).status,
+                api.createUser(account("reader", ownPassword = "not mine"), admin).status,
             )
             assertEquals(HttpStatusCode.BadRequest, api.createUser(account("reader", password = "short"), admin).status)
             assertEquals(
