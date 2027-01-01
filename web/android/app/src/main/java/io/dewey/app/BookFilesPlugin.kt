@@ -24,7 +24,6 @@ import com.getcapacitor.annotation.Permission
 import com.getcapacitor.annotation.PermissionCallback
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.callbackFlow
@@ -36,6 +35,7 @@ import kotlinx.serialization.Serializable
 import org.json.JSONObject
 import java.io.File
 import java.io.IOException
+import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
 @CapacitorPlugin(
@@ -43,8 +43,9 @@ import java.util.concurrent.TimeUnit
     permissions = [Permission(alias = "notifications", strings = [Manifest.permission.POST_NOTIFICATIONS])],
 )
 class BookFilesPlugin : Plugin() {
-    // Never cancelled, so a save or a remove still runs after the page is gone.
-    private val disk = CoroutineScope(SupervisorJob() + BookFolders.disk)
+    private val disk = BookFolders.disk
+
+    private val waits = Executors.newCachedThreadPool()
 
     private val onPlayState: (String, PlayStates.Progress?) -> Unit = { bookId, unsynced ->
         notifyListeners(
@@ -78,7 +79,7 @@ class BookFilesPlugin : Plugin() {
 
     // After many failed tries the next one can be far away, but someone who opens the app expects it to go on.
     override fun handleOnResume() {
-        disk.launch {
+        disk.execute {
             // Fails when the phone is full, and the next resume then tries again.
             runCatching {
                 for ((name, info) in unfinished().filter { (_, info) -> waitsToRetry(info) }) {
@@ -99,7 +100,7 @@ class BookFilesPlugin : Plugin() {
     private fun onDisk(
         call: PluginCall,
         block: () -> JSObject?,
-    ) = disk.launch {
+    ) = disk.execute {
         try {
             call.resolve(block() ?: JSObject())
         } catch (e: Exception) {
@@ -279,9 +280,10 @@ class BookFilesPlugin : Plugin() {
     }
 
     private fun stored(dir: File): JSObject? =
-        BookFolders.readRecord(dir)?.let { record ->
-            val unsent = PlayStates.unsent(context).read(BookFolders.bookId(record))
-            JSObject().put("record", record).put("unsynced", unsent?.let { toPage(it.progress) })
+        BookFolders.readRecord(dir)?.let {
+            JSObject()
+                .put("record", it)
+                .put("unsynced", BookFolders.readUnsynced(dir)?.let { unsynced -> toPage(unsynced) })
         }
 
     // Starts every unfinished download again right away, with the current Wi-Fi setting. They continue where they
@@ -365,9 +367,10 @@ class BookFilesPlugin : Plugin() {
         onDisk(call) {
             work.cancelAllWorkByTag(BookDownloadWorker.TAG).result.get()
             BookFolders.root(context).deleteRecursively()
-            PlayStates.unsent(context).clear()
             null
         }
+
+    private fun ref(call: PluginCall) = PlayStates.Ref(call.getString("libraryId")!!, call.getString("bookId")!!)
 
     @Serializable
     private class PositionAnswer(
@@ -375,37 +378,28 @@ class BookFilesPlugin : Plugin() {
     )
 
     @PluginMethod
-    fun setPosition(call: PluginCall) {
-        val ref = PlayStates.Ref(call.getString("libraryId")!!, call.getString("bookId")!!)
-        val saved = PlayStates.setPosition(context, ref, (call.data.get("positionMs") as Number).toLong())
-        scope.launch {
-            runCatching { saved.await() }
-                .onSuccess { call.resolve(toPage(PositionAnswer(it))) }
-                .onFailure { call.reject(it.message, it as? Exception) }
+    fun setPosition(call: PluginCall) =
+        waits.execute {
+            runCatching {
+                PlayStates.setPosition(context, ref(call), (call.data.get("positionMs") as Number).toLong()).get()
+            }.onSuccess { call.resolve(toPage(PositionAnswer(it))) }
+                .onFailure { call.reject(it.cause?.message ?: it.message, it as? Exception) }
         }
-    }
 
     @PluginMethod
-    fun flushPosition(call: PluginCall) {
-        val sent = PlayStates.flush(context, call.getString("bookId")!!)
-        scope.launch {
-            runCatching { sent.await() }
+    fun flushPosition(call: PluginCall) =
+        waits.execute {
+            runCatching { PlayStates.flush(context, ref(call)).get() }
                 .onSuccess { call.resolve() }
                 .onFailure {
-                    call.reject(it.message, if (it is IOException && it !is ServerApi.Failed) OFFLINE else null)
+                    val cause = it.cause ?: it
+                    call
+                        .reject(
+                            cause.message,
+                            if (cause is IOException && cause !is ServerApi.Failed) OFFLINE else null,
+                        )
                 }
         }
-    }
-
-    @PluginMethod
-    fun flushPositions(call: PluginCall) {
-        val sent = PlayStates.flushAll(context)
-        scope.launch {
-            runCatching { sent.await() }
-                .onSuccess { call.resolve(JSObject().put("sent", it)) }
-                .onFailure { call.reject(it.message) }
-        }
-    }
 
     @PluginMethod
     fun available(call: PluginCall) = onDisk(call) { JSObject().put("bytes", context.filesDir.usableSpace) }

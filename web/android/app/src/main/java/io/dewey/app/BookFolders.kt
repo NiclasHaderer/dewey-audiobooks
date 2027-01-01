@@ -1,28 +1,34 @@
 package io.dewey.app
 
 import android.content.Context
-import kotlinx.coroutines.CoroutineDispatcher
-import kotlinx.coroutines.Dispatchers
 import kotlinx.serialization.Serializable
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
+import java.util.concurrent.ExecutorService
+import java.util.concurrent.Executors
 
 // Each downloaded book is a folder of its own. The record is written once every file is in, so a folder without one
 // is a download that never finished. Until then its request file holds what the worker needs, and why it failed if it
-// did.
+// did. The record is the page's own, so a position the server does not have yet is kept in a file next to it.
 object BookFolders {
     const val RECORD = "book.json"
     const val REQUEST = "download.json"
+    private const val UNSYNCED = "unsynced.json"
 
     // Set while the app's page is open. The worker runs without it.
     @Volatile
     var onProgress: ((dir: String, progress: Float) -> Unit)? = null
 
     // File work stays off the bridge thread, and in one queue, so a remove cannot overtake the save before it.
-    val disk: CoroutineDispatcher = Dispatchers.IO.limitedParallelism(1)
+    val disk: ExecutorService = Executors.newSingleThreadExecutor()
 
     fun root(context: Context) = File(context.filesDir, "books")
+
+    fun findBook(
+        root: File,
+        bookId: String,
+    ): File? = root.listFiles().orEmpty().find { dir -> readRecord(dir)?.let(::bookId) == bookId }
 
     // The page ends every file name in the id of its track or cover.
     fun findFile(
@@ -109,9 +115,21 @@ object BookFolders {
 
     fun bookId(record: String): String = appJson.decodeFromString<Record>(record).book.id
 
+    fun readUnsynced(dir: File): PlayStates.Progress? =
+        File(dir, UNSYNCED).takeIf { it.isFile }?.readText()?.let(appJson::decodeFromString)
+
+    fun writeUnsynced(
+        dir: File,
+        progress: PlayStates.Progress,
+    ) = write(dir, UNSYNCED, appJson.encodeToString(progress))
+
+    fun clearUnsynced(dir: File) {
+        File(dir, UNSYNCED).delete()
+    }
+
     // Renamed into place, so a write cut off halfway leaves the previous version whole. Synced first, because after a
     // power loss the new name could otherwise point to an empty file.
-    fun write(
+    private fun write(
         dir: File,
         name: String,
         text: String,

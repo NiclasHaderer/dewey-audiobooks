@@ -402,10 +402,11 @@ class BookPlayer private constructor(
     private fun persist() {
         val playing = book ?: return
         keepResumePoint()
-        val saved = PlayStates.setPosition(context, playing.ref, positionMs(), listeningSessions.current(playing.id))
-        scope.launch {
-            val outcome = runCatching { saved.await() }.getOrNull()
-            onChange?.invoke(Change(snapshot(), Event.PROGRESS, outcome))
+        PlayStates.setPosition(context, playing.ref, positionMs(), listeningSessions.current(playing.id)).whenComplete {
+            outcome,
+            _,
+            ->
+            scope.launch { onChange?.invoke(Change(snapshot(), Event.PROGRESS, outcome)) }
         }
     }
 

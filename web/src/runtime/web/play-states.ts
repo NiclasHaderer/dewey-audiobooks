@@ -40,7 +40,4 @@ export const webPlayStates: PlayStates = {
     const entry = readyEntry(ref.id)
     if (entry?.unsynced === pending) updateRecord(webBookFiles, entry, { unsynced: undefined })
   },
-
-  // Only downloaded books keep a position here, and each fetch of those sends it.
-  flushAll: () => Promise.resolve(),
 }

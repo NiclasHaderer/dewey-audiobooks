@@ -177,10 +177,7 @@ export const bookDownloads = {
   fetchBook: async ({ libraryId, id }: BookRef, { withPeople = false } = {}): Promise<BookDetailed> => {
     await restore()
     try {
-      // A position the server refuses must not keep the book from opening.
-      await flush({ libraryId, id }).catch((error: unknown) => {
-        if (isNetworkError(error)) throw error
-      })
+      await flush({ libraryId, id })
       const book = await Api.getBook({ libraryId, id })
       const previous = readyEntry(id)
       if (!previous) return book
@@ -207,7 +204,6 @@ export const bookDownloads = {
 
   refresh: async (): Promise<void> => {
     await restore()
-    await runtime.playStates.flushAll().catch(() => undefined)
     await Promise.allSettled(readyEntries().map(({ book }) => bookDownloads.fetchBook(book, { withPeople: true })))
   },
 
