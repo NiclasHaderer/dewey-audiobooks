@@ -61,7 +61,7 @@ export const nativeBookFiles: OfflineBookFiles = {
     })
   },
 
-  save: stored => BookFiles.save({ dir: stored.files.dir, record: JSON.stringify({ ...stored, unsynced: undefined }) }),
+  save: stored => BookFiles.save({ dir: stored.files.dir, record: JSON.stringify(stored) }),
 
   load: async () => (await BookFiles.load()).books.map(fromNative),
 

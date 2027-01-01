@@ -2,6 +2,14 @@ export const BOOKS_DIR = "books"
 export const RECORD = "book.json"
 export const RECORD_COPY = "book.json.copy"
 
+export const supported =
+  typeof navigator !== "undefined" &&
+  typeof navigator.storage?.getDirectory === "function" &&
+  typeof FileSystemFileHandle !== "undefined" &&
+  "createWritable" in FileSystemFileHandle.prototype
+
+export const isNotFound = (error: unknown) => error instanceof DOMException && error.name === "NotFoundError"
+
 export const booksDir = (create: boolean) =>
   navigator.storage.getDirectory().then(root => root.getDirectoryHandle(BOOKS_DIR, { create }))
 
