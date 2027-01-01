@@ -13,11 +13,9 @@ private const val CONTINUE_LISTENING_WEEKS =
 
 private const val AUTO_SLEEP = "Starts a sleep timer by itself when a book plays in the Android app between two times"
 
-private const val RESET_SLEEP_ON_ACTIVITY =
-    "Starts a running sleep timer over when the phone with the Android app is moved, unlocked or used"
+private const val RESET_SLEEP_ON_ACTIVITY = "Restarts the sleep timer when you move, unlock or use your Android phone"
 
-private const val MOTION_SENSITIVITY =
-    "How easily movement starts the sleep timer over. The higher it is, the less movement it takes"
+private const val MOTION_SENSITIVITY = "How easily moving the phone restarts the sleep timer"
 
 private val TIME = Regex("([01]\\d|2[0-3]):[0-5]\\d")
 
