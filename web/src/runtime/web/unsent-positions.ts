@@ -25,6 +25,22 @@ const onRoot = (change: (root: FileSystemDirectoryHandle) => Promise<unknown>) =
 const onDisk = (change: (dir: FileSystemDirectoryHandle) => Promise<unknown>) =>
   onRoot(root => root.getDirectoryHandle(DIR, { create: true }).then(change))
 
+let read: Promise<unknown> | undefined
+
+const readAll = async (dir: FileSystemDirectoryHandle) => {
+  for await (const [name, handle] of dir.entries()) {
+    if (handle.kind !== "file") continue
+    try {
+      const bookId = name.replace(/\.json$/, "") as UUID
+      const position = JSON.parse(await (await handle.getFile()).text()) as UnsentPosition
+      // The one in memory is newer.
+      if (!positions.has(bookId)) positions.set(bookId, position)
+    } catch {
+      // A file that cannot be read counts as none, and the next position of the book replaces it
+    }
+  }
+}
+
 /**
  * The positions the server does not have yet, in one file per book like in the Android app. Each is in memory too,
  * because a page that closes has no time to read a file before it sends one. Browsers that cannot store files, which
@@ -53,20 +69,10 @@ export const unsentPositions = {
     })
   },
 
+  // Only once per page, because another tab may still be writing its positions. Taken over from there, they would be
+  // old by the time this page sends them and deletes their files.
   load: async () => {
-    void onDisk(async dir => {
-      for await (const [name, handle] of dir.entries()) {
-        if (handle.kind !== "file") continue
-        try {
-          const bookId = name.replace(/\.json$/, "") as UUID
-          const position = JSON.parse(await (await handle.getFile()).text()) as UnsentPosition
-          // The one in memory is newer.
-          if (!positions.has(bookId)) positions.set(bookId, position)
-        } catch {
-          // A file that cannot be read counts as none, and the next position of the book replaces it
-        }
-      }
-    })
+    read ??= onDisk(readAll)
     await changes
   },
 }
