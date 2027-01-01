@@ -179,10 +179,10 @@ const Playback = () => {
                   />
                 )}
               </SettingsRow>
-              {runtime.runsSleepTimer && sleep ? (
+              {runtime.hasSleepTimerSettings && sleep ? (
                 <AutoSleepRow value={sleep} onChange={autoSleep => update.mutate({ autoSleep })} />
               ) : null}
-              {runtime.runsSleepTimer ? (
+              {runtime.hasSleepTimerSettings ? (
                 <SettingsSwitchRow
                   label="Restart sleep timer on activity"
                   isOn={settings.resetSleepOnActivity}

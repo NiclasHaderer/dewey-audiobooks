@@ -36,7 +36,7 @@ export const nativeRuntime: AppRuntime = {
   localNetwork: native.localNetwork,
   asksForServer: true,
   canDownloadOnWifiOnly: true,
-  runsSleepTimer: true,
+  hasSleepTimerSettings: true,
   hasPagesOffline: () => true,
   clearCaches: async () => void (await caches.delete(COVER_CACHE)),
 }
