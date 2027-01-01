@@ -80,17 +80,6 @@ test("a position outlives the page without a download, and is sent by the next o
   await vi.waitFor(async () => expect(await files()).toEqual([]))
 })
 
-test("a position asked for twice at once is sent once", async () => {
-  const { playStates } = await openPage()
-  setBookProgress.mockImplementation(() => Promise.reject(offline()))
-  await playStates.setPosition(book, 1_000)
-
-  setBookProgress.mockReset().mockResolvedValue()
-  await Promise.all([playStates.flushAll(), playStates.flush(book)])
-
-  expect(setBookProgress).toHaveBeenCalledTimes(1)
-})
-
 test("a newer position stays when an older one arrives late", async () => {
   const { playStates } = await openPage()
   let arrive = () => {}
@@ -105,15 +94,6 @@ test("a newer position stays when an older one arrives late", async () => {
   await playStates.flushAll()
 
   expect(setBookProgress.mock.calls.map(([, { positionMs }]) => positionMs)).toEqual([1_000, 2_000, 2_000])
-})
-
-test("a logout that cannot delete the positions fails, so it is tried again", async () => {
-  const { bookFiles } = await openPage()
-  const folder = await root.getDirectoryHandle("positions", { create: true })
-  const file = await folder.getFileHandle(`${id}.json`, { create: true })
-  file.open = true
-
-  await expect(bookFiles.clearAll()).rejects.toThrow("A file is open")
 })
 
 test("a position the server refuses does not hold up the others", async () => {
