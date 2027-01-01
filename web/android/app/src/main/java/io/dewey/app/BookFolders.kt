@@ -1,12 +1,12 @@
 package io.dewey.app
 
 import android.content.Context
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.serialization.Serializable
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
-import java.util.concurrent.ExecutorService
-import java.util.concurrent.Executors
 
 // Each downloaded book is a folder of its own. The record is written once every file is in, so a folder without one
 // is a download that never finished. Until then its request file holds what the worker needs, and why it failed if it
@@ -21,7 +21,7 @@ object BookFolders {
     var onProgress: ((dir: String, progress: Float) -> Unit)? = null
 
     // File work stays off the bridge thread, and in one queue, so a remove cannot overtake the save before it.
-    val disk: ExecutorService = Executors.newSingleThreadExecutor()
+    val disk: CoroutineDispatcher = Dispatchers.IO.limitedParallelism(1)
 
     fun root(context: Context) = File(context.filesDir, "books")
 

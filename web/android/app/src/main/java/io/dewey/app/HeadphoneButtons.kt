@@ -1,14 +1,16 @@
 package io.dewey.app
 
 import android.content.Intent
-import android.os.Handler
-import android.os.Looper
 import android.view.KeyEvent
 import android.view.ViewConfiguration
 import androidx.core.content.IntentCompat
 import androidx.media3.common.Player
 import androidx.media3.common.util.Util
 import androidx.media3.session.MediaSession
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 // Makes a double press on headphones skip forward a bit instead of a whole chapter. Many Bluetooth headphones turn a
 // double press into "next track" and a triple press into "previous track". Others, mostly wired ones, just send the
@@ -16,9 +18,9 @@ import androidx.media3.session.MediaSession
 open class HeadphoneButtons(
     private val player: Player,
 ) : MediaSession.Callback {
-    private val main = Handler(Looper.getMainLooper())
+    private val scope = MainScope()
 
-    private var firstPress: Runnable? = null
+    private var firstPress: Job? = null
 
     override fun onMediaButtonEvent(
         session: MediaSession,
@@ -46,19 +48,18 @@ open class HeadphoneButtons(
     private fun pressPlay() {
         val first = firstPress
         if (first != null) {
-            main.removeCallbacks(first)
+            first.cancel()
             firstPress = null
             player.seekForward()
             return
         }
         val starting = Util.shouldShowPlayButton(player)
         if (starting) Util.handlePlayButtonAction(player)
-        val press =
-            Runnable {
+        firstPress =
+            scope.launch {
+                delay(ViewConfiguration.getDoubleTapTimeout().toLong())
                 firstPress = null
                 if (!starting) Util.handlePauseButtonAction(player)
             }
-        firstPress = press
-        main.postDelayed(press, ViewConfiguration.getDoubleTapTimeout().toLong())
     }
 }

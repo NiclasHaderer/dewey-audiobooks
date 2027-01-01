@@ -144,8 +144,6 @@ class BookPlayer private constructor(
     @Volatile
     private var wasReady = false
 
-    private val main = Handler(Looper.getMainLooper())
-
     private val scope = MainScope()
 
     private var whilePlaying: Job? = null
@@ -280,7 +278,7 @@ class BookPlayer private constructor(
         }
     }
 
-    private val sleepTimer = Runnable { fallAsleep() }
+    private var sleepTimer: Job? = null
 
     init {
         exo.addListener(
@@ -297,7 +295,7 @@ class BookPlayer private constructor(
                     wasPlaying = playWhenReady
                     if (playWhenReady) {
                         heard = false
-                        // The timer's callback stands still while a paused phone is in deep sleep, so it is set again.
+                        // The timer stands still while a paused phone is in deep sleep, so it is set again.
                         setSleep(if (sleep.isOver(System.currentTimeMillis())) SleepState.OFF else sleep)
                         if (ended) seek(0) else rewindAfterPause()
                         autoSleepTrigger.played()
@@ -404,11 +402,10 @@ class BookPlayer private constructor(
     private fun persist() {
         val playing = book ?: return
         keepResumePoint()
-        PlayStates.setPosition(context, playing.ref, positionMs(), listeningSessions.current(playing.id)).whenComplete {
-            outcome,
-            _,
-            ->
-            main.post { onChange?.invoke(Change(snapshot(), Event.PROGRESS, outcome)) }
+        val saved = PlayStates.setPosition(context, playing.ref, positionMs(), listeningSessions.current(playing.id))
+        scope.launch {
+            val outcome = runCatching { saved.await() }.getOrNull()
+            onChange?.invoke(Change(snapshot(), Event.PROGRESS, outcome))
         }
     }
 
@@ -457,7 +454,7 @@ class BookPlayer private constructor(
         if (sync) persist()
         book = null
         sleep = SleepState.OFF
-        main.removeCallbacks(sleepTimer)
+        sleepTimer?.cancel()
         // Stopping leaves the player set to play, so the next book would not count as a new start.
         exo.playWhenReady = false
         exo.stop()
@@ -501,9 +498,15 @@ class BookPlayer private constructor(
     }
 
     fun setSleep(next: SleepState) {
-        main.removeCallbacks(sleepTimer)
+        sleepTimer?.cancel()
         sleep = next
-        next.endsAt?.let { main.postDelayed(sleepTimer, (it - System.currentTimeMillis()).coerceAtLeast(0)) }
+        sleepTimer =
+            next.endsAt?.let {
+                scope.launch {
+                    delay(it - System.currentTimeMillis())
+                    fallAsleep()
+                }
+            }
         emit()
     }
 
