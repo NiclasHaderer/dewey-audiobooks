@@ -60,7 +60,7 @@ class AppSettings(
     val autoSleep: AutoSleepSettings? = null,
 )
 
-internal fun parseAppSettings(stored: String): AppSettings? =
+private fun parseAppSettings(stored: String): AppSettings? =
     appJson.decodeFromString<StoredSettings>(stored).state.settings
 
 class Login(
