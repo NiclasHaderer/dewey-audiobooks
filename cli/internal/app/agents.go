@@ -24,7 +24,6 @@ READING
   Commands with --limit and --offset return 20 items by default as {items, total, offset, limit}. To read everything, raise --limit or page with --offset until you have total items.
   me continue-listening, me next-in-series and me listened-books return a plain list, cut off at --limit.
   libraries search returns at most 5 books, 5 authors and 5 series across all libraries, and autocomplete at most 30 items of one library. Neither says when there are more, so use list to see everything.
-  Search with --query, because the server does not support --author, --book and --series yet.
   Positions and durations are in milliseconds.
 
 CHANGING
