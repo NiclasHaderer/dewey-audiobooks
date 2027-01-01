@@ -2,13 +2,12 @@ package io.dewey.server.schedules
 
 import io.dewey.openapi.ktor.errors.ErrorResponse
 import io.dewey.server.common.extensions.nextCronRun
-import io.dewey.server.database.tables.ServerSettingsTable
+import io.dewey.server.repositories.ServerSettingsRepository
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collectLatest
-import org.jetbrains.exposed.v1.jdbc.select
-import org.jetbrains.exposed.v1.jdbc.transactions.transaction
-import org.jetbrains.exposed.v1.jdbc.update
+import org.koin.core.component.KoinComponent
+import org.koin.core.component.inject
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
@@ -16,14 +15,9 @@ import kotlin.time.Instant
 /** When all libraries are scanned. Without a cron they never are on a schedule. */
 class ScanSchedule(
     private val clock: Clock = Clock.System,
-) {
-    private val current by lazy {
-        MutableStateFlow(
-            transaction {
-                ServerSettingsTable.select(ServerSettingsTable.scanCron).single()[ServerSettingsTable.scanCron]
-            },
-        )
-    }
+) : KoinComponent {
+    private val settings by inject<ServerSettingsRepository>()
+    private val current by lazy { MutableStateFlow(settings.scanCron()) }
 
     val cron: String? get() = current.value
 
@@ -36,7 +30,7 @@ class ScanSchedule(
             throw ErrorResponse
                 .userError("'$cron' never runs. Use a cron expression like '0 4 * * *' for 04:00 every day")
         }
-        transaction { ServerSettingsTable.update { it[scanCron] = cron } }
+        settings.updateScanCron(cron)
         current.value = cron
     }
 

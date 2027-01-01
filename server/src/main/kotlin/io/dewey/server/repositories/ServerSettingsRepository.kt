@@ -10,6 +10,10 @@ interface ServerSettingsRepository {
     fun get(): ServerSettings
 
     fun update(settings: ServerSettings)
+
+    fun scanCron(): String?
+
+    fun updateScanCron(cron: String?)
 }
 
 class ServerSettingsRepositoryImpl : ServerSettingsRepository {
@@ -21,5 +25,14 @@ class ServerSettingsRepositoryImpl : ServerSettingsRepository {
 
     override fun update(settings: ServerSettings) {
         transaction { ServerSettingsTable.update { it[allowNewSignups] = settings.allowNewSignups } }
+    }
+
+    override fun scanCron(): String? =
+        transaction {
+            ServerSettingsTable.select(ServerSettingsTable.scanCron).single()[ServerSettingsTable.scanCron]
+        }
+
+    override fun updateScanCron(cron: String?) {
+        transaction { ServerSettingsTable.update { it[scanCron] = cron } }
     }
 }
