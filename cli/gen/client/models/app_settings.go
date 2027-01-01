@@ -3,7 +3,7 @@
 package models
 
 type AppSettings struct {
-	WholeBookProgress      bool      `json:"wholeBookProgress"`
-	ContinueListeningWeeks int32     `json:"continueListeningWeeks"`
-	AutoSleep              AutoSleep `json:"autoSleep"`
+	WholeBookProgress      bool              `json:"wholeBookProgress"`
+	ContinueListeningWeeks int32             `json:"continueListeningWeeks"`
+	AutoSleep              AutoSleepSettings `json:"autoSleep"`
 }

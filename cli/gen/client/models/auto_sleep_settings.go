@@ -2,7 +2,7 @@
 
 package models
 
-type AutoSleep struct {
+type AutoSleepSettings struct {
 	Enabled bool   `json:"enabled"`
 	From    string `json:"from"`
 	To      string `json:"to"`

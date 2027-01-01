@@ -1,7 +1,7 @@
 import { LucideIcon, MonitorIcon, MoonIcon, SunIcon } from "lucide-react"
 import { FC, ReactNode } from "react"
 import { Radio, RadioGroup } from "react-aria-components"
-import type { AutoSleep } from "@dewey/client"
+import type { AutoSleepSettings } from "@dewey/client"
 import { OptionSelect } from "@dewey/components/input/option-select"
 import { SettingsGroup, SettingsRow, SettingsSwitchRow } from "@dewey/components/settings/settings-group"
 import { SettingsSection } from "@dewey/components/settings/settings-section"
@@ -99,7 +99,10 @@ const inlineSelect = {
 // 40dvh is what fits above or below a select in the middle of a phone held sideways.
 const timeList = "max-h-[min(18rem,40dvh)]!"
 
-const AutoSleepRow: FC<{ value: AutoSleep; onChange: (value: AutoSleep) => void }> = ({ value, onChange }) => {
+const AutoSleepRow: FC<{ value: AutoSleepSettings; onChange: (value: AutoSleepSettings) => void }> = ({
+  value,
+  onChange,
+}) => {
   const { enabled, from, to, minutes } = value
   return (
     <SettingsSwitchRow

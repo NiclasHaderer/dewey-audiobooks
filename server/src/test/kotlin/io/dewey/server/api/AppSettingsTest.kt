@@ -2,7 +2,7 @@ package io.dewey.server.api
 
 import io.dewey.client.models.AppSettings
 import io.dewey.client.models.AppSettingsUpdate
-import io.dewey.client.models.AutoSleep
+import io.dewey.client.models.AutoSleepSettings
 import io.dewey.openapi.common.Patch
 import io.dewey.server.DeweyTest
 import io.dewey.server.api
@@ -26,11 +26,11 @@ class AppSettingsTest : DeweyTest() {
                 AppSettings(
                     wholeBookProgress = false,
                     continueListeningWeeks = 8,
-                    autoSleep = AutoSleep(enabled = false, from = "22:00", to = "07:00", minutes = 15),
+                    autoSleep = AutoSleepSettings(enabled = false, from = "22:00", to = "07:00", minutes = 15),
                 )
             assertEquals(defaults, api.getAppSettings(reader).body())
 
-            val autoSleep = AutoSleep(enabled = true, from = "21:30", to = "05:00", minutes = 45)
+            val autoSleep = AutoSleepSettings(enabled = true, from = "21:30", to = "05:00", minutes = 45)
             api.updateAppSettings(AppSettingsUpdate(wholeBookProgress = Patch.Set(true)), reader)
             api.updateAppSettings(AppSettingsUpdate(autoSleep = Patch.Set(autoSleep)), reader)
             val updated = api.updateAppSettings(AppSettingsUpdate(continueListeningWeeks = Patch.Set(2)), reader).body()
@@ -45,7 +45,7 @@ class AppSettingsTest : DeweyTest() {
     fun `an automatic sleep timer the app could not run is refused`() =
         deweyServer {
             val admin = bearer(login("admin"))
-            val valid = AutoSleep(enabled = true, from = "22:00", to = "06:00", minutes = 30)
+            val valid = AutoSleepSettings(enabled = true, from = "22:00", to = "06:00", minutes = 30)
 
             for (invalid in listOf(valid.copy(from = "24:00"), valid.copy(to = "6:00"), valid.copy(minutes = 0))) {
                 val response = api.updateAppSettings(AppSettingsUpdate(autoSleep = Patch.Set(invalid)), admin)

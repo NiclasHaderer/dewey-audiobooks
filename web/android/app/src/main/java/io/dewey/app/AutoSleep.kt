@@ -5,7 +5,7 @@ import java.time.LocalTime
 
 // The page's setting for the sleep timer that starts by itself at night. Its times are local ones like "22:00".
 @Serializable
-class AutoSleep(
+class AutoSleepSettings(
     private val enabled: Boolean,
     private val from: String,
     private val to: String,
@@ -22,7 +22,7 @@ class AutoSleep(
 
 // Decides when the automatic sleep timer starts. That is only when playing begins during sleep time or runs into it, so
 // a timer the listener turns off stays off until the book is played again.
-class AutoSleepStart {
+class AutoSleepTrigger {
     private var wasSleepTime = false
 
     fun played() {

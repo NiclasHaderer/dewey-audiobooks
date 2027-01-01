@@ -123,9 +123,9 @@ class BookPlayer private constructor(
 
     private val listeningSessions = ListeningSessionTracker()
 
-    private var sleep = Sleep.OFF
+    private var sleep = SleepState.OFF
 
-    private val autoSleepStart = AutoSleepStart()
+    private val autoSleepTrigger = AutoSleepTrigger()
 
     // When the paused book was last heard. A seek clears it, because the listener picked that place.
     private var pausedAt: Long? = null
@@ -205,11 +205,11 @@ class BookPlayer private constructor(
         val loading: Boolean,
         val volume: Float,
         val speed: Float,
-        val sleep: Sleep,
+        val sleep: SleepState,
     )
 
     @Serializable
-    class Sleep(
+    class SleepState(
         val minutes: Int?,
         val endsAt: Long?,
         val afterChapter: Boolean,
@@ -219,7 +219,7 @@ class BookPlayer private constructor(
         fun isOver(now: Long) = endsAt != null && endsAt <= now
 
         companion object {
-            val OFF = Sleep(null, null, false)
+            val OFF = SleepState(null, null, false)
         }
     }
 
@@ -292,9 +292,9 @@ class BookPlayer private constructor(
                     if (playWhenReady) {
                         heard = false
                         // The timer's callback stands still while a paused phone is in deep sleep, so it is set again.
-                        sleep(if (sleep.isOver(System.currentTimeMillis())) Sleep.OFF else sleep)
+                        sleep(if (sleep.isOver(System.currentTimeMillis())) SleepState.OFF else sleep)
                         if (ended) seek(0) else rewindAfterPause()
-                        autoSleepStart.played()
+                        autoSleepTrigger.played()
                         sleepAutomatically()
                     } else {
                         if (heard) pausedAt = System.currentTimeMillis()
@@ -443,7 +443,7 @@ class BookPlayer private constructor(
     fun unload(sync: Boolean) {
         if (sync) persist()
         book = null
-        sleep = Sleep.OFF
+        sleep = SleepState.OFF
         main.removeCallbacks(sleepTimer)
         // Stopping leaves the player set to play, so the next book would not count as a new start.
         exo.playWhenReady = false
@@ -487,7 +487,7 @@ class BookPlayer private constructor(
         exo.volume = volume
     }
 
-    fun sleep(next: Sleep) {
+    fun sleep(next: SleepState) {
         main.removeCallbacks(sleepTimer)
         sleep = next
         next.endsAt?.let { main.postDelayed(sleepTimer, (it - System.currentTimeMillis()).coerceAtLeast(0)) }
@@ -495,15 +495,15 @@ class BookPlayer private constructor(
     }
 
     private fun fallAsleep() {
-        sleep(Sleep.OFF)
+        sleep(SleepState.OFF)
         exo.playWhenReady = false
     }
 
     private fun sleepAutomatically() {
         val autoSleep = AppStorage(context).appSettings().autoSleep ?: return
-        if (!autoSleepStart.isDue(autoSleep.isSleepTime(LocalTime.now()), timerRuns = !sleep.isOff)) return
+        if (!autoSleepTrigger.isDue(autoSleep.isSleepTime(LocalTime.now()), timerRuns = !sleep.isOff)) return
         val endsAt = System.currentTimeMillis() + autoSleep.minutes * MINUTE_MS
-        sleep(Sleep(autoSleep.minutes, endsAt, afterChapter = false))
+        sleep(SleepState(autoSleep.minutes, endsAt, afterChapter = false))
     }
 
     // The position grows by a fraction of a second between ticks while playing, more only for a seek. A seek past the

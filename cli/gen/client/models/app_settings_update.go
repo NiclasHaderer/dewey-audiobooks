@@ -3,7 +3,7 @@
 package models
 
 type AppSettingsUpdate struct {
-	WholeBookProgress      Patch[bool]      `json:"wholeBookProgress,omitzero"`
-	ContinueListeningWeeks Patch[int32]     `json:"continueListeningWeeks,omitzero"`
-	AutoSleep              Patch[AutoSleep] `json:"autoSleep,omitzero"`
+	WholeBookProgress      Patch[bool]              `json:"wholeBookProgress,omitzero"`
+	ContinueListeningWeeks Patch[int32]             `json:"continueListeningWeeks,omitzero"`
+	AutoSleep              Patch[AutoSleepSettings] `json:"autoSleep,omitzero"`
 }

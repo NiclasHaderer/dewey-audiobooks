@@ -57,7 +57,7 @@ private class StoredSettings(
 @Serializable
 class AppSettings(
     val wholeBookProgress: Boolean = false,
-    val autoSleep: AutoSleep? = null,
+    val autoSleep: AutoSleepSettings? = null,
 )
 
 internal fun parseAppSettings(stored: String): AppSettings? =

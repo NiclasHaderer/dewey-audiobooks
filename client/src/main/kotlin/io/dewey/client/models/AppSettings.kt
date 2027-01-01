@@ -4,7 +4,7 @@ import kotlinx.serialization.Serializable
 
 @Serializable
 data class AppSettings(
-    val autoSleep: AutoSleep,
+    val autoSleep: AutoSleepSettings,
     val continueListeningWeeks: Int,
     val wholeBookProgress: Boolean,
 )

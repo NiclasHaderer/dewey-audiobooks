@@ -11,7 +11,7 @@ class AutoSleepTest {
         to: String,
         time: String,
         enabled: Boolean = true,
-    ) = AutoSleep(enabled, from, to, 30).isSleepTime(LocalTime.parse(time))
+    ) = AutoSleepSettings(enabled, from, to, 30).isSleepTime(LocalTime.parse(time))
 
     @Test
     fun `a window within one day includes its start but not its end`() {
@@ -41,25 +41,25 @@ class AutoSleepTest {
 
     @Test
     fun `playing during sleep time starts a timer once, and again when the book is played again`() {
-        val start = AutoSleepStart()
-        assertTrue(start.isDue(isSleepTime = true, timerRuns = false))
-        assertFalse(start.isDue(isSleepTime = true, timerRuns = false))
+        val trigger = AutoSleepTrigger()
+        assertTrue(trigger.isDue(isSleepTime = true, timerRuns = false))
+        assertFalse(trigger.isDue(isSleepTime = true, timerRuns = false))
 
-        start.played()
-        assertTrue(start.isDue(isSleepTime = true, timerRuns = false))
+        trigger.played()
+        assertTrue(trigger.isDue(isSleepTime = true, timerRuns = false))
     }
 
     @Test
     fun `a book that already plays gets its timer when sleep time begins`() {
-        val start = AutoSleepStart()
-        assertFalse(start.isDue(isSleepTime = false, timerRuns = false))
-        assertTrue(start.isDue(isSleepTime = true, timerRuns = false))
+        val trigger = AutoSleepTrigger()
+        assertFalse(trigger.isDue(isSleepTime = false, timerRuns = false))
+        assertTrue(trigger.isDue(isSleepTime = true, timerRuns = false))
     }
 
     @Test
     fun `a timer the listener picked is left alone, also after they turn it off`() {
-        val start = AutoSleepStart()
-        assertFalse(start.isDue(isSleepTime = true, timerRuns = true))
-        assertFalse(start.isDue(isSleepTime = true, timerRuns = false))
+        val trigger = AutoSleepTrigger()
+        assertFalse(trigger.isDue(isSleepTime = true, timerRuns = true))
+        assertFalse(trigger.isDue(isSleepTime = true, timerRuns = false))
     }
 }

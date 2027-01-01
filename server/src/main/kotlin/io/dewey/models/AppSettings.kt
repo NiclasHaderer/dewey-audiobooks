@@ -16,7 +16,7 @@ private const val AUTO_SLEEP = "Starts a sleep timer by itself when a book plays
 private val TIME = Regex("([01]\\d|2[0-3]):[0-5]\\d")
 
 @Serializable
-data class AutoSleep(
+data class AutoSleepSettings(
     val enabled: Boolean,
     @Description("Local time like 22:00")
     val from: String,
@@ -32,7 +32,7 @@ data class AppSettings(
     @Description(CONTINUE_LISTENING_WEEKS)
     val continueListeningWeeks: Int,
     @Description(AUTO_SLEEP)
-    val autoSleep: AutoSleep,
+    val autoSleep: AutoSleepSettings,
 )
 
 @Serializable
@@ -41,7 +41,7 @@ data class AppSettingsUpdate(
     @Description(CONTINUE_LISTENING_WEEKS)
     val continueListeningWeeks: Patch<Int> = Patch.Absent,
     @Description(AUTO_SLEEP)
-    val autoSleep: Patch<AutoSleep> = Patch.Absent,
+    val autoSleep: Patch<AutoSleepSettings> = Patch.Absent,
 ) : ValidateObject {
     override suspend fun RoutingContext.validateBody() {
         continueListeningWeeks.ifSet {

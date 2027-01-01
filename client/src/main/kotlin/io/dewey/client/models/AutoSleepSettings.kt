@@ -3,7 +3,7 @@ package io.dewey.client.models
 import kotlinx.serialization.Serializable
 
 @Serializable
-data class AutoSleep(
+data class AutoSleepSettings(
     val enabled: Boolean,
     val from: String,
     val minutes: Int,

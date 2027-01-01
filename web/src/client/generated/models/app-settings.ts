@@ -1,7 +1,7 @@
-import type { AutoSleep } from "./auto-sleep"
+import type { AutoSleepSettings } from "./auto-sleep-settings"
 
 export interface AppSettings {
-  autoSleep: AutoSleep
+  autoSleep: AutoSleepSettings
   continueListeningWeeks: number
   wholeBookProgress: boolean
 }
