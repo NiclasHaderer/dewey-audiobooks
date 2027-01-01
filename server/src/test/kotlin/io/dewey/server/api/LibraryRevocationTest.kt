@@ -57,7 +57,7 @@ class LibraryRevocationTest : DeweyTest() {
             assertTrue(api.getContinueListening(headers = token).body().any { it.title == "Dune" })
             assertTrue(
                 api
-                    .getListeningHistory(headers = token)
+                    .getListeningHistory(timeZone = "UTC", headers = token)
                     .body()
                     .items
                     .any { it.book?.title == "Dune" },
@@ -74,11 +74,13 @@ class LibraryRevocationTest : DeweyTest() {
             assertTrue(api.getContinueListening(headers = token).body().isEmpty())
             assertTrue(
                 api
-                    .getListeningHistory(headers = token)
+                    .getListeningHistory(timeZone = "UTC", headers = token)
                     .body()
                     .items
                     .isEmpty(),
             )
+            assertTrue(api.getListeningDays("UTC", token).body().isEmpty())
+            assertTrue(api.listListenedBooks(timeZone = "UTC", headers = token).body().isEmpty())
             assertTrue(api.listLibraries(token).body().isEmpty(), "the library itself must not be listed")
 
             val search = api.searchInAllLibraries(query = "Dune", headers = token).body()

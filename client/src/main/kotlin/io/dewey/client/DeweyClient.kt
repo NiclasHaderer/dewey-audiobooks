@@ -8,12 +8,13 @@ import io.ktor.client.call.*
 import io.ktor.client.plugins.*
 import io.ktor.http.*
 import io.ktor.util.reflect.*
+import kotlinx.datetime.LocalDate
 import java.io.ByteArrayInputStream
 import kotlin.uuid.Uuid
 
 interface DeweyClient {
     val apiVersion: String
-        get() = "0.0.13"
+        get() = "0.0.14"
 
     suspend fun autoMatchAuthor(
         id: Uuid,
@@ -210,9 +211,19 @@ interface DeweyClient {
         onAfterRequest: OnAfterRequest<Unit, Library> = { _, _ -> },
     ): OpenApiHttpResponse<Library>
 
+    suspend fun getListeningDays(
+        timeZone: String,
+        headers: Headers = Headers.Empty,
+        onBeforeRequest: OnBeforeRequest<Unit> = { _, _ -> },
+        onAfterRequest: OnAfterRequest<Unit, List<ListeningDay>> = { _, _ -> },
+    ): OpenApiHttpResponse<List<ListeningDay>>
+
     suspend fun getListeningHistory(
+        timeZone: String,
+        from: LocalDate? = null,
         limit: Int? = null,
         offset: Long? = null,
+        to: LocalDate? = null,
         headers: Headers = Headers.Empty,
         onBeforeRequest: OnBeforeRequest<Unit> = { _, _ -> },
         onAfterRequest: OnAfterRequest<Unit, PaginatedResponse<ListeningHistoryEntry>> = { _, _ -> },
@@ -354,6 +365,16 @@ interface DeweyClient {
         onBeforeRequest: OnBeforeRequest<Unit> = { _, _ -> },
         onAfterRequest: OnAfterRequest<Unit, List<Library>> = { _, _ -> },
     ): OpenApiHttpResponse<List<Library>>
+
+    suspend fun listListenedBooks(
+        timeZone: String,
+        from: LocalDate? = null,
+        limit: Int? = null,
+        to: LocalDate? = null,
+        headers: Headers = Headers.Empty,
+        onBeforeRequest: OnBeforeRequest<Unit> = { _, _ -> },
+        onAfterRequest: OnAfterRequest<Unit, List<ListenedBook>> = { _, _ -> },
+    ): OpenApiHttpResponse<List<ListenedBook>>
 
     suspend fun listMetadataAgents(
         headers: Headers = Headers.Empty,

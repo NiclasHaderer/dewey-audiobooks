@@ -8,6 +8,7 @@ import io.ktor.client.call.*
 import io.ktor.client.plugins.*
 import io.ktor.http.*
 import io.ktor.util.reflect.*
+import kotlinx.datetime.LocalDate
 import java.io.ByteArrayInputStream
 import kotlin.uuid.Uuid
 
@@ -634,9 +635,36 @@ abstract class DeweyClientImpl(
             )
         }
 
+    override suspend fun getListeningDays(
+        timeZone: String,
+        headers: Headers,
+        onBeforeRequest: OnBeforeRequest<Unit>,
+        onAfterRequest: OnAfterRequest<Unit, List<ListeningDay>>,
+    ): OpenApiHttpResponse<List<ListeningDay>> =
+        run {
+            makeRequest(
+                RequestMetadata(
+                    path = "/api/me/listening-days",
+                    method = HttpMethod("GET"),
+                    headers = headers,
+                    body = Unit,
+                    shouldLogin = true,
+                    securitySchema = "normal",
+                    queryParameters = mapOf("timeZone" to timeZone),
+                ),
+                typeInfo<Unit>(),
+                typeInfo<List<ListeningDay>>(),
+                onBeforeRequest = onBeforeRequest,
+                onAfterRequest = onAfterRequest,
+            )
+        }
+
     override suspend fun getListeningHistory(
+        timeZone: String,
+        from: LocalDate?,
         limit: Int?,
         offset: Long?,
+        to: LocalDate?,
         headers: Headers,
         onBeforeRequest: OnBeforeRequest<Unit>,
         onAfterRequest: OnAfterRequest<Unit, PaginatedResponse<ListeningHistoryEntry>>,
@@ -650,7 +678,13 @@ abstract class DeweyClientImpl(
                     body = Unit,
                     shouldLogin = true,
                     securitySchema = "normal",
-                    queryParameters = mapOf("limit" to limit, "offset" to offset),
+                    queryParameters = mapOf(
+                        "from" to from,
+                        "limit" to limit,
+                        "offset" to offset,
+                        "timeZone" to timeZone,
+                        "to" to to,
+                    ),
                 ),
                 typeInfo<Unit>(),
                 typeInfo<PaginatedResponse<ListeningHistoryEntry>>(),
@@ -1080,6 +1114,33 @@ abstract class DeweyClientImpl(
                 ),
                 typeInfo<Unit>(),
                 typeInfo<List<Library>>(),
+                onBeforeRequest = onBeforeRequest,
+                onAfterRequest = onAfterRequest,
+            )
+        }
+
+    override suspend fun listListenedBooks(
+        timeZone: String,
+        from: LocalDate?,
+        limit: Int?,
+        to: LocalDate?,
+        headers: Headers,
+        onBeforeRequest: OnBeforeRequest<Unit>,
+        onAfterRequest: OnAfterRequest<Unit, List<ListenedBook>>,
+    ): OpenApiHttpResponse<List<ListenedBook>> =
+        run {
+            makeRequest(
+                RequestMetadata(
+                    path = "/api/me/listened-books",
+                    method = HttpMethod("GET"),
+                    headers = headers,
+                    body = Unit,
+                    shouldLogin = true,
+                    securitySchema = "normal",
+                    queryParameters = mapOf("from" to from, "limit" to limit, "timeZone" to timeZone, "to" to to),
+                ),
+                typeInfo<Unit>(),
+                typeInfo<List<ListenedBook>>(),
                 onBeforeRequest = onBeforeRequest,
                 onAfterRequest = onAfterRequest,
             )

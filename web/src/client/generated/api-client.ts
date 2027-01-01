@@ -46,6 +46,8 @@ import type {
   JobSchedulePreview,
   Library,
   LibrarySearchResult,
+  ListenedBook,
+  ListeningDay,
   ListeningHistoryEntry,
   LoginSession,
   MetadataAgentApiModel,
@@ -97,7 +99,7 @@ export const createApi = (
 ) => {
   const defaultHeadersImpl = new Headers(defaultHeaders)
   return {
-    apiVersion: "0.0.13",
+    apiVersion: "0.0.14",
     autoMatchAuthor: (
       { id, libraryId }: { id: UUID; libraryId: UUID },
       headers: HeadersInit = {},
@@ -512,13 +514,35 @@ export const createApi = (
         true
       )
     },
+    getListeningDays: (
+      { timeZone }: { timeZone: string },
+      headers: HeadersInit = {},
+      interceptors: ApiInterceptor[] = []
+    ): Promise<ApiResponse<Array<ListeningDay>>> => {
+      return _request(
+        _createUrl(`/api/me/listening-days`, { timeZone }),
+        "GET",
+        "json",
+        _mergeHeaders(defaultHeadersImpl, headers),
+        undefined,
+        [...defaultInterceptors, ...interceptors],
+        executor,
+        true
+      )
+    },
     getListeningHistory: (
-      { limit, offset }: { limit?: number; offset?: number },
+      {
+        from,
+        limit,
+        offset,
+        timeZone,
+        to,
+      }: { from?: string | null; limit?: number; offset?: number; timeZone: string; to?: string | null },
       headers: HeadersInit = {},
       interceptors: ApiInterceptor[] = []
     ): Promise<ApiResponse<PaginatedResponse<ListeningHistoryEntry>>> => {
       return _request(
-        _createUrl(`/api/me/history`, { limit, offset }),
+        _createUrl(`/api/me/history`, { from, limit, offset, timeZone, to }),
         "GET",
         "json",
         _mergeHeaders(defaultHeadersImpl, headers),
@@ -798,6 +822,22 @@ export const createApi = (
     ): Promise<ApiResponse<Array<Library>>> => {
       return _request(
         `/api/libraries`,
+        "GET",
+        "json",
+        _mergeHeaders(defaultHeadersImpl, headers),
+        undefined,
+        [...defaultInterceptors, ...interceptors],
+        executor,
+        true
+      )
+    },
+    listListenedBooks: (
+      { from, limit, timeZone, to }: { from?: string | null; limit?: number; timeZone: string; to?: string | null },
+      headers: HeadersInit = {},
+      interceptors: ApiInterceptor[] = []
+    ): Promise<ApiResponse<Array<ListenedBook>>> => {
+      return _request(
+        _createUrl(`/api/me/listened-books`, { from, limit, timeZone, to }),
         "GET",
         "json",
         _mergeHeaders(defaultHeadersImpl, headers),

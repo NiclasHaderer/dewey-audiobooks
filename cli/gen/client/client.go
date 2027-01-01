@@ -9,7 +9,7 @@ import (
 	"net/url"
 )
 
-const APIVersion = "0.0.13"
+const APIVersion = "0.0.14"
 
 func (c *Client) AutoMatchAuthor(ctx context.Context, libraryID models.UUID, id models.UUID) (models.Author, error) {
 	r := request{
@@ -332,19 +332,42 @@ func (c *Client) GetLibrary(ctx context.Context, libraryID models.UUID) (models.
 	return out, err
 }
 
-type GetListeningHistoryOptions struct {
-	Limit  *int32
-	Offset *int64
+func (c *Client) GetListeningDays(ctx context.Context, timeZone string) (models.List[models.ListeningDay], error) {
+	query := url.Values{}
+	query.Set("timeZone", queryValue(timeZone))
+	r := request{
+		method:  "GET",
+		path:    "/api/me/listening-days",
+		query:   query,
+		secured: true,
+	}
+	var out models.List[models.ListeningDay]
+	err := c.json(ctx, r, &out)
+	return out, err
 }
 
-func (c *Client) GetListeningHistory(ctx context.Context, opts *GetListeningHistoryOptions) (models.PaginatedResponse[models.ListeningHistoryEntry], error) {
+type GetListeningHistoryOptions struct {
+	From   *models.Date
+	Limit  *int32
+	Offset *int64
+	To     *models.Date
+}
+
+func (c *Client) GetListeningHistory(ctx context.Context, timeZone string, opts *GetListeningHistoryOptions) (models.PaginatedResponse[models.ListeningHistoryEntry], error) {
 	query := url.Values{}
+	query.Set("timeZone", queryValue(timeZone))
 	if opts != nil {
+		if opts.From != nil {
+			query.Set("from", queryValue(*opts.From))
+		}
 		if opts.Limit != nil {
 			query.Set("limit", queryValue(*opts.Limit))
 		}
 		if opts.Offset != nil {
 			query.Set("offset", queryValue(*opts.Offset))
+		}
+		if opts.To != nil {
+			query.Set("to", queryValue(*opts.To))
 		}
 	}
 	r := request{
@@ -686,6 +709,37 @@ func (c *Client) ListLibraries(ctx context.Context) (models.List[models.Library]
 		secured: true,
 	}
 	var out models.List[models.Library]
+	err := c.json(ctx, r, &out)
+	return out, err
+}
+
+type ListListenedBooksOptions struct {
+	From  *models.Date
+	Limit *int32
+	To    *models.Date
+}
+
+func (c *Client) ListListenedBooks(ctx context.Context, timeZone string, opts *ListListenedBooksOptions) (models.List[models.ListenedBook], error) {
+	query := url.Values{}
+	query.Set("timeZone", queryValue(timeZone))
+	if opts != nil {
+		if opts.From != nil {
+			query.Set("from", queryValue(*opts.From))
+		}
+		if opts.Limit != nil {
+			query.Set("limit", queryValue(*opts.Limit))
+		}
+		if opts.To != nil {
+			query.Set("to", queryValue(*opts.To))
+		}
+	}
+	r := request{
+		method:  "GET",
+		path:    "/api/me/listened-books",
+		query:   query,
+		secured: true,
+	}
+	var out models.List[models.ListenedBook]
 	err := c.json(ctx, r, &out)
 	return out, err
 }

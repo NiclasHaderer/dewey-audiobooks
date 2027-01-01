@@ -1,4 +1,5 @@
 import {
+  HistoryIcon,
   KeyRoundIcon,
   LibraryIcon,
   ListChecksIcon,
@@ -16,6 +17,7 @@ export const accountItem: NavEntry = { href: href("/settings/account"), Icon: Us
 export const appItem: NavEntry = { href: href("/settings/app"), Icon: SlidersHorizontalIcon, label: "App" }
 export const userItems: NavEntry[] = [
   accountItem,
+  { href: href("/settings/history"), Icon: HistoryIcon, label: "Listening", needsServer: true },
   appItem,
   { href: href("/settings/tokens"), Icon: KeyRoundIcon, label: "Access tokens", needsServer: true },
 ]

@@ -1,8 +1,9 @@
-import { queryOptions } from "@tanstack/react-query"
+import { infiniteQueryOptions, keepPreviousData, queryOptions } from "@tanstack/react-query"
 import webLicensesUrl from "@dewey/assets/third-party-licenses.json?url"
 import { Api, MetadataAgentID, Order, PaginatedResponse, Sort, ThirdPartyLicense, UUID } from "@dewey/client"
 import { lastKnown, orOffline } from "@dewey/client/offline"
 import { bookDownloads, offlineLibrary } from "@dewey/downloads"
+import { DaySpan } from "@dewey/lib/listening-days"
 import { appSettings } from "@dewey/state/app-settings"
 
 type Resource = "books" | "series" | "authors"
@@ -18,7 +19,11 @@ type ListFn<T> = (params: {
 }) => Promise<PaginatedResponse<T>>
 
 const PAGE_SIZE = 30
+const HISTORY_PAGE_SIZE = 50
+const RANKING_SIZE = 50
 const NAME_PAGE_SIZE = 50
+
+const timeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone
 
 const libraryContent = ["library"] as const
 const librarySearches = ["library-search"] as const
@@ -130,6 +135,28 @@ export const queries = {
     queryFn: () => Api.listUsers(),
     meta: { action: "load users" },
   }),
+  listeningDays: queryOptions({
+    queryKey: ["listening-days"] as const,
+    queryFn: () => Api.getListeningDays({ timeZone: timeZone() }),
+    meta: { action: "load how long you listened" },
+  }),
+  listeningHistory: (span: DaySpan) =>
+    infiniteQueryOptions({
+      queryKey: ["listening-history", span] as const,
+      queryFn: ({ pageParam }) =>
+        Api.getListeningHistory({ ...span, timeZone: timeZone(), limit: HISTORY_PAGE_SIZE, offset: pageParam }),
+      initialPageParam: 0,
+      placeholderData: keepPreviousData,
+      getNextPageParam: ({ offset, limit, total }) => (offset + limit < total ? offset + limit : undefined),
+      meta: { action: "load your listening history" },
+    }),
+  listenedBooks: (span: DaySpan) =>
+    queryOptions({
+      queryKey: ["listened-books", span] as const,
+      queryFn: () => Api.listListenedBooks({ ...span, timeZone: timeZone(), limit: RANKING_SIZE }),
+      placeholderData: keepPreviousData,
+      meta: { action: "load the books you listened to" },
+    }),
   sessions: queryOptions({
     queryKey: ["sessions"] as const,
     queryFn: () => Api.listSessions(),

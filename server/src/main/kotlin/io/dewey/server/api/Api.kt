@@ -29,9 +29,11 @@ import io.dewey.server.plugins.auth.UserScoped
 import io.dewey.server.plugins.auth.assertLibraryPermissions
 import io.ktor.resources.Resource
 import io.ktor.server.routing.RoutingContext
+import kotlinx.datetime.LocalDate
 import kotlin.uuid.Uuid
 
 private const val LIMIT = "How many items to list, 20 by default"
+private const val TIME_ZONE = "The time zone the days start and end in, e.g. Europe/Vienna"
 private const val OFFSET = "How many items to skip, to page through the rest"
 private const val ORDER = "Sort ascending or descending, ascending by default"
 private const val SORT = "Sort by title or name, or by when it was added, by title or name by default"
@@ -307,6 +309,44 @@ class Api {
             val limit: Int = 20,
             @Description(OFFSET)
             val offset: Long = 0,
+            @Description("Only list what you started listening to on this day or later")
+            val from: LocalDate? = null,
+            @Description("Only list what you started listening to on this day or earlier")
+            val to: LocalDate? = null,
+            @Description(TIME_ZONE)
+            val timeZone: String,
+            private val parent: Me,
+        )
+
+        @Summary(
+            "Get listening days",
+            method = "GET",
+            command = "listening-days",
+            description = "Show how long you listened on each day, leaving out days without any",
+        )
+        @Resource("listening-days")
+        data class ListeningDays(
+            @Description(TIME_ZONE)
+            val timeZone: String,
+            private val parent: Me,
+        )
+
+        @Summary(
+            "List listened books",
+            method = "GET",
+            command = "listened-books",
+            description = "Rank books by how long you listened to them, leaving out deleted ones",
+        )
+        @Resource("listened-books")
+        data class ListenedBooks(
+            @Description("Only count what you started listening to on this day or later")
+            val from: LocalDate? = null,
+            @Description("Only count what you started listening to on this day or earlier")
+            val to: LocalDate? = null,
+            @Description(TIME_ZONE)
+            val timeZone: String,
+            @Description(LIMIT)
+            val limit: Int = 20,
             private val parent: Me,
         )
 
