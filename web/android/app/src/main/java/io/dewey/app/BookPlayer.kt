@@ -268,16 +268,6 @@ class BookPlayer private constructor(
         emit()
     }
 
-    private suspend fun repeatEvery(
-        periodMs: Long,
-        task: () -> Unit,
-    ) {
-        while (true) {
-            delay(periodMs)
-            task()
-        }
-    }
-
     private var sleepTimer: Job? = null
 
     init {
@@ -336,12 +326,13 @@ class BookPlayer private constructor(
                     if (isPlaying) {
                         whilePlaying =
                             scope.launch {
-                                launch { repeatEvery(FOLLOW_MS, ::followPosition) }
-                                launch {
-                                    repeatEvery(SAVE_MS) {
-                                        persist()
-                                        sleepAutomatically()
+                                while (true) {
+                                    repeat(FOLLOWS_PER_SAVE) {
+                                        delay(FOLLOW_MS)
+                                        followPosition()
                                     }
+                                    persist()
+                                    sleepAutomatically()
                                 }
                             }
                     }
@@ -664,7 +655,7 @@ class BookPlayer private constructor(
 
     companion object {
         private const val FOLLOW_MS = 250L
-        private const val SAVE_MS = 15_000L
+        private const val FOLLOWS_PER_SAVE = 60
         private const val NATURAL_STEP_MS = 5_000L
         private const val RESUME = "resume"
         private const val MIN_BUFFER_MS = 120_000
