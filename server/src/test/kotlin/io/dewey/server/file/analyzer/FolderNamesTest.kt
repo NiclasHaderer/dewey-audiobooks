@@ -110,6 +110,7 @@ class FolderNamesTest {
             "Author/12 Rules for Life/1.mp3" to FolderNames("12 Rules for Life", listOf("Author")),
             "Author/Apollo - 13/1.mp3" to FolderNames("Apollo - 13", listOf("Author")),
             "Author/01 - Title/1.mp3" to FolderNames("Title", listOf("Author")),
+            "Author/1984 - Vol 3/1.mp3" to FolderNames("1984 - Vol 3", listOf("Author")),
         )
     }
 
@@ -126,6 +127,13 @@ class FolderNamesTest {
             "Title - Vol 2 (1994)" to inSeries("Title", seriesIndex = 2f, year = 1994),
             "Book 2 (1994)" to inSeries("Book 2", seriesIndex = 2f, year = 1994),
             "2 - 1994 - Title" to inSeries("Title", seriesIndex = 2f, year = 1994),
+            "3. 1994 - Title" to inSeries("Title", seriesIndex = 3f, year = 1994),
+            "2 - 1994-Title" to inSeries("Title", seriesIndex = 2f, year = 1994),
+            "01. 1994-Title" to inSeries("Title", seriesIndex = 1f, year = 1994),
+            "1984 (1949) - Unabridged" to inSeries("1984 - Unabridged", year = 1949),
+            "Title [B07XK4M2QD] (Unabridged)" to inSeries("Title (Unabridged)", asin = "B07XK4M2QD"),
+            "Title -" to inSeries("Title"),
+            "Title {Ada Moss} (1994)" to inSeries("Title", year = 1994, narrators = listOf("Ada Moss")),
             "1994 - 1. Title" to inSeries("Title", seriesIndex = 1f, year = 1994),
             "1994 - 01 Title" to inSeries("Title", seriesIndex = 1f, year = 1994),
             "1984 - Book 1" to inSeries("1984", seriesIndex = 1f),

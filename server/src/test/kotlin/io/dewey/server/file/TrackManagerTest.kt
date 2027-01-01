@@ -132,9 +132,8 @@ class TrackManagerTest : DeweyTest() {
                 book: String,
                 index: Float,
             ) = AudioFileAnalysisResult(
-                title = book,
-                book = book,
                 metadata = FileMetadata(
+                    title = book,
                     authors = listOf("Dan Brown"),
                     book = book,
                     series = "Robert Langdon",
@@ -180,9 +179,8 @@ class TrackManagerTest : DeweyTest() {
         cover: ByteArray,
         fileName: String = bookWithSeries.absolutePathString(),
     ) = AudioFileAnalysisResult(
-        title = "Angels and Demons",
-        book = "Angels and Demons",
         metadata = FileMetadata(
+            title = "Angels and Demons",
             authors = listOf("Dan Brown"),
             book = "Angels and Demons",
             series = "Robert Langdon",
@@ -241,9 +239,8 @@ class TrackManagerTest : DeweyTest() {
 
     private fun taggedWithSeries(series: String?) =
         AudioFileAnalysisResult(
-            title = "Angels and Demons",
-            book = "Angels and Demons",
             metadata = FileMetadata(
+                title = "Angels and Demons",
                 authors = listOf("Dan Brown"),
                 book = "Angels and Demons",
                 series = series,
@@ -274,9 +271,8 @@ class TrackManagerTest : DeweyTest() {
         publisher: String? = null,
         isbn: String? = null,
     ) = AudioFileAnalysisResult(
-        title = "Angels and Demons",
-        book = "Angels and Demons",
         metadata = FileMetadata(
+            title = "Angels and Demons",
             authors = listOf("Dan Brown"),
             book = "Angels and Demons",
             series = "Robert Langdon",

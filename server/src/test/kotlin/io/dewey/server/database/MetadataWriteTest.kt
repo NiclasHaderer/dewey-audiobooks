@@ -81,9 +81,8 @@ class MetadataWriteTest : DeweyTest() {
         book: String = "A Book",
         path: String = "/media/books/A Book/01.mp3",
     ) = AudioFileAnalysisResult(
-        title = "Chapter 1",
-        book = book,
         metadata = FileMetadata(
+            title = "Chapter 1",
             authors = authors,
             book = book,
             series = series,

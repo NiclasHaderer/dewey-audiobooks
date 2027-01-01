@@ -54,6 +54,7 @@ import java.nio.file.Path
 import java.nio.file.attribute.BasicFileAttributes
 import kotlin.io.path.absolute
 import kotlin.io.path.fileSize
+import kotlin.io.path.nameWithoutExtension
 import kotlin.io.path.readAttributes
 import kotlin.uuid.Uuid
 
@@ -126,7 +127,7 @@ class TrackManager : KoinComponent {
         val row =
             TrackRow(
                 id = track?.id ?: Uuid.random(),
-                title = scan.title,
+                title = scan.metadata.title ?: Path.of(scan.path).nameWithoutExtension,
                 durationMs = scan.durationMs,
                 fileModifiedAt = scan.lastModified,
                 sizeBytes = scan.sizeBytes,
@@ -136,7 +137,7 @@ class TrackManager : KoinComponent {
                 scanIndex = library.scanIndex,
                 trackNr = scan.metadata.trackNr,
                 discNr = scan.metadata.discNr,
-                chapters = scan.chapters,
+                chapters = scan.metadata.chapters,
             )
         if (track != null) TrackTable.update(row) else TrackTable.insert(row)
     }
@@ -196,14 +197,14 @@ class TrackManager : KoinComponent {
         scan: AudioFileAnalysisResult,
         authorIds: List<Uuid>,
         library: LibraryRow,
-    ): Uuid =
-        bookRepository.findByTaggedName(bookTitle = scan.book, authorIds = authorIds, libraryId = library.id)?.id
-            ?: run {
-                log.info { "Created new book: ${scan.book}" }
-                BookTable.create(library.id, scan.book, taggedName = scan.book).also {
-                    autoMatcher.matchOnCommit(AutoMatchRequest(MatchableEntity.BOOK, it, library.id))
-                }
-            }
+    ): Uuid {
+        val title = scan.metadata.book!!
+        bookRepository.findByTaggedName(title, authorIds, library.id)?.let { return it.id }
+        log.info { "Created new book: $title" }
+        return BookTable.create(library.id, title, taggedName = title).also {
+            autoMatcher.matchOnCommit(AutoMatchRequest(MatchableEntity.BOOK, it, library.id))
+        }
+    }
 
     // Tracks of one book that disagree about their tags leave it up to whichever is imported last
     context(_: Transaction)
@@ -227,7 +228,7 @@ class TrackManager : KoinComponent {
         BookTable.update(
             book,
             book.copy(
-                title = write.value(BookField.TITLE, book.title) { scan.book },
+                title = write.value(BookField.TITLE, book.title) { scan.metadata.book!! },
                 coverID = write.value(BookField.COVER_ID, book.coverID) { getOrCreateImage(scan.metadata.cover, it) },
                 language = write.value(BookField.LANGUAGE, book.language) { scan.metadata.language },
                 description = write.value(BookField.DESCRIPTION, book.description) { scan.metadata.description },

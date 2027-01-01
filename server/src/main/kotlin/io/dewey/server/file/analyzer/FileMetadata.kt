@@ -1,6 +1,7 @@
 package io.dewey.server.file.analyzer
 
 import io.dewey.metadata.responses.MetadataLanguage
+import io.dewey.server.database.tables.TrackChapter
 import kotlinx.datetime.LocalDate
 
 /** What one analyzer knows about a file. Anything it does not know is empty, so that another one can fill it. */
@@ -21,6 +22,7 @@ class FileMetadata(
     val publisher: String? = null,
     val genres: List<String> = emptyList(),
     val cover: ByteArray? = null,
+    val chapters: List<TrackChapter> = emptyList(),
 ) {
     /** A file without an author or a book has no place in the library. */
     val isComplete get() = authors.isNotEmpty() && book != null
@@ -47,6 +49,7 @@ class FileMetadata(
             publisher = publisher ?: other.publisher,
             genres = genres.ifEmpty { other.genres },
             cover = cover ?: other.cover,
+            chapters = chapters.ifEmpty { other.chapters },
         )
     }
 }

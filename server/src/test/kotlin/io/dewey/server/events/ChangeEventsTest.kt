@@ -105,9 +105,8 @@ class ChangeEventsTest : DeweyTest() {
 
     private fun file(book: String) =
         AudioFileAnalysisResult(
-            title = "Chapter 1",
-            book = book,
             metadata = FileMetadata(
+                title = "Chapter 1",
                 authors = listOf("Frank Herbert"),
                 book = book,
             ),

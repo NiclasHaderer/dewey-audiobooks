@@ -68,11 +68,19 @@ class AudioFileAnalyzersTest {
 
         assertEquals(
             "from folders",
-            registered.forNames(listOf("folders", "tags")).analyze(file, testResources)?.book,
+            registered
+                .forNames(listOf("folders", "tags"))
+                .analyze(file, testResources)
+                ?.metadata
+                ?.book,
         )
         assertEquals(
             "from tags",
-            registered.forNames(listOf("tags", "folders")).analyze(file, testResources)?.book,
+            registered
+                .forNames(listOf("tags", "folders"))
+                .analyze(file, testResources)
+                ?.metadata
+                ?.book,
         )
     }
 
@@ -82,7 +90,7 @@ class AudioFileAnalyzersTest {
 
         val analyzed = analyzers(tags).forNames(listOf("nope", "tags")).analyze(file, testResources)
 
-        assertEquals("from tags", analyzed?.book)
+        assertEquals("from tags", analyzed?.metadata?.book)
     }
 
     @Test
@@ -111,7 +119,7 @@ class AudioFileAnalyzersTest {
                 .forNames(listOf("tags", "folders"), combineFields = true)
                 .analyze(file, testResources)
 
-        assertEquals("from tags", analyzed?.book, "the winner keeps the fields it filled")
+        assertEquals("from tags", analyzed?.metadata?.book, "the winner keeps the fields it filled")
         assertEquals("from tags", analyzed?.metadata?.description)
         assertEquals("Discworld", analyzed?.metadata?.series, "an empty field is taken from the next analyzer")
         assertEquals(listOf("Stephen Briggs"), analyzed?.metadata?.narrators)
@@ -127,7 +135,7 @@ class AudioFileAnalyzersTest {
                 .forNames(listOf("tags", "folders"), combineFields = true)
                 .analyze(file, testResources)
 
-        assertEquals("from folders", analyzed?.book)
+        assertEquals("from folders", analyzed?.metadata?.book)
         assertEquals("Discworld", analyzed?.metadata?.series)
     }
 
@@ -148,10 +156,13 @@ class AudioFileAnalyzersTest {
         val tags = StubAnalyzer("tags", FileMetadata(description = "from tags"))
         val folders = StubAnalyzer("folders", result("from folders"))
 
-        assertEquals("from folders" to "from tags", combined(tags, folders)?.let { it.book to it.metadata.description })
+        assertEquals(
+            "from folders" to "from tags",
+            combined(tags, folders)?.let { it.metadata.book to it.metadata.description },
+        )
         assertNull(combined(tags))
         val first = analyzers(tags, folders).forNames(listOf("tags", "folders")).analyze(file, testResources)
-        assertEquals("from folders" to null, first?.let { it.book to it.metadata.description })
+        assertEquals("from folders" to null, first?.let { it.metadata.book to it.metadata.description })
     }
 
     @Test

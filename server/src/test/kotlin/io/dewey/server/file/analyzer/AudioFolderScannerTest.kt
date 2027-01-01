@@ -45,7 +45,10 @@ class AudioFolderScannerTest {
         val result =
             analyze("Ada Moss/Tides/01 - Ebb.flac", "ARTIST=Ben Holt", "ALBUM=Other", "TITLE=Flow", "TRACKNUMBER=9")
         assertEquals(listOf("Ada Moss"), result.metadata.authors)
-        assertEquals(listOf("Tides", "Ebb", 1), listOf(result.book, result.title, result.metadata.trackNr))
+        assertEquals(
+            listOf("Tides", "Ebb", 1),
+            listOf(result.metadata.book, result.metadata.title, result.metadata.trackNr),
+        )
     }
 
     @Test
@@ -54,12 +57,12 @@ class AudioFolderScannerTest {
         val folders = analyze("Ada Moss/Tides/1.flac", *tags, scanners = tagsFirst.reversed())
         assertEquals(
             listOf("Tides", listOf("Ada Moss"), "Text"),
-            folders.run { listOf(book, metadata.authors, metadata.description) },
+            folders.run { listOf(metadata.book, metadata.authors, metadata.description) },
         )
         val tagged = analyze("Ada Moss/Tides/1.flac", *tags, scanners = tagsFirst)
         assertEquals(
             listOf("Other", listOf("Ben Holt"), "Text"),
-            tagged.run { listOf(book, metadata.authors, metadata.description) },
+            tagged.run { listOf(metadata.book, metadata.authors, metadata.description) },
         )
     }
 
@@ -125,7 +128,7 @@ class AudioFolderScannerTest {
         book.setPosixFilePermissions(permissions.filter { it != PosixFilePermission.OWNER_READ }.toSet())
         try {
             val result = analyzers.forNames(listOf("AudioFolderScanner")).analyze(root.resolve(track), root)
-            assertEquals("Tides" to null, result?.book to result?.metadata?.cover)
+            assertEquals("Tides" to null, result?.metadata?.book to result?.metadata?.cover)
         } finally {
             book.setPosixFilePermissions(permissions)
         }
@@ -134,7 +137,10 @@ class AudioFolderScannerTest {
     @Test
     fun `a file name without a title leaves it to the tags`() {
         val foldersFirst = tagsFirst.reversed()
-        assertEquals("Ebb", analyze("Ada Moss/Tides/Tides 01.flac", "TITLE=Ebb", scanners = foldersFirst).title)
-        assertEquals("Tides 01", analyze("Ada Moss/Tides/Tides 01.flac").title)
+        assertEquals(
+            "Ebb",
+            analyze("Ada Moss/Tides/Tides 01.flac", "TITLE=Ebb", scanners = foldersFirst).metadata.title,
+        )
+        assertNull(analyze("Ada Moss/Tides/Tides 01.flac").metadata.title)
     }
 }

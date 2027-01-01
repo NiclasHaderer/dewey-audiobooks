@@ -7,7 +7,6 @@ import io.dewey.server.file.tagger.ReadonlyFileTagger
 import io.github.oshai.kotlinlogging.KotlinLogging.logger
 import java.nio.file.Path
 import kotlin.io.path.absolute
-import kotlin.io.path.nameWithoutExtension
 
 class AudioFileAnalyzerWrapper(
     private val analyzers: List<AudioFileAnalyzer>,
@@ -35,17 +34,14 @@ class AudioFileAnalyzerWrapper(
             } else {
                 results.firstOrNull { it.isComplete }
             }
-        val book = metadata?.book ?: return null
+        if (metadata == null) return null
 
         return AudioFileAnalysisResult(
-            title = metadata.title ?: filePath.nameWithoutExtension,
-            book = book,
             metadata = metadata,
             durationMs = tags.durationMs,
             path = tags.path,
             lastModified = tags.lastModified,
             sizeBytes = tags.sizeBytes,
-            chapters = tags.chapters,
         )
     }
 }

@@ -29,5 +29,6 @@ class AudioTagScanner : AudioFileAnalyzer {
         publisher = tags.publisher,
         genres = tags.genres,
         cover = tags.cover,
+        chapters = tags.chapters,
     )
 }
