@@ -1,15 +1,16 @@
 package io.dewey.server.repositories
 
 import io.dewey.models.LibraryPermissionLevel
+import io.dewey.models.ListeningSession
 import io.dewey.models.PlayStatus
 import io.dewey.openapi.ktor.errors.ErrorResponse
 import io.dewey.server.DeweyTest
 import io.dewey.server.config.DeweyConfig
-import io.dewey.server.database.tables.ProgressLogTable
+import io.dewey.server.database.tables.BookTable
+import io.dewey.server.database.tables.LibraryTable
 import io.dewey.server.database.tables.UserBookProgressRow
 import io.dewey.server.database.tables.UserBookProgressTable
 import io.dewey.server.database.tables.insert
-import io.dewey.server.database.tables.toProgressLogRow
 import io.dewey.server.newBook
 import io.dewey.server.newLibrary
 import io.dewey.server.newTrack
@@ -17,7 +18,7 @@ import io.dewey.server.newUser
 import io.dewey.server.plugins.auth.DeweyPrincipalImpl
 import org.jetbrains.exposed.v1.core.SortOrder
 import org.jetbrains.exposed.v1.core.eq
-import org.jetbrains.exposed.v1.jdbc.selectAll
+import org.jetbrains.exposed.v1.jdbc.deleteWhere
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
 import org.jetbrains.exposed.v1.jdbc.update
 import org.koin.mp.KoinPlatform.getKoin
@@ -30,6 +31,7 @@ import kotlin.test.assertTrue
 import kotlin.time.Clock
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.days
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 import kotlin.uuid.Uuid
 
@@ -61,7 +63,7 @@ class ProgressRepositoryTest : DeweyTest() {
 
     @Test
     fun `upsert stores a resume position that reads back`() {
-        progressRepository.upsert(userId, libId, bookId, 42_000)
+        savePosition(42_000)
 
         val progress = progressOf()
         assertEquals(42_000, progress.positionMs)
@@ -79,25 +81,25 @@ class ProgressRepositoryTest : DeweyTest() {
 
     @Test
     fun `crossing the finished threshold marks the book listened`() {
-        progressRepository.upsert(userId, libId, bookId, durationMs - 40_000)
+        savePosition(durationMs - 40_000)
         assertEquals(PlayStatus.IN_PROGRESS, progressOf().status)
 
-        progressRepository.upsert(userId, libId, bookId, durationMs - 20_000)
+        savePosition(durationMs - 20_000)
         assertEquals(PlayStatus.FINISHED, progressOf().status)
     }
 
     @Test
     fun `seeking back out of the finished window resumes the book`() {
-        progressRepository.upsert(userId, libId, bookId, durationMs)
+        savePosition(durationMs)
         assertEquals(PlayStatus.FINISHED, progressOf().status)
 
-        progressRepository.upsert(userId, libId, bookId, 10_000)
+        savePosition(10_000)
         assertEquals(PlayStatus.IN_PROGRESS, progressOf().status)
     }
 
     @Test
     fun `marking a book keeps the listener's place`() {
-        progressRepository.upsert(userId, libId, bookId, 42_000)
+        savePosition(42_000)
 
         progressRepository.setFinished(userId, libId, bookId, finished = true)
         val listened = progressOf()
@@ -112,10 +114,10 @@ class ProgressRepositoryTest : DeweyTest() {
 
     @Test
     fun `writing position zero is the reset`() {
-        progressRepository.upsert(userId, libId, bookId, 42_000)
+        savePosition(42_000)
         progressRepository.setDismissed(userId, libId, bookId, dismissed = true)
 
-        progressRepository.upsert(userId, libId, bookId, 0)
+        savePosition(0)
 
         val reset = progressOf()
         assertEquals(0, reset.positionMs)
@@ -135,7 +137,7 @@ class ProgressRepositoryTest : DeweyTest() {
 
     @Test
     fun `dismissal hides a book from continue listening but keeps it resumable`() {
-        progressRepository.upsert(userId, libId, bookId, 42_000)
+        savePosition(42_000)
         assertEquals(listOf(bookId), progressRepository.continueListening(principal(userId), 10).map { it.id })
 
         progressRepository.setDismissed(userId, libId, bookId, dismissed = true)
@@ -148,17 +150,17 @@ class ProgressRepositoryTest : DeweyTest() {
 
     @Test
     fun `playing a dismissed book brings it back into continue listening`() {
-        progressRepository.upsert(userId, libId, bookId, 42_000)
+        savePosition(42_000)
         progressRepository.setDismissed(userId, libId, bookId, dismissed = true)
         assertTrue(progressRepository.continueListening(principal(userId), 10).isEmpty())
 
-        progressRepository.upsert(userId, libId, bookId, 50_000)
+        savePosition(50_000)
         assertEquals(listOf(bookId), progressRepository.continueListening(principal(userId), 10).map { it.id })
     }
 
     @Test
     fun `progress older than the configured window drops out of continue listening`() {
-        progressRepository.upsert(userId, libId, bookId, 42_000)
+        savePosition(42_000)
         backdate(bookId, Clock.System.now() - WEEK * 3)
 
         assertTrue(progressRepository.continueListening(principal(userId), 10).isEmpty())
@@ -166,23 +168,77 @@ class ProgressRepositoryTest : DeweyTest() {
     }
 
     @Test
-    fun `every progress write appends one log row verbatim`() {
-        progressRepository.upsert(userId, libId, bookId, 0)
-        progressRepository.upsert(userId, libId, bookId, 30_000)
-        // A backward seek is recorded as-is; interpreting it is a query's job, not the writer's
-        progressRepository.upsert(userId, libId, bookId, 5_000)
+    fun `a session that goes on stays one entry in the history`() {
+        val start = Clock.System.now() - 10.minutes
+        val session = ListeningSession(Uuid.random(), start, start + 1.minutes, 0, 60_000, 60_000)
+        val later = session.copy(endedAt = start + 5.minutes, endPositionMs = 150_000, listenedMs = 150_000)
 
-        assertEquals(listOf(0L, 30_000L, 5_000L), logRows().map { it.positionMs })
+        for (update in listOf(session, later)) {
+            progressRepository.upsert(
+                userId,
+                libId,
+                bookId,
+                update.endPositionMs,
+                at = update.endedAt,
+                sessions = listOf(update),
+            )
+        }
+
+        val entry = progressRepository.history(principal(userId), limit = 10, offset = 0).single()
+        assertEquals(bookId, entry.book?.id)
+        assertEquals(150_000, entry.session.endPositionMs)
+        assertEquals(150_000, entry.session.listenedMs)
+        assertEquals(1, progressRepository.historyTotal(principal(userId)))
     }
 
     @Test
-    fun `history exposes the log entries with their book`() {
-        progressRepository.upsert(userId, libId, bookId, 30_000)
+    fun `a position kept offline does not replace a newer one, but its session is in the history`() {
+        savePosition(90_000)
+        val start = Clock.System.now() - 60.minutes
+        val offline = ListeningSession(Uuid.random(), start, start + 1.minutes, 0, 60_000, 60_000)
 
-        val entry = progressRepository.history(principal(userId), limit = 10, offset = 0).single()
-        assertEquals(bookId, entry.book.id)
-        assertEquals(30_000, entry.positionMs)
+        progressRepository.upsert(userId, libId, bookId, 60_000, at = offline.endedAt, sessions = listOf(offline))
+
+        assertEquals(90_000, progressOf().positionMs)
         assertEquals(1, progressRepository.historyTotal(principal(userId)))
+    }
+
+    @Test
+    fun `the time listened stays when the book or its library is deleted`() {
+        val otherLib = newLibrary("other", folders = listOf("/media/other"))
+        val otherBook = newBook("Emma", otherLib)
+        val listener =
+            newUser("reader", libraries = listOf(libId, otherLib).associateWith { LibraryPermissionLevel.READONLY })
+        val start = Clock.System.now() - 10.minutes
+        for ((library, book) in listOf(libId to bookId, otherLib to otherBook)) {
+            val session = ListeningSession(Uuid.random(), start, start + 1.minutes, 0, 60_000, 60_000)
+            progressRepository.upsert(listener, library, book, 60_000, session.endedAt, listOf(session))
+        }
+
+        transaction {
+            BookTable.deleteWhere { BookTable.id eq bookId }
+            LibraryTable.deleteWhere { LibraryTable.id eq otherLib }
+        }
+
+        val history = progressRepository.history(principal(listener), limit = 10, offset = 0)
+        assertEquals(listOf(null, null), history.map { it.book })
+    }
+
+    @Test
+    fun `a book whose files are gone is not offered, but the time listened to it stays`() {
+        val emma = newBook("Emma", libId)
+        val start = Clock.System.now() - 10.minutes
+        val session = ListeningSession(Uuid.random(), start, start + 1.minutes, 0, 60_000, 60_000)
+        savePosition(60_000, emma)
+        progressRepository.upsert(userId, libId, bookId, 60_000, Clock.System.now(), listOf(session))
+        assertEquals(bookId, progressRepository.continueListening(principal(userId), limit = 1).single().id)
+
+        transaction { BookTable.update({ BookTable.id eq bookId }) { it[deferDeletionUntil] = Clock.System.now() } }
+
+        assertEquals(emma, progressRepository.continueListening(principal(userId), limit = 1).single().id)
+        val entry = progressRepository.history(principal(userId), limit = 10, offset = 0).single()
+        assertEquals(null, entry.book)
+        assertEquals(60_000, entry.session.listenedMs)
     }
 
     @Test
@@ -218,12 +274,12 @@ class ProgressRepositoryTest : DeweyTest() {
         val otherBook = newBook("Elsewhere", otherLib)
 
         // The library id in the URL is one the caller may read, so only the book-to-library check catches this
-        assertFailsWith<ErrorResponse> { progressRepository.upsert(userId, libId, otherBook, 1_000) }
+        assertFailsWith<ErrorResponse> { savePosition(1_000, otherBook) }
     }
 
     @Test
     fun `book duration and status show up wherever a book is returned`() {
-        progressRepository.upsert(userId, libId, bookId, 42_000)
+        savePosition(42_000)
 
         val listed = bookRepository.getAll(userId, listOf(libId), SortOrder.ASC, 20, 0).single { it.id == bookId }
         assertEquals(durationMs, listed.durationMs)
@@ -244,23 +300,19 @@ class ProgressRepositoryTest : DeweyTest() {
     @Test
     fun `progress from another user is not visible`() {
         val other = newUser("other", libraries = mapOf(libId to LibraryPermissionLevel.READONLY))
-        progressRepository.upsert(userId, libId, bookId, 42_000)
+        savePosition(42_000)
 
         assertEquals(PlayStatus.UNPLAYED, bookRepository.get(other, bookId, libId).status)
         assertTrue(progressRepository.continueListening(principal(other), 10).isEmpty())
     }
 
+    private fun savePosition(
+        positionMs: Long,
+        book: Uuid = bookId,
+    ) = progressRepository.upsert(userId, libId, book, positionMs, Clock.System.now(), sessions = emptyList())
+
     /** Progress has no read endpoint of its own; it is read off the book. */
     private fun progressOf(book: Uuid = bookId) = bookRepository.get(userId, book, libId)
-
-    private fun logRows() =
-        transaction {
-            ProgressLogTable
-                .selectAll()
-                .where { ProgressLogTable.book eq bookId }
-                .orderBy(ProgressLogTable.at to SortOrder.ASC)
-                .map { it.toProgressLogRow() }
-        }
 
     private fun backdate(
         book: Uuid,

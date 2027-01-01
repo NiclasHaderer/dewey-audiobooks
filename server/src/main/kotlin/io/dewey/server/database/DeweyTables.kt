@@ -7,7 +7,7 @@ import io.dewey.server.database.tables.BookTable
 import io.dewey.server.database.tables.ImageTable
 import io.dewey.server.database.tables.LibraryTable
 import io.dewey.server.database.tables.LibraryUserTable
-import io.dewey.server.database.tables.ProgressLogTable
+import io.dewey.server.database.tables.ListeningSessionTable
 import io.dewey.server.database.tables.SeriesBookTable
 import io.dewey.server.database.tables.SeriesTable
 import io.dewey.server.database.tables.ServerSettingsTable
@@ -29,7 +29,7 @@ val DEWEY_TABLES: Array<Table> =
         ImageTable,
         LibraryTable,
         LibraryUserTable,
-        ProgressLogTable,
+        ListeningSessionTable,
         SeriesTable,
         SeriesBookTable,
         ServerSettingsTable,

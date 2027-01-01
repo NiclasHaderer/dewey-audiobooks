@@ -1,6 +1,7 @@
 package io.dewey.server.api
 
 import io.dewey.client.models.LibraryPermissionLevel
+import io.dewey.client.models.ListeningSession
 import io.dewey.client.models.ProgressUpdate
 import io.dewey.server.DeweyTest
 import io.dewey.server.api
@@ -16,6 +17,8 @@ import io.ktor.http.HttpStatusCode
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import kotlin.time.Clock
+import kotlin.uuid.Uuid
 
 /**
  * Access is resolved from the database on every request rather than baked into the JWT, so revoking
@@ -32,9 +35,17 @@ class LibraryRevocationTest : DeweyTest() {
             val token = bearer(registerWithAccess("listener", libId, LibraryPermissionLevel.READONLY))
 
             // Build up some state while access is still granted
+            val now = Clock.System.now()
+            val session = ListeningSession(0, now, Uuid.random(), 0, 42000, now)
             assertEquals(
                 HttpStatusCode.NoContent,
-                api.setBookProgress(bookId, libId, ProgressUpdate(positionMs = 42000), token).status,
+                api
+                    .setBookProgress(
+                        bookId,
+                        libId,
+                        ProgressUpdate(at = now, positionMs = 42000, sessions = listOf(session)),
+                        token,
+                    ).status,
             )
             assertTrue(
                 api
@@ -49,7 +60,7 @@ class LibraryRevocationTest : DeweyTest() {
                     .getListeningHistory(headers = token)
                     .body()
                     .items
-                    .any { it.book.title == "Dune" },
+                    .any { it.book?.title == "Dune" },
             )
 
             revoke("listener", libId)
@@ -75,7 +86,13 @@ class LibraryRevocationTest : DeweyTest() {
 
             assertEquals(
                 HttpStatusCode.NotFound,
-                api.setBookProgress(bookId, libId, ProgressUpdate(positionMs = 99000), token).status,
+                api
+                    .setBookProgress(
+                        bookId,
+                        libId,
+                        ProgressUpdate(at = Clock.System.now(), positionMs = 99000, sessions = emptyList()),
+                        token,
+                    ).status,
             )
         }
 
@@ -87,7 +104,13 @@ class LibraryRevocationTest : DeweyTest() {
             repeat(3) { newTrack("t$it", "/media/books/dune/$it.mp3", bookId, libId, trackNr = it + 1) }
             val token = bearer(registerWithAccess("listener", libId, LibraryPermissionLevel.READONLY))
 
-            api.setBookProgress(bookId, libId, ProgressUpdate(positionMs = 42000), token)
+            api
+                .setBookProgress(
+                    bookId,
+                    libId,
+                    ProgressUpdate(at = Clock.System.now(), positionMs = 42000, sessions = emptyList()),
+                    token,
+                )
 
             revoke("listener", libId)
             assertTrue(api.getContinueListening(headers = token).body().isEmpty())

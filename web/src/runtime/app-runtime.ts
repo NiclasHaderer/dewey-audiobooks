@@ -1,3 +1,4 @@
+import type { ListeningSession } from "@dewey/client"
 import type { AudioOutput } from "./audio-output"
 import type { BookRef, OfflineBookFiles } from "./book-files"
 import type { BookKeeper } from "./book-keeper"
@@ -10,7 +11,7 @@ export type AppStorage = Pick<Storage, "getItem" | "setItem" | "removeItem">
 
 export interface PlayStates {
   // "sent" once the server has the position, "kept" while a downloaded book waits to send it.
-  setPosition: (book: BookRef, positionMs: number) => Promise<"sent" | "kept">
+  setPosition: (book: BookRef, positionMs: number, sessions?: ListeningSession[]) => Promise<"sent" | "kept">
   flush: (book: BookRef) => Promise<void>
 }
 

@@ -17,6 +17,7 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.server.testing.ApplicationTestBuilder
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.time.Clock
 import kotlin.uuid.Uuid
 
 /**
@@ -30,7 +31,13 @@ class ProgressPermissionTest : DeweyTest() {
         withLibrary(LibraryPermissionLevel.READONLY) { token, libId, bookId ->
             assertEquals(
                 HttpStatusCode.NoContent,
-                api.setBookProgress(bookId, libId, ProgressUpdate(positionMs = 42000), token).status,
+                api
+                    .setBookProgress(
+                        bookId,
+                        libId,
+                        ProgressUpdate(at = Clock.System.now(), positionMs = 42000, sessions = emptyList()),
+                        token,
+                    ).status,
                 "a readonly member owns their own progress",
             )
             assertEquals(
@@ -45,7 +52,13 @@ class ProgressPermissionTest : DeweyTest() {
         withLibrary(LibraryPermissionLevel.READ_WRITE) { token, libId, bookId ->
             assertEquals(
                 HttpStatusCode.NoContent,
-                api.setBookProgress(bookId, libId, ProgressUpdate(positionMs = 42000), token).status,
+                api
+                    .setBookProgress(
+                        bookId,
+                        libId,
+                        ProgressUpdate(at = Clock.System.now(), positionMs = 42000, sessions = emptyList()),
+                        token,
+                    ).status,
             )
             assertEquals(
                 HttpStatusCode.OK,

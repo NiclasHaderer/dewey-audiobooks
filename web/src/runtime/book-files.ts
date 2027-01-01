@@ -1,4 +1,4 @@
-import type { AuthorDetailed, BookDetailed, SeriesDetailed, UUID } from "@dewey/client/generated/models"
+import type { AuthorDetailed, BookDetailed, ProgressUpdate, SeriesDetailed, UUID } from "@dewey/client/generated/models"
 
 export type LocalUrls = Record<UUID, string>
 
@@ -27,7 +27,7 @@ export interface StoredBook extends BookPeople {
   deletedOnServer?: boolean
   // Played offline and not taken by the server yet. It wins over the book's own position and status until the server
   // has it.
-  unsyncedPositionMs?: number
+  unsynced?: ProgressUpdate
 }
 
 export type BookRecord = Omit<StoredBook, "files">

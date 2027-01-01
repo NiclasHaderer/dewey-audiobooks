@@ -1,9 +1,7 @@
 import type { Book } from "./book"
-import type { UUID } from "./uuid"
+import type { ListeningSession } from "./listening-session"
 
 export interface ListeningHistoryEntry {
-  at: string
-  book: Book
-  id: UUID
-  positionMs: number
+  book: Book | null
+  session: ListeningSession
 }

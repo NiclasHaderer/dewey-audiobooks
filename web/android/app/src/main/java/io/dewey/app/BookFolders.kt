@@ -14,7 +14,7 @@ import java.util.concurrent.Executors
 object BookFolders {
     const val RECORD = "book.json"
     const val REQUEST = "download.json"
-    private const val UNSYNCED_POSITION = "unsynced-position"
+    private const val UNSYNCED = "unsynced.json"
 
     // Set while the app's page is open. The worker runs without it.
     @Volatile
@@ -115,15 +115,16 @@ object BookFolders {
 
     fun bookId(record: String): String = appJson.decodeFromString<Record>(record).book.id
 
-    fun readUnsyncedPosition(dir: File): Long? = File(dir, UNSYNCED_POSITION).takeIf { it.isFile }?.readText()?.toLong()
+    fun readUnsynced(dir: File): PlayStates.Progress? =
+        File(dir, UNSYNCED).takeIf { it.isFile }?.readText()?.let(appJson::decodeFromString)
 
-    fun writeUnsyncedPosition(
+    fun writeUnsynced(
         dir: File,
-        positionMs: Long,
-    ) = write(dir, UNSYNCED_POSITION, positionMs.toString())
+        progress: PlayStates.Progress,
+    ) = write(dir, UNSYNCED, appJson.encodeToString(progress))
 
-    fun clearUnsyncedPosition(dir: File) {
-        File(dir, UNSYNCED_POSITION).delete()
+    fun clearUnsynced(dir: File) {
+        File(dir, UNSYNCED).delete()
     }
 
     // Renamed into place, so a write cut off halfway leaves the previous version whole. Synced first, because after a

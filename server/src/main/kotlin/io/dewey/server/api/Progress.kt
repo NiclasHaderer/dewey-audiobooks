@@ -14,7 +14,14 @@ fun Routing.progressRouting() {
     val progressRepository by inject<ProgressRepository>()
 
     put<Api.Libraries.Id.Books.Id.Progress, ProgressUpdate, Unit> { route, body ->
-        progressRepository.upsert(deweyPrincipal().userId, route.libraryId, route.id, body.positionMs)
+        progressRepository.upsert(
+            deweyPrincipal().userId,
+            route.libraryId,
+            route.id,
+            body.positionMs,
+            body.at,
+            body.sessions,
+        )
     }
 
     put<Api.Libraries.Id.Books.Id.Progress.Finished, SetFinished, Unit> { route, body ->

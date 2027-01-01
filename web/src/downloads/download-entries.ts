@@ -19,6 +19,13 @@ export const readyEntries = (libraryId?: UUID) =>
       entry.state === "ready" && (libraryId === undefined || entry.book.libraryId === libraryId)
   )
 
+export const saveEntry = (
+  bookFiles: OfflineBookFiles,
+  { book, files, authors, series, deletedOnServer, unsynced }: ReadyDownload
+) => {
+  bookFiles.save({ book, files, authors, series, deletedOnServer, unsynced }).catch(() => undefined)
+}
+
 export const updateRecord = (
   bookFiles: OfflineBookFiles,
   entry: ReadyDownload,
@@ -26,7 +33,6 @@ export const updateRecord = (
 ): ReadyDownload => {
   const updated = { ...entry, ...patch }
   replaceEntry(updated)
-  const { book, files, authors, series, deletedOnServer, unsyncedPositionMs } = updated
-  bookFiles.save({ book, files, authors, series, deletedOnServer, unsyncedPositionMs }).catch(() => undefined)
+  saveEntry(bookFiles, updated)
   return updated
 }

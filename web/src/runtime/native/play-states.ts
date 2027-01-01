@@ -15,7 +15,7 @@ export const nativePlayStates: PlayStates = {
 }
 
 export const followNativePlayStates = () =>
-  native.bookFiles.addListener("position", ({ bookId, unsyncedPositionMs }) => {
+  native.bookFiles.addListener("position", ({ bookId, unsynced }) => {
     const entry = readyEntry(bookId)
-    if (entry) replaceEntry({ ...entry, unsyncedPositionMs: unsyncedPositionMs ?? undefined })
+    if (entry) replaceEntry({ ...entry, unsynced: unsynced ?? undefined })
   })

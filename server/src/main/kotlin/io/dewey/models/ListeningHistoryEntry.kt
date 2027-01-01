@@ -1,13 +1,11 @@
 package io.dewey.models
 
+import io.dewey.openapi.ktor.Description
 import kotlinx.serialization.Serializable
-import kotlin.time.Instant
-import kotlin.uuid.Uuid
 
 @Serializable
 data class ListeningHistoryEntry(
-    val id: Uuid,
-    val book: Book,
-    val positionMs: Long,
-    val at: Instant,
+    @Description("Null once the book or its files are deleted")
+    val book: Book?,
+    val session: ListeningSession,
 )
