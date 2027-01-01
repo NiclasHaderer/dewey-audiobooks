@@ -6,11 +6,11 @@ import okhttp3.Response
 // Sends the login along with every request to the server. Track and download addresses come from the page and can still
 // name an earlier server, which must not get this one's login.
 class ServerLogin(
-    private val login: () -> Login?,
+    private val storedLogin: () -> Login?,
 ) : Interceptor {
     override fun intercept(chain: Interceptor.Chain): Response {
         val request = chain.request()
-        val login = login()?.takeIf { it.isFor(request.url) } ?: return chain.proceed(request)
+        val login = storedLogin()?.takeIf { it.isFor(request.url) } ?: return chain.proceed(request)
         return chain.proceed(request.newBuilder().header("Authorization", "Bearer ${login.token}").build())
     }
 }

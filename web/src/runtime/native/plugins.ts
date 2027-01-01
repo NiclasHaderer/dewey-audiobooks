@@ -71,7 +71,6 @@ interface BookFilesPlugin {
   running: () => Promise<{ downloads: (DownloadProgress & { record: string })[] }>
   settled: (options: { dir: string }) => Promise<NativeStoredBook>
   restart: (options: { wifiOnly: boolean }) => Promise<void>
-  cancel: (options: { dir: string }) => Promise<void>
   save: (options: { dir: string; record: string }) => Promise<void>
   load: () => Promise<{ books: NativeStoredBook[] }>
   open: (options: {
@@ -81,13 +80,16 @@ interface BookFilesPlugin {
   remove: (options: { dir: string }) => Promise<void>
   clearAll: () => Promise<void>
   available: () => Promise<{ bytes: number }>
-  setPosition: (options: BookRef & { positionMs: number }) => Promise<{ outcome: PlayStateOutcome }>
-  flushPosition: (options: { bookId: UUID }) => Promise<void>
-  flushPositions: () => Promise<{ sent: number }>
   addListener(event: "progress", listener: (event: DownloadProgress) => void): Promise<unknown>
+}
+
+interface PlayStatesPlugin {
+  setPosition: (options: BookRef & { positionMs: number }) => Promise<{ outcome: PlayStateOutcome }>
+  flush: (options: { bookId: UUID }) => Promise<void>
+  flushAll: () => Promise<{ sent: number }>
   addListener(
-    event: "position",
-    listener: (event: { bookId: UUID; unsynced: ProgressUpdate | null }) => void
+    event: "change",
+    listener: (change: { bookId: UUID; unsynced: ProgressUpdate | null }) => void
   ): Promise<unknown>
 }
 
@@ -108,6 +110,7 @@ export const native = {
   launchScreen: registerPlugin<LaunchScreenPlugin>("LaunchScreen"),
   audio: registerPlugin<AudioPlugin>("Audio"),
   bookFiles: registerPlugin<BookFilesPlugin>("BookFiles"),
+  playStates: registerPlugin<PlayStatesPlugin>("PlayStates"),
   localNetwork: registerPlugin<LocalNetwork>("LocalNetwork"),
   covers: registerPlugin<CoversPlugin>("Covers"),
 }

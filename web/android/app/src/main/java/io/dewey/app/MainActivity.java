@@ -128,6 +128,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(AppearancePlugin.class);
         registerPlugin(LocalNetworkPlugin.class);
         registerPlugin(BookFilesPlugin.class);
+        registerPlugin(PlayStatesPlugin.class);
         registerPlugin(AudioPlugin.class);
         registerPlugin(CoversPlugin.class);
         // Before Android 12, the back button closes the activity, and that stops the book. The page handles back itself, but

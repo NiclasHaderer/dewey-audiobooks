@@ -46,8 +46,8 @@ export const nativeBookFiles: OfflineBookFiles = {
       files: files.map(({ name, url, size }) => ({ name, url, size })),
       wifiOnly: host().downloads.wifiOnly(),
     })
-    if (signal.aborted) await BookFiles.cancel({ dir })
-    else signal.addEventListener("abort", () => void BookFiles.cancel({ dir }), { once: true })
+    if (signal.aborted) await BookFiles.remove({ dir })
+    else signal.addEventListener("abort", () => void BookFiles.remove({ dir }), { once: true })
     return settled(dir)
   },
 
@@ -57,7 +57,7 @@ export const nativeBookFiles: OfflineBookFiles = {
     return downloads.map(({ dir, record, progress, waiting }): RunningDownload => {
       const stored = JSON.parse(record) as StoredBook
       progressListeners.set(dir, (...update) => onProgress(stored.book.id, ...update))
-      return { record: stored, progress, waiting, done: settled(dir), cancel: () => void BookFiles.cancel({ dir }) }
+      return { record: stored, progress, waiting, done: settled(dir), cancel: () => void BookFiles.remove({ dir }) }
     })
   },
 

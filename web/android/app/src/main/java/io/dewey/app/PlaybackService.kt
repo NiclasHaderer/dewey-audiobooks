@@ -28,10 +28,10 @@ class PlaybackService : MediaSessionService() {
             )
         session =
             MediaSession
-                .Builder(this, player.session)
+                .Builder(this, player.sessionPlayer)
                 .setSessionActivity(open)
                 .setCallback(
-                    object : HeadphoneButtons(player.session) {
+                    object : HeadphoneButtons(player.sessionPlayer) {
                         override fun onPlaybackResumption(
                             mediaSession: MediaSession,
                             controller: MediaSession.ControllerInfo,
@@ -41,7 +41,7 @@ class PlaybackService : MediaSessionService() {
                                 return Futures
                                     .immediateFailedFuture(IllegalStateException("No book to resume"))
                             }
-                            val item = player.session.currentMediaItem ?: MediaItem.EMPTY
+                            val item = player.sessionPlayer.currentMediaItem ?: MediaItem.EMPTY
                             return Futures
                                 .immediateFuture(
                                     MediaSession.MediaItemsWithStartPosition(listOf(item), 0, C.TIME_UNSET),

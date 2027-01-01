@@ -27,18 +27,18 @@ class CoversPlugin : Plugin() {
         val client = ServerApi(context)
             .client
             .newBuilder()
-            .cache(cache())
+            .cache(openCache())
             .build()
         bridge.webViewClient = CoverWebViewClient(bridge, client, AppStorage(context)::login)
     }
 
     @PluginMethod
     fun clear(call: PluginCall) {
-        cache().evictAll()
+        openCache().evictAll()
         call.resolve()
     }
 
-    private fun cache() = cache ?: Cache(context.cacheDir.resolve("covers"), COVER_CACHE_BYTES).also { cache = it }
+    private fun openCache() = cache ?: Cache(context.cacheDir.resolve("covers"), COVER_CACHE_BYTES).also { cache = it }
 
     private companion object {
         // Two caches must not share a folder, and a new activity loads the plugins again.

@@ -89,8 +89,4 @@ class AudioPlugin : Plugin() {
 
     @PluginMethod
     fun sleep(call: PluginCall) = onMain(call) { it.setSleep(fromPage(call.data)) }
-
-    // A JavaScript number arrives as an Integer, a Long or a Double depending on its value, and each of PluginCall's
-    // getters reads only some of them.
-    private fun PluginCall.millis(name: String) = (data.opt(name) as? Number)?.toLong()
 }
