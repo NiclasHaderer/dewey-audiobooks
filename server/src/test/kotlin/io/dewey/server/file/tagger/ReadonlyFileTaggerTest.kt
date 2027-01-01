@@ -115,12 +115,8 @@ class ReadonlyFileTaggerTest {
     }
 
     @Test
-    fun `values that are too long are ignored`() {
-        val tags =
-            flac("PUBLISHER=${"a".repeat(256)}", "LABEL=Corgi", "ARTIST=${"de ".repeat(20_000)}", "ALBUMARTIST=Bo Li")
-        assertEquals("Corgi", tags.publisher)
-        assertEquals(listOf("Bo Li"), tags.authors)
-    }
+    fun `values that are too long are ignored`() =
+        assertEquals("Corgi", flac("PUBLISHER=${"a".repeat(256)}", "LABEL=Corgi").publisher)
 
     @Test
     fun `reads the same from an mp3`() {

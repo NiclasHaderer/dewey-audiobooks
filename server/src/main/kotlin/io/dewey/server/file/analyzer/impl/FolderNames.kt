@@ -81,130 +81,98 @@ fun trackName(
 
 private fun String.trimSeparators() = trimStart(' ', '-', '_', '.', ':', ',')
 
-/** What one part of a folder name like "Vol 3 - 1994 - Title" says about the book. */
-private sealed interface NamePart {
-    val text: String
-
-    data class Title(
-        override val text: String,
-    ) : NamePart
-
-    data class Year(
-        override val text: String,
-    ) : NamePart {
-        val year = text.trim('(', ')').toInt()
-    }
-
-    data class Position(
-        override val text: String,
-        val number: Float,
-        val behind: String,
-    ) : NamePart
-}
-
 // A digit is required, or "[UNABRIDGED]" would be an ASIN
 private val ASIN = "\\[(?=[A-Z]*\\d)([A-Z0-9]{10})]".toRegex()
 private val NARRATORS = "\\{([^{}]*)}".toRegex()
+private val YEAR = "1\\d{3}|20\\d{2}".toRegex()
+private val YEAR_IN_PARENTHESES = "\\(($YEAR)\\)".toRegex()
 
+// Two dashes can share the space between them, because "Vol 1 - (1994) - Title" loses its year
+private val DASH = " -(?= )".toRegex()
+
+/** Takes everything that is known out of a name like "Vol 3 - 1994 - Title [B07XK4M2QD]", so that the title is left. */
 private fun parseBookName(
     name: String,
     series: String?,
     authors: List<String>,
 ): FolderNames {
-    val asin = ASIN.find(name)?.groupValues?.get(1)
-    val narrators = NARRATORS
-        .find(name)
-        ?.groupValues
-        ?.get(1)
-        .orEmpty()
-    val described = name.replaceFirst(ASIN, " ").replaceFirst(NARRATORS, " ")
-    val parts = readParts(splitParts(described), inSeries = series != null)
+    fun find(regex: Regex) = regex.find(name)?.groupValues?.get(1)
 
-    val position = parts.filterIsInstance<NamePart.Position>().firstOrNull()
-    val title = parts.filterIsInstance<NamePart.Title>().joinToString(SEPARATOR) { it.text }
-    // A book always has a title, so "Book 1 (1994)" is called "Book 1"
-    val standIn = if (title.isEmpty()) position ?: parts.firstOrNull() else null
+    val described =
+        listOf(ASIN, NARRATORS, YEAR_IN_PARENTHESES)
+            .fold(name) { rest, known -> rest.replaceFirst(known, " ") }
+    // The spaces around it make a dash at either end a separator too
+    val parts = " $described ".withPlainSpacing().split(DASH).map { it.trim() }.filter { it.isNotEmpty() }
+    val (position, unnumbered) = takePosition(parts, inSeries = series != null)
+    val sureYear = find(YEAR_IN_PARENTHESES)
+    // The "2001" of "2001 - A Space Odyssey (1968)" belongs to the title
+    val yearInFront = unnumbered.firstOrNull()?.takeIf { startsWithYear(unnumbered) && (sureYear ?: it) == it }
     return FolderNames(
-        book = title.ifEmpty { standIn?.text ?: name },
+        book =
+            unnumbered
+                .drop(if (yearInFront == null) 0 else 1)
+                .joinToString(SEPARATOR)
+                // "Book 1" has no other title
+                .ifEmpty { parts.joinToString(SEPARATOR) }
+                .ifEmpty { name },
         authors = authors,
         series = series,
-        seriesIndex = position?.number.takeIf { series != null },
-        year = parts.filterIsInstance<NamePart.Year>().find { it != standIn }?.year,
-        narrators = parseNames(narrators),
-        asin = asin,
+        seriesIndex = position.takeIf { series != null },
+        year = (sureYear ?: yearInFront)?.toInt(),
+        narrators = parseNames(find(NARRATORS).orEmpty()),
+        asin = find(ASIN),
     )
 }
 
-private val YEAR = "1\\d{3}|20\\d{2}".toRegex()
-private val YEAR_IN_PARENTHESES = "\\((?:$YEAR)\\)".toRegex()
+// "1984" alone is a title
+private fun startsWithYear(parts: List<String>) = parts.size > 1 && YEAR.matches(parts.first())
 
-// "Title (1994)" has the year behind the title, and "1994-Title" has no spaces around the dash
-private val YEAR_BEHIND = "(?: -)? ($YEAR_IN_PARENTHESES)(?= - | *$)".toRegex()
-private val YEAR_IN_FRONT = "(^ | - )($YEAR|$YEAR_IN_PARENTHESES) ?- ?(?!\\d)".toRegex()
-
-private fun splitParts(name: String): List<String> =
-    // The spaces around it make a dash at either end a separator too
-    " $name "
-        .withPlainSpacing()
-        .replace(YEAR_BEHIND, "$SEPARATOR$1")
-        .replace(YEAR_IN_FRONT, "$1$2$SEPARATOR")
-        .split(SEPARATOR)
-        .map { it.trim() }
-        .filter { it.isNotEmpty() }
-
-private fun readParts(
+/** The position in the series, and the parts without it. */
+private fun takePosition(
     parts: List<String>,
     inSeries: Boolean,
-): List<NamePart> {
-    val sureYear = parts.find { YEAR_IN_PARENTHESES.matches(it) }
-    val read = mutableListOf<NamePart>()
-    val unread = ArrayDeque(parts)
-    while (unread.isNotEmpty()) {
-        val part = unread.removeFirst()
-        val isInFront = read.none { it is NamePart.Title }
-        // Without a series a number further back belongs to the title
-        val canBePosition = (isInFront || inSeries) && read.none { it is NamePart.Position }
-        val position = if (canBePosition) readPosition(part, isInFront) else null
-        // The "1984" of "1984 - Book 1" and the "2001" of "2001 - A Space Odyssey (1968)" belong to the title
-        val isYearBeforeTitle =
-            isInFront && YEAR.matches(part) && read.none { it is NamePart.Year } && unread.any(::isTitle) &&
-                (sureYear == null || sureYear == "($part)")
-        val isYear = isYearBeforeTitle || YEAR_IN_PARENTHESES.matches(part)
-        read += if (isYear) NamePart.Year(part) else position ?: NamePart.Title(part)
-        if (position != null) unread.addAll(0, splitParts(position.behind))
+): Pair<Float?, List<String>> {
+    val front = if (startsWithYear(parts)) 1 else 0
+    // Without a series "Title - Vol 1" and "Title - Vol 2" can only be told apart by their titles
+    val candidates = if (inSeries) parts else parts.take(1)
+    candidates.forEachIndexed { index, part ->
+        val (number, behind) = readPosition(part, isInFront = index == front) ?: return@forEachIndexed
+        return number to parts.take(index) + listOf(behind).filter { it.isNotEmpty() } + parts.drop(index + 1)
     }
-    return read
+    return null to parts
 }
 
-private fun isTitle(part: String) = !YEAR_IN_PARENTHESES.matches(part) && readPosition(part, isInFront = false) == null
-
 private const val POSITION_LABEL = "(?:vol(?:ume)?\\.?|book)\\s*"
-private const val NUMBER = "(\\d{0,3}\\.\\d{1,2}|\\d{1,3})(?: of \\d{1,3})?"
+private val POSITION =
+    "($POSITION_LABEL)?(\\d{0,3}\\.\\d{1,2}|\\d{1,3})(?: of \\d{1,3})?(|[ .:-].*)".toRegex(RegexOption.IGNORE_CASE)
 
-// What may follow a number, so "Book 1 of Mistborn" and "11.22.63" are not read as "Book 1" and "11.22"
-private const val NUMBER_END = "(?:$|[.:-] ?(?!\\d)| (?!of ))"
-
-private val LABELLED_NUMBER = "$POSITION_LABEL$NUMBER$NUMBER_END(.*)".toRegex(RegexOption.IGNORE_CASE)
-private val PLAIN_NUMBER = "$NUMBER()".toRegex(RegexOption.IGNORE_CASE)
-
-// "12. Rules for Life" and "01 Rules for Life" have a position, but "12 Rules for Life" and "3-Body Problem" are titles
-private val MARKED_NUMBER = "$NUMBER(?:[.:]|-(?= )) ?(?!\\d)(.*)".toRegex(RegexOption.IGNORE_CASE)
-private val ZERO_PADDED_NUMBER = "(?=0\\d)$NUMBER$NUMBER_END(.*)".toRegex(RegexOption.IGNORE_CASE)
-
+/** The number of a part like "Vol 3" or "3. Title", and the text behind it. */
 private fun readPosition(
     part: String,
     isInFront: Boolean,
-): NamePart.Position? {
-    val forms =
-        if (isInFront) {
-            listOf(LABELLED_NUMBER, PLAIN_NUMBER, MARKED_NUMBER, ZERO_PADDED_NUMBER)
-        } else {
-            listOf(LABELLED_NUMBER)
+): Pair<Float, String>? {
+    val (label, number, behind) = POSITION.matchEntire(part)?.destructured ?: return null
+    val isLabelled = label.isNotEmpty()
+    val isZeroPadded = number.length > 1 && number[0] == '0' && number[1].isDigit()
+    val isMarked = behind.startsWith(".") || behind.startsWith(":") || behind.startsWith("- ")
+    val text = behind.drop(1).trim()
+    val isPosition =
+        when {
+            // "Book 1 of Mistborn"
+            behind.startsWith(" of ", ignoreCase = true) -> false
+
+            // "11.22.63"
+            !behind.startsWith(" ") && behind.getOrNull(1) in '0'..'9' -> false
+
+            text.isEmpty() && isLabelled -> true
+
+            // "Title - Book 5 Rings" is all title
+            !isInFront -> false
+
+            // "12. Rules for Life" and "01 Rules for Life" have a position, "12 Rules for Life" and "3-Body Problem" do not
+            else -> behind.isEmpty() || isLabelled || isMarked || isZeroPadded
         }
-    val (number, behind) = forms.firstNotNullOfOrNull { it.matchEntire(part) }?.destructured ?: return null
-    // "Title - Book 5 Rings" is all title
-    if (!isInFront && behind.isNotBlank()) return null
-    return NamePart.Position(part, number.toFloat(), behind.trim())
+    return if (isPosition) number.toFloat() to text else null
 }
 
 private val NUMBERED_SERIES =

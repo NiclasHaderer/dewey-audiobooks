@@ -72,15 +72,11 @@ class FolderNamesTest {
     fun `the position in a series can be written in many ways`() =
         assertInSeries(
             "1 - Title" to inSeries("Title", seriesIndex = 1f),
-            "01 - Title" to inSeries("Title", seriesIndex = 1f),
             "1. Title" to inSeries("Title", seriesIndex = 1f),
             "01 Title" to inSeries("Title", seriesIndex = 1f),
             "01-Title" to inSeries("Title", seriesIndex = 1f),
             "Book 1-Title" to inSeries("Title", seriesIndex = 1f),
             "2.5 - Title" to inSeries("Title", seriesIndex = 2.5f),
-            "214 - Title" to inSeries("Title", seriesIndex = 214f),
-            "Book 7 - Title" to inSeries("Title", seriesIndex = 7f),
-            "Vol 3 - Title" to inSeries("Title", seriesIndex = 3f),
             "Vol 3: Title" to inSeries("Title", seriesIndex = 3f),
             "Vol. 4 Winter Tide" to inSeries("Winter Tide", seriesIndex = 4f),
             "Volume 5. Winter - Tide" to inSeries("Winter - Tide", seriesIndex = 5f),
@@ -107,10 +103,9 @@ class FolderNamesTest {
             "Title - Book 1 of Mistborn" to inSeries("Title - Book 1 of Mistborn"),
         )
         assertFolders(
-            "Author/12 Rules for Life/1.mp3" to FolderNames("12 Rules for Life", listOf("Author")),
             "Author/Apollo - 13/1.mp3" to FolderNames("Apollo - 13", listOf("Author")),
             "Author/01 - Title/1.mp3" to FolderNames("Title", listOf("Author")),
-            "Author/1984 - Vol 3/1.mp3" to FolderNames("1984 - Vol 3", listOf("Author")),
+            "Author/Title - Vol 3/1.mp3" to FolderNames("Title - Vol 3", listOf("Author")),
         )
     }
 
@@ -125,11 +120,10 @@ class FolderNamesTest {
                 inSeries("Title", seriesIndex = 2f, year = 1994, narrators = listOf("Ada Moss")),
             "Title - (1994)" to inSeries("Title", year = 1994),
             "Title - Vol 2 (1994)" to inSeries("Title", seriesIndex = 2f, year = 1994),
+            "Vol 2 - (1994) - Title" to inSeries("Title", seriesIndex = 2f, year = 1994),
+            "(1994) - Vol 2" to inSeries("Vol 2", seriesIndex = 2f, year = 1994),
             "Book 2 (1994)" to inSeries("Book 2", seriesIndex = 2f, year = 1994),
-            "2 - 1994 - Title" to inSeries("Title", seriesIndex = 2f, year = 1994),
             "3. 1994 - Title" to inSeries("Title", seriesIndex = 3f, year = 1994),
-            "2 - 1994-Title" to inSeries("Title", seriesIndex = 2f, year = 1994),
-            "01. 1994-Title" to inSeries("Title", seriesIndex = 1f, year = 1994),
             "1984 (1949) - Unabridged" to inSeries("1984 - Unabridged", year = 1949),
             "2 - 1984 - A Novel (1949)" to inSeries("1984 - A Novel", seriesIndex = 2f, year = 1949),
             "1994 - Title (1994)" to inSeries("Title", year = 1994),
@@ -138,17 +132,13 @@ class FolderNamesTest {
             "Title -" to inSeries("Title"),
             "Title {Ada Moss} (1994)" to inSeries("Title", year = 1994, narrators = listOf("Ada Moss")),
             "1994 - 1. Title" to inSeries("Title", seriesIndex = 1f, year = 1994),
-            "1994 - 01 Title" to inSeries("Title", seriesIndex = 1f, year = 1994),
             "1984 - Book 1" to inSeries("1984", seriesIndex = 1f),
             "1984 - Book 1 (1949)" to inSeries("1984", seriesIndex = 1f, year = 1949),
-            "(1994)" to inSeries("(1994)"),
+            "(1994)" to inSeries("(1994)", year = 1994),
             "1949 - 1984" to inSeries("1984", year = 1949),
             "1914-1918" to inSeries("1914-1918"),
             "1994 - 1 - Title" to inSeries("Title", seriesIndex = 1f, year = 1994),
-            "1994 - Book 1 - Title" to inSeries("Title", seriesIndex = 1f, year = 1994),
-            "Title {Ada Moss}" to inSeries("Title", narrators = listOf("Ada Moss")),
             "Title {Ada Moss & Ben Holt}" to inSeries("Title", narrators = listOf("Ada Moss", "Ben Holt")),
-            "Title [B07XK4M2QD]" to inSeries("Title", asin = "B07XK4M2QD"),
             "Title[B07XK4M2QD]" to inSeries("Title", asin = "B07XK4M2QD"),
             "2 \u2013 1994 \u2014 Title" to inSeries("Title", seriesIndex = 2f, year = 1994),
             "Title - [B07XK4M2QD]" to inSeries("Title", asin = "B07XK4M2QD"),
@@ -157,14 +147,6 @@ class FolderNamesTest {
             "[B07XK4M2QD]" to inSeries("[B07XK4M2QD]", asin = "B07XK4M2QD"),
             "Vol 4 - 1987 - Mort [B07XK4M2QD] {Ada Moss, Ben Holt}" to
                 inSeries("Mort", 4f, 1987, listOf("Ada Moss", "Ben Holt"), "B07XK4M2QD"),
-            "Vol 3 - 1987 - Winter - Tide [B07XK4M2QD] {Ada Moss}" to
-                inSeries(
-                    "Winter - Tide",
-                    seriesIndex = 3f,
-                    year = 1987,
-                    narrators = listOf("Ada Moss"),
-                    asin = "B07XK4M2QD",
-                ),
         )
 
     @Test

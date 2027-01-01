@@ -122,7 +122,6 @@ class ReadonlyFileTagger(
     private fun names(key: String): List<String> =
         properties[key]
             .orEmpty()
-            .filter { it.length <= MAX_NAMES_LENGTH }
             .flatMap(::parseNames)
             .cleaned()
 
@@ -134,9 +133,6 @@ class ReadonlyFileTagger(
     private companion object {
         /** Every author is looked up and created while the import holds the only write lock of the database. */
         const val MAX_NAMES = 100
-
-        /** Matching a surname in a longer text can overflow the stack. */
-        const val MAX_NAMES_LENGTH = 5_000
 
         fun List<String>.cleaned(): List<String> = mapNotNull { it.trim().ifBlank { null } }.distinct().take(MAX_NAMES)
 
