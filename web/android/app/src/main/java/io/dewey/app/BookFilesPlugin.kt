@@ -132,6 +132,7 @@ class BookFilesPlugin : Plugin() {
             null
         }
 
+    // Fails once the book is removed. Creating its folder again would bring the book back.
     @PluginMethod
     fun save(call: PluginCall) =
         onDisk(call) {

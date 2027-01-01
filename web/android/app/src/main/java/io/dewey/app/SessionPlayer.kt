@@ -95,7 +95,7 @@ class SessionPlayer(
     }
 
     private fun neighbour(
-        book: BookPlayer.Book,
+        book: PlayingBook,
         side: String,
     ) = MediaItemData
         .Builder("${book.id}/$side")

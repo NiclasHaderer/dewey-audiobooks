@@ -22,7 +22,7 @@ class AudioPlugin : Plugin() {
 
     private val player get() = BookPlayer.get(context)
 
-    private val onChange: (BookPlayer.Change) -> Unit = { change -> notifyListeners("change", toPage(change)) }
+    private val onChange: (PlaybackChange) -> Unit = { change -> notifyListeners("change", toPage(change)) }
 
     override fun load() {
         main.post {
@@ -55,7 +55,7 @@ class AudioPlugin : Plugin() {
 
     @Serializable
     private class Current(
-        val snapshot: BookPlayer.Snapshot,
+        val snapshot: PlaybackSnapshot,
         val pageBook: JsonElement? = null,
     )
 

@@ -52,6 +52,9 @@ class SleepTimer(
 
     private var countdown: Job? = null
 
+    // Kept across a stall, because a chapter can end during one.
+    private var lastPositionMs: Long? = null
+
     var sleep = SleepState.OFF
         private set
 
@@ -77,7 +80,10 @@ class SleepTimer(
         restart()
     }
 
-    fun bookChanged() = autoStart.played()
+    fun bookChanged() {
+        autoStart.played()
+        lastPositionMs = null
+    }
 
     // Called again and again while a book plays.
     fun check() {
@@ -88,13 +94,14 @@ class SleepTimer(
 
     // The position grows by a fraction of a second between calls while playing, more only for a seek. A seek past the
     // end of the chapter is not the chapter running out, so the sleep then waits for the end of the new one.
-    fun moved(
-        book: BookPlayer.Book,
-        fromMs: Long,
-        toMs: Long,
+    fun follow(
+        book: PlayingBook,
+        positionMs: Long,
     ) {
-        if (!sleep.afterChapter || toMs - fromMs !in 1..NATURAL_STEP_MS) return
-        if (book.chapterAt(toMs) != book.chapterAt(fromMs)) fallAsleep()
+        val fromMs = lastPositionMs ?: positionMs
+        val ranOut = positionMs - fromMs in 1..NATURAL_STEP_MS && book.chapterAt(positionMs) != book.chapterAt(fromMs)
+        if (sleep.afterChapter && ranOut) fallAsleep()
+        lastPositionMs = positionMs.takeIf { isPlaying() }
     }
 
     fun restart() {
