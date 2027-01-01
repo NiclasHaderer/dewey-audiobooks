@@ -54,7 +54,7 @@ class ListenedBooksTest : DeweyTest() {
                         endPositionMs = 1_000,
                         listenedMs = listenedMs,
                     )
-                val update = ProgressUpdate(at = null, positionMs = 1_000, sessions = listOf(session))
+                val update = ProgressUpdate(at = Clock.System.now(), positionMs = 1_000, sessions = listOf(session))
                 api.setBookProgress(books.getValue(title), library, update, listener)
             }
 

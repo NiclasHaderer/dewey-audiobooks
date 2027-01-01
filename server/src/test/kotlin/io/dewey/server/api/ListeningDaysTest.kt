@@ -49,7 +49,7 @@ class ListeningDaysTest : DeweyTest() {
                         listenedMs = 60_000,
                     )
                 }
-            val update = ProgressUpdate(at = null, positionMs = 10_000, sessions = sessions)
+            val update = ProgressUpdate(at = Clock.System.now(), positionMs = 10_000, sessions = sessions)
             api.setBookProgress(book, library, update, listener)
 
             assertEquals(
