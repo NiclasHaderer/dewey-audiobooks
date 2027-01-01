@@ -25,6 +25,10 @@ import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.extractor.DefaultExtractorsFactory
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.Transient
@@ -142,6 +146,13 @@ class BookPlayer private constructor(
 
     private val main = Handler(Looper.getMainLooper())
 
+    private val scope = MainScope()
+
+    private var whilePlaying: Job? = null
+
+    // Kept across a stall, because a chapter can end during one.
+    private var lastPositionMs: Long? = null
+
     @Serializable
     class Track(
         val uri: String,
@@ -251,28 +262,23 @@ class BookPlayer private constructor(
         val progress: PlayStates.Outcome? = null,
     )
 
-    private val tick =
-        object : Runnable {
-            private var lastMs: Long? = null
+    private fun followPosition() {
+        val positionMs = positionMs()
+        sleepAtChapterEnd(lastPositionMs, positionMs)
+        if (exo.isPlaying) book?.let { listeningSessions.update(it.id, positionMs, Clock.System.now()) }
+        lastPositionMs = positionMs.takeIf { exo.isPlaying }
+        emit()
+    }
 
-            override fun run() {
-                val positionMs = positionMs()
-                sleepAtChapterEnd(lastMs, positionMs)
-                if (exo.isPlaying) book?.let { listeningSessions.update(it.id, positionMs, Clock.System.now()) }
-                lastMs = positionMs.takeIf { exo.isPlaying }
-                emit()
-                if (exo.isPlaying) main.postDelayed(this, TICK_MS)
-            }
+    private suspend fun repeatEvery(
+        periodMs: Long,
+        task: () -> Unit,
+    ) {
+        while (true) {
+            delay(periodMs)
+            task()
         }
-
-    private val slowTick =
-        object : Runnable {
-            override fun run() {
-                persist()
-                sleepAutomatically()
-                if (exo.isPlaying) main.postDelayed(this, SLOW_TICK_MS)
-            }
-        }
+    }
 
     private val sleepTimer = Runnable { fallAsleep() }
 
@@ -292,7 +298,7 @@ class BookPlayer private constructor(
                     if (playWhenReady) {
                         heard = false
                         // The timer's callback stands still while a paused phone is in deep sleep, so it is set again.
-                        sleep(if (sleep.isOver(System.currentTimeMillis())) SleepState.OFF else sleep)
+                        setSleep(if (sleep.isOver(System.currentTimeMillis())) SleepState.OFF else sleep)
                         if (ended) seek(0) else rewindAfterPause()
                         autoSleepTrigger.played()
                         sleepAutomatically()
@@ -326,13 +332,20 @@ class BookPlayer private constructor(
                 }
 
                 override fun onIsPlayingChanged(isPlaying: Boolean) {
-                    main.removeCallbacks(tick)
-                    main.removeCallbacks(slowTick)
+                    whilePlaying?.cancel()
                     // The rewind on play can already have stopped the player to load again when this arrives.
                     if (exo.isPlaying) heard = true else listeningSessions.pause()
                     if (isPlaying) {
-                        main.postDelayed(tick, TICK_MS)
-                        main.postDelayed(slowTick, SLOW_TICK_MS)
+                        whilePlaying =
+                            scope.launch {
+                                launch { repeatEvery(FOLLOW_MS, ::followPosition) }
+                                launch {
+                                    repeatEvery(SAVE_MS) {
+                                        persist()
+                                        sleepAutomatically()
+                                    }
+                                }
+                            }
                     }
                     emit()
                 }
@@ -487,7 +500,7 @@ class BookPlayer private constructor(
         exo.volume = volume
     }
 
-    fun sleep(next: SleepState) {
+    fun setSleep(next: SleepState) {
         main.removeCallbacks(sleepTimer)
         sleep = next
         next.endsAt?.let { main.postDelayed(sleepTimer, (it - System.currentTimeMillis()).coerceAtLeast(0)) }
@@ -495,7 +508,7 @@ class BookPlayer private constructor(
     }
 
     private fun fallAsleep() {
-        sleep(SleepState.OFF)
+        setSleep(SleepState.OFF)
         exo.playWhenReady = false
     }
 
@@ -503,10 +516,10 @@ class BookPlayer private constructor(
         val autoSleep = AppStorage(context).appSettings().autoSleep ?: return
         if (!autoSleepTrigger.isDue(autoSleep.isSleepTime(LocalTime.now()), timerRuns = !sleep.isOff)) return
         val endsAt = System.currentTimeMillis() + autoSleep.minutes * MINUTE_MS
-        sleep(SleepState(autoSleep.minutes, endsAt, afterChapter = false))
+        setSleep(SleepState(autoSleep.minutes, endsAt, afterChapter = false))
     }
 
-    // The position grows by a fraction of a second between ticks while playing, more only for a seek. A seek past the
+    // The position grows by a fraction of a second between checks while playing, more only for a seek. A seek past the
     // end of the chapter is not the chapter running out, so the sleep then waits for the end of the new one.
     private fun sleepAtChapterEnd(
         lastMs: Long?,
@@ -643,8 +656,8 @@ class BookPlayer private constructor(
     }
 
     companion object {
-        private const val TICK_MS = 250L
-        private const val SLOW_TICK_MS = 15_000L
+        private const val FOLLOW_MS = 250L
+        private const val SAVE_MS = 15_000L
         private const val NATURAL_STEP_MS = 5_000L
         private const val RESUME = "resume"
         private const val MIN_BUFFER_MS = 120_000
