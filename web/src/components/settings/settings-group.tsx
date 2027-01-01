@@ -35,8 +35,9 @@ export const SettingsSwitchRow: FC<{
   label: string
   isOn: boolean
   onChange: (isOn: boolean) => void
+  disabledHint?: string
   children?: ReactNode
-}> = ({ label, isOn, onChange, children }) => {
+}> = ({ label, isOn, onChange, disabledHint, children }) => {
   const switchId = useId()
   return (
     <div>
@@ -48,7 +49,7 @@ export const SettingsSwitchRow: FC<{
           <div className={cn("text-muted-foreground flex flex-wrap items-center gap-2 text-sm", !isOn && "opacity-50")}>
             {children}
           </div>
-          {isOn ? null : <DisabledHint>Turn this on to change it.</DisabledHint>}
+          {!isOn && disabledHint ? <DisabledHint>{disabledHint}</DisabledHint> : null}
         </div>
       ) : null}
     </div>

@@ -109,6 +109,7 @@ const AutoSleepRow: FC<{ value: AutoSleepSettings; onChange: (value: AutoSleepSe
       label="Automatic sleep timer"
       isOn={enabled}
       onChange={enabled => onChange({ ...value, enabled })}
+      disabledHint="Turn on the sleep timer first."
     >
       <OptionSelect
         title="Length of the sleep timer"
