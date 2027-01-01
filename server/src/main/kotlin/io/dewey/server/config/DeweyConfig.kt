@@ -17,7 +17,6 @@ data class DeweyConfig(
     // How many reverse proxies append to X-Forwarded-For. If it is too low, everyone shares one limit for wrong passwords.
     // If it is too high, a client can make up its address and guess without limit.
     val trustedProxies: Int = 0,
-    val allowNewSignups: Boolean = true,
     // 0 derives it from the CPU count. Keep low, if you have hdds if you have SSDs go wild
     val scanThreads: Int = 0,
     // How long a file has to keep the mtime before it is read

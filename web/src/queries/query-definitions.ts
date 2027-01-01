@@ -1,6 +1,6 @@
 import { infiniteQueryOptions, keepPreviousData, queryOptions } from "@tanstack/react-query"
 import webLicensesUrl from "@dewey/assets/third-party-licenses.json?url"
-import { Api, MetadataAgentID, Order, PaginatedResponse, Sort, ThirdPartyLicense, UUID } from "@dewey/client"
+import { Api, MetadataAgentID, Order, PaginatedResponse, publicApi, Sort, ThirdPartyLicense, UUID } from "@dewey/client"
 import { lastKnown, orOffline } from "@dewey/client/offline"
 import { bookDownloads, offlineLibrary } from "@dewey/downloads"
 import { DaySpan } from "@dewey/lib/listening-days"
@@ -130,6 +130,11 @@ export const queries = {
     meta: { action: "load your app settings" },
     staleTime: 5 * 60_000,
   }),
+  registration: queryOptions({
+    queryKey: ["registration"] as const,
+    queryFn: () => publicApi("").getRegistration(),
+    meta: { action: "check whether you can register" },
+  }),
   users: queryOptions({
     queryKey: ["users"] as const,
     queryFn: () => Api.listUsers(),
@@ -221,6 +226,11 @@ export const queries = {
     queryKey: ["server-version"] as const,
     queryFn: () => Api.getApiVersion(),
     meta: { action: "load the server's version" },
+  }),
+  serverSettings: queryOptions({
+    queryKey: ["server-settings"] as const,
+    queryFn: () => Api.getServerSettings(),
+    meta: { action: "load the server settings" },
   }),
   jobSchedule: queryOptions({
     queryKey: ["job-schedule"] as const,
@@ -340,4 +350,5 @@ export const invalidates = {
   sessions: [queries.sessions.queryKey],
   accessTokens: [queries.accessTokens.queryKey],
   jobSchedule: [queries.jobSchedule.queryKey],
+  serverSettings: [queries.serverSettings.queryKey, queries.registration.queryKey],
 }

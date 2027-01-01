@@ -4,6 +4,7 @@ import { FC, useEffect, useRef } from "react"
 import { toast } from "sonner"
 import { DeweyUserWithPermissions, UserPermissions } from "@dewey/client"
 import { Sessions } from "@dewey/components/account/sessions"
+import { ConfirmPasswordDialog } from "@dewey/components/confirm-password-dialog"
 import { useOnlineOnly } from "@dewey/components/generic/online-only"
 import { FieldGroup, WIDE_LABEL } from "@dewey/components/input/field-line"
 import { ManagedInput } from "@dewey/components/input/managed-input"
@@ -16,11 +17,9 @@ import {
   settingsRowPadding,
   useEditDone,
 } from "@dewey/components/settings/settings-edit"
-import { TitledDialog } from "@dewey/components/titled-dialog"
 import { Avatar, AvatarFallback } from "@dewey/components/ui/avatar"
 import { Badge } from "@dewey/components/ui/badge"
 import { Button } from "@dewey/components/ui/button"
-import { DialogClose, DialogDescription, DialogFooter } from "@dewey/components/ui/dialog"
 import { useDialog } from "@dewey/hooks/use-dialog"
 import { Form, useForm } from "@dewey/hooks/use-form.tsx"
 import { href } from "@dewey/hrefs"
@@ -123,7 +122,7 @@ export const UsernameForm: FC<{ user: User }> = ({ user }) => {
     { validate: { username: value => value.length >= 3 || "Username must be at least 3 characters" } }
   )
 
-  const submit = ({ username }: { username: string }) =>
+  const submit = ({ username }: typeof form.fields) =>
     updateUsername.mutate(
       { id: user.id, username },
       {
@@ -144,7 +143,8 @@ export const UsernameForm: FC<{ user: User }> = ({ user }) => {
         <FieldGroup>
           <ManagedInput
             name="username"
-            aria-label="Username"
+            label="Username"
+            labelClassName={WIDE_LABEL}
             placeholder="Username"
             autoComplete="username"
             leftIcon={<IdCardIcon />}
@@ -161,11 +161,11 @@ export const PasswordForm: FC<{ user: User }> = ({ user }) => {
   const password = usePasswordToggle()
   const newPasswordRef = useRef("")
   const form = useForm(
-    { currentPassword: "", newPassword: "", confirmPassword: "" },
+    { ownPassword: "", newPassword: "", confirmPassword: "" },
     {
-      keepWhitespace: ["currentPassword", "newPassword", "confirmPassword"],
+      keepWhitespace: ["ownPassword", "newPassword", "confirmPassword"],
       validate: {
-        currentPassword: value => value.length > 0 || "Current password is required",
+        ownPassword: value => value.length > 0 || "Current password is required",
         newPassword: value => value.length >= 6 || "Password must be at least 6 characters",
         confirmPassword: value => {
           if (value.length === 0) return "Please confirm your password"
@@ -178,9 +178,9 @@ export const PasswordForm: FC<{ user: User }> = ({ user }) => {
     newPasswordRef.current = form.fields.newPassword
   }, [form.fields.newPassword])
 
-  const submit = ({ currentPassword, newPassword }: typeof form.fields) =>
+  const submit = ({ ownPassword, newPassword }: typeof form.fields) =>
     updatePassword.mutate(
-      { id: user.id, currentPassword, newPassword },
+      { id: user.id, ownPassword, newPassword },
       {
         onSuccess: () => {
           toast.success("Password updated")
@@ -209,7 +209,7 @@ export const PasswordForm: FC<{ user: User }> = ({ user }) => {
         submit={{ label: "Update password", isPending: updatePassword.isPending }}
       >
         <FieldGroup>
-          {passwordInput("currentPassword", "Current password", "current-password")}
+          {passwordInput("ownPassword", "Current password", "current-password")}
           {passwordInput("newPassword", "New password", "new-password")}
           {passwordInput("confirmPassword", "Confirm password", "new-password")}
         </FieldGroup>
@@ -220,31 +220,25 @@ export const PasswordForm: FC<{ user: User }> = ({ user }) => {
 
 const DeleteDialog: FC<{ user: User; isOpen: boolean; onClose: () => void }> = ({ user, isOpen, onClose }) => {
   const deleteUser = useDeleteUser()
-
-  const deleteAccount = () =>
-    deleteUser.mutate(user.id, {
-      onSuccess: async () => {
-        await logout()
-        window.location.replace(href("/login/:redirectPath?"))
-      },
-    })
-
   return (
-    <TitledDialog
+    <ConfirmPasswordDialog
       isOpen={isOpen}
-      onOpenChange={open => !open && onClose()}
+      onClose={onClose}
       title="Delete your account?"
-      className="sm:max-w-lg"
-    >
-      <DialogDescription>
-        This permanently deletes your account and all associated data. It cannot be undone.
-      </DialogDescription>
-      <DialogFooter className="mt-4">
-        <DialogClose>Cancel</DialogClose>
-        <Button variant="destructive" isDisabled={deleteUser.isPending} onPress={deleteAccount}>
-          Delete account
-        </Button>
-      </DialogFooter>
-    </TitledDialog>
+      description="This permanently deletes your account and all associated data. It cannot be undone."
+      action="Delete account"
+      isPending={deleteUser.isPending}
+      onConfirm={password =>
+        deleteUser.mutate(
+          { id: user.id, password },
+          {
+            onSuccess: async () => {
+              await logout()
+              window.location.replace(href("/login/:redirectPath?"))
+            },
+          }
+        )
+      }
+    />
   )
 }

@@ -21,6 +21,7 @@ import io.dewey.server.api.pingRouting
 import io.dewey.server.api.progressRouting
 import io.dewey.server.api.scannerRouting
 import io.dewey.server.api.seriesRouting
+import io.dewey.server.api.serverSettingsRouting
 import io.dewey.server.api.sessionRouting
 import io.dewey.server.api.settingsRouting
 import io.dewey.server.api.versionRouting
@@ -131,6 +132,7 @@ fun Application.routing() {
         eventRouting()
 
         jobRouting()
+        serverSettingsRouting()
 
         // Static files
         audioRouting()

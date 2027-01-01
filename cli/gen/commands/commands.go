@@ -54,7 +54,7 @@ func Register(root *cobra.Command, api API) {
 	seriesGroup.AddCommand(autoMatchSeriesCommand(api), createSeriesCommand(api), getSeriesCommand(api), getSeriesAutocompleteCommand(api), listSeriesCommand(api), listSeriesInAllLibrariesCommand(api), updateSeriesCommand(api))
 	root.AddCommand(seriesGroup)
 	serverGroup := &cobra.Command{Use: "server", Short: "Server status, version and licenses", GroupID: "server", RunE: Group}
-	serverGroup.AddCommand(getApiVersionCommand(api), listThirdPartyLicensesCommand(api), pingServerCommand(api))
+	serverGroup.AddCommand(getApiVersionCommand(api), getServerSettingsCommand(api), listThirdPartyLicensesCommand(api), pingServerCommand(api))
 	root.AddCommand(serverGroup)
 	sessionsGroup := &cobra.Command{Use: "sessions", Short: "Log in with a password, like the web app", GroupID: "account", RunE: Group}
 	sessionsGroup.AddCommand(loginUserCommand(api), registerUserCommand(api), retrieveJwksCommand(api))
@@ -1076,6 +1076,31 @@ func getSeriesMetadataCommand(api API) *cobra.Command {
 	return cmd
 }
 
+func getServerSettingsCommand(api API) *cobra.Command {
+	cmd := &cobra.Command{
+		Use:   "settings",
+		Short: "Show the settings of the server (admins only)",
+		Args:  Args(),
+		Annotations: map[string]string{
+			"JSON FIELDS": "allowNewSignups  boolean, Lets anyone create an account. Without it, only admins can, apart from the very first account.",
+		},
+	}
+	flags := cmd.Flags()
+	jsonFlag, jqFlag := outputFlags(flags, "allowNewSignups", ".allowNewSignups", "allowNewSignups")
+	cmd.RunE = func(cmd *cobra.Command, args []string) error {
+		c, err := api()
+		if err != nil {
+			return err
+		}
+		out, err := c.GetServerSettings(cmd.Context())
+		if err != nil {
+			return err
+		}
+		return printResult(cmd, out, *jsonFlag, *jqFlag)
+	}
+	return cmd
+}
+
 func getUserCommand(api API) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "view <id>",
@@ -1849,7 +1874,7 @@ func previewJobScheduleCommand(api API) *cobra.Command {
 func registerUserCommand(api API) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:     "register",
-		Short:   "Create an account (the first account becomes an admin)",
+		Short:   "Create an account if the server allows it (the first account becomes an admin)",
 		Args:    Args(),
 		Example: "$ dewey sessions register --body '{\"username\": \"...\", \"password\": \"...\"}'",
 		Annotations: map[string]string{

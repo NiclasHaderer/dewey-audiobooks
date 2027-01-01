@@ -33,6 +33,8 @@ import io.dewey.server.repositories.ProgressRepository
 import io.dewey.server.repositories.ProgressRepositoryImpl
 import io.dewey.server.repositories.SeriesRepository
 import io.dewey.server.repositories.SeriesRepositoryImpl
+import io.dewey.server.repositories.ServerSettingsRepository
+import io.dewey.server.repositories.ServerSettingsRepositoryImpl
 import io.dewey.server.repositories.SessionRepository
 import io.dewey.server.repositories.SessionRepositoryImpl
 import io.dewey.server.repositories.SettingsRepository
@@ -69,6 +71,7 @@ fun deweyModule(config: DeweyConfig) =
         single<AccessTokenRepository> { AccessTokenRepositoryImpl() }
         single<SessionRepository> { SessionRepositoryImpl() }
         single<SettingsRepository> { SettingsRepositoryImpl() }
+        single<ServerSettingsRepository> { ServerSettingsRepositoryImpl() }
         single { AutoMatcher() }
         single { ScanSchedule() }
         single { ChangeEvents() }

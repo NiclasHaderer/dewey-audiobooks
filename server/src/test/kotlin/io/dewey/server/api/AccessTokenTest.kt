@@ -6,12 +6,14 @@ import io.dewey.client.models.AccessTokenPermissions
 import io.dewey.client.models.BookUpdate
 import io.dewey.client.models.CreateAccessToken
 import io.dewey.client.models.DeweyChangePassword
+import io.dewey.client.models.DeweyCreateUser
 import io.dewey.client.models.DeweyLoginUser
 import io.dewey.client.models.DeweyModifyPermissions
 import io.dewey.client.models.DeweyRenameUser
 import io.dewey.client.models.LibraryPermissionLevel
 import io.dewey.client.models.PartialUpdateLibrary
 import io.dewey.client.models.PasswordConfirmation
+import io.dewey.client.models.ServerSettings
 import io.dewey.client.models.StartJobsScan
 import io.dewey.client.models.UpdateAccessToken
 import io.dewey.client.models.UpdateUserPermissions
@@ -81,7 +83,8 @@ class AccessTokenTest : DeweyTest() {
             val adminId = userId("admin")
             val listenerId = userId("listener")
             val token = token(bearer(login("admin")))
-            val permissions = DeweyModifyPermissions(UpdateUserPermissions(isAdmin = true, libraries = emptyList()))
+            val permissions =
+                DeweyModifyPermissions(TEST_PASSWORD, UpdateUserPermissions(isAdmin = true, libraries = emptyList()))
 
             assertEquals(
                 HttpStatusCode.OK,
@@ -99,8 +102,34 @@ class AccessTokenTest : DeweyTest() {
                 HttpStatusCode.Forbidden,
                 api.updateUsername(adminId, DeweyRenameUser("x"), token.headers).status,
             )
-            assertEquals(HttpStatusCode.Forbidden, api.deleteUser(listenerId, token.headers).status)
-            assertEquals(HttpStatusCode.Forbidden, api.deleteUser(adminId, token.headers).status)
+            assertEquals(
+                HttpStatusCode.Forbidden,
+                api
+                    .createUser(
+                        DeweyCreateUser(TEST_PASSWORD, TEST_PASSWORD, permissions.permissions, "friend"),
+                        token.headers,
+                    ).status,
+            )
+            assertEquals(
+                HttpStatusCode.Forbidden,
+                api.deleteUser(listenerId, PasswordConfirmation(TEST_PASSWORD), token.headers).status,
+            )
+            assertEquals(
+                HttpStatusCode.Forbidden,
+                api.deleteUser(adminId, PasswordConfirmation(TEST_PASSWORD), token.headers).status,
+            )
+        }
+
+    @Test
+    fun `an admin token sees the server settings but cannot open registration`() =
+        deweyServer {
+            val token = token(bearer(login("admin")))
+
+            assertEquals(HttpStatusCode.OK, api.getServerSettings(token.headers).status)
+            assertEquals(
+                HttpStatusCode.Forbidden,
+                api.updateServerSettings(ServerSettings(allowNewSignups = true), token.headers).status,
+            )
         }
 
     @Test
@@ -324,8 +353,8 @@ class AccessTokenTest : DeweyTest() {
             val session = bearer(login("admin"))
             val token = token(session)
 
-            val changed =
-                api.updatePassword(userId("admin"), DeweyChangePassword(TEST_PASSWORD, "another password"), session)
+            val change = DeweyChangePassword(ownPassword = TEST_PASSWORD, newPassword = "another password")
+            val changed = api.updatePassword(userId("admin"), change, session)
 
             assertEquals(HttpStatusCode.NoContent, changed.status)
             assertEquals(HttpStatusCode.Unauthorized, api.listLibraries(token.headers).status)
@@ -339,8 +368,8 @@ class AccessTokenTest : DeweyTest() {
             val token = token(bearer(login("admin")))
             val adminId = userId("admin")
 
-            val password =
-                api.updatePassword(adminId, DeweyChangePassword(TEST_PASSWORD, "another password"), token.headers)
+            val change = DeweyChangePassword(ownPassword = TEST_PASSWORD, newPassword = "another password")
+            val password = api.updatePassword(adminId, change, token.headers)
             val created =
                 api.createAccessToken(
                     CreateAccessToken(

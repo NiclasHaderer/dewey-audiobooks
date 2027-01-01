@@ -183,6 +183,29 @@ abstract class DeweyClientImpl(
             )
         }
 
+    override suspend fun createUser(
+        body: DeweyCreateUser<UpdateUserPermissions>,
+        headers: Headers,
+        onBeforeRequest: OnBeforeRequest<DeweyCreateUser<UpdateUserPermissions>>,
+        onAfterRequest: OnAfterRequest<DeweyCreateUser<UpdateUserPermissions>, DeweyUser>,
+    ): OpenApiHttpResponse<DeweyUser> =
+        run {
+            makeRequest(
+                RequestMetadata(
+                    path = "/api/auth/user",
+                    method = HttpMethod("POST"),
+                    headers = headers,
+                    body = body,
+                    shouldLogin = true,
+                    securitySchema = "admin-login",
+                ),
+                typeInfo<DeweyCreateUser<UpdateUserPermissions>>(),
+                typeInfo<DeweyUser>(),
+                onBeforeRequest = onBeforeRequest,
+                onAfterRequest = onAfterRequest,
+            )
+        }
+
     override suspend fun deleteLibrary(
         libraryId: Uuid,
         headers: Headers,
@@ -208,9 +231,10 @@ abstract class DeweyClientImpl(
 
     override suspend fun deleteUser(
         id: Uuid,
+        body: PasswordConfirmation,
         headers: Headers,
-        onBeforeRequest: OnBeforeRequest<Unit>,
-        onAfterRequest: OnAfterRequest<Unit, Unit>,
+        onBeforeRequest: OnBeforeRequest<PasswordConfirmation>,
+        onAfterRequest: OnAfterRequest<PasswordConfirmation, Unit>,
     ): OpenApiHttpResponse<Unit> =
         run {
             makeRequest(
@@ -218,11 +242,11 @@ abstract class DeweyClientImpl(
                     path = "/api/auth/user/$id",
                     method = HttpMethod("DELETE"),
                     headers = headers,
-                    body = Unit,
+                    body = body,
                     shouldLogin = true,
                     securitySchema = "normal-login",
                 ),
-                typeInfo<Unit>(),
+                typeInfo<PasswordConfirmation>(),
                 typeInfo<Unit>(),
                 onBeforeRequest = onBeforeRequest,
                 onAfterRequest = onAfterRequest,
@@ -741,6 +765,28 @@ abstract class DeweyClientImpl(
             )
         }
 
+    override suspend fun getRegistration(
+        headers: Headers,
+        onBeforeRequest: OnBeforeRequest<Unit>,
+        onAfterRequest: OnAfterRequest<Unit, DeweyRegistration>,
+    ): OpenApiHttpResponse<DeweyRegistration> =
+        run {
+            makeRequest(
+                RequestMetadata(
+                    path = "/api/auth/register",
+                    method = HttpMethod("GET"),
+                    headers = headers,
+                    body = Unit,
+                    shouldLogin = false,
+                    securitySchema = "null",
+                ),
+                typeInfo<Unit>(),
+                typeInfo<DeweyRegistration>(),
+                onBeforeRequest = onBeforeRequest,
+                onAfterRequest = onAfterRequest,
+            )
+        }
+
     override suspend fun getSeries(
         id: Uuid,
         libraryId: Uuid,
@@ -811,6 +857,28 @@ abstract class DeweyClientImpl(
                 ),
                 typeInfo<Unit>(),
                 typeInfo<MetadataSeries>(),
+                onBeforeRequest = onBeforeRequest,
+                onAfterRequest = onAfterRequest,
+            )
+        }
+
+    override suspend fun getServerSettings(
+        headers: Headers,
+        onBeforeRequest: OnBeforeRequest<Unit>,
+        onAfterRequest: OnAfterRequest<Unit, ServerSettings>,
+    ): OpenApiHttpResponse<ServerSettings> =
+        run {
+            makeRequest(
+                RequestMetadata(
+                    path = "/api/settings",
+                    method = HttpMethod("GET"),
+                    headers = headers,
+                    body = Unit,
+                    shouldLogin = true,
+                    securitySchema = "admin",
+                ),
+                typeInfo<Unit>(),
+                typeInfo<ServerSettings>(),
                 onBeforeRequest = onBeforeRequest,
                 onAfterRequest = onAfterRequest,
             )
@@ -1984,6 +2052,29 @@ abstract class DeweyClientImpl(
                 ),
                 typeInfo<SeriesUpdate>(),
                 typeInfo<Series>(),
+                onBeforeRequest = onBeforeRequest,
+                onAfterRequest = onAfterRequest,
+            )
+        }
+
+    override suspend fun updateServerSettings(
+        body: ServerSettings,
+        headers: Headers,
+        onBeforeRequest: OnBeforeRequest<ServerSettings>,
+        onAfterRequest: OnAfterRequest<ServerSettings, ServerSettings>,
+    ): OpenApiHttpResponse<ServerSettings> =
+        run {
+            makeRequest(
+                RequestMetadata(
+                    path = "/api/settings",
+                    method = HttpMethod("PUT"),
+                    headers = headers,
+                    body = body,
+                    shouldLogin = true,
+                    securitySchema = "admin-login",
+                ),
+                typeInfo<ServerSettings>(),
+                typeInfo<ServerSettings>(),
                 onBeforeRequest = onBeforeRequest,
                 onAfterRequest = onAfterRequest,
             )

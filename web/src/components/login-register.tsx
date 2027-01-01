@@ -4,6 +4,7 @@ import { toast } from "sonner"
 import { Redirect, useSearch } from "wouter"
 import { useSession } from "@dewey/client"
 import { useLocalNetworkAccess } from "@dewey/client/local-network"
+import { invalidate } from "@dewey/client/query-client"
 import { parseServerAddress, serverOrigin } from "@dewey/client/server"
 import { Logo } from "@dewey/components/icons/logo"
 import { FieldGroup, WIDE_LABEL } from "@dewey/components/input/field-line"
@@ -13,6 +14,8 @@ import { Link } from "@dewey/components/link.tsx"
 import { Button } from "@dewey/components/ui/button"
 import { Form, useForm } from "@dewey/hooks/use-form"
 import { href } from "@dewey/hrefs"
+import { queries } from "@dewey/queries/query-definitions"
+import { useRegistration } from "@dewey/queries/user-queries"
 import { runtime } from "@dewey/runtime"
 import { login, register } from "@dewey/state/user-data"
 
@@ -20,6 +23,8 @@ export const LoginRegister: FC<{ type: "register" | "login"; redirectPath?: stri
   const isRegister = type === "register"
   const loggedIn = useSession(s => s.loggedIn)
   const search = useSearch()
+  // The app asks for the server on this very page, so there is nothing to check yet
+  const { data: registration } = useRegistration(!runtime.asksForServer && !loggedIn)
 
   const passwordRef = useRef("")
   const form = useForm(
@@ -69,12 +74,19 @@ export const LoginRegister: FC<{ type: "register" | "login"; redirectPath?: stri
       await (isRegister ? register : login)(runtime.asksForServer ? parseServerAddress(server)! : "", credentials)
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Something went wrong")
+      // Registering is refused once someone else is the first user, and then this page has to lead to the login
+      void invalidate([queries.registration.queryKey])
     } finally {
       setSubmitting(false)
     }
   }
 
   if (loggedIn) return <Redirect to={redirectPath || href("/")} replace />
+
+  const otherPage = `${href(isRegister ? "/login/:redirectPath?" : "/register/:redirectPath?", { redirectPath })}?${search}`
+  if (registration && (isRegister ? !registration.open : registration.firstUser))
+    return <Redirect to={otherPage} replace />
+  const offersOtherPage = isRegister ? !registration?.firstUser : (registration?.open ?? runtime.asksForServer)
 
   return (
     <div className="flex w-full grow flex-col items-center justify-center gap-4 px-5 py-6">
@@ -138,21 +150,24 @@ export const LoginRegister: FC<{ type: "register" | "login"; redirectPath?: stri
                 placeholder="Re-enter your password"
                 leftIcon={<LockIcon />}
                 autoComplete="new-password"
+                rightIcon={password.toggle}
               />
             ) : null}
           </FieldGroup>
           <Button type="submit" size="lg" isDisabled={submitting} className="w-full disabled:opacity-60">
             {submitting ? <RefreshCwIcon className="animate-spin" /> : isRegister ? "Register" : "Login"}
           </Button>
-          <p className="text-muted-foreground text-center text-sm">
-            {isRegister ? "Already have an account?" : "Don't have an account?"}{" "}
-            <Link
-              href={`${href(isRegister ? "/login/:redirectPath?" : "/register/:redirectPath?")}?${search}`}
-              className="text-foreground focus-visible:ring-primary/60 rounded font-medium underline focus-visible:ring-2 focus-visible:outline-none"
-            >
-              {isRegister ? "Login" : "Register"}
-            </Link>
-          </p>
+          {offersOtherPage ? (
+            <p className="text-muted-foreground text-center text-sm">
+              {isRegister ? "Already have an account?" : "Don't have an account?"}{" "}
+              <Link
+                href={otherPage}
+                className="text-foreground focus-visible:ring-primary/60 rounded font-medium underline focus-visible:ring-2 focus-visible:outline-none"
+              >
+                {isRegister ? "Login" : "Register"}
+              </Link>
+            </p>
+          ) : null}
         </div>
       </Form>
     </div>

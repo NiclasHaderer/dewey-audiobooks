@@ -1,6 +1,7 @@
 package io.dewey.server.api
 
 import io.dewey.auth.interactions.DeweyChangePasswordParams
+import io.dewey.auth.interactions.DeweyCreateUserParams
 import io.dewey.auth.interactions.DeweyCurrentUserParams
 import io.dewey.auth.interactions.DeweyDeleteUserParams
 import io.dewey.auth.interactions.DeweyDisplayUserParams
@@ -98,7 +99,13 @@ class Api {
             method = "POST",
             status = 201,
             command = "register",
-            description = "Create an account (the first account becomes an admin)",
+            description = "Create an account if the server allows it (the first account becomes an admin)",
+        )
+        @Summary(
+            "Get registration",
+            method = "GET",
+            description = "Whether anyone can create an account, which is always the case for the first one",
+            cli = false,
         )
         @Resource("register")
         data class Register(
@@ -123,11 +130,19 @@ class Api {
             private val parent: Auth,
         ) {
             @Summary("List users", method = "GET", description = "List all accounts (admins only)")
+            @Summary(
+                "Create user",
+                method = "POST",
+                status = 201,
+                description = "Create an account for someone else, confirmed with your own password (admins only)",
+            )
             @Secured(Guards.Admin)
+            @Secured(Guards.AdminLogin, method = "POST")
             @Resource("")
             data class All(
                 private val parent: User,
-            ) : DeweyListUserParams
+            ) : DeweyListUserParams,
+                DeweyCreateUserParams
 
             @Summary(
                 "List sessions",
@@ -172,7 +187,7 @@ class Api {
                     "Update password",
                     method = "POST",
                     command = "set-password",
-                    description = "Change the password of an account, which also revokes its access tokens",
+                    description = "Change the password of an account and revoke its tokens, given your own password",
                 )
                 @Secured(Guards.NormalLogin)
                 @Resource("password")
@@ -379,6 +394,26 @@ class Api {
     @Tagged("Server")
     @Resource("version")
     data class Version(
+        private val parent: Api,
+    )
+
+    @Summary(
+        "Get server settings",
+        method = "GET",
+        command = "settings",
+        description = "Show the settings of the server (admins only)",
+    )
+    @Summary(
+        "Update server settings",
+        method = "PUT",
+        command = "set-settings",
+        description = "Change the settings of the server (admins only)",
+    )
+    @Secured(Guards.Admin)
+    @Secured(Guards.AdminLogin, method = "PUT")
+    @Tagged("Server")
+    @Resource("settings")
+    data class Settings(
         private val parent: Api,
     )
 

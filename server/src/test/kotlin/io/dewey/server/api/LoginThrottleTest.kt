@@ -84,7 +84,7 @@ class LoginThrottleTest : DeweyTest() {
             val adminId = userId("admin")
             repeat(30) { tryLogin("admin", "wrong-$it") }
 
-            val change = DeweyChangePassword(currentPassword = TEST_PASSWORD, newPassword = "another-password")
+            val change = DeweyChangePassword(ownPassword = TEST_PASSWORD, newPassword = "another-password")
 
             assertEquals(HttpStatusCode.NoContent, api.updatePassword(adminId, change, session).status)
         }

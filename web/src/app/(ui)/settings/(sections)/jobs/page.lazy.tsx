@@ -15,10 +15,9 @@ import { JobKind, JobSummary, ScanReason, TaskError, TaskSubject, UUID } from "@
 import { Progress } from "@dewey/components/generic/progress"
 import { Link } from "@dewey/components/link.tsx"
 import { JobToStart, RunJobDialog } from "@dewey/components/settings/run-job"
-import { ScanScheduleDialog } from "@dewey/components/settings/scan-schedule"
 import { SettingsSection } from "@dewey/components/settings/settings-section"
 import { Badge } from "@dewey/components/ui/badge"
-import { Button } from "@dewey/components/ui/button"
+import { Button, buttonVariants } from "@dewey/components/ui/button"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@dewey/components/ui/collapsible"
 import { Empty, EmptyDescription, EmptyHeader } from "@dewey/components/ui/empty"
 import {
@@ -34,10 +33,12 @@ import {
 import { Tooltip, TooltipTrigger } from "@dewey/components/ui/tooltip"
 import { useJobs } from "@dewey/hooks/use-jobs"
 import { useNow } from "@dewey/hooks/use-now"
+import { href } from "@dewey/hrefs"
 import { ENTITIES, entityHref } from "@dewey/lib/entity-href"
+import { nextScan } from "@dewey/lib/scan-schedule"
 import { useLibrary } from "@dewey/queries/library-queries"
 import { useJobSchedule } from "@dewey/queries/system-queries"
-import { formatDateTime, formatDuration, pluralize, timeAgo } from "@dewey/utils/utils"
+import { formatDuration, pluralize, timeAgo } from "@dewey/utils/utils"
 
 type Task = JobKind["type"]
 
@@ -210,18 +211,17 @@ const LastRun: FC<{ job: JobSummary | undefined }> = ({ job }) => (
   </Badge>
 )
 
-const ScanScheduleButton: FC = () => {
+const ScanScheduleLink: FC = () => {
   const { data: schedule } = useJobSchedule()
-  const [open, setOpen] = useState(false)
   if (!schedule) return null
   return (
-    <>
-      <Button variant="secondary" size="sm" className="font-normal" onPress={() => setOpen(true)}>
-        <CalendarClockIcon />
-        {schedule.nextScanAt ? `Next ${formatDateTime(schedule.nextScanAt)}` : "Not on a schedule"}
-      </Button>
-      <ScanScheduleDialog schedule={schedule} isOpen={open} onOpenChange={setOpen} />
-    </>
+    <Link
+      href={href("/settings/server")}
+      className={buttonVariants({ variant: "secondary", size: "sm", className: "font-normal" })}
+    >
+      <CalendarClockIcon />
+      {nextScan(schedule)}
+    </Link>
   )
 }
 
@@ -267,7 +267,7 @@ const TaskRow: FC<{ task: Task; runs: JobSummary[] }> = ({ task, runs }) => {
         {(live.length === 0 || task === "scan") && (
           <ItemFooter className="flex-wrap justify-start pl-7">
             {live.length === 0 && <LastRun job={runs.find(job => job.finishedAt)} />}
-            {task === "scan" && <ScanScheduleButton />}
+            {task === "scan" && <ScanScheduleLink />}
           </ItemFooter>
         )}
         {live.length > 0 && (

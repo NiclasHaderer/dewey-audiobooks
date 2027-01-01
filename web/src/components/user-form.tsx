@@ -1,49 +1,92 @@
-import { UserIcon } from "lucide-react"
+import { LockIcon, UserIcon } from "lucide-react"
 import { FC } from "react"
 import { toast } from "sonner"
 import { CheckboxLine } from "@dewey/components/input/checkbox-line"
-import { FieldGroup, FieldRow } from "@dewey/components/input/field-line"
+import { FieldGroup, FieldRow, WIDE_LABEL } from "@dewey/components/input/field-line"
 import { ManagedInput } from "@dewey/components/input/managed-input"
+import { OwnPassword, requirePassword } from "@dewey/components/input/own-password"
+import { usePasswordToggle } from "@dewey/components/input/password-toggle"
 import { LibraryAccess, LibraryGrant } from "@dewey/components/library/library-access"
 import { EditBody, useEditDone } from "@dewey/components/settings/settings-edit"
 import { UserRow } from "@dewey/components/user-columns"
 import { Form, useForm } from "@dewey/hooks/use-form"
 import { useLibraries } from "@dewey/queries/library-queries"
-import { useUpdateUser } from "@dewey/queries/user-queries"
+import { useCreateUser, useUpdateUser } from "@dewey/queries/user-queries"
 
-type UserFormValues = { username: string; admin: boolean; libraries: LibraryGrant[] }
+type UserFormValues = {
+  username: string
+  password: string
+  ownPassword: string
+  admin: boolean
+  libraries: LibraryGrant[]
+}
 
-export const UserForm: FC<{ user: UserRow }> = ({ user }) => {
+export const UserForm: FC<{ user?: UserRow }> = ({ user }) => {
   const { data: libraries } = useLibraries()
+  const createUser = useCreateUser()
   const updateUser = useUpdateUser()
+  const password = usePasswordToggle()
   const done = useEditDone()
   const form = useForm<UserFormValues>(
     {
-      username: user.username,
-      admin: user.permissions.isAdmin,
-      libraries: user.permissions.libraries.map(({ id, permissions }) => ({ id, permissions })),
+      username: user?.username ?? "",
+      password: "",
+      ownPassword: "",
+      admin: user?.permissions.isAdmin ?? false,
+      libraries: user?.permissions.libraries.map(({ id, permissions }) => ({ id, permissions })) ?? [],
     },
-    { validate: { username: (username: string) => username.length >= 3 || "Username must be at least 3 characters" } }
+    {
+      keepWhitespace: ["password", "ownPassword"],
+      validate: {
+        username: (username: string) => username.length >= 3 || "Username must be at least 3 characters",
+        password: (password: string) =>
+          user !== undefined || password.length >= 6 || "Password must be at least 6 characters",
+        ownPassword: requirePassword,
+      },
+    }
   )
 
-  const submit = ({ username, admin, libraries }: UserFormValues) =>
-    updateUser.mutate(
-      { id: user.id, username, permissions: { isAdmin: admin, libraries } },
-      {
-        onSuccess: () => {
-          toast.success("User updated")
-          done()
-        },
-      }
-    )
+  const submit = ({ username, password, ownPassword, admin, libraries }: UserFormValues) => {
+    const permissions = { isAdmin: admin, libraries }
+    const finish = (message: string) => ({
+      onSuccess: () => {
+        toast.success(message)
+        done()
+      },
+    })
+    if (user) updateUser.mutate({ id: user.id, username, ownPassword, permissions }, finish("User updated"))
+    else createUser.mutate({ username, password, ownPassword, permissions }, finish("User created"))
+  }
 
   return (
     <Form form={form} onSubmit={submit}>
-      <EditBody title="Edit user" submit={{ isPending: updateUser.isPending }}>
+      <EditBody
+        title={user ? "Edit user" : "Create user"}
+        submit={{ label: user ? "Save" : "Create", isPending: updateUser.isPending || createUser.isPending }}
+      >
         <FieldGroup>
-          <ManagedInput name="username" label="Name" placeholder="Name" leftIcon={<UserIcon />} />
-          <CheckboxLine name="admin" label="Admin rights" />
-          <FieldRow label="Libraries" compound>
+          <ManagedInput
+            name="username"
+            label="Name"
+            labelClassName={WIDE_LABEL}
+            placeholder="Name"
+            leftIcon={<UserIcon />}
+            autoComplete="off"
+          />
+          {user ? null : (
+            <ManagedInput
+              name="password"
+              label="Password"
+              labelClassName={WIDE_LABEL}
+              type={password.type}
+              placeholder="At least 6 characters"
+              leftIcon={<LockIcon />}
+              rightIcon={password.toggle}
+              autoComplete="new-password"
+            />
+          )}
+          <CheckboxLine name="admin" label="Admin rights" labelClassName={WIDE_LABEL} />
+          <FieldRow label="Libraries" compound labelClassName={WIDE_LABEL}>
             {form.fields.admin ? (
               <p className="text-muted-foreground text-sm leading-8">Admins can read and write every library.</p>
             ) : (
@@ -54,6 +97,7 @@ export const UserForm: FC<{ user: UserRow }> = ({ user }) => {
               />
             )}
           </FieldRow>
+          <OwnPassword name="ownPassword" />
         </FieldGroup>
       </EditBody>
     </Form>

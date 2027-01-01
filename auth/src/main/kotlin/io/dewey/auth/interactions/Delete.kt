@@ -1,9 +1,9 @@
 package io.dewey.auth.interactions
 
 import io.dewey.auth.deweyAuthConfig
+import io.dewey.auth.models.PasswordConfirmation
 import io.dewey.auth.utils.DeweyPrincipal
 import io.dewey.auth.utils.deweyPrincipal
-import io.dewey.auth.withUserMutation
 import io.dewey.openapi.ktor.errors.ErrorResponse
 import io.ktor.server.routing.RoutingContext
 import kotlin.uuid.Uuid
@@ -12,9 +12,9 @@ interface DeweyDeleteUserParams {
     val id: Uuid
 }
 
-fun RoutingContext.deleteUser(
+suspend fun RoutingContext.deleteUser(
     params: DeweyDeleteUserParams,
-    body: Unit,
+    confirmation: PasswordConfirmation,
 ) {
     val principal = deweyPrincipal<DeweyPrincipal>()
     val config = deweyAuthConfig<Any, Any>()
@@ -23,7 +23,7 @@ fun RoutingContext.deleteUser(
         throw ErrorResponse.forbidden("Only admins can delete another user")
     }
 
-    withUserMutation {
+    withConfirmedPassword(confirmation.password) {
         val user = config.getUserById(params.id) ?: throw ErrorResponse.userError("User not found")
         config.deleteUser(user)
     }

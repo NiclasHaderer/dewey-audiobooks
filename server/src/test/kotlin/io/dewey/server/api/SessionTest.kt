@@ -5,6 +5,7 @@ import io.dewey.client.models.AccessTokenPermissions
 import io.dewey.client.models.CreateAccessToken
 import io.dewey.client.models.DeweyChangePassword
 import io.dewey.client.models.DeweyLoginUser
+import io.dewey.client.models.PasswordConfirmation
 import io.dewey.server.DeweyTest
 import io.dewey.server.TEST_PASSWORD
 import io.dewey.server.api
@@ -70,7 +71,10 @@ class SessionTest : DeweyTest() {
             val admin = login("admin")
             assertEquals(HttpStatusCode.OK, api.listLibraries(bearer(token)).status)
 
-            assertEquals(HttpStatusCode.NoContent, api.deleteUser(userId("bob"), bearer(admin)).status)
+            assertEquals(
+                HttpStatusCode.NoContent,
+                api.deleteUser(userId("bob"), PasswordConfirmation(TEST_PASSWORD), bearer(admin)).status,
+            )
             assertEquals(HttpStatusCode.Unauthorized, api.listLibraries(bearer(token)).status)
         }
 
@@ -119,7 +123,7 @@ class SessionTest : DeweyTest() {
             val elsewhere = login("alice")
             val admin = login("admin")
 
-            val change = DeweyChangePassword(currentPassword = TEST_PASSWORD, newPassword = TEST_PASSWORD)
+            val change = DeweyChangePassword(ownPassword = TEST_PASSWORD, newPassword = TEST_PASSWORD)
             assertEquals(HttpStatusCode.NoContent, api.updatePassword(userId("alice"), change, bearer(here)).status)
 
             assertEquals(HttpStatusCode.OK, statusOf(here))
@@ -144,7 +148,7 @@ class SessionTest : DeweyTest() {
                         .mapIndexed { index, session ->
                             val change =
                                 DeweyChangePassword(
-                                    currentPassword = TEST_PASSWORD,
+                                    ownPassword = TEST_PASSWORD,
                                     newPassword = "new password $index",
                                 )
                             async { api.updatePassword(id, change, bearer(session)).status }

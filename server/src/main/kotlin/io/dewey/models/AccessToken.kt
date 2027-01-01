@@ -53,11 +53,6 @@ data class CreatedAccessToken(
 )
 
 @Serializable
-data class PasswordConfirmation(
-    val password: String,
-)
-
-@Serializable
 data class RevealedAccessToken(
     val token: String,
 )

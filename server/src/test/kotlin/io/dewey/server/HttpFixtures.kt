@@ -6,9 +6,12 @@ import io.dewey.client.models.DeweyRegisterUser
 import io.dewey.client.models.LibraryPermissionLevel
 import io.dewey.client.models.UpdateLibraryPermissions
 import io.dewey.client.models.UpdateUserPermissions
+import io.dewey.models.ServerSettings
+import io.dewey.server.repositories.ServerSettingsRepository
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.testing.ApplicationTestBuilder
 import io.ktor.server.testing.testApplication
+import org.koin.mp.KoinPlatform.getKoin
 import kotlin.test.assertEquals
 import kotlin.uuid.Uuid
 
@@ -21,6 +24,7 @@ fun deweyServer(block: suspend ApplicationTestBuilder.() -> Unit) =
             routing()
         }
         register("admin")
+        getKoin().get<ServerSettingsRepository>().update(ServerSettings(allowNewSignups = true))
         block()
     }
 
@@ -54,7 +58,7 @@ suspend fun ApplicationTestBuilder.setLibraries(
     val response =
         api.updatePermissions(
             userId(username),
-            DeweyModifyPermissions(UpdateUserPermissions(isAdmin = false, libraries = libraries)),
+            DeweyModifyPermissions(TEST_PASSWORD, UpdateUserPermissions(isAdmin = false, libraries = libraries)),
             admin,
         )
     assertEquals(HttpStatusCode.OK, response.status, "could not set permissions for $username")

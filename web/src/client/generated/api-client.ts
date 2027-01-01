@@ -28,10 +28,12 @@ import type {
   CreatedAccessToken,
   DeweyAccessToken,
   DeweyChangePassword,
+  DeweyCreateUser,
   DeweyJWKs,
   DeweyLoginUser,
   DeweyModifyPermissions,
   DeweyRegisterUser,
+  DeweyRegistration,
   DeweyRenameUser,
   DeweyUser,
   DeweyUserWithPermissions,
@@ -70,6 +72,7 @@ import type {
   SeriesCreate,
   SeriesDetailed,
   SeriesUpdate,
+  ServerSettings,
   SetDismissed,
   SetFinished,
   SetRating,
@@ -99,7 +102,7 @@ export const createApi = (
 ) => {
   const defaultHeadersImpl = new Headers(defaultHeaders)
   return {
-    apiVersion: "0.0.15",
+    apiVersion: "0.0.16",
     autoMatchAuthor: (
       { id, libraryId }: { id: UUID; libraryId: UUID },
       headers: HeadersInit = {},
@@ -214,6 +217,22 @@ export const createApi = (
         true
       )
     },
+    createUser: (
+      body: DeweyCreateUser<UpdateUserPermissions>,
+      headers: HeadersInit = {},
+      interceptors: ApiInterceptor[] = []
+    ): Promise<ApiResponse<DeweyUser>> => {
+      return _request(
+        `/api/auth/user`,
+        "POST",
+        "json",
+        _mergeHeaders(defaultHeadersImpl, headers),
+        body,
+        [...defaultInterceptors, ...interceptors],
+        executor,
+        true
+      )
+    },
     deleteLibrary: (
       { libraryId }: { libraryId: UUID },
       headers: HeadersInit = {},
@@ -232,6 +251,7 @@ export const createApi = (
     },
     deleteUser: (
       { id }: { id: UUID },
+      body: PasswordConfirmation,
       headers: HeadersInit = {},
       interceptors: ApiInterceptor[] = []
     ): Promise<ApiResponse<Empty>> => {
@@ -240,7 +260,7 @@ export const createApi = (
         "DELETE",
         "text",
         _mergeHeaders(defaultHeadersImpl, headers),
-        undefined,
+        body,
         [...defaultInterceptors, ...interceptors],
         executor,
         true
@@ -584,6 +604,21 @@ export const createApi = (
         true
       )
     },
+    getRegistration: (
+      headers: HeadersInit = {},
+      interceptors: ApiInterceptor[] = []
+    ): Promise<ApiResponse<DeweyRegistration>> => {
+      return _request(
+        `/api/auth/register`,
+        "GET",
+        "json",
+        _mergeHeaders(defaultHeadersImpl, headers),
+        undefined,
+        [...defaultInterceptors, ...interceptors],
+        executor,
+        false
+      )
+    },
     getSeries: (
       { id, libraryId }: { id: UUID; libraryId: UUID },
       headers: HeadersInit = {},
@@ -623,6 +658,21 @@ export const createApi = (
     ): Promise<ApiResponse<MetadataSeries>> => {
       return _request(
         _createUrl(`/api/libraries/${libraryId}/metadata/series/${id}`, { provider }),
+        "GET",
+        "json",
+        _mergeHeaders(defaultHeadersImpl, headers),
+        undefined,
+        [...defaultInterceptors, ...interceptors],
+        executor,
+        true
+      )
+    },
+    getServerSettings: (
+      headers: HeadersInit = {},
+      interceptors: ApiInterceptor[] = []
+    ): Promise<ApiResponse<ServerSettings>> => {
+      return _request(
+        `/api/settings`,
         "GET",
         "json",
         _mergeHeaders(defaultHeadersImpl, headers),
@@ -1408,6 +1458,22 @@ export const createApi = (
       return _request(
         `/api/libraries/${libraryId}/series/${id}`,
         "PATCH",
+        "json",
+        _mergeHeaders(defaultHeadersImpl, headers),
+        body,
+        [...defaultInterceptors, ...interceptors],
+        executor,
+        true
+      )
+    },
+    updateServerSettings: (
+      body: ServerSettings,
+      headers: HeadersInit = {},
+      interceptors: ApiInterceptor[] = []
+    ): Promise<ApiResponse<ServerSettings>> => {
+      return _request(
+        `/api/settings`,
+        "PUT",
         "json",
         _mergeHeaders(defaultHeadersImpl, headers),
         body,

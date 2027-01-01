@@ -14,7 +14,7 @@ import kotlin.uuid.Uuid
 
 interface DeweyClient {
     val apiVersion: String
-        get() = "0.0.15"
+        get() = "0.0.16"
 
     suspend fun autoMatchAuthor(
         id: Uuid,
@@ -70,6 +70,13 @@ interface DeweyClient {
         onAfterRequest: OnAfterRequest<SeriesCreate, SeriesDetailed> = { _, _ -> },
     ): OpenApiHttpResponse<SeriesDetailed>
 
+    suspend fun createUser(
+        body: DeweyCreateUser<UpdateUserPermissions>,
+        headers: Headers = Headers.Empty,
+        onBeforeRequest: OnBeforeRequest<DeweyCreateUser<UpdateUserPermissions>> = { _, _ -> },
+        onAfterRequest: OnAfterRequest<DeweyCreateUser<UpdateUserPermissions>, DeweyUser> = { _, _ -> },
+    ): OpenApiHttpResponse<DeweyUser>
+
     suspend fun deleteLibrary(
         libraryId: Uuid,
         headers: Headers = Headers.Empty,
@@ -79,9 +86,10 @@ interface DeweyClient {
 
     suspend fun deleteUser(
         id: Uuid,
+        body: PasswordConfirmation,
         headers: Headers = Headers.Empty,
-        onBeforeRequest: OnBeforeRequest<Unit> = { _, _ -> },
-        onAfterRequest: OnAfterRequest<Unit, Unit> = { _, _ -> },
+        onBeforeRequest: OnBeforeRequest<PasswordConfirmation> = { _, _ -> },
+        onAfterRequest: OnAfterRequest<PasswordConfirmation, Unit> = { _, _ -> },
     ): OpenApiHttpResponse<Unit>
 
     suspend fun endSession(
@@ -244,6 +252,12 @@ interface DeweyClient {
         onAfterRequest: OnAfterRequest<Unit, List<Book>> = { _, _ -> },
     ): OpenApiHttpResponse<List<Book>>
 
+    suspend fun getRegistration(
+        headers: Headers = Headers.Empty,
+        onBeforeRequest: OnBeforeRequest<Unit> = { _, _ -> },
+        onAfterRequest: OnAfterRequest<Unit, DeweyRegistration> = { _, _ -> },
+    ): OpenApiHttpResponse<DeweyRegistration>
+
     suspend fun getSeries(
         id: Uuid,
         libraryId: Uuid,
@@ -268,6 +282,12 @@ interface DeweyClient {
         onBeforeRequest: OnBeforeRequest<Unit> = { _, _ -> },
         onAfterRequest: OnAfterRequest<Unit, MetadataSeries> = { _, _ -> },
     ): OpenApiHttpResponse<MetadataSeries>
+
+    suspend fun getServerSettings(
+        headers: Headers = Headers.Empty,
+        onBeforeRequest: OnBeforeRequest<Unit> = { _, _ -> },
+        onAfterRequest: OnAfterRequest<Unit, ServerSettings> = { _, _ -> },
+    ): OpenApiHttpResponse<ServerSettings>
 
     suspend fun getUser(
         id: Uuid,
@@ -648,6 +668,13 @@ interface DeweyClient {
         onBeforeRequest: OnBeforeRequest<SeriesUpdate> = { _, _ -> },
         onAfterRequest: OnAfterRequest<SeriesUpdate, Series> = { _, _ -> },
     ): OpenApiHttpResponse<Series>
+
+    suspend fun updateServerSettings(
+        body: ServerSettings,
+        headers: Headers = Headers.Empty,
+        onBeforeRequest: OnBeforeRequest<ServerSettings> = { _, _ -> },
+        onAfterRequest: OnAfterRequest<ServerSettings, ServerSettings> = { _, _ -> },
+    ): OpenApiHttpResponse<ServerSettings>
 
     suspend fun updateUsername(
         id: Uuid,

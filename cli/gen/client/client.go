@@ -9,7 +9,7 @@ import (
 	"net/url"
 )
 
-const APIVersion = "0.0.15"
+const APIVersion = "0.0.16"
 
 func (c *Client) AutoMatchAuthor(ctx context.Context, libraryID models.UUID, id models.UUID) (models.Author, error) {
 	r := request{
@@ -96,6 +96,19 @@ func (c *Client) CreateSeries(ctx context.Context, libraryID models.UUID, body m
 	return out, err
 }
 
+func (c *Client) CreateUser(ctx context.Context, body models.DeweyCreateUser[models.UpdateUserPermissions]) (models.DeweyUser, error) {
+	r := request{
+		method:  "POST",
+		path:    "/api/auth/user",
+		body:    body,
+		hasBody: true,
+		secured: true,
+	}
+	var out models.DeweyUser
+	err := c.json(ctx, r, &out)
+	return out, err
+}
+
 func (c *Client) DeleteLibrary(ctx context.Context, libraryID models.UUID) error {
 	r := request{
 		method:  "DELETE",
@@ -105,10 +118,12 @@ func (c *Client) DeleteLibrary(ctx context.Context, libraryID models.UUID) error
 	return c.json(ctx, r, nil)
 }
 
-func (c *Client) DeleteUser(ctx context.Context, id models.UUID) error {
+func (c *Client) DeleteUser(ctx context.Context, id models.UUID, body models.PasswordConfirmation) error {
 	r := request{
 		method:  "DELETE",
 		path:    "/api/auth/user/" + pathValue(id),
+		body:    body,
+		hasBody: true,
 		secured: true,
 	}
 	return c.json(ctx, r, nil)
@@ -414,6 +429,17 @@ func (c *Client) GetNextInSeries(ctx context.Context, opts *GetNextInSeriesOptio
 	return out, err
 }
 
+func (c *Client) GetRegistration(ctx context.Context) (models.DeweyRegistration, error) {
+	r := request{
+		method:  "GET",
+		path:    "/api/auth/register",
+		secured: false,
+	}
+	var out models.DeweyRegistration
+	err := c.json(ctx, r, &out)
+	return out, err
+}
+
 func (c *Client) GetSeries(ctx context.Context, libraryID models.UUID, id models.UUID) (models.SeriesDetailed, error) {
 	r := request{
 		method:  "GET",
@@ -449,6 +475,17 @@ func (c *Client) GetSeriesMetadata(ctx context.Context, libraryID models.UUID, i
 		secured: true,
 	}
 	var out models.MetadataSeries
+	err := c.json(ctx, r, &out)
+	return out, err
+}
+
+func (c *Client) GetServerSettings(ctx context.Context) (models.ServerSettings, error) {
+	r := request{
+		method:  "GET",
+		path:    "/api/settings",
+		secured: true,
+	}
+	var out models.ServerSettings
 	err := c.json(ctx, r, &out)
 	return out, err
 }
@@ -1263,6 +1300,19 @@ func (c *Client) UpdateSeries(ctx context.Context, libraryID models.UUID, id mod
 		secured: true,
 	}
 	var out models.Series
+	err := c.json(ctx, r, &out)
+	return out, err
+}
+
+func (c *Client) UpdateServerSettings(ctx context.Context, body models.ServerSettings) (models.ServerSettings, error) {
+	r := request{
+		method:  "PUT",
+		path:    "/api/settings",
+		body:    body,
+		hasBody: true,
+		secured: true,
+	}
+	var out models.ServerSettings
 	err := c.json(ctx, r, &out)
 	return out, err
 }

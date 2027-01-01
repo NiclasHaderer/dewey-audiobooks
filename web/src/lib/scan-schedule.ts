@@ -1,3 +1,9 @@
+import { JobSchedule } from "@dewey/client"
+import { formatDateTime } from "@dewey/utils/utils"
+
+export const nextScan = ({ nextScanAt }: JobSchedule): string =>
+  nextScanAt ? `Next ${formatDateTime(nextScanAt)}` : "Not on a schedule"
+
 export const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"] as const
 
 export type ScheduleType = "off" | "daily" | "weekly" | "custom"

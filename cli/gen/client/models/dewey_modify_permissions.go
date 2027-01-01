@@ -4,4 +4,5 @@ package models
 
 type DeweyModifyPermissions[PERMISSIONS any] struct {
 	Permissions PERMISSIONS `json:"permissions"`
+	OwnPassword string      `json:"ownPassword"`
 }
