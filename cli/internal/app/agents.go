@@ -22,8 +22,9 @@ READING
   Use --json <fields> or --jq <expression>, not the default table. --json without fields lists the available ones.
   Most commands take a library id and then the id of the item. Genres and narrators go by name instead. Items carry their own id and libraryId.
   Commands with --limit and --offset return 20 items by default as {items, total, offset, limit}. To read everything, raise --limit or page with --offset until you have total items.
-  me continue-listening and me next-in-series return a plain list, cut off at --limit.
-  A search returns at most 30 books, authors and series per library and does not say when there are more.
+  me continue-listening, me next-in-series and me listened-books return a plain list, cut off at --limit.
+  libraries search returns at most 5 books, 5 authors and 5 series across all libraries, and autocomplete at most 30 items of one library. Neither says when there are more, so use list to see everything.
+  Search with --query, because the server does not support --author, --book and --series yet.
   Positions and durations are in milliseconds.
 
 CHANGING
@@ -31,8 +32,10 @@ CHANGING
   Pass --body as inline JSON, @file or - for stdin. Unknown fields are rejected, so check BODY in --help first.
   edit keeps the fields you leave out, and null clears a field that can be null. A list replaces the whole old list, so send the items to keep too.
   What you read is not always what you write. Books are read with authors as [{id, name}] and series as [{id, title, index}], but edited with authors as ["<id>"] and series as [{"id": "<id>", "index": 1}].
-  cover takes the URL of an image, and the server downloads it.
-  Every field you change is locked, so scans and matches no longer update it. Send only what has to change. {"unlock": ["TITLE"]} hands a field back to them.
+  cover, or image for an author, takes the URL of an image, which the server downloads, or a base64 data: URL.
+  Every field you change on a book, author or series is locked, so scans and matches no longer update it. Send only what has to change. {"unlock": ["TITLE"]} hands a field back to them, and --help lists the names.
+  Changing the books of an author or series locks AUTHORS or SERIES on those books instead. Unlocking CHAPTERS drops the edited chapters right away.
+  authors create and series create make a hidden item that is deleted after a day unless a book uses it. Keep the id from the response and add it to a book with books edit right away.
   auto-match applies the best result from the metadata agents right away. To choose yourself, use dewey metadata search-books and edit the book with what you picked.
   jobs start returns before the work is done. Without libraryIds it runs for every library.
 
