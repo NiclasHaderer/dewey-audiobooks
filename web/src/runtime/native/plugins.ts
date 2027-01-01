@@ -99,10 +99,15 @@ interface AppearancePlugin {
   setTheme: (options: { theme: Theme }) => Promise<void>
 }
 
+interface CoversPlugin {
+  clear: () => Promise<void>
+}
+
 export const native = {
   appearance: registerPlugin<AppearancePlugin>("Appearance"),
   launchScreen: registerPlugin<LaunchScreenPlugin>("LaunchScreen"),
   audio: registerPlugin<AudioPlugin>("Audio"),
   bookFiles: registerPlugin<BookFilesPlugin>("BookFiles"),
   localNetwork: registerPlugin<LocalNetwork>("LocalNetwork"),
+  covers: registerPlugin<CoversPlugin>("Covers"),
 }

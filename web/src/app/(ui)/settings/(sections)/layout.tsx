@@ -24,12 +24,15 @@ export const SettingsLayout: FC<{ children: ReactNode }> = ({ children }) => (
 const UserSettingsLayout: FC<{ isAdmin: boolean; children: ReactNode }> = ({ isAdmin, children }) => {
   const isDesktop = useBreakpoint("md")
   const [pathname, navigate] = useLocation()
+  const { isFetching } = useCurrentUser()
 
   // Account is available to everyone; the admin sections are not. Bounce a
-  // non-admin who lands on an admin-only path back to their account page.
+  // non-admin who lands on an admin-only path back to their account page. Not
+  // before the server answered, because the saved user can be out of date.
   useEffect(() => {
-    if (!isAdmin && adminPaths.some(p => pathname.startsWith(p))) navigate(href("/settings/account"), { replace: true })
-  }, [isAdmin, pathname, navigate])
+    if (!isAdmin && !isFetching && adminPaths.some(p => pathname.startsWith(p)))
+      navigate(href("/settings/account"), { replace: true })
+  }, [isAdmin, isFetching, pathname, navigate])
 
   const navItems = isAdmin ? [...userItems, ...adminItems] : userItems
 

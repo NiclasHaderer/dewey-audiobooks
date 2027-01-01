@@ -15,6 +15,7 @@ import androidx.activity.OnBackPressedCallback;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.core.splashscreen.SplashScreen;
+import androidx.core.splashscreen.SplashScreenViewProvider;
 import androidx.lifecycle.Lifecycle;
 import com.getcapacitor.BridgeActivity;
 import com.getcapacitor.WebViewListener;
@@ -27,7 +28,8 @@ public class MainActivity extends BridgeActivity {
 
     private boolean rendererGone = false;
 
-    boolean pageDrawable = false;
+    private boolean pageRendered = false;
+    private Runnable uncoverPage = () -> {};
 
     @Override
     public void onStart() {
@@ -46,15 +48,7 @@ public class MainActivity extends BridgeActivity {
         super.onRestart();
         long giveUpAt = SystemClock.uptimeMillis() + RETURN_SCREEN_MAX_MS;
         AtomicBoolean pagePainted = new AtomicBoolean();
-        bridge.getWebView().postVisualStateCallback(
-            0,
-            new WebView.VisualStateCallback() {
-                @Override
-                public void onComplete(long requestId) {
-                    pagePainted.set(true);
-                }
-            }
-        );
+        afterPagePaint(() -> pagePainted.set(true));
         View content = findViewById(android.R.id.content);
         content.getViewTreeObserver().addOnPreDrawListener(
             new ViewTreeObserver.OnPreDrawListener() {
@@ -66,6 +60,36 @@ public class MainActivity extends BridgeActivity {
                 }
             }
         );
+    }
+
+    private void afterPagePaint(Runnable then) {
+        bridge.getWebView().postVisualStateCallback(
+            0,
+            new WebView.VisualStateCallback() {
+                @Override
+                public void onComplete(long requestId) {
+                    then.run();
+                }
+            }
+        );
+    }
+
+    // The page has its content, but the WebView still has to paint it.
+    void onPageRendered() {
+        afterPagePaint(() -> {
+            pageRendered = true;
+            uncoverPage.run();
+        });
+    }
+
+    // Android hands over the launch screen as a view on top of the page once the window has drawn for the first time. It
+    // stays there until the page is painted. Holding back that first draw instead would leave the page without text and
+    // images at first, because the WebView gets no memory to paint with before it.
+    private void coverPage(SplashScreenViewProvider launchScreen, long giveUpAt) {
+        // Without a fade, because the first draws of the page are slow, and a fade would take several of them.
+        uncoverPage = launchScreen::remove;
+        launchScreen.getView().postDelayed(uncoverPage, giveUpAt - SystemClock.uptimeMillis());
+        if (pageRendered) onPageRendered();
     }
 
     // The page starts talking to the server before the answer comes, so it is loaded again once access is granted.
@@ -89,15 +113,23 @@ public class MainActivity extends BridgeActivity {
         // Without this the launch screen goes away seconds before the page has rendered, and the screen is empty until
         // then. A page that fails to render must not hide behind the launch screen for good, so the wait is limited.
         long giveUpAt = SystemClock.uptimeMillis() + LAUNCH_SCREEN_MAX_MS;
-        SplashScreen.installSplashScreen(this).setKeepOnScreenCondition(
-            () -> !pageDrawable && SystemClock.uptimeMillis() < giveUpAt
-        );
+        SplashScreen launchScreen = SplashScreen.installSplashScreen(this);
+        // Android does not hand over the launch screen when it replaces a running activity. On Android 12, androidx resets
+        // the colors of the system bars when it is handed over. In both cases the window waits for the page instead.
+        boolean isReplacing = getLastNonConfigurationInstance() != null;
+        boolean isAndroid12 = Build.VERSION.SDK_INT == Build.VERSION_CODES.S || Build.VERSION.SDK_INT == Build.VERSION_CODES.S_V2;
+        if (isReplacing || isAndroid12) {
+            launchScreen.setKeepOnScreenCondition(() -> !pageRendered && SystemClock.uptimeMillis() < giveUpAt);
+        } else {
+            launchScreen.setOnExitAnimationListener(view -> coverPage(view, giveUpAt));
+        }
         registerPlugin(LaunchScreenPlugin.class);
         registerPlugin(AppStoragePlugin.class);
         registerPlugin(AppearancePlugin.class);
         registerPlugin(LocalNetworkPlugin.class);
         registerPlugin(BookFilesPlugin.class);
         registerPlugin(AudioPlugin.class);
+        registerPlugin(CoversPlugin.class);
         // Before Android 12, the back button closes the activity, and that stops the book. The page handles back itself, but
         // only once it has loaded. Until then, move the app to the background like newer versions do. Added before the
         // plugins, because the callback added last goes first, and that has to be the one of the page.

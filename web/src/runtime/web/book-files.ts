@@ -7,11 +7,10 @@ export const webBookFiles: OfflineBookFiles = {
   ...inPageDownloader,
   ...opfsBookStorage,
 
-  load: async () =>
-    (await opfsBookStorage.load()).map(stored => ({
-      ...stored,
-      unsynced: unsentPositions.get(stored.book.id)?.progress,
-    })),
+  load: async () => {
+    const [books] = await Promise.all([opfsBookStorage.load(), unsentPositions.load()])
+    return books.map(stored => ({ ...stored, unsynced: unsentPositions.get(stored.book.id)?.progress }))
+  },
 
   clearAll: async () => {
     await Promise.all([opfsBookStorage.clearAll(), unsentPositions.clear()])

@@ -49,6 +49,7 @@ export const webPlayStates: PlayStates = {
 
   // Gives up once the server cannot be reached, but a position it refuses does not hold up the others.
   flushAll: async () => {
+    await unsentPositions.load()
     let sent = 0
     for (const id of unsentPositions.bookIds()) {
       try {

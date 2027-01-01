@@ -28,7 +28,7 @@ const placeholders = (round?: boolean, subtitle?: boolean) =>
     <PreviewSkeleton key={index} size="small" round={round} subtitle={subtitle} className={PREVIEW_SPACING} />
   ))
 
-// Rows that are often empty pass no placeholder, so they do not show up while loading only to vanish again. A failed
+// A row that is often empty passes no placeholder, so it does not show up while loading only to vanish again. A failed
 // load passes none either, or its skeletons would stay up for good.
 const Row = <T,>({
   title,
@@ -49,9 +49,9 @@ const Row = <T,>({
 
 export const Home: FC = () => {
   const libraryId = useActiveLibraryId()
-  const { data: libraries } = useLibraries()
+  const { data: libraries, isFetching } = useLibraries()
   const continueListening = useContinueListening()
-  const { data: nextInSeries, isPending: nextInSeriesPending } = useNextInSeries()
+  const { data: nextInSeries } = useNextInSeries()
   const recentBooks = useRecentBooks()
   const recentSeries = useRecentSeries()
   const recentAuthors = useRecentAuthors()
@@ -61,20 +61,18 @@ export const Home: FC = () => {
   const settled = useDeferredValue(true, false)
   const count = settled ? PREVIEW_COUNT : ON_SCREEN_COUNT
 
-  if (libraries?.length === 0) return <Redirect to={href("/libraries")} replace={true} />
-  // The often empty rows at the top show no placeholder, so drawn before they load they would push every row below
-  // down once they arrive. The page waits for them and the library's name instead.
-  if (!libraries || continueListening === undefined || nextInSeriesPending) return null
+  // A saved list can be empty although the user has been given a library since.
+  if (libraries?.length === 0 && !isFetching) return <Redirect to={href("/libraries")} replace={true} />
 
   return (
     <LibraryResourceView libraryId={libraryId}>
-      {libraryId ? <LibraryScreenHeader libraryId={libraryId} className="md:hidden" /> : null}
+      <LibraryScreenHeader libraryId={libraryId} className="md:hidden" />
       <div>
         <Row
           title="Continue listening"
           items={continueListening}
           count={count}
-          placeholder={null}
+          placeholder={placeholders(false, true)}
           render={book => (
             <BookPreview size="small" {...book} dismissable={true} className={PREVIEW_SPACING} key={book.id} />
           )}

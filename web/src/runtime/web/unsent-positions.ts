@@ -58,8 +58,10 @@ export const unsentPositions = {
       for await (const [name, handle] of dir.entries()) {
         if (handle.kind !== "file") continue
         try {
+          const bookId = name.replace(/\.json$/, "") as UUID
           const position = JSON.parse(await (await handle.getFile()).text()) as UnsentPosition
-          positions.set(name.replace(/\.json$/, "") as UUID, position)
+          // The one in memory is newer.
+          if (!positions.has(bookId)) positions.set(bookId, position)
         } catch {
           // A file that cannot be read counts as none, and the next position of the book replaces it
         }

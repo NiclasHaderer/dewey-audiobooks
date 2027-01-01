@@ -117,9 +117,9 @@ const metadataSearchKey = (resource: Resource, libraryId: UUID, params: object) 
 export const queries = {
   currentUser: queryOptions({
     queryKey: ["current-user"] as const,
-    queryFn: lastKnown("current-user", () => Api.getCurrentUser()),
+    ...lastKnown("current-user", () => Api.getCurrentUser()),
     meta: { action: "load your profile" },
-    staleTime: Infinity,
+    staleTime: 5 * 60_000,
   }),
   appSettings: queryOptions({
     queryKey: ["app-settings"] as const,
@@ -174,23 +174,23 @@ export const queries = {
   }),
   libraries: queryOptions({
     queryKey: ["libraries"] as const,
-    queryFn: lastKnown("libraries", () => Api.listLibraries()),
+    ...lastKnown("libraries", () => Api.listLibraries()),
     meta: { action: "load your libraries" },
     staleTime: 5 * 60_000,
   }),
   continueListening: queryOptions({
     queryKey: ["continue-listening"] as const,
-    queryFn: () => appSettings.settled().then(() => Api.getContinueListening({})),
+    ...lastKnown("continue-listening", () => appSettings.settled().then(() => Api.getContinueListening({}))),
     meta: { action: "load continue listening" },
   }),
   // Finishing a book offline does not reach the server's series order, so offline there is no next book.
   nextInSeries: queryOptions({
     queryKey: [...libraryContent, "next-in-series"] as const,
-    queryFn: () =>
-      orOffline(
-        () => Api.getNextInSeries({}),
-        () => []
-      ),
+    ...lastKnown(
+      "next-in-series",
+      () => Api.getNextInSeries({}),
+      () => []
+    ),
     meta: { action: "load the next books in your series" },
   }),
   recentlyAdded: {

@@ -20,18 +20,21 @@ const LAST_KNOWN = persistKey("last-known")
 
 const storedAnswers = () => JSON.parse(runtime.storage.getItem(LAST_KNOWN) ?? "{}") as Record<string, unknown>
 
-// Keeps the latest answer of a small response the app shell needs, such as the libraries, so it still renders
-// offline. Only for data that is safe to show a little out of date.
-export const lastKnown =
-  <T>(name: string, fetch: () => Promise<T>) =>
-  (): Promise<T> =>
-    orOffline(
-      async () => {
+// Keeps the latest answer of a small response the first page needs, such as the libraries. The next start shows it at
+// once, because a server that cannot be reached can take minutes to fail. It counts as stale, so the server's answer
+// follows. Only for data that is safe to show a little out of date.
+export const lastKnown = <T>(name: string, fetch: () => Promise<T>, offline?: () => T) => {
+  const stored = () => storedAnswers()[name] as T | undefined
+  return {
+    queryFn: (): Promise<T> =>
+      orOffline(async () => {
         const value = await fetch()
         runtime.storage.setItem(LAST_KNOWN, JSON.stringify({ ...storedAnswers(), [name]: value }))
         return value
-      },
-      () => storedAnswers()[name] as T | undefined
-    )
+      }, offline ?? stored),
+    initialData: stored,
+    initialDataUpdatedAt: 0,
+  }
+}
 
 export const forgetLastKnown = () => runtime.storage.removeItem(LAST_KNOWN)

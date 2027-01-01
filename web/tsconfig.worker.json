@@ -5,6 +5,6 @@
     "lib": ["WebWorker", "ESNext"],
     "types": []
   },
-  "include": ["src/runtime/sw.ts", "src/runtime/native/app-worker.sw.ts"],
+  "include": ["src/runtime/sw.ts"],
   "exclude": []
 }

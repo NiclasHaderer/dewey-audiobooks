@@ -24,7 +24,7 @@ export interface LocalNetwork {
 // Everything that works differently in the browser and in the app. No other code knows which of the two it runs in.
 export interface AppRuntime {
   // Runs before the page is shown. Only the storage, the navigation and the theme can be used before.
-  start: (host: Host) => Promise<void>
+  start: (host: Host) => void
   // Runs once the page is on the screen for the first time.
   onRendered: () => void
   storage: AppStorage
