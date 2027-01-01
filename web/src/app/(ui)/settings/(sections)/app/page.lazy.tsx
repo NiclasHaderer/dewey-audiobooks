@@ -1,10 +1,8 @@
-import { cn } from "cn"
 import { LucideIcon, MonitorIcon, MoonIcon, SunIcon } from "lucide-react"
 import { FC, ReactNode } from "react"
 import { Radio, RadioGroup } from "react-aria-components"
 import type { AutoSleep } from "@dewey/client"
 import { OptionSelect } from "@dewey/components/input/option-select"
-import { SavedTimeBox } from "@dewey/components/input/time-input"
 import { SettingsGroup, SettingsRow, SettingsSwitchRow } from "@dewey/components/settings/settings-group"
 import { SettingsSection } from "@dewey/components/settings/settings-section"
 import { QueryView } from "@dewey/components/status-page"
@@ -16,6 +14,7 @@ import { RELEASE } from "@dewey/release"
 import { runtime, type Theme } from "@dewey/runtime"
 import { autoSleep, continueListeningWeeks } from "@dewey/state/app-settings"
 import { Accent, accents, preferences, usePreferences } from "@dewey/state/preferences"
+import { formatTime } from "@dewey/utils/utils"
 
 const themeOptions: Record<Theme, { label: string; Icon: LucideIcon }> = {
   system: { label: "System", Icon: MonitorIcon },
@@ -75,48 +74,71 @@ const Appearance = () => {
   )
 }
 
-// The API takes any number of minutes, so one that is not offered is listed too, or the select could not show it
+// The API takes more than what is offered here, so another value is listed too, or the select could not show it
 const sleepOptions = (minutes: number) =>
   [...new Set([...SLEEP_MINUTES, minutes])].sort((a, b) => a - b).map(value => ({ value, label: `${value} min` }))
 
-const inlineControl = "bg-muted dark:bg-muted dark:hover:bg-muted text-foreground h-8 w-auto min-w-0 border-transparent"
+const HALF_HOURS = Array.from({ length: 48 }, (_, index) => {
+  const hour = String(Math.floor(index / 2)).padStart(2, "0")
+  return `${hour}:${index % 2 ? "30" : "00"}`
+})
+
+const timeOptions = (time: string) =>
+  [...new Set([...HALF_HOURS, time])].sort().map(value => ({ value, label: formatTime(`2000-01-01T${value}`) }))
+
+// The arrows are hidden so that the options of a row fit on one line of most phones. The row fades its options together,
+// so a select does not fade once more by itself.
+const inlineSelect = {
+  outerClassName: "grow",
+  placeholderClassName: "*:justify-center",
+  placeholderButtonClassName:
+    "bg-background dark:bg-background dark:hover:bg-background text-foreground h-8 min-w-0 border-transparent px-2.5 disabled:opacity-100 [&_svg]:hidden",
+}
+
+// The height is fixed up front because the list scrolls to the chosen time before the popover shrinks to the free space.
+// 40dvh is what fits above or below a select in the middle of a phone held sideways.
+const timeList = "max-h-[min(18rem,40dvh)]!"
 
 const AutoSleepRow: FC<{ value: AutoSleep; onChange: (value: AutoSleep) => void }> = ({ value, onChange }) => {
   const { enabled, from, to, minutes } = value
   return (
-    <div>
-      <SettingsSwitchRow
-        label="Automatic sleep timer"
-        isOn={enabled}
-        onChange={enabled => onChange({ ...value, enabled })}
+    <SettingsSwitchRow
+      label="Automatic sleep timer"
+      isOn={enabled}
+      onChange={enabled => onChange({ ...value, enabled })}
+    >
+      <OptionSelect
+        title="Length of the sleep timer"
+        aria-label="Length of the sleep timer"
+        {...inlineSelect}
+        disabled={!enabled}
+        options={sleepOptions(minutes)}
+        value={minutes}
+        onChange={minutes => onChange({ ...value, minutes })}
       />
-      {enabled ? (
-        <div className="text-muted-foreground flex flex-wrap items-center gap-1.5 px-4 pb-3 text-sm">
-          <OptionSelect
-            title="Length of the sleep timer"
-            aria-label="Length of the sleep timer"
-            placeholderButtonClassName={inlineControl}
-            options={sleepOptions(minutes)}
-            value={minutes}
-            onChange={minutes => onChange({ ...value, minutes })}
-          />
-          from
-          <SavedTimeBox
-            label="From"
-            className={cn(inlineControl, "px-2")}
-            value={from}
-            onValue={from => onChange({ ...value, from })}
-          />
-          to
-          <SavedTimeBox
-            label="To"
-            className={cn(inlineControl, "px-2")}
-            value={to}
-            onValue={to => onChange({ ...value, to })}
-          />
-        </div>
-      ) : null}
-    </div>
+      from
+      <OptionSelect
+        title="From"
+        aria-label="From"
+        {...inlineSelect}
+        optionListClassName={timeList}
+        disabled={!enabled}
+        options={timeOptions(from)}
+        value={from}
+        onChange={from => onChange({ ...value, from })}
+      />
+      to
+      <OptionSelect
+        title="To"
+        aria-label="To"
+        {...inlineSelect}
+        optionListClassName={timeList}
+        disabled={!enabled}
+        options={timeOptions(to)}
+        value={to}
+        onChange={to => onChange({ ...value, to })}
+      />
+    </SettingsSwitchRow>
   )
 }
 

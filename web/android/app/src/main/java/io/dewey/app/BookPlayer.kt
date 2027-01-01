@@ -216,6 +216,8 @@ class BookPlayer private constructor(
     ) {
         val isOff get() = endsAt == null && !afterChapter
 
+        fun isOver(now: Long) = endsAt != null && endsAt <= now
+
         companion object {
             val OFF = Sleep(null, null, false)
         }
@@ -289,6 +291,8 @@ class BookPlayer private constructor(
                     wasPlaying = playWhenReady
                     if (playWhenReady) {
                         heard = false
+                        // The timer's callback stands still while a paused phone is in deep sleep, so it is set again.
+                        sleep(if (sleep.isOver(System.currentTimeMillis())) Sleep.OFF else sleep)
                         if (ended) seek(0) else rewindAfterPause()
                         autoSleepStart.played()
                         sleepAutomatically()
