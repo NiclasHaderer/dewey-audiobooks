@@ -10,9 +10,10 @@ export type Theme = "system" | "light" | "dark"
 export type AppStorage = Pick<Storage, "getItem" | "setItem" | "removeItem">
 
 export interface PlayStates {
-  // "sent" once the server has the position, "kept" while a downloaded book waits to send it.
+  // "sent" once the server has the position, "kept" while it waits to be sent.
   setPosition: (book: BookRef, positionMs: number, sessions?: ListeningSession[]) => Promise<"sent" | "kept">
   flush: (book: BookRef) => Promise<void>
+  flushAll: () => Promise<void>
 }
 
 export interface LocalNetwork {

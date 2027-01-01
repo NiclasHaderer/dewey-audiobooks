@@ -82,7 +82,8 @@ interface BookFilesPlugin {
   clearAll: () => Promise<void>
   available: () => Promise<{ bytes: number }>
   setPosition: (options: BookRef & { positionMs: number }) => Promise<{ outcome: PlayStateOutcome }>
-  flushPosition: (options: BookRef) => Promise<void>
+  flushPosition: (options: { bookId: UUID }) => Promise<void>
+  flushPositions: () => Promise<{ sent: number }>
   addListener(event: "progress", listener: (event: DownloadProgress) => void): Promise<unknown>
   addListener(
     event: "position",
