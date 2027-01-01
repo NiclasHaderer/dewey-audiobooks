@@ -132,8 +132,11 @@ func rootCause(err error) error {
 
 func newRoot(configPath string, getenv func(string) string, serverVersion *<-chan string) *cobra.Command {
 	root := &cobra.Command{
-		Use:     "dewey",
-		Short:   "Work with a Dewey audiobook server",
+		Use:   "dewey",
+		Short: "Work with a Dewey audiobook server",
+		Long: `Work with a Dewey audiobook server
+
+AI agents: run dewey help agents first.`,
 		Version: Version + " (API " + client.APIVersion + ")",
 		Example: `$ dewey auth login --url http://localhost:8080
 $ dewey libraries list
@@ -161,6 +164,7 @@ $ dewey books list <library-id> --jq '.items[].title'`,
 	}
 	commands.Register(root, api)
 	root.AddCommand(authCommand(configPath, &flags, getenv), updateCommand())
+	root.AddCommand(agentTopic(root))
 	root.AddCommand(topics()...)
 	root.InitDefaultCompletionCmd()
 	// cobra's help finds the root for any word, as the root takes arguments to report unknown commands, and would show
