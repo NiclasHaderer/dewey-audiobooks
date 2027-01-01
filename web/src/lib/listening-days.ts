@@ -1,4 +1,5 @@
 import { toRuntime } from "@dewey/components/track/track-time-format"
+import { dayKey } from "@dewey/utils/utils"
 
 const HOUR_MS = 3_600_000
 
@@ -10,18 +11,6 @@ export const formatListened = (listenedMs: number): string => {
   if (hours < 24) return toRuntime(listenedMs / 1000)
   return hours % 24 ? `${Math.floor(hours / 24)} d ${hours % 24} h` : `${hours / 24} d`
 }
-
-export const dayKey = (date: Date): string =>
-  [date.getFullYear(), date.getMonth() + 1, date.getDate()].map(part => String(part).padStart(2, "0")).join("-")
-
-const dayFormat = new Intl.DateTimeFormat(undefined, {
-  weekday: "long",
-  day: "numeric",
-  month: "long",
-  year: "numeric",
-})
-
-export const formatDay = (date: Date): string => dayFormat.format(date)
 
 export type DaySpan = { from?: string; to?: string }
 

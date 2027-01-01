@@ -220,9 +220,10 @@ interface DeweyClient {
 
     suspend fun getListeningHistory(
         timeZone: String,
-        day: LocalDate? = null,
+        from: LocalDate? = null,
         limit: Int? = null,
         offset: Long? = null,
+        to: LocalDate? = null,
         headers: Headers = Headers.Empty,
         onBeforeRequest: OnBeforeRequest<Unit> = { _, _ -> },
         onAfterRequest: OnAfterRequest<Unit, PaginatedResponse<ListeningHistoryEntry>> = { _, _ -> },

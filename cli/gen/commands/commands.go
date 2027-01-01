@@ -867,23 +867,27 @@ func getListeningHistoryCommand(api API) *cobra.Command {
 	}
 	flags := cmd.Flags()
 	jsonFlag, jqFlag := outputFlags(flags, "items,total", ".items", "items", "total", "offset", "limit")
-	dayFlag := flag(flags, "day", dateKind[models.Date](), "Only list what you started listening to on this day")
+	fromFlag := flag(flags, "from", dateKind[models.Date](), "Only list what you started listening to on this day or later")
 	limitFlag := flag(flags, "limit", intKind[int32](), "How many items to list, 20 by default")
 	offsetFlag := flag(flags, "offset", intKind[int64](), "How many items to skip, to page through the rest")
+	toFlag := flag(flags, "to", dateKind[models.Date](), "Only list what you started listening to on this day or earlier")
 	cmd.RunE = func(cmd *cobra.Command, args []string) error {
 		timeZone, err := arg(args[0], "time-zone", textKind)
 		if err != nil {
 			return err
 		}
 		var opts client.GetListeningHistoryOptions
-		if flags.Changed("day") {
-			opts.Day = dayFlag
+		if flags.Changed("from") {
+			opts.From = fromFlag
 		}
 		if flags.Changed("limit") {
 			opts.Limit = limitFlag
 		}
 		if flags.Changed("offset") {
 			opts.Offset = offsetFlag
+		}
+		if flags.Changed("to") {
+			opts.To = toFlag
 		}
 		c, err := api()
 		if err != nil {

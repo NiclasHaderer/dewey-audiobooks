@@ -54,8 +54,8 @@ fun Routing.progressRouting() {
     get<Api.Me.History, PaginatedResponse<ListeningHistoryEntry>> { route ->
         val principal = deweyPrincipal()
         val timeZone = timeZone(route.timeZone)
-        val from = route.day?.atStartOfDayIn(timeZone)
-        val to = route.day?.endIn(timeZone)
+        val from = route.from?.atStartOfDayIn(timeZone)
+        val to = route.to?.endIn(timeZone)
         PaginatedResponse(
             items = progressRepository.history(principal, route.limit, route.offset, from, to),
             total = progressRepository.historyTotal(principal, from, to),

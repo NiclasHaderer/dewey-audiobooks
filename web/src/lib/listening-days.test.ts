@@ -1,5 +1,6 @@
 import { expect, test } from "vitest"
-import { dayKey, formatListened, monthsSince, spanOfLastDays } from "./listening-days"
+import { dayKey } from "@dewey/utils/utils"
+import { formatListened, monthsSince, spanOfLastDays } from "./listening-days"
 
 test.each([
   [new Date(2026, 11, 30, 14), 36, 366 + 365 + 364],

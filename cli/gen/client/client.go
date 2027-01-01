@@ -347,23 +347,27 @@ func (c *Client) GetListeningDays(ctx context.Context, timeZone string) (models.
 }
 
 type GetListeningHistoryOptions struct {
-	Day    *models.Date
+	From   *models.Date
 	Limit  *int32
 	Offset *int64
+	To     *models.Date
 }
 
 func (c *Client) GetListeningHistory(ctx context.Context, timeZone string, opts *GetListeningHistoryOptions) (models.PaginatedResponse[models.ListeningHistoryEntry], error) {
 	query := url.Values{}
 	query.Set("timeZone", queryValue(timeZone))
 	if opts != nil {
-		if opts.Day != nil {
-			query.Set("day", queryValue(*opts.Day))
+		if opts.From != nil {
+			query.Set("from", queryValue(*opts.From))
 		}
 		if opts.Limit != nil {
 			query.Set("limit", queryValue(*opts.Limit))
 		}
 		if opts.Offset != nil {
 			query.Set("offset", queryValue(*opts.Offset))
+		}
+		if opts.To != nil {
+			query.Set("to", queryValue(*opts.To))
 		}
 	}
 	r := request{

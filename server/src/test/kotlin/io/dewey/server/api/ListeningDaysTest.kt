@@ -60,7 +60,7 @@ class ListeningDaysTest : DeweyTest() {
                 ),
                 api.getListeningDays(timeZone = ZONE, headers = listener).body(),
             )
-            val ofDay = api.getListeningHistory(day = day, timeZone = ZONE, headers = listener).body()
+            val ofDay = api.getListeningHistory(from = day, to = day, timeZone = ZONE, headers = listener).body()
             assertEquals(starts.drop(2).reversed(), ofDay.items.map { it.session.startedAt })
             assertEquals(2, ofDay.total)
             assertEquals(

@@ -19,6 +19,10 @@ export const parseDate = (date: string): Date => {
   return new Date(year, month - 1, day)
 }
 
+// The "YYYY-MM-DD" that parseDate reads
+export const dayKey = (date: Date): string =>
+  [date.getFullYear(), date.getMonth() + 1, date.getDate()].map(part => String(part).padStart(2, "0")).join("-")
+
 export const formatDate = (date: string) => {
   return parseDate(date).toLocaleDateString(undefined, {
     year: "numeric",
@@ -26,6 +30,15 @@ export const formatDate = (date: string) => {
     day: "2-digit",
   })
 }
+
+const dayFormat = new Intl.DateTimeFormat(undefined, {
+  weekday: "long",
+  day: "numeric",
+  month: "long",
+  year: "numeric",
+})
+
+export const formatDay = (date: Date): string => dayFormat.format(date)
 
 export const apiErrorMessage = (error: string | object): string => {
   if (typeof error === "string") return error
@@ -87,6 +100,9 @@ export const formatDateTime = (iso: string): string =>
     hour: "numeric",
     minute: "2-digit",
   })
+
+export const formatTime = (iso: string): string =>
+  new Date(iso).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })
 
 export const formatDuration = (from: string, to: string): string => {
   const ms = new Date(to).getTime() - new Date(from).getTime()

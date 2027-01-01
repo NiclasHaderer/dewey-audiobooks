@@ -531,12 +531,18 @@ export const createApi = (
       )
     },
     getListeningHistory: (
-      { day, limit, offset, timeZone }: { day?: string | null; limit?: number; offset?: number; timeZone: string },
+      {
+        from,
+        limit,
+        offset,
+        timeZone,
+        to,
+      }: { from?: string | null; limit?: number; offset?: number; timeZone: string; to?: string | null },
       headers: HeadersInit = {},
       interceptors: ApiInterceptor[] = []
     ): Promise<ApiResponse<PaginatedResponse<ListeningHistoryEntry>>> => {
       return _request(
-        _createUrl(`/api/me/history`, { day, limit, offset, timeZone }),
+        _createUrl(`/api/me/history`, { from, limit, offset, timeZone, to }),
         "GET",
         "json",
         _mergeHeaders(defaultHeadersImpl, headers),

@@ -309,8 +309,10 @@ class Api {
             val limit: Int = 20,
             @Description(OFFSET)
             val offset: Long = 0,
-            @Description("Only list what you started listening to on this day")
-            val day: LocalDate? = null,
+            @Description("Only list what you started listening to on this day or later")
+            val from: LocalDate? = null,
+            @Description("Only list what you started listening to on this day or earlier")
+            val to: LocalDate? = null,
             @Description(TIME_ZONE)
             val timeZone: String,
             private val parent: Me,

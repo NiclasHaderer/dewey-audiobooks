@@ -661,9 +661,10 @@ abstract class DeweyClientImpl(
 
     override suspend fun getListeningHistory(
         timeZone: String,
-        day: LocalDate?,
+        from: LocalDate?,
         limit: Int?,
         offset: Long?,
+        to: LocalDate?,
         headers: Headers,
         onBeforeRequest: OnBeforeRequest<Unit>,
         onAfterRequest: OnAfterRequest<Unit, PaginatedResponse<ListeningHistoryEntry>>,
@@ -677,7 +678,13 @@ abstract class DeweyClientImpl(
                     body = Unit,
                     shouldLogin = true,
                     securitySchema = "normal",
-                    queryParameters = mapOf("day" to day, "limit" to limit, "offset" to offset, "timeZone" to timeZone),
+                    queryParameters = mapOf(
+                        "from" to from,
+                        "limit" to limit,
+                        "offset" to offset,
+                        "timeZone" to timeZone,
+                        "to" to to,
+                    ),
                 ),
                 typeInfo<Unit>(),
                 typeInfo<PaginatedResponse<ListeningHistoryEntry>>(),

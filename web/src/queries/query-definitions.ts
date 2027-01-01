@@ -140,11 +140,11 @@ export const queries = {
     queryFn: () => Api.getListeningDays({ timeZone: timeZone() }),
     meta: { action: "load how long you listened" },
   }),
-  listeningHistory: (day: string | undefined) =>
+  listeningHistory: (span: DaySpan) =>
     infiniteQueryOptions({
-      queryKey: ["listening-history", day] as const,
+      queryKey: ["listening-history", span] as const,
       queryFn: ({ pageParam }) =>
-        Api.getListeningHistory({ day, timeZone: timeZone(), limit: HISTORY_PAGE_SIZE, offset: pageParam }),
+        Api.getListeningHistory({ ...span, timeZone: timeZone(), limit: HISTORY_PAGE_SIZE, offset: pageParam }),
       initialPageParam: 0,
       placeholderData: keepPreviousData,
       getNextPageParam: ({ offset, limit, total }) => (offset + limit < total ? offset + limit : undefined),

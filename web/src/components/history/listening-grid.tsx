@@ -1,15 +1,8 @@
 import { cn } from "cn"
 import { FC, KeyboardEvent, memo, useMemo, useState } from "react"
 import { ListeningDay } from "@dewey/client"
-import {
-  dayKey,
-  firstYearOf,
-  formatDay,
-  formatListened,
-  listeningLevel,
-  monthsSince,
-  weekday,
-} from "@dewey/lib/listening-days"
+import { firstYearOf, formatListened, listeningLevel, monthsSince, weekday } from "@dewey/lib/listening-days"
+import { dayKey, formatDay, parseDate } from "@dewey/utils/utils"
 
 const LEVELS = ["bg-muted", "bg-primary/30", "bg-primary/55", "bg-primary/80", "bg-primary"]
 
@@ -77,7 +70,7 @@ const moveFocus = (event: KeyboardEvent<HTMLElement>) => {
   const step = ARROWS[event.key]
   if (!key || !step || event.altKey || event.ctrlKey || event.metaKey) return
   event.preventDefault()
-  const day = new Date(`${key}T00:00`)
+  const day = parseDate(key)
   day.setDate(day.getDate() + step)
   event.currentTarget.querySelector<HTMLElement>(`[data-key="${dayKey(day)}"]`)?.focus()
 }
@@ -153,7 +146,7 @@ export const ListeningGrid: FC<{
       <div className="text-muted-foreground flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-xs">
         <span className="tabular-nums">
           {shown
-            ? describe(new Date(`${shown}T00:00`), listenedMs.get(shown))
+            ? describe(parseDate(shown), listenedMs.get(shown))
             : `${totalMs ? formatListened(totalMs) : "Nothing"} since ${firstYear}`}
         </span>
         <span aria-hidden className="flex items-center gap-1">

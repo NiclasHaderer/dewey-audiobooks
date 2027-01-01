@@ -19,10 +19,11 @@ const Nothing: FC<{ filtered: boolean }> = ({ filtered }) => (
   </p>
 )
 
-const Sessions: FC<{ day: string | undefined; listened: ListeningDay[] }> = ({ day, listened }) => {
-  const history = useListeningHistory(day)
+const Sessions: FC<{ span: DaySpan; listened: ListeningDay[] }> = ({ span, listened }) => {
+  const history = useListeningHistory(span)
   const pages = history.data?.pages
-  // A session saved in the meantime moves the last one of a page to the start of the next.
+  // A new session pushes all others down by one. If one is saved between loading two pages, the last session of the
+  // first page is also the first of the second, so duplicates are dropped.
   const entries = useMemo(
     () => [...new Map(pages?.flatMap(page => page.items).map(entry => [entry.session.id, entry])).values()],
     [pages]
@@ -37,7 +38,7 @@ const Sessions: FC<{ day: string | undefined; listened: ListeningDay[] }> = ({ d
 
   if (history.isLoadingError) return <QueryError error={history.error} onRetry={() => void history.refetch()} />
   if (!history.data) return null
-  if (!entries.length) return <Nothing filtered={!!day} />
+  if (!entries.length) return <Nothing filtered={!!span.from} />
   return (
     <>
       <SessionList entries={entries} listened={listened} onEndReached={() => setReachedEndOf(entries)} />
@@ -95,9 +96,10 @@ const History: FC<{ listened: ListeningDay[] }> = ({ listened }) => {
   const [day, setDay] = useState<string>()
   const [spanLabel, setSpanLabel] = useState("Last 30 days")
   const spans = spanOptions(firstYearOf(listened))
-  const span = spans.find(({ label }) => label === spanLabel)?.value ?? {}
 
-  const shownSpan = day ? { from: day, to: day } : span
+  const daySpan: DaySpan | undefined = day ? { from: day, to: day } : undefined
+  const sessionsSpan = daySpan ?? {}
+  const booksSpan = daySpan ?? spans.find(({ label }) => label === spanLabel)?.value ?? {}
 
   const sessionsHead = (
     <SectionHead title="History">
@@ -130,22 +132,22 @@ const History: FC<{ listened: ListeningDay[] }> = ({ listened }) => {
         <>
           <section className="mt-8">
             {booksHead}
-            <Covers span={shownSpan} />
+            <Covers span={booksSpan} />
           </section>
           <section className="mt-8">
             {sessionsHead}
-            <Sessions day={day} listened={listened} />
+            <Sessions span={sessionsSpan} listened={listened} />
           </section>
         </>
       ) : (
         <SwipeColumns className="mt-8">
           <Column name="sessions">
             {sessionsHead}
-            <Sessions day={day} listened={listened} />
+            <Sessions span={sessionsSpan} listened={listened} />
           </Column>
           <Column name="books">
             {booksHead}
-            <Books span={shownSpan} />
+            <Books span={booksSpan} />
           </Column>
         </SwipeColumns>
       )}

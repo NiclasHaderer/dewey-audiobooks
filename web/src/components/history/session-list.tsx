@@ -6,10 +6,9 @@ import { ListeningDay, ListeningHistoryEntry } from "@dewey/client"
 import { HistoryRow } from "@dewey/components/history/history-row"
 import { toReadableTime, toRuntime } from "@dewey/components/track/track-time-format"
 import { Button } from "@dewey/components/ui/button"
-import { dayKey, formatDay, formatListened } from "@dewey/lib/listening-days"
+import { formatListened } from "@dewey/lib/listening-days"
 import { playback } from "@dewey/playback"
-
-const formatTime = (iso: string) => new Date(iso).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })
+import { dayKey, formatDay, formatTime } from "@dewey/utils/utils"
 
 // The list draws every mounted row again each time one scrolls in or out.
 const SessionRow: FC<{ entry: ListeningHistoryEntry }> = memo(({ entry: { book, session } }) => {
