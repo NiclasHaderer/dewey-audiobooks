@@ -9,7 +9,6 @@ import io.dewey.server.plugins.auth.deweyPrincipal
 import io.dewey.server.repositories.ProgressRepository
 import io.ktor.server.routing.Routing
 import org.koin.ktor.ext.inject
-import kotlin.time.Clock
 
 fun Routing.progressRouting() {
     val progressRepository by inject<ProgressRepository>()
@@ -20,7 +19,7 @@ fun Routing.progressRouting() {
             route.libraryId,
             route.id,
             body.positionMs,
-            body.at ?: Clock.System.now(),
+            body.at,
             body.sessions,
         )
     }

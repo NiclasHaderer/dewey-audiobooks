@@ -63,8 +63,8 @@ interface ProgressRepository {
         libraryId: Uuid,
         bookId: Uuid,
         positionMs: Long,
-        at: Instant = Clock.System.now(),
-        sessions: List<ListeningSession> = emptyList(),
+        at: Instant,
+        sessions: List<ListeningSession>,
     )
 
     fun setFinished(
@@ -121,7 +121,7 @@ class ProgressRepositoryImpl :
 
             val reachedAt = minOf(at, Clock.System.now())
             val existing = row(userId, bookId)
-            // A device that was offline sends what it kept, and the book may have moved on elsewhere since
+            // A device that was offline can send an old position after another device has already saved a newer one
             if (existing != null && existing.updatedAt > reachedAt) return@transaction
             val finished = durationMs > 0 && positionMs >= durationMs - FINISHED_THRESHOLD_MS
 

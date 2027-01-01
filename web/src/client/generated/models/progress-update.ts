@@ -1,7 +1,7 @@
 import type { ListeningSession } from "./listening-session"
 
 export interface ProgressUpdate {
-  at: string | null
+  at: string
   positionMs: number
   sessions: Array<ListeningSession>
 }

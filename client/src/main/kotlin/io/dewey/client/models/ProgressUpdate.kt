@@ -5,7 +5,7 @@ import kotlin.time.Instant
 
 @Serializable
 data class ProgressUpdate(
-    val at: Instant? = null,
+    val at: Instant,
     val positionMs: Long,
     val sessions: List<ListeningSession>,
 )

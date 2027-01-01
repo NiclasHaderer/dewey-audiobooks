@@ -43,7 +43,7 @@ class LibraryRevocationTest : DeweyTest() {
                     .setBookProgress(
                         bookId,
                         libId,
-                        ProgressUpdate(positionMs = 42000, sessions = listOf(session)),
+                        ProgressUpdate(at = now, positionMs = 42000, sessions = listOf(session)),
                         token,
                     ).status,
             )
@@ -87,8 +87,12 @@ class LibraryRevocationTest : DeweyTest() {
             assertEquals(
                 HttpStatusCode.NotFound,
                 api
-                    .setBookProgress(bookId, libId, ProgressUpdate(positionMs = 99000, sessions = emptyList()), token)
-                    .status,
+                    .setBookProgress(
+                        bookId,
+                        libId,
+                        ProgressUpdate(at = Clock.System.now(), positionMs = 99000, sessions = emptyList()),
+                        token,
+                    ).status,
             )
         }
 
@@ -100,7 +104,13 @@ class LibraryRevocationTest : DeweyTest() {
             repeat(3) { newTrack("t$it", "/media/books/dune/$it.mp3", bookId, libId, trackNr = it + 1) }
             val token = bearer(registerWithAccess("listener", libId, LibraryPermissionLevel.READONLY))
 
-            api.setBookProgress(bookId, libId, ProgressUpdate(positionMs = 42000, sessions = emptyList()), token)
+            api
+                .setBookProgress(
+                    bookId,
+                    libId,
+                    ProgressUpdate(at = Clock.System.now(), positionMs = 42000, sessions = emptyList()),
+                    token,
+                )
 
             revoke("listener", libId)
             assertTrue(api.getContinueListening(headers = token).body().isEmpty())

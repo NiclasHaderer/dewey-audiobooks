@@ -2072,7 +2072,7 @@ func setBookProgressCommand(api API) *cobra.Command {
 		Example: "$ dewey books set-progress <library-id> <id> --body '{\"positionMs\": 0, \"at\": \"2024-01-31T12:00:00Z\", \"sessions\": []}'",
 		Annotations: map[string]string{
 			"ARGUMENTS": "<library-id>  uuid\n<id>          uuid",
-			"BODY":      "positionMs  integer\nat          date-time (RFC 3339) or null, When the book was at this position, now if left out. An older position never replaces a newer one.\nsessions    list of ListeningSession, What was listened to since the last update, including sessions that are still going on",
+			"BODY":      "positionMs  integer\nat          date-time (RFC 3339), When the listener was at this position. The position is ignored if the server already has one from a later time.\nsessions    list of ListeningSession, What was listened to since the last update, including sessions that are still going on",
 			"TYPES":     "ListeningSession\n  id               uuid, Made up by the player, which sends the session again under the same id as it goes on\n  startedAt        date-time (RFC 3339)\n  endedAt          date-time (RFC 3339)\n  startPositionMs  integer\n  endPositionMs    integer\n  listenedMs       integer, How long the book really played, without the pauses",
 		},
 	}

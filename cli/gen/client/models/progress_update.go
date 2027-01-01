@@ -6,6 +6,6 @@ import "time"
 
 type ProgressUpdate struct {
 	PositionMs int64                  `json:"positionMs"`
-	At         *time.Time             `json:"at"`
+	At         time.Time              `json:"at"`
 	Sessions   List[ListeningSession] `json:"sessions"`
 }

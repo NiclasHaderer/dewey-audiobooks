@@ -8,8 +8,11 @@ import kotlin.time.Instant
 @Serializable
 data class ProgressUpdate(
     val positionMs: Long,
-    @Description("When the book was at this position, now if left out. An older position never replaces a newer one.")
-    val at: Instant? = null,
+    @Description(
+        "When the listener was at this position. " +
+            "The position is ignored if the server already has one from a later time.",
+    )
+    val at: Instant,
     @Description("What was listened to since the last update, including sessions that are still going on")
     val sessions: List<ListeningSession> = emptyList(),
 )
