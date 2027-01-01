@@ -1,10 +1,4 @@
-import type {
-  AuthorDetailed,
-  BookDetailed,
-  ListeningSession,
-  SeriesDetailed,
-  UUID,
-} from "@dewey/client/generated/models"
+import type { AuthorDetailed, BookDetailed, ProgressUpdate, SeriesDetailed, UUID } from "@dewey/client/generated/models"
 
 export type LocalUrls = Record<UUID, string>
 
@@ -27,20 +21,13 @@ export interface BookPeople {
   series: SeriesDetailed[]
 }
 
-// In the app the page only knows the position, because the app keeps and sends the rest itself.
-export interface UnsyncedProgress {
-  positionMs: number
-  at?: string
-  sessions?: ListeningSession[]
-}
-
 export interface StoredBook extends BookPeople {
   book: BookDetailed
   files: StoredFiles
   deletedOnServer?: boolean
   // Played offline and not taken by the server yet. It wins over the book's own position and status until the server
   // has it.
-  unsynced?: UnsyncedProgress
+  unsynced?: ProgressUpdate
 }
 
 export type BookRecord = Omit<StoredBook, "files">

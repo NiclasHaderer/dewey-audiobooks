@@ -18,9 +18,9 @@ const listen = () => {
   ))
 }
 
-const fromNative = ({ record, unsyncedPositionMs }: NativeStoredBook): StoredBook => ({
+const fromNative = ({ record, unsynced }: NativeStoredBook): StoredBook => ({
   ...(JSON.parse(record) as StoredBook),
-  unsynced: unsyncedPositionMs === undefined ? undefined : { positionMs: unsyncedPositionMs },
+  unsynced,
 })
 
 const settled = (dir: string) =>

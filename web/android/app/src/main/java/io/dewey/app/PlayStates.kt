@@ -14,7 +14,7 @@ import kotlin.time.Instant
 // then that position wins over the server's copy.
 object PlayStates {
     @Volatile
-    var onChange: ((bookId: String, unsyncedPositionMs: Long?) -> Unit)? = null
+    var onChange: ((bookId: String, unsynced: Progress?) -> Unit)? = null
 
     @Serializable
     data class Progress(
@@ -67,8 +67,9 @@ object PlayStates {
             if (dir == null) {
                 synchronized(notDownloaded) { notDownloaded[ref.bookId] = progress.after(notDownloaded[ref.bookId]) }
             } else {
-                BookFolders.writeUnsynced(dir, progress.after(BookFolders.readUnsynced(dir)))
-                onChange?.invoke(ref.bookId, positionMs)
+                val unsynced = progress.after(BookFolders.readUnsynced(dir))
+                BookFolders.writeUnsynced(dir, unsynced)
+                onChange?.invoke(ref.bookId, unsynced)
             }
             flush(context, ref).whenComplete { _, error ->
                 when {

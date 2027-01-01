@@ -7,10 +7,10 @@ import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 
-class SessionTrackerTest {
+class ListeningSessionTrackerTest {
     private val start = Instant.parse("2026-01-01T12:00:00Z")
 
-    private val tracker = SessionTracker()
+    private val tracker = ListeningSessionTracker()
 
     private fun listen(
         after: Duration,

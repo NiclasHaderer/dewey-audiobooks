@@ -120,7 +120,7 @@ class BookPlayer private constructor(
     var book: Book? = null
         private set
 
-    private val sessions = SessionTracker()
+    private val listeningSessions = ListeningSessionTracker()
 
     private var sleep: Sleep? = null
 
@@ -246,7 +246,7 @@ class BookPlayer private constructor(
             override fun run() {
                 val positionMs = positionMs()
                 sleepAtChapterEnd(lastMs, positionMs)
-                if (exo.isPlaying) book?.let { sessions.update(it.id, positionMs, Clock.System.now()) }
+                if (exo.isPlaying) book?.let { listeningSessions.update(it.id, positionMs, Clock.System.now()) }
                 lastMs = positionMs.takeIf { exo.isPlaying }
                 emit()
                 if (exo.isPlaying) main.postDelayed(this, TICK_MS)
@@ -312,7 +312,7 @@ class BookPlayer private constructor(
                     main.removeCallbacks(tick)
                     main.removeCallbacks(persistWhilePlaying)
                     // The rewind on play can already have stopped the player to load again when this arrives.
-                    if (exo.isPlaying) heard = true else sessions.pause()
+                    if (exo.isPlaying) heard = true else listeningSessions.pause()
                     if (isPlaying) {
                         main.postDelayed(tick, TICK_MS)
                         main.postDelayed(persistWhilePlaying, PERSIST_MS)
@@ -375,7 +375,7 @@ class BookPlayer private constructor(
     private fun persist() {
         val playing = book ?: return
         keepResumePoint()
-        PlayStates.setPosition(context, playing.ref, positionMs(), sessions.current(playing.id)).whenComplete {
+        PlayStates.setPosition(context, playing.ref, positionMs(), listeningSessions.current(playing.id)).whenComplete {
             outcome,
             _,
             ->

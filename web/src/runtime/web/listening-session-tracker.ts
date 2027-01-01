@@ -7,8 +7,8 @@ const JUMP_MS = 5 * 60_000
 type Session = Omit<ListeningSession, "startedAt" | "endedAt"> & { startedAt: number; endedAt: number }
 
 // Groups listening into sessions. A long break, a jump or another book starts a new one. The Android app has its
-// own copy in SessionTracker.kt.
-export const createSessionTracker = () => {
+// own copy in ListeningSessionTracker.kt.
+export const createListeningSessionTracker = () => {
   let bookId: UUID | undefined
   let session: Session | undefined
   // A pause does not count as listened.

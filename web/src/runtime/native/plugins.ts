@@ -1,5 +1,5 @@
 import { registerPlugin } from "@capacitor/core"
-import type { UUID } from "@dewey/client"
+import type { ProgressUpdate, UUID } from "@dewey/client"
 import type { PlayingBook } from "@dewey/playback/playback-store"
 import type { LocalNetwork, Theme } from "../app-runtime"
 
@@ -62,8 +62,8 @@ type BookRef = { libraryId: UUID; bookId: UUID }
 
 type DownloadProgress = { dir: string; progress: number; waiting?: string }
 
-// The app keeps the position itself, so it comes next to the page's record instead of in it.
-export type NativeStoredBook = { record: string; unsyncedPositionMs?: number }
+// The app keeps the progress itself, so it comes next to the page's record instead of in it.
+export type NativeStoredBook = { record: string; unsynced?: ProgressUpdate }
 
 interface BookFilesPlugin {
   download: (options: {
@@ -91,7 +91,7 @@ interface BookFilesPlugin {
   addListener(event: "progress", listener: (event: DownloadProgress) => void): Promise<unknown>
   addListener(
     event: "position",
-    listener: (event: { bookId: UUID; unsyncedPositionMs: number | null }) => void
+    listener: (event: { bookId: UUID; unsynced: ProgressUpdate | null }) => void
   ): Promise<unknown>
 }
 

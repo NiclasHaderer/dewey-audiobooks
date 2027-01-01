@@ -1,12 +1,12 @@
 import { expect, test } from "vitest"
 import type { UUID } from "@dewey/client"
-import { createSessionTracker } from "./session-tracker"
+import { createListeningSessionTracker } from "./listening-session-tracker"
 
 const DUNE = "00000000-0000-4000-8000-000000000001" as UUID
 const MESSIAH = "00000000-0000-4000-8000-000000000002" as UUID
 const MINUTE = 60_000
 
-type Tracker = ReturnType<typeof createSessionTracker>
+type Tracker = ReturnType<typeof createListeningSessionTracker>
 
 const listen = (tracker: Tracker, at: number, positionMs: number, forMs: number, book = DUNE) => {
   for (let ms = 0; ms <= forMs; ms += 1_000) tracker.update(book, positionMs + ms, at + ms)
@@ -22,7 +22,7 @@ const summary = (tracker: Tracker, book = DUNE) =>
   }))
 
 test("a short pause and a skip stay in the session, and the pause does not count as listened", () => {
-  const tracker = createSessionTracker()
+  const tracker = createListeningSessionTracker()
   listen(tracker, 0, 0, MINUTE)
   listen(tracker, 9 * MINUTE, 1.5 * MINUTE, MINUTE)
 
@@ -30,7 +30,7 @@ test("a short pause and a skip stay in the session, and the pause does not count
 })
 
 test("a long break and a jump each start a session", () => {
-  const tracker = createSessionTracker()
+  const tracker = createListeningSessionTracker()
   listen(tracker, 0, 0, MINUTE)
   expect(summary(tracker)[0].from).toBe(0)
   listen(tracker, 12 * MINUTE, MINUTE, MINUTE)
@@ -40,7 +40,7 @@ test("a long break and a jump each start a session", () => {
 })
 
 test("a session that goes on keeps its id", () => {
-  const tracker = createSessionTracker()
+  const tracker = createListeningSessionTracker()
   listen(tracker, 0, 0, MINUTE)
   const [first] = tracker.current(DUNE)
   listen(tracker, MINUTE, MINUTE, MINUTE)
@@ -48,7 +48,7 @@ test("a session that goes on keeps its id", () => {
 })
 
 test("a session only goes to its own book", () => {
-  const tracker = createSessionTracker()
+  const tracker = createListeningSessionTracker()
   listen(tracker, 0, 0, MINUTE)
 
   expect(tracker.current(MESSIAH)).toEqual([])

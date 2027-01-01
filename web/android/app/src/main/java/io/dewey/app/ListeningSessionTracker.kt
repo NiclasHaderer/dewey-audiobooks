@@ -17,8 +17,8 @@ data class ListeningSession(
 )
 
 // Groups listening into sessions. A long break, a jump or another book starts a new one. The browser has its own
-// copy in session-tracker.ts.
-class SessionTracker {
+// copy in listening-session-tracker.ts.
+class ListeningSessionTracker {
     private var bookId: String? = null
     private var session: ListeningSession? = null
 

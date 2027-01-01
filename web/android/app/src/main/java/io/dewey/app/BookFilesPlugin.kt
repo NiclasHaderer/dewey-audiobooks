@@ -47,10 +47,10 @@ class BookFilesPlugin : Plugin() {
 
     private val waits = Executors.newCachedThreadPool()
 
-    private val onPlayState: (String, Long?) -> Unit = { bookId, positionMs ->
+    private val onPlayState: (String, PlayStates.Progress?) -> Unit = { bookId, unsynced ->
         notifyListeners(
             "position",
-            JSObject().put("bookId", bookId).put("unsyncedPositionMs", positionMs ?: JSONObject.NULL),
+            JSObject().put("bookId", bookId).put("unsynced", unsynced?.let { toPage(it) } ?: JSONObject.NULL),
         )
     }
 
@@ -281,7 +281,9 @@ class BookFilesPlugin : Plugin() {
 
     private fun stored(dir: File): JSObject? =
         BookFolders.readRecord(dir)?.let {
-            JSObject().put("record", it).put("unsyncedPositionMs", BookFolders.readUnsynced(dir)?.positionMs)
+            JSObject()
+                .put("record", it)
+                .put("unsynced", BookFolders.readUnsynced(dir)?.let { unsynced -> toPage(unsynced) })
         }
 
     // Starts every unfinished download again right away, with the current Wi-Fi setting. They continue where they
