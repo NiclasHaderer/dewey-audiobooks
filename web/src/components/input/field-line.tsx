@@ -56,7 +56,15 @@ export const FieldRow: FC<{
             {label}
           </span>
         )}
-        <div className={cn("md:min-w-0 md:grow", inline && "flex md:h-10 md:items-center")}>{children}</div>
+        <div
+          className={
+            inline
+              ? "md:bg-card md:border-input flex md:ml-auto md:size-10 md:items-center md:justify-center md:rounded-xl md:border"
+              : "md:min-w-0 md:grow"
+          }
+        >
+          {children}
+        </div>
       </Element>
       {invalid && <span className="text-destructive block py-1 text-xs md:hidden">{errors[0]}</span>}
       {!hideError && (
