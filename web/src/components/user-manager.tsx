@@ -1,6 +1,7 @@
 import { PlusIcon } from "lucide-react"
 import { useMemo } from "react"
 import { useSession } from "@dewey/client"
+import { PasswordForm } from "@dewey/components/account/account"
 import { ConfirmPasswordDialog } from "@dewey/components/confirm-password-dialog"
 import { DataTable } from "@dewey/components/data-table/data-table"
 import { DataTableToolbar } from "@dewey/components/data-table/data-table-toolbar"
@@ -15,6 +16,8 @@ import { useDeleteUser, useUsers } from "@dewey/queries/user-queries"
 const userHref = (user: UserRow | "new") =>
   user === "new" ? href("/settings/users/new") : href("/settings/users/:userId", { userId: user.id })
 
+const passwordHref = (user: UserRow) => href("/settings/users/:userId/password", { userId: user.id })
+
 export const UserManager = () => {
   const loggedInUserId = useSession(s => s.userId)
   const { data: users } = useUsers()
@@ -22,10 +25,17 @@ export const UserManager = () => {
   const deleting = useDialog<UserRow>()
   const userToDelete = deleting.item
   const edit = useEdit(userHref)
+  const changingPassword = useEdit(passwordHref)
 
   const columns = useMemo(
-    () => userColumns({ currentUserId: loggedInUserId, onEdit: edit.open, onDelete: deleting.open }),
-    [loggedInUserId, edit.open, deleting.open]
+    () =>
+      userColumns({
+        currentUserId: loggedInUserId,
+        onEdit: edit.open,
+        onChangePassword: changingPassword.open,
+        onDelete: deleting.open,
+      }),
+    [loggedInUserId, edit.open, changingPassword.open, deleting.open]
   )
 
   return (
@@ -49,6 +59,11 @@ export const UserManager = () => {
       {edit.item && (
         <EditDialog key={edit.key} isOpen={edit.isOpen} onClose={edit.close}>
           <UserForm user={edit.item === "new" ? undefined : edit.item} />
+        </EditDialog>
+      )}
+      {changingPassword.item && (
+        <EditDialog key={changingPassword.key} isOpen={changingPassword.isOpen} onClose={changingPassword.close}>
+          <PasswordForm user={changingPassword.item} />
         </EditDialog>
       )}
       {userToDelete && (

@@ -1,5 +1,6 @@
 package io.dewey.auth.interactions
 
+import io.dewey.auth.DeweyPasswordUpdate
 import io.dewey.auth.deweyAuthConfig
 import io.dewey.auth.models.DeweyChangePassword
 import io.dewey.auth.utils.DeweyPrincipal
@@ -32,11 +33,16 @@ suspend fun RoutingContext.changeUserPassword(
     }
 
     val confirmed = confirmPassword(passwordChange.ownPassword)
-    val newPassword = hashPassword(passwordChange.newPassword)
-    val keptSession = if (principal.userId == params.id) call.sessionId(config) else null
+    val update =
+        DeweyPasswordUpdate(
+            passwordHash = hashPassword(passwordChange.newPassword),
+            endSessions = passwordChange.logoutOtherDevices,
+            keptSession = if (principal.userId == params.id) call.sessionId(config) else null,
+            revokeAccessTokens = passwordChange.revokeAccessTokens,
+        )
     whilePasswordUnchanged(confirmed) {
         val user = config.getUserById(params.id) ?: throw ErrorResponse.notFound("User", params.id)
-        val updated = config.updatePassword(user, newPassword, keptSession)
+        val updated = config.updatePassword(user, update)
         check(updated.tokenVersion != user.tokenVersion) {
             "updatePassword must increment the user's tokenVersion, otherwise a login that checked the old password succeeds"
         }

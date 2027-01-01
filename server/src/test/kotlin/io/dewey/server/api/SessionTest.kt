@@ -116,14 +116,26 @@ class SessionTest : DeweyTest() {
         }
 
     @Test
-    fun `changing the password keeps the session that did it and ends the user's others`() =
+    fun `changing the password ends the user's other sessions only when asked to`() =
         deweyServer {
             register("alice")
             val here = login("alice")
             val elsewhere = login("alice")
             val admin = login("admin")
 
-            val change = DeweyChangePassword(ownPassword = TEST_PASSWORD, newPassword = TEST_PASSWORD)
+            val change =
+                DeweyChangePassword(
+                    ownPassword = TEST_PASSWORD,
+                    newPassword = TEST_PASSWORD,
+                    logoutOtherDevices = true,
+                    revokeAccessTokens = false,
+                )
+            val keeping = change.copy(logoutOtherDevices = false)
+            assertEquals(HttpStatusCode.NoContent, api.updatePassword(userId("alice"), keeping, bearer(here)).status)
+
+            assertEquals(HttpStatusCode.OK, statusOf(here))
+            assertEquals(HttpStatusCode.OK, statusOf(elsewhere))
+
             assertEquals(HttpStatusCode.NoContent, api.updatePassword(userId("alice"), change, bearer(here)).status)
 
             assertEquals(HttpStatusCode.OK, statusOf(here))
@@ -150,6 +162,8 @@ class SessionTest : DeweyTest() {
                                 DeweyChangePassword(
                                     ownPassword = TEST_PASSWORD,
                                     newPassword = "new password $index",
+                                    logoutOtherDevices = false,
+                                    revokeAccessTokens = false,
                                 )
                             async { api.updatePassword(id, change, bearer(session)).status }
                         }.awaitAll()

@@ -46,7 +46,6 @@ export const useUpdateUsername = () =>
     mutationFn: ({ id, ...rename }: { id: UUID } & DeweyRenameUser) => Api.updateUsername({ id }, rename),
   })
 
-// The server revokes every access token of the user along with the old password
 export const useUpdatePassword = () =>
   useMutation({
     meta: { action: "change the password", invalidates: [...invalidates.accessTokens, ...invalidates.sessions] },

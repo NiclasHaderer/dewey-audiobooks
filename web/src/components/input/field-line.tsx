@@ -2,7 +2,6 @@ import { cn } from "cn"
 import { FC, ReactNode } from "react"
 import { InputError } from "@dewey/components/input/input-error"
 
-/** Label column wide enough for "Current password", for forms that ask for it. */
 export const WIDE_LABEL = "md:w-32 md:text-sm"
 
 export const FieldGroup: FC<{ className?: string; children: ReactNode }> = ({ className, children }) => (

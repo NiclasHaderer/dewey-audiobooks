@@ -35,6 +35,14 @@ class DeweyAccessToken<out PERMISSIONS>(
     val permissions: PERMISSIONS,
 )
 
+/** [keptSession] stays logged in even when [endSessions] is set. */
+class DeweyPasswordUpdate(
+    val passwordHash: String,
+    val endSessions: Boolean,
+    val keptSession: Uuid?,
+    val revokeAccessTokens: Boolean,
+)
+
 // The access token is null for a login session
 internal typealias GetPrincipal<TOKEN_PERMISSIONS> =
     ApplicationCall.(
@@ -101,7 +109,7 @@ class DeweyAuthConfig<PERMISSIONS, UPDATE_PERMISSIONS, TOKEN_PERMISSIONS>(
     val listAllUsers: () -> List<DeweyDatabaseUser>,
     val deleteUser: (user: DeweyDatabaseUser) -> Unit,
     val renameUser: (user: DeweyDatabaseUser, newName: String) -> DeweyDatabaseUser,
-    val updatePassword: (user: DeweyDatabaseUser, newPassword: String, keptSession: Uuid?) -> DeweyDatabaseUser,
+    val updatePassword: (user: DeweyDatabaseUser, update: DeweyPasswordUpdate) -> DeweyDatabaseUser,
     val updateUserPermissions: (user: DeweyDatabaseUser, newPermissions: UPDATE_PERMISSIONS) -> DeweyDatabaseUser,
     val passwordMeetsRequirements: (password: String) -> Pair<Boolean, String?>,
     val usernameMeetsRequirements: (username: String) -> Pair<Boolean, String?>,
@@ -194,8 +202,7 @@ class DeweyAuthConfigBuilder<PERMISSIONS, UPDATE_PERMISSIONS, TOKEN_PERMISSIONS>
     private lateinit var listAllUsers: () -> List<DeweyDatabaseUser>
     private lateinit var deleteUser: (user: DeweyDatabaseUser) -> Unit
     private lateinit var renameUser: (user: DeweyDatabaseUser, newName: String) -> DeweyDatabaseUser
-    private lateinit var updatePassword:
-        (user: DeweyDatabaseUser, newPassword: String, keptSession: Uuid?) -> DeweyDatabaseUser
+    private lateinit var updatePassword: (user: DeweyDatabaseUser, update: DeweyPasswordUpdate) -> DeweyDatabaseUser
     private lateinit var updateUserPermissions:
         (user: DeweyDatabaseUser, newPermissions: UPDATE_PERMISSIONS) -> DeweyDatabaseUser
     private lateinit var getUserPermissions: RoutingContext.(user: DeweyDatabaseUser) -> PERMISSIONS
@@ -330,10 +337,7 @@ class DeweyAuthConfigBuilder<PERMISSIONS, UPDATE_PERMISSIONS, TOKEN_PERMISSIONS>
         this.renameUser = renameUser
     }
 
-    /** Has to end every session of the user except the kept one, and revoke their access tokens. */
-    fun updatePassword(
-        updatePassword: (user: DeweyDatabaseUser, newPassword: String, keptSession: Uuid?) -> DeweyDatabaseUser,
-    ) {
+    fun updatePassword(updatePassword: (user: DeweyDatabaseUser, update: DeweyPasswordUpdate) -> DeweyDatabaseUser) {
         this.updatePassword = updatePassword
     }
 

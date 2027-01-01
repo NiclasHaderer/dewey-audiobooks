@@ -6,4 +6,6 @@ import kotlinx.serialization.Serializable
 open class DeweyChangePassword(
     open val ownPassword: String,
     open val newPassword: String,
+    open val logoutOtherDevices: Boolean,
+    open val revokeAccessTokens: Boolean,
 )

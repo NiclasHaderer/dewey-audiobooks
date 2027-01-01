@@ -2,12 +2,14 @@ import { cn } from "cn"
 import { EyeIcon, IdCardIcon, LibraryIcon, LockIcon, PencilIcon, ShieldCheckIcon, Trash2Icon } from "lucide-react"
 import { FC, useEffect, useRef } from "react"
 import { toast } from "sonner"
-import { DeweyUserWithPermissions, UserPermissions } from "@dewey/client"
+import { DeweyUserWithPermissions, UserPermissions, useSession } from "@dewey/client"
 import { Sessions } from "@dewey/components/account/sessions"
 import { ConfirmPasswordDialog } from "@dewey/components/confirm-password-dialog"
 import { useOnlineOnly } from "@dewey/components/generic/online-only"
+import { CheckboxLine } from "@dewey/components/input/checkbox-line"
 import { FieldGroup, WIDE_LABEL } from "@dewey/components/input/field-line"
 import { ManagedInput } from "@dewey/components/input/managed-input"
+import { OwnPassword, requirePassword } from "@dewey/components/input/own-password"
 import { usePasswordToggle } from "@dewey/components/input/password-toggle"
 import { Link } from "@dewey/components/link.tsx"
 import {
@@ -155,17 +157,26 @@ export const UsernameForm: FC<{ user: User }> = ({ user }) => {
   )
 }
 
+const PASSWORD_FORM_LABEL = "md:w-44 md:text-sm"
+
 export const PasswordForm: FC<{ user: User }> = ({ user }) => {
+  const isOwn = useSession(s => s.userId) === user.id
   const updatePassword = useUpdatePassword()
   const done = useEditDone()
   const password = usePasswordToggle()
   const newPasswordRef = useRef("")
   const form = useForm(
-    { ownPassword: "", newPassword: "", confirmPassword: "" },
+    {
+      ownPassword: "",
+      newPassword: "",
+      confirmPassword: "",
+      logoutOtherDevices: true,
+      revokeAccessTokens: false,
+    },
     {
       keepWhitespace: ["ownPassword", "newPassword", "confirmPassword"],
       validate: {
-        ownPassword: value => value.length > 0 || "Current password is required",
+        ownPassword: requirePassword,
         newPassword: value => value.length >= 6 || "Password must be at least 6 characters",
         confirmPassword: value => {
           if (value.length === 0) return "Please confirm your password"
@@ -178,9 +189,9 @@ export const PasswordForm: FC<{ user: User }> = ({ user }) => {
     newPasswordRef.current = form.fields.newPassword
   }, [form.fields.newPassword])
 
-  const submit = ({ ownPassword, newPassword }: typeof form.fields) =>
+  const submit = ({ confirmPassword: _, ...change }: typeof form.fields) =>
     updatePassword.mutate(
-      { id: user.id, ownPassword, newPassword },
+      { id: user.id, ...change },
       {
         onSuccess: () => {
           toast.success("Password updated")
@@ -189,14 +200,14 @@ export const PasswordForm: FC<{ user: User }> = ({ user }) => {
       }
     )
 
-  const passwordInput = (name: keyof typeof form.fields, label: string, autoComplete: string) => (
+  const newPasswordInput = (name: "newPassword" | "confirmPassword", label: string) => (
     <ManagedInput
       name={name}
       label={label}
-      labelClassName={WIDE_LABEL}
+      labelClassName={PASSWORD_FORM_LABEL}
       type={password.type}
       leftIcon={<LockIcon />}
-      autoComplete={autoComplete}
+      autoComplete="new-password"
       rightIcon={password.toggle}
     />
   )
@@ -204,14 +215,19 @@ export const PasswordForm: FC<{ user: User }> = ({ user }) => {
   return (
     <Form form={form} onSubmit={submit}>
       <EditBody
-        title="Change password"
-        description="Changing it logs you out on all other devices and revokes all of your access tokens."
+        title={isOwn ? "Change password" : `Change password of ${user.username}`}
         submit={{ label: "Update password", isPending: updatePassword.isPending }}
       >
         <FieldGroup>
-          {passwordInput("ownPassword", "Current password", "current-password")}
-          {passwordInput("newPassword", "New password", "new-password")}
-          {passwordInput("confirmPassword", "Confirm password", "new-password")}
+          <OwnPassword name="ownPassword" labelClassName={PASSWORD_FORM_LABEL} />
+          {newPasswordInput("newPassword", "New password")}
+          {newPasswordInput("confirmPassword", "Confirm password")}
+          <CheckboxLine
+            name="logoutOtherDevices"
+            label={isOwn ? "Log out other devices" : "Log out all devices"}
+            labelClassName={PASSWORD_FORM_LABEL}
+          />
+          <CheckboxLine name="revokeAccessTokens" label="Revoke access tokens" labelClassName={PASSWORD_FORM_LABEL} />
         </FieldGroup>
       </EditBody>
     </Form>

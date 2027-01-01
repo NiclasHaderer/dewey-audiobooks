@@ -187,7 +187,7 @@ class Api {
                     "Update password",
                     method = "POST",
                     command = "set-password",
-                    description = "Change the password of an account and revoke its tokens, given your own password",
+                    description = "Change the password of an account, given your own password",
                 )
                 @Secured(Guards.NormalLogin)
                 @Resource("password")
