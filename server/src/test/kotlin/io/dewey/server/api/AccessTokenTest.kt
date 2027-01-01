@@ -379,7 +379,7 @@ class AccessTokenTest : DeweyTest() {
             val aliceToken = token(alice, isAdmin = false)
             val change =
                 DeweyChangePassword(
-                    currentPassword = TEST_PASSWORD,
+                    ownPassword = TEST_PASSWORD,
                     newPassword = "another password",
                     logoutOtherDevices = false,
                     revokeAccessTokens = true,
