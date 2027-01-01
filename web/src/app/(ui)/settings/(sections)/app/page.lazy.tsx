@@ -2,13 +2,16 @@ import { cn } from "cn"
 import { LucideIcon, MonitorIcon, MoonIcon, SunIcon } from "lucide-react"
 import { FC, ReactNode, useId } from "react"
 import { Radio, RadioGroup } from "react-aria-components"
+import { OptionSelect } from "@dewey/components/input/option-select"
 import { SettingsSection } from "@dewey/components/settings/settings-section"
 import { QueryView } from "@dewey/components/status-page"
 import { Switch } from "@dewey/components/ui/switch"
+import { continueListeningOptions } from "@dewey/lib/continue-listening"
 import { useAppSettings, useUpdateAppSettings } from "@dewey/queries/app-settings-queries"
 import { useServerVersion } from "@dewey/queries/system-queries"
 import { RELEASE } from "@dewey/release"
 import { runtime, type Theme } from "@dewey/runtime"
+import { continueListeningWeeks } from "@dewey/state/app-settings"
 import { Accent, accents, preferences, usePreferences } from "@dewey/state/preferences"
 
 const themeOptions: Record<Theme, { label: string; Icon: LucideIcon }> = {
@@ -105,22 +108,39 @@ const Playback = () => {
   return (
     <Group title="Playback">
       <QueryView query={useAppSettings()}>
-        {saved => {
-          const settings = update.isPending ? { ...saved, ...update.variables } : saved
+        {settings => {
+          const weeks = continueListeningWeeks(settings)
           return (
-            <Row
-              label="Whole book progress"
-              description="The seek bar spans the whole book instead of the current chapter."
-              htmlFor={wholeBookId}
-            >
-              {() => (
-                <Switch
-                  id={wholeBookId}
-                  isSelected={settings.wholeBookProgress}
-                  onChange={wholeBookProgress => update.mutate({ wholeBookProgress })}
-                />
-              )}
-            </Row>
+            <>
+              <Row
+                label="Whole book progress"
+                description="The seek bar spans the whole book instead of the current chapter."
+                htmlFor={wholeBookId}
+              >
+                {() => (
+                  <Switch
+                    id={wholeBookId}
+                    isSelected={settings.wholeBookProgress}
+                    onChange={wholeBookProgress => update.mutate({ wholeBookProgress })}
+                  />
+                )}
+              </Row>
+              <Row
+                label="Show recent books for"
+                description="How long a book stays in continue listening after you last played it."
+              >
+                {() => (
+                  <OptionSelect
+                    title="Show recent books for"
+                    aria-label="Show recent books for"
+                    hDir="right"
+                    options={continueListeningOptions(weeks)}
+                    value={weeks}
+                    onChange={continueListeningWeeks => update.mutate({ continueListeningWeeks })}
+                  />
+                )}
+              </Row>
+            </>
           )
         }}
       </QueryView>

@@ -175,7 +175,7 @@ export const queries = {
   }),
   continueListening: queryOptions({
     queryKey: ["continue-listening"] as const,
-    queryFn: () => Api.getContinueListening({}),
+    queryFn: () => appSettings.settled().then(() => Api.getContinueListening({})),
     meta: { action: "load continue listening" },
   }),
   // Finishing a book offline does not reach the server's series order, so offline there is no next book.

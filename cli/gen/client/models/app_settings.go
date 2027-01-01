@@ -3,5 +3,6 @@
 package models
 
 type AppSettings struct {
-	WholeBookProgress bool `json:"wholeBookProgress"`
+	WholeBookProgress      bool  `json:"wholeBookProgress"`
+	ContinueListeningWeeks int32 `json:"continueListeningWeeks"`
 }

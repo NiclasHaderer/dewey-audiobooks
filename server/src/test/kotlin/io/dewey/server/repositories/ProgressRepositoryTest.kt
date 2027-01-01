@@ -1,11 +1,12 @@
 package io.dewey.server.repositories
 
+import io.dewey.models.AppSettingsUpdate
 import io.dewey.models.LibraryPermissionLevel
 import io.dewey.models.ListeningSession
 import io.dewey.models.PlayStatus
+import io.dewey.openapi.common.Patch
 import io.dewey.openapi.ktor.errors.ErrorResponse
 import io.dewey.server.DeweyTest
-import io.dewey.server.config.DeweyConfig
 import io.dewey.server.database.tables.BookTable
 import io.dewey.server.database.tables.LibraryTable
 import io.dewey.server.database.tables.UserBookProgressRow
@@ -23,7 +24,6 @@ import org.jetbrains.exposed.v1.jdbc.deleteWhere
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
 import org.jetbrains.exposed.v1.jdbc.update
 import org.koin.mp.KoinPlatform.getKoin
-import java.nio.file.Path
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -38,12 +38,11 @@ import kotlin.uuid.Uuid
 
 class ProgressRepositoryTest : DeweyTest() {
     private val progressRepository by lazy { getKoin().get<ProgressRepository>() }
+    private val settingsRepository by lazy { getKoin().get<SettingsRepository>() }
     private val bookRepository by lazy { getKoin().get<BookRepository>() }
     private val seriesRepository by lazy { getKoin().get<SeriesRepository>() }
     private val genreRepository by lazy { getKoin().get<GenreRepository>() }
     private val narratorRepository by lazy { getKoin().get<NarratorRepository>() }
-
-    override fun configure(dataDir: Path) = DeweyConfig(dataDir = dataDir, continueListeningWeeks = 2)
 
     private lateinit var libId: Uuid
     private lateinit var userId: Uuid
@@ -160,10 +159,15 @@ class ProgressRepositoryTest : DeweyTest() {
     }
 
     @Test
-    fun `progress older than the configured window drops out of continue listening`() {
-        savePosition(42_000)
+    fun `progress older than the listener's own window drops out of continue listening`() {
+        val other = newUser("other", libraries = mapOf(libId to LibraryPermissionLevel.READONLY))
+        settingsRepository.update(userId, AppSettingsUpdate(continueListeningWeeks = Patch.Set(2)))
+        for (user in listOf(userId, other)) {
+            progressRepository.upsert(user, libId, bookId, 42_000, Clock.System.now(), sessions = emptyList())
+        }
         backdate(bookId, Clock.System.now() - WEEK * 3)
 
+        assertEquals(listOf(bookId), progressRepository.continueListening(principal(other), 10).map { it.id })
         assertTrue(progressRepository.continueListening(principal(userId), 10).isEmpty())
         assertEquals(42_000, progressOf().positionMs)
     }

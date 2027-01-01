@@ -30,8 +30,14 @@ const flush = () => (sending = sending.catch(() => undefined).then(send))
 
 export const wholeBookProgress = (settings: AppSettings | null | undefined) => settings?.wholeBookProgress ?? false
 
+// Settings stored by an app or sent by a server from before this one do not have it yet
+export const continueListeningWeeks = (settings: AppSettings) => settings.continueListeningWeeks ?? 8
+
 export const appSettings = {
   stored: () => useStoredSettings.getState().settings ?? undefined,
+
+  // Resolves once the server has the latest change or could not take it, for answers that depend on the settings.
+  settled: (): Promise<void> => flush().catch(() => undefined),
 
   subscribe: (onChange: () => void) => useStoredSettings.subscribe(onChange),
 
