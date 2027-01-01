@@ -12,7 +12,6 @@ import { DialogClose, DialogDescription, DialogFooter } from "@dewey/components/
 import { useDialog } from "@dewey/hooks/use-dialog"
 import { href } from "@dewey/hrefs"
 import { useDeleteLibrary, useLibraries } from "@dewey/queries/library-queries"
-import { useFileScanners, useMetadataAgents } from "@dewey/queries/system-queries"
 
 const libraryHref = (library: Library | "new") =>
   library === "new"
@@ -26,12 +25,9 @@ export const LibraryManager = () => {
   const libraryToDelete = deleting.item
   const deleteLibrary = useDeleteLibrary()
 
-  const { data: fileScanners } = useFileScanners()
-  const { data: metadataAgents } = useMetadataAgents()
-
   const columns = useMemo(
-    () => libraryColumns({ onEdit: edit.open, onDelete: deleting.open, fileScanners, metadataAgents }),
-    [edit.open, deleting.open, fileScanners, metadataAgents]
+    () => libraryColumns({ onEdit: edit.open, onDelete: deleting.open }),
+    [edit.open, deleting.open]
   )
 
   return (

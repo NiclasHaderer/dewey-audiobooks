@@ -1,24 +1,16 @@
 import { PencilIcon, Trash2Icon } from "lucide-react"
-import { FileScannerApiModel, Library, MetadataAgentApiModel } from "@dewey/client"
+import { Library } from "@dewey/client"
 import { DataTableColumnDef } from "@dewey/components/data-table/data-table"
 import { DataTableColumnHeader } from "@dewey/components/data-table/data-table-column-header"
 import { DataTableRowActions } from "@dewey/components/data-table/data-table-row-actions"
 import { DropdownMenuItem } from "@dewey/components/ui/dropdown-menu"
-import { labelOf } from "@dewey/utils/label-of"
 
 interface LibraryColumnsOptions {
   onEdit: (library: Library) => void
   onDelete: (library: Library) => void
-  fileScanners: FileScannerApiModel[] | undefined
-  metadataAgents: MetadataAgentApiModel[] | undefined
 }
 
-export const libraryColumns = ({
-  onEdit,
-  onDelete,
-  fileScanners,
-  metadataAgents,
-}: LibraryColumnsOptions): DataTableColumnDef<Library>[] => [
+export const libraryColumns = ({ onEdit, onDelete }: LibraryColumnsOptions): DataTableColumnDef<Library>[] => [
   {
     accessorKey: "name",
     meta: { label: "Library" },
@@ -34,14 +26,14 @@ export const libraryColumns = ({
   },
   {
     id: "metadataAgents",
-    cell: ({ row }) => row.original.metadataAgents.map(s => labelOf(metadataAgents, s.name)).join(", "),
+    accessorFn: row => row.metadataAgents.map(s => s.label).join(", "),
     meta: { label: "Metadata scanners" },
     header: "Metadata scanners",
     enableSorting: false,
   },
   {
     id: "fileScanners",
-    cell: ({ row }) => row.original.fileScanners.map(s => labelOf(fileScanners, s.name)).join(", "),
+    accessorFn: row => row.fileScanners.map(s => s.label).join(", "),
     meta: { label: "File scanners" },
     header: "File scanners",
     enableSorting: false,

@@ -1,6 +1,6 @@
 import { ArrowLeftIcon, XIcon, FolderIcon, GlobeIcon, LanguagesIcon, LibraryIcon } from "lucide-react"
 import { FC, useState } from "react"
-import { FileScanner, Library, MetadataLanguage, MetadataRegion, NamedMetadataAgent } from "@dewey/client"
+import { FileScannerApiModel, Library, MetadataAgentApiModel, MetadataLanguage, MetadataRegion } from "@dewey/client"
 import { FolderManager } from "@dewey/components/file-manager"
 import { FieldGroup } from "@dewey/components/input/field-line"
 import { InputError } from "@dewey/components/input/input-error"
@@ -52,8 +52,8 @@ type LibraryFormValues = {
   region: MetadataRegion | ""
   preferEmbeddedMetadata: boolean
   folders: string[]
-  metadataAgents: NamedMetadataAgent[]
-  fileScanners: FileScanner[]
+  metadataAgents: MetadataAgentApiModel[]
+  fileScanners: FileScannerApiModel[]
   combineMetadataAgentFields: boolean
   combineFileScannerFields: boolean
   icon: string | null
@@ -71,6 +71,15 @@ const EMPTY: LibraryFormValues = {
   combineFileScannerFields: false,
   icon: null,
 }
+
+const names = (scanners: { name: string }[]) => scanners.map(({ name }) => ({ name }))
+
+/** The server sends scanners with their labels but takes only their names. */
+const toUpdate = <T extends Pick<LibraryFormValues, "metadataAgents" | "fileScanners">>(library: T) => ({
+  ...library,
+  metadataAgents: names(library.metadataAgents),
+  fileScanners: names(library.fileScanners),
+})
 
 /** Label column wide enough for "Metadata scanners" */
 const LABEL = "md:w-36 md:text-sm md:leading-8"
@@ -96,7 +105,8 @@ export const LibraryForm: FC<{ library?: Library }> = ({ library }) => {
       language: (language: string) => language.length > 0 || "Language is required",
       region: (region: string) => region.length > 0 || "Region is required",
       folders: (folders: string[]) => folders.length > 0 || "At least one folder is required",
-      fileScanners: (fileScanners: FileScanner[]) => fileScanners.length > 0 || "At least one file scanner is required",
+      fileScanners: (fileScanners: FileScannerApiModel[]) =>
+        fileScanners.length > 0 || "At least one file scanner is required",
     },
   })
 
@@ -104,8 +114,9 @@ export const LibraryForm: FC<{ library?: Library }> = ({ library }) => {
     if (!isFolderStep) return setIsFolderStep(true)
     if (!language || !region) return
     const handlers = { onSuccess: done }
-    const submitted = { ...values, language, region }
-    if (original) updateLibrary.mutate({ id: original.id, library: changedFields(original, submitted) }, handlers)
+    const submitted = toUpdate({ ...values, language, region })
+    if (original)
+      updateLibrary.mutate({ id: original.id, library: changedFields(toUpdate(original), submitted) }, handlers)
     else createLibrary.mutate(submitted, handlers)
   }
 

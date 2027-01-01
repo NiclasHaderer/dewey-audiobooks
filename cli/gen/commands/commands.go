@@ -216,8 +216,8 @@ func createLibraryCommand(api API) *cobra.Command {
 		Example: "$ dewey libraries create --body '{\"name\": \"...\", \"icon\": \"...\", \"folders\": [], \"preferEmbeddedMetadata\": true, \"metadataAgents\": [], \"combineMetadataAgentFields\": true, \"fileScanners\": [], \"combineFileScannerFields\": true, \"language\": \"Spanish\", \"region\": \"AU\"}'",
 		Annotations: map[string]string{
 			"BODY":        "name                        string\nicon                        string or null\nfolders                     list of string\npreferEmbeddedMetadata      boolean\nmetadataAgents              list of NamedMetadataAgent\ncombineMetadataAgentFields  boolean\nfileScanners                list of FileScanner\ncombineFileScannerFields    boolean\nlanguage                    one of Spanish, English, German, French, Italian, Danish, Finnish, Norwegian, Swedish, Russian\nregion                      one of AU, CA, DE, ES, FR, IN, IT, JP, US, UK",
-			"JSON FIELDS": "id                          uuid\nname                        string\nicon                        string or null\npreferEmbeddedMetadata      boolean\nfolders                     list of string\nmetadataAgents              list of NamedMetadataAgent\ncombineMetadataAgentFields  boolean\nfileScanners                list of FileScanner\ncombineFileScannerFields    boolean\nlanguage                    one of Spanish, English, German, French, Italian, Danish, Finnish, Norwegian, Swedish, Russian\nregion                      one of AU, CA, DE, ES, FR, IN, IT, JP, US, UK\nbookCount                   integer",
-			"TYPES":       "NamedMetadataAgent\n  name  string\nFileScanner\n  name  string",
+			"JSON FIELDS": "id                          uuid\nname                        string\nicon                        string or null\npreferEmbeddedMetadata      boolean\nfolders                     list of string\nmetadataAgents              list of MetadataAgentApiModel\ncombineMetadataAgentFields  boolean\nfileScanners                list of FileScannerApiModel\ncombineFileScannerFields    boolean\nlanguage                    one of Spanish, English, German, French, Italian, Danish, Finnish, Norwegian, Swedish, Russian\nregion                      one of AU, CA, DE, ES, FR, IN, IT, JP, US, UK\nbookCount                   integer",
+			"TYPES":       "NamedMetadataAgent\n  name  string\nFileScanner\n  name  string\nMetadataAgentApiModel\n  name              string\n  label             string\n  supportedRegions  list of any of AU, CA, DE, ES, FR, IN, IT, JP, US, UK\nFileScannerApiModel\n  name   string\n  label  string",
 		},
 	}
 	flags := cmd.Flags()
@@ -801,8 +801,8 @@ func getLibraryCommand(api API) *cobra.Command {
 		Args:  Args("library-id"),
 		Annotations: map[string]string{
 			"ARGUMENTS":   "<library-id>  uuid",
-			"JSON FIELDS": "id                          uuid\nname                        string\nicon                        string or null\npreferEmbeddedMetadata      boolean\nfolders                     list of string\nmetadataAgents              list of NamedMetadataAgent\ncombineMetadataAgentFields  boolean\nfileScanners                list of FileScanner\ncombineFileScannerFields    boolean\nlanguage                    one of Spanish, English, German, French, Italian, Danish, Finnish, Norwegian, Swedish, Russian\nregion                      one of AU, CA, DE, ES, FR, IN, IT, JP, US, UK\nbookCount                   integer",
-			"TYPES":       "NamedMetadataAgent\n  name  string\nFileScanner\n  name  string",
+			"JSON FIELDS": "id                          uuid\nname                        string\nicon                        string or null\npreferEmbeddedMetadata      boolean\nfolders                     list of string\nmetadataAgents              list of MetadataAgentApiModel\ncombineMetadataAgentFields  boolean\nfileScanners                list of FileScannerApiModel\ncombineFileScannerFields    boolean\nlanguage                    one of Spanish, English, German, French, Italian, Danish, Finnish, Norwegian, Swedish, Russian\nregion                      one of AU, CA, DE, ES, FR, IN, IT, JP, US, UK\nbookCount                   integer",
+			"TYPES":       "MetadataAgentApiModel\n  name              string\n  label             string\n  supportedRegions  list of any of AU, CA, DE, ES, FR, IN, IT, JP, US, UK\nFileScannerApiModel\n  name   string\n  label  string",
 		},
 	}
 	flags := cmd.Flags()
@@ -1506,8 +1506,8 @@ func listLibrariesCommand(api API) *cobra.Command {
 		Args:    Args(),
 		Aliases: []string{"ls"},
 		Annotations: map[string]string{
-			"JSON FIELDS": "A list, each item with:\nid                          uuid\nname                        string\nicon                        string or null\npreferEmbeddedMetadata      boolean\nfolders                     list of string\nmetadataAgents              list of NamedMetadataAgent\ncombineMetadataAgentFields  boolean\nfileScanners                list of FileScanner\ncombineFileScannerFields    boolean\nlanguage                    one of Spanish, English, German, French, Italian, Danish, Finnish, Norwegian, Swedish, Russian\nregion                      one of AU, CA, DE, ES, FR, IN, IT, JP, US, UK\nbookCount                   integer",
-			"TYPES":       "NamedMetadataAgent\n  name  string\nFileScanner\n  name  string",
+			"JSON FIELDS": "A list, each item with:\nid                          uuid\nname                        string\nicon                        string or null\npreferEmbeddedMetadata      boolean\nfolders                     list of string\nmetadataAgents              list of MetadataAgentApiModel\ncombineMetadataAgentFields  boolean\nfileScanners                list of FileScannerApiModel\ncombineFileScannerFields    boolean\nlanguage                    one of Spanish, English, German, French, Italian, Danish, Finnish, Norwegian, Swedish, Russian\nregion                      one of AU, CA, DE, ES, FR, IN, IT, JP, US, UK\nbookCount                   integer",
+			"TYPES":       "MetadataAgentApiModel\n  name              string\n  label             string\n  supportedRegions  list of any of AU, CA, DE, ES, FR, IN, IT, JP, US, UK\nFileScannerApiModel\n  name   string\n  label  string",
 		},
 	}
 	flags := cmd.Flags()
@@ -2440,8 +2440,8 @@ func updateLibraryCommand(api API) *cobra.Command {
 		Annotations: map[string]string{
 			"ARGUMENTS":   "<library-id>  uuid",
 			"BODY":        "name                        string, optional\nicon                        string or null, optional\nfolders                     list of string, optional\npreferEmbeddedMetadata      boolean, optional\nmetadataAgents              list of NamedMetadataAgent, optional\ncombineMetadataAgentFields  boolean, optional\nfileScanners                list of FileScanner, optional\ncombineFileScannerFields    boolean, optional\nlanguage                    one of Spanish, English, German, French, Italian, Danish, Finnish, Norwegian, Swedish, Russian, optional\nregion                      one of AU, CA, DE, ES, FR, IN, IT, JP, US, UK, optional",
-			"JSON FIELDS": "id                          uuid\nname                        string\nicon                        string or null\npreferEmbeddedMetadata      boolean\nfolders                     list of string\nmetadataAgents              list of NamedMetadataAgent\ncombineMetadataAgentFields  boolean\nfileScanners                list of FileScanner\ncombineFileScannerFields    boolean\nlanguage                    one of Spanish, English, German, French, Italian, Danish, Finnish, Norwegian, Swedish, Russian\nregion                      one of AU, CA, DE, ES, FR, IN, IT, JP, US, UK\nbookCount                   integer",
-			"TYPES":       "NamedMetadataAgent\n  name  string\nFileScanner\n  name  string",
+			"JSON FIELDS": "id                          uuid\nname                        string\nicon                        string or null\npreferEmbeddedMetadata      boolean\nfolders                     list of string\nmetadataAgents              list of MetadataAgentApiModel\ncombineMetadataAgentFields  boolean\nfileScanners                list of FileScannerApiModel\ncombineFileScannerFields    boolean\nlanguage                    one of Spanish, English, German, French, Italian, Danish, Finnish, Norwegian, Swedish, Russian\nregion                      one of AU, CA, DE, ES, FR, IN, IT, JP, US, UK\nbookCount                   integer",
+			"TYPES":       "NamedMetadataAgent\n  name  string\nFileScanner\n  name  string\nMetadataAgentApiModel\n  name              string\n  label             string\n  supportedRegions  list of any of AU, CA, DE, ES, FR, IN, IT, JP, US, UK\nFileScannerApiModel\n  name   string\n  label  string",
 		},
 	}
 	flags := cmd.Flags()

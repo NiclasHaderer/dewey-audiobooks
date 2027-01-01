@@ -1,5 +1,6 @@
 package io.dewey.server.database.tables
 
+import io.dewey.metadata.MetadataAgents
 import io.dewey.metadata.responses.MetadataLanguage
 import io.dewey.metadata.responses.MetadataRegion
 import io.dewey.models.ChangeType
@@ -8,8 +9,10 @@ import io.dewey.models.FileScanner
 import io.dewey.models.Library
 import io.dewey.models.NamedMetadataAgent
 import io.dewey.openapi.ktor.errors.ErrorResponse
+import io.dewey.server.api.toApiModel
 import io.dewey.server.database.extensions.json
 import io.dewey.server.events.recordChange
+import io.dewey.server.file.analyzer.AudioFileAnalyzers
 import org.jetbrains.exposed.v1.core.ResultRow
 import org.jetbrains.exposed.v1.core.Transaction
 import org.jetbrains.exposed.v1.core.dao.id.UuidTable
@@ -63,16 +66,21 @@ data class LibraryRow(
     val language: MetadataLanguage,
     val region: MetadataRegion,
 ) {
-    fun toModel(bookCount: Long): Library =
+    // Leaves out scanners the server no longer has, which scans skip as well.
+    fun toModel(
+        bookCount: Long,
+        agents: MetadataAgents,
+        analyzers: AudioFileAnalyzers,
+    ): Library =
         Library(
             id = id,
             name = name,
             icon = icon,
             preferEmbeddedMetadata = preferEmbeddedMetadata,
             folders = folders,
-            metadataAgents = metadataAgents,
+            metadataAgents = agents.named(metadataAgents.map { it.name }).map { it.toApiModel() },
             combineMetadataAgentFields = combineMetadataAgentFields,
-            fileScanners = fileScanners,
+            fileScanners = analyzers.named(fileScanners.map { it.name }).map { it.toApiModel() },
             combineFileScannerFields = combineFileScannerFields,
             language = language,
             region = region,

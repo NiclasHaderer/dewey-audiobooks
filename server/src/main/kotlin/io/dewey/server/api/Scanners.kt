@@ -7,5 +7,5 @@ import org.koin.ktor.ext.inject
 
 fun Routing.scannerRouting() {
     val scanners by inject<AudioFileAnalyzers>()
-    get<Api.Scanners, List<FileScannerApiModel>> { scanners.map { FileScannerApiModel(it.name, it.label) } }
+    get<Api.Scanners, List<FileScannerApiModel>> { scanners.map { it.toApiModel() } }
 }

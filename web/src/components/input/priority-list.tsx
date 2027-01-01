@@ -5,11 +5,9 @@ import { LabelledCheckbox } from "@dewey/components/input/checkbox-line"
 import { FieldRow } from "@dewey/components/input/field-line"
 import { Tooltip, TooltipTrigger } from "@dewey/components/ui/tooltip"
 import { useField } from "@dewey/hooks/use-form"
-import { labelOf } from "@dewey/utils/label-of"
-import { moved, unique } from "@dewey/utils/utils"
+import { moved } from "@dewey/utils/utils"
 
-type Named = { name: string }
-type Option = Named & { label: string }
+type Option = { name: string; label: string }
 
 /** Covers a disabled row to explain it. Tooltips ignore touch, so a tap has to open and close it by hand. */
 const DisabledHint: FC<{ children: string }> = ({ children }) => {
@@ -53,15 +51,14 @@ export const PriorityListCheckbox: FC<{ name: string; label: string; disabledHin
 const STEPS: Record<string, number> = { ArrowUp: -1, ArrowDown: 1 }
 
 const Row: FC<{
-  name: string
-  label: string
+  option: Option
   position: number
   count: number
   isSelected: boolean
   rank: number | null
   onToggle: (selected: boolean) => void
   onMove: (step: number) => void
-}> = ({ name, label, position, count, isSelected, rank, onToggle, onMove }) => {
+}> = ({ option, position, count, isSelected, rank, onToggle, onMove }) => {
   const controls = useDragControls()
   const id = useId()
 
@@ -74,7 +71,7 @@ const Row: FC<{
 
   return (
     <Reorder.Item
-      value={name}
+      value={option}
       dragListener={false}
       dragControls={controls}
       whileDrag={{ scale: 1.02 }}
@@ -82,7 +79,7 @@ const Row: FC<{
     >
       <button
         type="button"
-        aria-label={`Move ${label},${position} of ${count}`}
+        aria-label={`Move ${option.label},${position} of ${count}`}
         aria-describedby={`${id}-help`}
         onPointerDown={event => controls.start(event)}
         onKeyDown={onKeyDown}
@@ -93,7 +90,7 @@ const Row: FC<{
       <span id={`${id}-help`} hidden>
         Drag, or press the up and down arrow keys
       </span>
-      <LabelledCheckbox label={label} value={isSelected} onChange={onToggle} />
+      <LabelledCheckbox label={option.label} value={isSelected} onChange={onToggle} />
       {rank !== null && <span className="text-muted-foreground text-xs tabular-nums">{rank}</span>}
     </Reorder.Item>
   )
@@ -117,16 +114,16 @@ export function PriorityList({
   options: Option[]
   children?: ReactNode
 }) {
-  const { value, setValue, touched, setTouched, errors } = useField<Record<string, Named[]>, string>(name)
+  const { value, setValue, touched, setTouched, errors } = useField<Record<string, Option[]>, string>(name)
   const selected = value.map(entry => entry.name)
   const hasNext = selected.length > 1
   // Unticked rows are not in the form, so the place they were dragged to is only known here
-  const [arranged, setArranged] = useState(selected)
-  const order = unique([...arranged, ...options.map(option => option.name)])
+  const [arranged, setArranged] = useState(value)
+  const order = [...arranged, ...options.filter(({ name }) => arranged.every(other => other.name !== name))]
 
-  const save = (order: string[], selected: string[]) => {
+  const save = (order: Option[], selected: string[]) => {
     setArranged(order)
-    setValue(order.filter(name => selected.includes(name)).map(name => ({ name })))
+    setValue(order.filter(({ name }) => selected.includes(name)))
     setTouched(true)
   }
 
@@ -147,16 +144,17 @@ export function PriorityList({
         onReorder={order => save(order, selected)}
         className="flex flex-col gap-1.5"
       >
-        {order.map((name, index) => (
+        {order.map((option, index) => (
           <Row
-            key={name}
-            name={name}
-            label={labelOf(options, name)}
+            key={option.name}
+            option={option}
             position={index + 1}
             count={order.length}
-            isSelected={selected.includes(name)}
-            rank={selected.includes(name) && hasNext ? selected.indexOf(name) + 1 : null}
-            onToggle={on => save(order, on ? [...selected, name] : selected.filter(other => other !== name))}
+            isSelected={selected.includes(option.name)}
+            rank={selected.includes(option.name) && hasNext ? selected.indexOf(option.name) + 1 : null}
+            onToggle={on =>
+              save(order, on ? [...selected, option.name] : selected.filter(other => other !== option.name))
+            }
             onMove={step => move(index, step)}
           />
         ))}
