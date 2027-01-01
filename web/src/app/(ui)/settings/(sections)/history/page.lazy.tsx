@@ -1,6 +1,6 @@
 import { FC, ReactNode, useEffect, useMemo, useState } from "react"
 import { ListeningDay } from "@dewey/client"
-import { BookCovers, COVERS_PER_ROW } from "@dewey/components/history/book-covers"
+import { BookCovers } from "@dewey/components/history/book-covers"
 import { BookRanking } from "@dewey/components/history/book-ranking"
 import { ListeningGrid } from "@dewey/components/history/listening-grid"
 import { SessionList } from "@dewey/components/history/session-list"
@@ -19,7 +19,7 @@ const Nothing: FC<{ filtered: boolean }> = ({ filtered }) => (
   </p>
 )
 
-const Sessions: FC<{ day: string | undefined }> = ({ day }) => {
+const Sessions: FC<{ day: string | undefined; listened: ListeningDay[] }> = ({ day, listened }) => {
   const history = useListeningHistory(day)
   const pages = history.data?.pages
   // A session saved in the meantime moves the last one of a page to the start of the next.
@@ -40,7 +40,7 @@ const Sessions: FC<{ day: string | undefined }> = ({ day }) => {
   if (!entries.length) return <Nothing filtered={!!day} />
   return (
     <>
-      <SessionList entries={entries} onEndReached={() => setReachedEndOf(entries)} />
+      <SessionList entries={entries} listened={listened} onEndReached={() => setReachedEndOf(entries)} />
       {isFetchNextPageError ? <QueryError error={history.error} onRetry={() => void fetchNextPage()} /> : null}
     </>
   )
@@ -52,27 +52,11 @@ const Books: FC<{ span: DaySpan }> = ({ span }) => (
   </QueryView>
 )
 
-const Covers: FC<{ span: DaySpan }> = ({ span }) => {
-  const [all, setAll] = useState(false)
-  return (
-    <QueryView query={useListenedBooks(span)}>
-      {books => (
-        <>
-          {books.length ? (
-            <BookCovers books={all ? books : books.slice(0, COVERS_PER_ROW)} />
-          ) : (
-            <Nothing filtered={!!span.from} />
-          )}
-          {books.length > COVERS_PER_ROW ? (
-            <Button variant="ghost" className="mt-3 -ml-2.5" onPress={() => setAll(!all)}>
-              {all ? "Show fewer" : `Show all ${books.length}`}
-            </Button>
-          ) : null}
-        </>
-      )}
-    </QueryView>
-  )
-}
+const Covers: FC<{ span: DaySpan }> = ({ span }) => (
+  <QueryView query={useListenedBooks(span)}>
+    {books => (books.length ? <BookCovers books={books} /> : <Nothing filtered={!!span.from} />)}
+  </QueryView>
+)
 
 const spanOptions = (firstYear: number): { value: DaySpan; label: string }[] => {
   const today = new Date()
@@ -150,14 +134,14 @@ const History: FC<{ listened: ListeningDay[] }> = ({ listened }) => {
           </section>
           <section className="mt-8">
             {sessionsHead}
-            <Sessions day={day} />
+            <Sessions day={day} listened={listened} />
           </section>
         </>
       ) : (
         <SwipeColumns className="mt-8">
           <Column name="sessions">
             {sessionsHead}
-            <Sessions day={day} />
+            <Sessions day={day} listened={listened} />
           </Column>
           <Column name="books">
             {booksHead}

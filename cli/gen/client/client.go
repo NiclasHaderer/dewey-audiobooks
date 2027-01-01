@@ -347,14 +347,14 @@ func (c *Client) GetListeningDays(ctx context.Context, timeZone string) (models.
 }
 
 type GetListeningHistoryOptions struct {
-	Day      *models.Date
-	Limit    *int32
-	Offset   *int64
-	TimeZone *string
+	Day    *models.Date
+	Limit  *int32
+	Offset *int64
 }
 
-func (c *Client) GetListeningHistory(ctx context.Context, opts *GetListeningHistoryOptions) (models.PaginatedResponse[models.ListeningHistoryEntry], error) {
+func (c *Client) GetListeningHistory(ctx context.Context, timeZone string, opts *GetListeningHistoryOptions) (models.PaginatedResponse[models.ListeningHistoryEntry], error) {
 	query := url.Values{}
+	query.Set("timeZone", queryValue(timeZone))
 	if opts != nil {
 		if opts.Day != nil {
 			query.Set("day", queryValue(*opts.Day))
@@ -364,9 +364,6 @@ func (c *Client) GetListeningHistory(ctx context.Context, opts *GetListeningHist
 		}
 		if opts.Offset != nil {
 			query.Set("offset", queryValue(*opts.Offset))
-		}
-		if opts.TimeZone != nil {
-			query.Set("timeZone", queryValue(*opts.TimeZone))
 		}
 	}
 	r := request{
@@ -713,23 +710,20 @@ func (c *Client) ListLibraries(ctx context.Context) (models.List[models.Library]
 }
 
 type ListListenedBooksOptions struct {
-	From     *models.Date
-	Limit    *int32
-	TimeZone *string
-	To       *models.Date
+	From  *models.Date
+	Limit *int32
+	To    *models.Date
 }
 
-func (c *Client) ListListenedBooks(ctx context.Context, opts *ListListenedBooksOptions) (models.List[models.ListenedBook], error) {
+func (c *Client) ListListenedBooks(ctx context.Context, timeZone string, opts *ListListenedBooksOptions) (models.List[models.ListenedBook], error) {
 	query := url.Values{}
+	query.Set("timeZone", queryValue(timeZone))
 	if opts != nil {
 		if opts.From != nil {
 			query.Set("from", queryValue(*opts.From))
 		}
 		if opts.Limit != nil {
 			query.Set("limit", queryValue(*opts.Limit))
-		}
-		if opts.TimeZone != nil {
-			query.Set("timeZone", queryValue(*opts.TimeZone))
 		}
 		if opts.To != nil {
 			query.Set("to", queryValue(*opts.To))

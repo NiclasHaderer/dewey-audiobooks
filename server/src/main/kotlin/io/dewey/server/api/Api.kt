@@ -312,7 +312,7 @@ class Api {
             @Description("Only list what you started listening to on this day")
             val day: LocalDate? = null,
             @Description(TIME_ZONE)
-            val timeZone: String = "UTC",
+            val timeZone: String,
             private val parent: Me,
         )
 
@@ -342,7 +342,7 @@ class Api {
             @Description("Only count what you started listening to on this day or earlier")
             val to: LocalDate? = null,
             @Description(TIME_ZONE)
-            val timeZone: String = "UTC",
+            val timeZone: String,
             @Description(LIMIT)
             val limit: Int = 20,
             private val parent: Me,

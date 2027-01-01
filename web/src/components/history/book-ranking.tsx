@@ -11,16 +11,9 @@ export const BookRanking: FC<{ books: ListenedBook[] }> = ({ books }) => (
         key={book.id}
         book={book}
         description={[`#${index + 1}`, ...book.authors.map(author => author.name)].join(", ")}
+        fill={listenedMs / books[0].listenedMs}
       >
-        <div className="flex w-20 flex-col items-end gap-1.5 text-sm tabular-nums">
-          {formatListened(listenedMs)}
-          <div aria-hidden className="bg-muted h-1 w-full overflow-hidden rounded-full">
-            <div
-              className="bg-primary h-full rounded-full"
-              style={{ width: `${(listenedMs / books[0].listenedMs) * 100}%` }}
-            />
-          </div>
-        </div>
+        <span className="text-sm whitespace-nowrap tabular-nums">{formatListened(listenedMs)}</span>
       </HistoryRow>
     ))}
   </ItemGroup>

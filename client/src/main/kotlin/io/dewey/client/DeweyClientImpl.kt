@@ -660,10 +660,10 @@ abstract class DeweyClientImpl(
         }
 
     override suspend fun getListeningHistory(
+        timeZone: String,
         day: LocalDate?,
         limit: Int?,
         offset: Long?,
-        timeZone: String?,
         headers: Headers,
         onBeforeRequest: OnBeforeRequest<Unit>,
         onAfterRequest: OnAfterRequest<Unit, PaginatedResponse<ListeningHistoryEntry>>,
@@ -1113,9 +1113,9 @@ abstract class DeweyClientImpl(
         }
 
     override suspend fun listListenedBooks(
+        timeZone: String,
         from: LocalDate?,
         limit: Int?,
-        timeZone: String?,
         to: LocalDate?,
         headers: Headers,
         onBeforeRequest: OnBeforeRequest<Unit>,

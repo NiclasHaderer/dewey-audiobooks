@@ -856,10 +856,11 @@ func getListeningDaysCommand(api API) *cobra.Command {
 
 func getListeningHistoryCommand(api API) *cobra.Command {
 	cmd := &cobra.Command{
-		Use:   "history",
+		Use:   "history <time-zone>",
 		Short: "List when you listened to which book, newest first",
-		Args:  Args(),
+		Args:  Args("time-zone"),
 		Annotations: map[string]string{
+			"ARGUMENTS":   "<time-zone>  The time zone the days start and end in, e.g. Europe/Vienna (string)",
 			"JSON FIELDS": "items   list of ListeningHistoryEntry\ntotal   integer\noffset  integer\nlimit   integer",
 			"TYPES":       "ListeningHistoryEntry\n  book     Book or null, Null once the book or its files are deleted\n  session  ListeningSession\nBook\n  id              uuid\n  libraryId       uuid\n  authors         list of NamedId\n  series          list of BookSeries\n  title           string\n  provider        string or null\n  providerID      string or null\n  providerRating  number or null\n  userRating      number or null\n  releaseDate     date (YYYY-MM-DD) or null\n  publisher       string or null\n  language        one of Spanish, English, German, French, Italian, Danish, Finnish, Norwegian, Swedish, Russian or null\n  description     string or null\n  narrators       list of string\n  isbn            string or null\n  asin            string or null\n  cover           Image or null\n  genres          list of string\n  durationMs      integer\n  positionMs      integer\n  status          one of UNPLAYED, IN_PROGRESS, FINISHED\n  addedAt         date-time (RFC 3339)\nListeningSession\n  id               uuid, Made up by the player, which sends the session again under the same id as it goes on\n  startedAt        date-time (RFC 3339)\n  endedAt          date-time (RFC 3339)\n  startPositionMs  integer\n  endPositionMs    integer\n  listenedMs       integer, How long the book really played, without the pauses\nNamedId\n  id    uuid\n  name  string\nBookSeries\n  id     uuid\n  title  string\n  index  number or null\nImage\n  id      uuid\n  width   integer or null\n  height  integer or null\n  blur    string or null",
 		},
@@ -869,8 +870,11 @@ func getListeningHistoryCommand(api API) *cobra.Command {
 	dayFlag := flag(flags, "day", dateKind[models.Date](), "Only list what you started listening to on this day")
 	limitFlag := flag(flags, "limit", intKind[int32](), "How many items to list, 20 by default")
 	offsetFlag := flag(flags, "offset", intKind[int64](), "How many items to skip, to page through the rest")
-	timeZoneFlag := flag(flags, "time-zone", textKind, "The time zone the days start and end in, e.g. Europe/Vienna")
 	cmd.RunE = func(cmd *cobra.Command, args []string) error {
+		timeZone, err := arg(args[0], "time-zone", textKind)
+		if err != nil {
+			return err
+		}
 		var opts client.GetListeningHistoryOptions
 		if flags.Changed("day") {
 			opts.Day = dayFlag
@@ -881,14 +885,11 @@ func getListeningHistoryCommand(api API) *cobra.Command {
 		if flags.Changed("offset") {
 			opts.Offset = offsetFlag
 		}
-		if flags.Changed("time-zone") {
-			opts.TimeZone = timeZoneFlag
-		}
 		c, err := api()
 		if err != nil {
 			return err
 		}
-		out, err := c.GetListeningHistory(cmd.Context(), &opts)
+		out, err := c.GetListeningHistory(cmd.Context(), timeZone, &opts)
 		if err != nil {
 			return err
 		}
@@ -1497,10 +1498,11 @@ func listLibrariesCommand(api API) *cobra.Command {
 
 func listListenedBooksCommand(api API) *cobra.Command {
 	cmd := &cobra.Command{
-		Use:   "listened-books",
+		Use:   "listened-books <time-zone>",
 		Short: "Rank books by how long you listened to them, leaving out deleted ones",
-		Args:  Args(),
+		Args:  Args("time-zone"),
 		Annotations: map[string]string{
+			"ARGUMENTS":   "<time-zone>  The time zone the days start and end in, e.g. Europe/Vienna (string)",
 			"JSON FIELDS": "A list, each item with:\nbook        Book\nlistenedMs  integer",
 			"TYPES":       "Book\n  id              uuid\n  libraryId       uuid\n  authors         list of NamedId\n  series          list of BookSeries\n  title           string\n  provider        string or null\n  providerID      string or null\n  providerRating  number or null\n  userRating      number or null\n  releaseDate     date (YYYY-MM-DD) or null\n  publisher       string or null\n  language        one of Spanish, English, German, French, Italian, Danish, Finnish, Norwegian, Swedish, Russian or null\n  description     string or null\n  narrators       list of string\n  isbn            string or null\n  asin            string or null\n  cover           Image or null\n  genres          list of string\n  durationMs      integer\n  positionMs      integer\n  status          one of UNPLAYED, IN_PROGRESS, FINISHED\n  addedAt         date-time (RFC 3339)\nNamedId\n  id    uuid\n  name  string\nBookSeries\n  id     uuid\n  title  string\n  index  number or null\nImage\n  id      uuid\n  width   integer or null\n  height  integer or null\n  blur    string or null",
 		},
@@ -1509,18 +1511,18 @@ func listListenedBooksCommand(api API) *cobra.Command {
 	jsonFlag, jqFlag := outputFlags(flags, "book,listenedMs", ".[].book", "book", "listenedMs")
 	fromFlag := flag(flags, "from", dateKind[models.Date](), "Only count what you started listening to on this day or later")
 	limitFlag := flag(flags, "limit", intKind[int32](), "How many items to list, 20 by default")
-	timeZoneFlag := flag(flags, "time-zone", textKind, "The time zone the days start and end in, e.g. Europe/Vienna")
 	toFlag := flag(flags, "to", dateKind[models.Date](), "Only count what you started listening to on this day or earlier")
 	cmd.RunE = func(cmd *cobra.Command, args []string) error {
+		timeZone, err := arg(args[0], "time-zone", textKind)
+		if err != nil {
+			return err
+		}
 		var opts client.ListListenedBooksOptions
 		if flags.Changed("from") {
 			opts.From = fromFlag
 		}
 		if flags.Changed("limit") {
 			opts.Limit = limitFlag
-		}
-		if flags.Changed("time-zone") {
-			opts.TimeZone = timeZoneFlag
 		}
 		if flags.Changed("to") {
 			opts.To = toFlag
@@ -1529,7 +1531,7 @@ func listListenedBooksCommand(api API) *cobra.Command {
 		if err != nil {
 			return err
 		}
-		out, err := c.ListListenedBooks(cmd.Context(), &opts)
+		out, err := c.ListListenedBooks(cmd.Context(), timeZone, &opts)
 		if err != nil {
 			return err
 		}

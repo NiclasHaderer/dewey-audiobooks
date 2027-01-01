@@ -531,7 +531,7 @@ export const createApi = (
       )
     },
     getListeningHistory: (
-      { day, limit, offset, timeZone }: { day?: string | null; limit?: number; offset?: number; timeZone?: string },
+      { day, limit, offset, timeZone }: { day?: string | null; limit?: number; offset?: number; timeZone: string },
       headers: HeadersInit = {},
       interceptors: ApiInterceptor[] = []
     ): Promise<ApiResponse<PaginatedResponse<ListeningHistoryEntry>>> => {
@@ -826,7 +826,7 @@ export const createApi = (
       )
     },
     listListenedBooks: (
-      { from, limit, timeZone, to }: { from?: string | null; limit?: number; timeZone?: string; to?: string | null },
+      { from, limit, timeZone, to }: { from?: string | null; limit?: number; timeZone: string; to?: string | null },
       headers: HeadersInit = {},
       interceptors: ApiInterceptor[] = []
     ): Promise<ApiResponse<Array<ListenedBook>>> => {

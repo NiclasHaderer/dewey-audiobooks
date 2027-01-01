@@ -219,10 +219,10 @@ interface DeweyClient {
     ): OpenApiHttpResponse<List<ListeningDay>>
 
     suspend fun getListeningHistory(
+        timeZone: String,
         day: LocalDate? = null,
         limit: Int? = null,
         offset: Long? = null,
-        timeZone: String? = null,
         headers: Headers = Headers.Empty,
         onBeforeRequest: OnBeforeRequest<Unit> = { _, _ -> },
         onAfterRequest: OnAfterRequest<Unit, PaginatedResponse<ListeningHistoryEntry>> = { _, _ -> },
@@ -366,9 +366,9 @@ interface DeweyClient {
     ): OpenApiHttpResponse<List<Library>>
 
     suspend fun listListenedBooks(
+        timeZone: String,
         from: LocalDate? = null,
         limit: Int? = null,
-        timeZone: String? = null,
         to: LocalDate? = null,
         headers: Headers = Headers.Empty,
         onBeforeRequest: OnBeforeRequest<Unit> = { _, _ -> },
