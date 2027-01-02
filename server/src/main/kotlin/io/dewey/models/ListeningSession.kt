@@ -7,7 +7,7 @@ import kotlin.uuid.Uuid
 
 @Serializable
 data class ListeningSession(
-    @Description("Made up by the player, which sends the session again under the same id as it goes on")
+    @Description("Chosen by the player, which updates the session by sending it again with the same id")
     val id: Uuid,
     val startedAt: Instant,
     val endedAt: Instant,
