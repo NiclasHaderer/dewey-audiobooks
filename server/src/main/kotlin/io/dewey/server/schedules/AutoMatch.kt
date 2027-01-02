@@ -56,10 +56,6 @@ private const val WORKERS = 2
 
 private const val MAX_RETRIES = 5
 
-private class MatchPostponedException(
-    message: String,
-) : Exception(message)
-
 class AutoMatcher : KoinComponent {
     private val bookRepository: BookRepository by inject()
     private val authorRepository: AuthorRepository by inject()
@@ -75,14 +71,7 @@ class AutoMatcher : KoinComponent {
             concurrency = WORKERS,
             subject = { request: AutoMatchRequest -> TaskSubject.Item(request.libraryId, request.entity, request.id) },
         ) { request ->
-            runCatching { matchOrPostpone(request) }
-                .onFailure {
-                    when (it) {
-                        is CancellationException -> Unit
-                        is MatchPostponedException -> log.debug { "Postponed $request: ${it.message}" }
-                        else -> log.error(it) { "Could not auto match $request" }
-                    }
-                }.getOrThrow()
+            runCatching { match(request) }.onFailure { retryOrLog(request, it) }.getOrThrow()
         }
 
     private val jobs by inject<JobQueue>()
@@ -101,18 +90,20 @@ class AutoMatcher : KoinComponent {
         )
     }
 
-    /** Does not wait for a paused provider here, because that would block the matches of all the others. */
-    private suspend fun matchOrPostpone(request: AutoMatchRequest) {
-        try {
-            match(request)
-        } catch (e: MetadataProviderUnavailableException) {
-            val wait = e.retryAfter ?: throw e
-            if (request.retries == MAX_RETRIES) throw e
-            scope.launch {
-                delay(wait)
-                requests.send(request.copy(retries = request.retries + 1))
-            }
-            throw MatchPostponedException("${e.message}. This is tried again in ${wait.inWholeSeconds + 1}s.")
+    private fun retryOrLog(
+        request: AutoMatchRequest,
+        failure: Throwable,
+    ) {
+        if (failure is CancellationException) return
+        val wait = (failure as? MetadataProviderUnavailableException)?.retryAfter
+        if (wait == null || request.retries == MAX_RETRIES) {
+            log.error(failure) { "Could not auto match $request" }
+            return
+        }
+        // Waiting in the queue would block all the other matches
+        scope.launch {
+            delay(wait)
+            requests.send(request.copy(retries = request.retries + 1))
         }
     }
 

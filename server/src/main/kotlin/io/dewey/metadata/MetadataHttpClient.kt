@@ -1,5 +1,6 @@
 package io.dewey.metadata
 
+import io.dewey.server.common.Answer
 import io.dewey.server.common.OutboundHttpClient
 import io.dewey.server.common.RequestFailed
 import io.github.oshai.kotlinlogging.KotlinLogging.logger
@@ -27,7 +28,7 @@ private const val CACHE_KEY_SEPARATOR = "--dewey--"
 
 /**
  * A provider could not be reached or answered something unusable. Distinct from it not having the requested item.
- * The same request can work again after [retryAfter].
+ * [retryAfter] is only set if the same request can work later.
  */
 class MetadataProviderUnavailableException(
     message: String,
@@ -82,22 +83,31 @@ internal class MetadataHttpClient(
         url: Url,
         extraHeaders: Headers,
     ): String? {
+        val answer = sendUnlessPaused(url, extraHeaders)
+        if (answer.status == HttpStatusCode.NotFound) return null
+        if (!answer.status.isSuccess()) {
+            throw MetadataProviderUnavailableException("$providerName request to $url returned ${answer.status}")
+        }
+        return answer.text()
+    }
+
+    /** A host that refuses a request or cannot be reached is paused, and gets no new requests until that is over. */
+    private suspend fun sendUnlessPaused(
+        url: Url,
+        extraHeaders: Headers,
+    ): Answer {
         val backoff = backoffs.computeIfAbsent(url.host) { Backoff() }
         backoff.remaining()?.let {
             throw MetadataProviderUnavailableException(
-                "$providerName is not answering right now, try again in ${it.inWholeSeconds + 1}s",
+                "${url.host} refused a request or could not be reached, so it is paused for another " +
+                    "${it.inWholeSeconds + 1}s",
                 retryAfter = it,
             )
         }
-        throttle?.awaitSlot()
+
         val answer =
             try {
-                val headers =
-                    headers {
-                        appendAll(defaultHeaders)
-                        appendAll(extraHeaders)
-                    }
-                http.get(url, MAX_METADATA_DOWNLOAD_BYTES, headers, credentials)
+                send(url, extraHeaders)
             } catch (e: RequestFailed) {
                 log.debug(e) { "$providerName request to $url failed" }
                 // Other failures are about this one URL and not the host
@@ -108,7 +118,6 @@ internal class MetadataHttpClient(
                     wait,
                 )
             }
-
         if (answer.status.isRefusal()) {
             throw MetadataProviderUnavailableException(
                 "$providerName request to $url returned ${answer.status}",
@@ -116,18 +125,26 @@ internal class MetadataHttpClient(
             )
         }
         if (backoff.answered()) log.info { "$providerName answers again at ${url.host}" }
+        return answer
+    }
 
-        if (answer.status == HttpStatusCode.NotFound) {
-            log.debug { "$providerName has nothing at $url" }
-            return null
-        }
+    private suspend fun send(
+        url: Url,
+        extraHeaders: Headers,
+    ): Answer {
+        throttle?.awaitSlot()
+        val headers =
+            headers {
+                appendAll(defaultHeaders)
+                appendAll(extraHeaders)
+            }
+        val answer = http.get(url, MAX_METADATA_DOWNLOAD_BYTES, headers, credentials)
         if (!answer.status.isSuccess()) {
             log.debug {
                 "$providerName request to $url returned ${answer.status}: ${answer.text().take(MAX_LOGGED_BODY)}"
             }
-            throw MetadataProviderUnavailableException("$providerName request to $url returned ${answer.status}")
         }
-        return answer.text()
+        return answer
     }
 
     private fun Backoff.pause(
