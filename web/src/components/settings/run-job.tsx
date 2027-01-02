@@ -83,7 +83,7 @@ const RunJobForm = ({ job, onStarted }: { job: JobToStart; onStarted: () => void
       )}
       {options.type === "auto-match" && (
         <ControlledCheckboxLine
-          label="Also rematch what already has a match"
+          label="Match everything again"
           value={options.rematch}
           onChange={rematch => setOptions({ ...options, rematch })}
         />

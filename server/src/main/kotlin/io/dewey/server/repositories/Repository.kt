@@ -1,5 +1,6 @@
 package io.dewey.server.repositories
 
+import io.dewey.metadata.responses.MetadataAgentID
 import io.dewey.models.Sort
 import io.dewey.openapi.ktor.errors.ErrorResponse
 import io.dewey.server.common.exposed.unless
@@ -164,10 +165,12 @@ interface Repository<RAW, NORMAL, DETAILED, PARTIAL_API> {
         partial: PARTIAL_API,
     ): NORMAL
 
+    /** With [keepMatch], an item that already has a match is looked up again instead of searched by its name. */
     suspend fun autoMatch(
         userId: Uuid,
         id: Uuid,
         libraryId: Uuid,
+        keepMatch: Boolean = false,
     ): NORMAL
 
     fun total(
@@ -175,3 +178,8 @@ interface Repository<RAW, NORMAL, DETAILED, PARTIAL_API> {
         showInvisible: Boolean = false,
     ): Long
 }
+
+internal fun matchOf(
+    provider: String?,
+    itemID: String?,
+): MetadataAgentID? = if (provider == null || itemID == null) null else MetadataAgentID(provider, itemID)

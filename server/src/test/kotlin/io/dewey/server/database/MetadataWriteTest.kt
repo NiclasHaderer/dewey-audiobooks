@@ -627,6 +627,28 @@ class MetadataWriteTest : DeweyTest() {
         assertEquals("From the agent", author.biography)
     }
 
+    @Test
+    fun `a rematch keeps the author picked before and does not search by name`() {
+        val agent =
+            FakeMetadataAgent(
+                hits = listOf(searchHit("A Book", authors = listOf("John Smith"))),
+                resolveAuthor = { testAuthor(it).copy(biography = "Biography of $it") },
+            )
+        useAgent(agent)
+        val id = authorRepository.createManual("John Smith", libId).id
+        authorRepository.modifyBlocking(
+            userId,
+            id,
+            libId,
+            AuthorUpdate(provider = Patch.Set("fake"), providerID = Patch.Set("the-other-smith")),
+        )
+
+        runBlocking { authorRepository.autoMatch(userId, id, libId, keepMatch = true) }
+
+        assertEquals("Biography of the-other-smith", authorRepository.raw(id, libId).biography)
+        assertEquals(0, agent.searchCalls.get())
+    }
+
     private fun useAgent(agent: FakeMetadataAgent) =
         getKoin().loadModules(listOf(module { single { MetadataAgents(listOf(agent)) } }), allowOverride = true)
 

@@ -1,5 +1,6 @@
 package io.dewey.metadata
 
+import io.dewey.metadata.responses.MetadataAgentID
 import io.dewey.metadata.responses.MetadataAuthor
 import io.dewey.metadata.responses.MetadataBook
 import io.dewey.metadata.responses.MetadataChapters
@@ -90,8 +91,13 @@ class MetadataAgentWrapper(
         authorName: String,
         region: MetadataRegion,
         language: MetadataLanguage?,
+        known: MetadataAgentID? = null,
     ): MetadataAuthor? =
-        bestMatch(MetadataAuthor::fillFrom) {
+        bestMatch(
+            MetadataAuthor::fillFrom,
+            known,
+            lookup = { agent, id -> agent.getAuthorByID(providerId = agent.name, authorId = id, region = region) },
+        ) {
             it.getAuthorByName(authorName = authorName, region = region, language = language)
         }
 
@@ -103,9 +109,12 @@ class MetadataAgentWrapper(
         narrator: String? = null,
         language: MetadataLanguage? = null,
         asin: String? = null,
+        known: MetadataAgentID? = null,
     ): MetadataBook? =
         bestMatch(
             MetadataBook::fillFrom,
+            known,
+            lookup = { agent, id -> agent.getBookByID(providerId = agent.name, bookId = id, region = region) },
             accept = { it.isWrittenBy(authorName) },
             direct = { agent -> asin?.let { agent.getBookByAsin(it, region) } },
         ) {
@@ -124,21 +133,33 @@ class MetadataAgentWrapper(
         region: MetadataRegion,
         authorName: String?,
         language: MetadataLanguage?,
+        known: MetadataAgentID? = null,
     ): MetadataSeries? =
-        bestMatch(MetadataSeries::fillFrom) {
+        bestMatch(
+            MetadataSeries::fillFrom,
+            known,
+            lookup = { agent, id -> agent.getSeriesByID(providerId = agent.name, seriesId = id, region = region) },
+        ) {
             it.getSeriesByName(seriesName = seriesName, region = region, authorName = authorName, language = language)
         }
 
+    /** The agent of the [known] match goes first, or an agent before it could replace that match with a search hit. */
     private suspend fun <T : Any> bestMatch(
         fill: (T, T) -> T,
+        known: MetadataAgentID?,
+        lookup: suspend (MetadataAgent, String) -> T?,
         accept: (T) -> Boolean = { true },
         direct: suspend (MetadataAgent) -> T? = { null },
         query: (MetadataAgent) -> Flow<T>,
     ): T? {
         var best: T? = null
-        for (agent in agentList) {
+        for (agent in agentList.sortedByDescending { it.name == known?.provider }) {
             // An identifier names the item, so its hit is not second-guessed like a search hit is
-            val candidate = direct(agent) ?: query(agent).firstOrNull(accept) ?: continue
+            val candidate =
+                direct(agent)
+                    ?: known?.takeIf { it.provider == agent.name }?.let { lookup(agent, it.itemID) }
+                    ?: query(agent).firstOrNull(accept)
+                    ?: continue
             if (!combineFields) return candidate
             best = best?.let { fill(it, candidate) } ?: candidate
         }

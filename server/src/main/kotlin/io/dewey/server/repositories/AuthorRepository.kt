@@ -2,6 +2,7 @@ package io.dewey.server.repositories
 
 import io.dewey.metadata.MetadataAgentWrapper
 import io.dewey.metadata.MetadataAgents
+import io.dewey.metadata.responses.MetadataAgentID
 import io.dewey.metadata.responses.MetadataLanguage
 import io.dewey.metadata.responses.MetadataRegion
 import io.dewey.models.Author
@@ -162,19 +163,22 @@ class AuthorServiceImpl :
         userId: Uuid,
         id: Uuid,
         libraryId: Uuid,
+        keepMatch: Boolean,
     ): Author {
-        val (metadataAgent, authorName, region, language, preferFile) =
+        val (metadataAgent, authorName, region, language, preferFile, known) =
             transaction {
+                val author = raw(id, libraryId)
                 val library = libraryRepository.raw(libraryId)
                 AutoMatchQuery(
                     metadataAgents.forLibrary(library),
-                    raw(id, libraryId).name,
+                    author.name,
                     library.region,
                     library.language,
                     library.preferEmbeddedMetadata,
+                    if (keepMatch) matchOf(author.provider, author.providerID) else null,
                 )
             }
-        val result = metadataAgent.bestAuthorMatch(authorName, region, language) ?: throw noMatch(authorName)
+        val result = metadataAgent.bestAuthorMatch(authorName, region, language, known) ?: throw noMatch(authorName)
         val newImage = imageDownloader.downloadOrNull(result.imageURL)
 
         return transaction {
@@ -204,6 +208,7 @@ class AuthorServiceImpl :
         val region: MetadataRegion,
         val language: MetadataLanguage,
         val preferFile: Boolean,
+        val known: MetadataAgentID?,
     )
 
     override fun getAll(

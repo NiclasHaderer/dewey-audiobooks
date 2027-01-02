@@ -2258,7 +2258,7 @@ func startJobsCommand(api API) *cobra.Command {
 		Example: "$ dewey jobs start --body '{\"type\": \"auto-match\", \"rematch\": true, \"libraryIds\": []}'",
 		Annotations: map[string]string{
 			"BODY":  "A JSON one of StartJobsAutoMatch, StartJobsScan",
-			"TYPES": "StartJobsAutoMatch\n  type        \"auto-match\"\n  rematch     boolean, Match everything again, not only what has no match yet\n  libraryIds  list of uuid or null\nStartJobsScan\n  type        \"scan\"\n  reanalyze   boolean, Read every file again, not only new and changed ones\n  libraryIds  list of uuid or null",
+			"TYPES": "StartJobsAutoMatch\n  type        \"auto-match\"\n  rematch     boolean, Match books, authors and series again even if they already have a match. Fields you edited stay as they are.\n  libraryIds  list of uuid or null\nStartJobsScan\n  type        \"scan\"\n  reanalyze   boolean, Read every file again, not only new and changed ones\n  libraryIds  list of uuid or null",
 		},
 	}
 	flags := cmd.Flags()

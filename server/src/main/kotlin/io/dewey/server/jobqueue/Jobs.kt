@@ -39,6 +39,9 @@ enum class ScanReason {
     MISSED_FILE_CHANGES,
 }
 
+const val REMATCH =
+    "Match books, authors and series again even if they already have a match. Fields you edited stay as they are."
+
 @Serializable
 sealed interface JobKind {
     @Serializable
@@ -57,9 +60,9 @@ sealed interface JobKind {
     @Serializable
     @SerialName("auto-match")
     data class AutoMatch(
-        @Description("The library whose items were asked for, or none for items that were just added")
+        @Description("The library whose items are matched, or null to match items across all libraries")
         val libraryId: Uuid?,
-        @Description("Items that already have a match are matched again")
+        @Description(REMATCH)
         val rematch: Boolean,
     ) : JobKind
 
