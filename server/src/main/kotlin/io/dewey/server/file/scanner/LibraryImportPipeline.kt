@@ -10,6 +10,7 @@ import io.dewey.server.jobqueue.JobQueue
 import io.dewey.server.jobqueue.Queue
 import io.dewey.server.jobqueue.ScanReason
 import io.dewey.server.jobqueue.TaskSubject
+import io.dewey.server.schedules.AutoMatcher
 import io.dewey.server.schedules.ScanSchedule
 import io.github.oshai.kotlinlogging.KotlinLogging.logger
 import kotlinx.coroutines.CoroutineScope
@@ -65,6 +66,7 @@ class LibraryImportPipeline : KoinComponent {
     private val watcher by inject<LibraryWatcher>()
     private val cleanup by inject<LibraryCleanup>()
     private val schedule by inject<ScanSchedule>()
+    private val autoMatcher by inject<AutoMatcher>()
 
     // Scans and watch changes share this queue, so its one active job at a time is what keeps them apart
     private val libraryWork =
@@ -101,8 +103,10 @@ class LibraryImportPipeline : KoinComponent {
         scope.launch {
             schedule.onEachRun {
                 // Or one failed lookup of the libraries would end the full scans for good
-                runCatching { scanAll(ScanReason.SCHEDULE) }
-                    .onFailure { log.error(it) { "Could not start the full scan" } }
+                runCatching {
+                    scanAll(ScanReason.SCHEDULE)
+                    roots.all().forEach { autoMatcher.matchUnmatched(it) }
+                }.onFailure { log.error(it) { "Could not start the full scan" } }
             }
         }
     }
