@@ -11,10 +11,10 @@ import kotlin.uuid.Uuid
 
 @Serializable
 data class JobSchedule(
-    @Description("The cron expression all libraries are scanned by, or none if they are not scanned on a schedule")
+    @Description("When all libraries are scanned, as a cron expression, or null if there is no schedule")
     val scanCron: String?,
     val nextScanAt: Instant?,
-    @Description("The time zone of the server, which the cron expression is in")
+    @Description("The server's time zone, which the cron expression uses")
     val timeZone: String,
 )
 
@@ -26,13 +26,13 @@ data class UpdateJobSchedule(
 
 @Serializable
 data class JobSchedulePreview(
-    @Description("None if the cron expression is wrong or never runs")
+    @Description("The next scan, or null if the cron expression is invalid or never runs")
     val nextScanAt: Instant?,
 )
 
 @Serializable
 sealed interface StartJobs : ValidateObject {
-    @Description("The libraries to run the job for, or none for all of them")
+    @Description("The libraries to run the job for, or null for all")
     val libraryIds: List<Uuid>?
 
     @Serializable

@@ -336,7 +336,7 @@ func getAppSettingsCommand(api API) *cobra.Command {
 		Args:  Args(),
 		Annotations: map[string]string{
 			"JSON FIELDS": "wholeBookProgress       boolean\ncontinueListeningWeeks  integer, A book not listened to for this many weeks drops out of continue listening, but keeps its position\nautoSleep               AutoSleepSettings, Starts a sleep timer by itself when a book plays in the Android app between two times",
-			"TYPES":       "AutoSleepSettings\n  enabled  boolean\n  from     string, Local time like 22:00\n  to       string, Local time like 06:00, on the next day if it is before from\n  minutes  integer, How long the sleep timer runs",
+			"TYPES":       "AutoSleepSettings\n  enabled  boolean\n  from     string, Local time like 22:00\n  to       string, Local time like 06:00, on the next day if it is earlier than `from`\n  minutes  integer, How long the sleep timer runs",
 		},
 	}
 	flags := cmd.Flags()
@@ -775,7 +775,7 @@ func getJobScheduleCommand(api API) *cobra.Command {
 		Short: "Show when all libraries are scanned on their own",
 		Args:  Args(),
 		Annotations: map[string]string{
-			"JSON FIELDS": "scanCron    string or null, The cron expression all libraries are scanned by, or none if they are not scanned on a schedule\nnextScanAt  date-time (RFC 3339) or null\ntimeZone    string, The time zone of the server, which the cron expression is in",
+			"JSON FIELDS": "scanCron    string or null, When all libraries are scanned, as a cron expression, or null if there is no schedule\nnextScanAt  date-time (RFC 3339) or null\ntimeZone    string, The server's time zone, which the cron expression uses",
 		},
 	}
 	flags := cmd.Flags()
@@ -863,7 +863,7 @@ func getListeningHistoryCommand(api API) *cobra.Command {
 		Annotations: map[string]string{
 			"ARGUMENTS":   "<time-zone>  The time zone the days start and end in, e.g. Europe/Vienna (string)",
 			"JSON FIELDS": "items   list of ListeningHistoryEntry\ntotal   integer\noffset  integer\nlimit   integer",
-			"TYPES":       "ListeningHistoryEntry\n  book     Book or null, Null once the book or its files are deleted\n  session  ListeningSession\nBook\n  id              uuid\n  libraryId       uuid\n  authors         list of NamedId\n  series          list of BookSeries\n  title           string\n  provider        string or null\n  providerID      string or null\n  providerRating  number or null\n  userRating      number or null\n  releaseDate     date (YYYY-MM-DD) or null\n  publisher       string or null\n  language        one of Spanish, English, German, French, Italian, Danish, Finnish, Norwegian, Swedish, Russian or null\n  description     string or null\n  narrators       list of string\n  isbn            string or null\n  asin            string or null\n  cover           Image or null\n  genres          list of string\n  durationMs      integer\n  positionMs      integer\n  status          one of UNPLAYED, IN_PROGRESS, FINISHED\n  addedAt         date-time (RFC 3339)\nListeningSession\n  id               uuid, Made up by the player, which sends the session again under the same id as it goes on\n  startedAt        date-time (RFC 3339)\n  endedAt          date-time (RFC 3339)\n  startPositionMs  integer\n  endPositionMs    integer\n  listenedMs       integer, How long the book really played, without the pauses\nNamedId\n  id    uuid\n  name  string\nBookSeries\n  id     uuid\n  title  string\n  index  number or null\nImage\n  id      uuid\n  width   integer or null\n  height  integer or null\n  blur    string or null",
+			"TYPES":       "ListeningHistoryEntry\n  book     Book or null, Null once the book or its files are deleted\n  session  ListeningSession\nBook\n  id              uuid\n  libraryId       uuid\n  authors         list of NamedId\n  series          list of BookSeries\n  title           string\n  provider        string or null\n  providerID      string or null\n  providerRating  number or null\n  userRating      number or null\n  releaseDate     date (YYYY-MM-DD) or null\n  publisher       string or null\n  language        one of Spanish, English, German, French, Italian, Danish, Finnish, Norwegian, Swedish, Russian or null\n  description     string or null\n  narrators       list of string\n  isbn            string or null\n  asin            string or null\n  cover           Image or null\n  genres          list of string\n  durationMs      integer\n  positionMs      integer\n  status          one of UNPLAYED, IN_PROGRESS, FINISHED\n  addedAt         date-time (RFC 3339)\nListeningSession\n  id               uuid, Chosen by the player, which updates the session by sending it again with the same id\n  startedAt        date-time (RFC 3339)\n  endedAt          date-time (RFC 3339)\n  startPositionMs  integer\n  endPositionMs    integer\n  listenedMs       integer, How long the book really played, without the pauses\nNamedId\n  id    uuid\n  name  string\nBookSeries\n  id     uuid\n  title  string\n  index  number or null\nImage\n  id      uuid\n  width   integer or null\n  height  integer or null\n  blur    string or null",
 		},
 	}
 	flags := cmd.Flags()
@@ -1849,7 +1849,7 @@ func previewJobScheduleCommand(api API) *cobra.Command {
 		Args:  Args("scan-cron"),
 		Annotations: map[string]string{
 			"ARGUMENTS":   "<scan-cron>  The cron expression to try, e.g. '0 4 * * *' (string)",
-			"JSON FIELDS": "nextScanAt  date-time (RFC 3339) or null, None if the cron expression is wrong or never runs",
+			"JSON FIELDS": "nextScanAt  date-time (RFC 3339) or null, The next scan, or null if the cron expression is invalid or never runs",
 		},
 	}
 	flags := cmd.Flags()
@@ -2186,7 +2186,7 @@ func setBookProgressCommand(api API) *cobra.Command {
 		Annotations: map[string]string{
 			"ARGUMENTS": "<library-id>  uuid\n<id>          uuid",
 			"BODY":      "positionMs  integer\nat          date-time (RFC 3339), When the listener was at this position. The position is ignored if the server already has one from a later time.\nsessions    list of ListeningSession, What was listened to since the last update, including sessions that are still going on",
-			"TYPES":     "ListeningSession\n  id               uuid, Made up by the player, which sends the session again under the same id as it goes on\n  startedAt        date-time (RFC 3339)\n  endedAt          date-time (RFC 3339)\n  startPositionMs  integer\n  endPositionMs    integer\n  listenedMs       integer, How long the book really played, without the pauses",
+			"TYPES":     "ListeningSession\n  id               uuid, Chosen by the player, which updates the session by sending it again with the same id\n  startedAt        date-time (RFC 3339)\n  endedAt          date-time (RFC 3339)\n  startPositionMs  integer\n  endPositionMs    integer\n  listenedMs       integer, How long the book really played, without the pauses",
 		},
 	}
 	flags := cmd.Flags()
@@ -2287,7 +2287,7 @@ func updateAppSettingsCommand(api API) *cobra.Command {
 		Annotations: map[string]string{
 			"BODY":        "wholeBookProgress       boolean, optional\ncontinueListeningWeeks  integer, optional, A book not listened to for this many weeks drops out of continue listening, but keeps its position\nautoSleep               AutoSleepSettings, optional, Starts a sleep timer by itself when a book plays in the Android app between two times",
 			"JSON FIELDS": "wholeBookProgress       boolean\ncontinueListeningWeeks  integer, A book not listened to for this many weeks drops out of continue listening, but keeps its position\nautoSleep               AutoSleepSettings, Starts a sleep timer by itself when a book plays in the Android app between two times",
-			"TYPES":       "AutoSleepSettings\n  enabled  boolean\n  from     string, Local time like 22:00\n  to       string, Local time like 06:00, on the next day if it is before from\n  minutes  integer, How long the sleep timer runs",
+			"TYPES":       "AutoSleepSettings\n  enabled  boolean\n  from     string, Local time like 22:00\n  to       string, Local time like 06:00, on the next day if it is earlier than `from`\n  minutes  integer, How long the sleep timer runs",
 		},
 	}
 	flags := cmd.Flags()
@@ -2406,7 +2406,7 @@ func updateJobScheduleCommand(api API) *cobra.Command {
 		Example: "$ dewey jobs set-schedule --body '{\"scanCron\": \"...\"}'",
 		Annotations: map[string]string{
 			"BODY":        "scanCron  string or null, A cron expression like '0 4 * * *', or null to not scan on a schedule",
-			"JSON FIELDS": "scanCron    string or null, The cron expression all libraries are scanned by, or none if they are not scanned on a schedule\nnextScanAt  date-time (RFC 3339) or null\ntimeZone    string, The time zone of the server, which the cron expression is in",
+			"JSON FIELDS": "scanCron    string or null, When all libraries are scanned, as a cron expression, or null if there is no schedule\nnextScanAt  date-time (RFC 3339) or null\ntimeZone    string, The server's time zone, which the cron expression uses",
 		},
 	}
 	flags := cmd.Flags()

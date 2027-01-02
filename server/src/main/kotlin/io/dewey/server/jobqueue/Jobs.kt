@@ -73,7 +73,7 @@ sealed interface TaskSubject {
     @Serializable
     @SerialName("file")
     data class File(
-        @Description("The library the file belongs to, unknown for a file change until it is handled")
+        @Description("The library the file is in, or null if that is not known")
         val libraryId: Uuid?,
         val path: String,
     ) : TaskSubject
@@ -100,13 +100,13 @@ data class JobSummary(
 @Serializable
 data class JobChanges(
     val changed: List<JobSummary>,
-    @Description("Jobs that dropped out of the kept history")
+    @Description("Ids of old jobs that are no longer listed")
     val removed: List<Long>,
 )
 
 @Serializable
 data class TaskError(
-    @Description("What the task worked on, like the file it imported, or nothing when its job already says")
+    @Description("The file, book, author or series that failed, or null if the whole job failed")
     val subject: TaskSubject?,
     val message: String,
 )

@@ -20,7 +20,7 @@ data class AutoSleepSettings(
     val enabled: Boolean,
     @Description("Local time like 22:00")
     val from: String,
-    @Description("Local time like 06:00, on the next day if it is before from")
+    @Description("Local time like 06:00, on the next day if it is earlier than `from`")
     val to: String,
     @Description("How long the sleep timer runs")
     val minutes: Int,
