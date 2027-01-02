@@ -11,6 +11,7 @@ import com.getcapacitor.PluginMethod
 import com.getcapacitor.annotation.CapacitorPlugin
 import okhttp3.Cache
 import okhttp3.Call
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.Request
 import java.io.InputStream
 
@@ -28,7 +29,7 @@ class CoversPlugin : Plugin() {
             .newBuilder()
             .cache(cache())
             .build()
-        bridge.webViewClient = CoverWebViewClient(bridge, client)
+        bridge.webViewClient = CoverWebViewClient(bridge, client, AppStorage(context)::login)
     }
 
     @PluginMethod
@@ -48,15 +49,25 @@ class CoversPlugin : Plugin() {
 private class CoverWebViewClient(
     bridge: Bridge,
     private val client: Call.Factory,
+    private val login: () -> Login?,
 ) : BridgeWebViewClient(bridge) {
     override fun shouldInterceptRequest(
         view: WebView,
         request: WebResourceRequest,
     ): WebResourceResponse? {
-        if (request.url.path?.startsWith(COVERS) != true) return super.shouldInterceptRequest(view, request)
+        val url = request.url.toString()
+        if (!isCover(url, login)) return super.shouldInterceptRequest(view, request)
         // Without a type, the WebView finds out itself which kind of image it is.
-        return WebResourceResponse(null, null, CoverStream(client, request.url.toString()))
+        return WebResourceResponse(null, null, CoverStream(client, url))
     }
+}
+
+internal fun isCover(
+    url: String,
+    login: () -> Login?,
+): Boolean {
+    val address = url.toHttpUrlOrNull() ?: return false
+    return address.encodedPath.startsWith(COVERS) && login()?.isFor(address) == true
 }
 
 // Chromium asks the app about one request at a time, and the next one waits for the answer. So the cover is only loaded

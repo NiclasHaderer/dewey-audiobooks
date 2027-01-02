@@ -6,7 +6,9 @@ import okhttp3.OkHttpClient
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertArrayEquals
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertThrows
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.io.File
@@ -43,6 +45,16 @@ class CoversTest {
 
     @AfterEach
     fun stop() = server.close()
+
+    @Test
+    fun `only the covers of the server are loaded by the app`() {
+        val login = Login("https://dewey.test".toHttpUrl(), "good")
+
+        assertTrue(isCover("https://dewey.test/api/stream/images/1?size=SMALL") { login })
+        assertFalse(isCover("https://dewey.test/api/books") { login })
+        assertFalse(isCover("https://other.test/api/stream/images/1") { login })
+        assertFalse(isCover("https://dewey.test/api/stream/images/1") { null })
+    }
 
     @Test
     fun `a cover is loaded with the login once it is read`() {

@@ -68,4 +68,6 @@ private fun parseAppSettings(stored: String): AppSettings? =
 class Login(
     val server: HttpUrl,
     val token: String,
-)
+) {
+    fun isFor(url: HttpUrl) = server.scheme == url.scheme && server.host == url.host && server.port == url.port
+}

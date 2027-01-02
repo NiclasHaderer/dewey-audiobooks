@@ -1,6 +1,5 @@
 package io.dewey.app
 
-import okhttp3.HttpUrl
 import okhttp3.Interceptor
 import okhttp3.Response
 
@@ -11,9 +10,7 @@ class ServerLogin(
 ) : Interceptor {
     override fun intercept(chain: Interceptor.Chain): Response {
         val request = chain.request()
-        val login = login()?.takeIf { it.server.isOriginOf(request.url) } ?: return chain.proceed(request)
+        val login = login()?.takeIf { it.isFor(request.url) } ?: return chain.proceed(request)
         return chain.proceed(request.newBuilder().header("Authorization", "Bearer ${login.token}").build())
     }
-
-    private fun HttpUrl.isOriginOf(url: HttpUrl) = scheme == url.scheme && host == url.host && port == url.port
 }
