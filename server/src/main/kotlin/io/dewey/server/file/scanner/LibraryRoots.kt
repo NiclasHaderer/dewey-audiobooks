@@ -17,7 +17,6 @@ data class LibraryEntityModel(
     val folders: List<Path>,
     val fileScanners: List<String>,
     val combineFileScannerFields: Boolean,
-    val metadataAgents: List<String>,
 )
 
 class LibraryRoots {
@@ -46,6 +45,5 @@ class LibraryRoots {
             folders = this[LibraryTable.folders].map { Path.of(it).canonical() },
             fileScanners = this[LibraryTable.fileScanners].map { it.name },
             combineFileScannerFields = this[LibraryTable.combineFileScannerFields],
-            metadataAgents = this[LibraryTable.metadataAgents].map { it.name },
         )
 }

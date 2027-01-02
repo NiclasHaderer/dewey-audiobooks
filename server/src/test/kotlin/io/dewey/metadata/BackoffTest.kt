@@ -35,15 +35,8 @@ class BackoffTest {
     }
 
     @Test
-    fun `a host can ask for a longer pause while one is running`() {
-        backoff.refused(null)
-
-        assertEquals(5.minutes, backoff.refused(5.minutes))
-        assertEquals(5.minutes, backoff.remaining())
-    }
-
-    @Test
     fun `a host can ask for a longer pause, but not for a shorter one or for days`() {
+        backoff.refused(null)
         assertEquals(5.minutes, backoff.refused(5.minutes).also { time += it })
         assertEquals(60.seconds, backoff.refused(1.seconds).also { time += it })
         assertEquals(60.minutes, backoff.refused(Long.MAX_VALUE.seconds))

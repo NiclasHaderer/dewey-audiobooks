@@ -31,9 +31,7 @@ import org.jetbrains.exposed.v1.jdbc.transactions.TransactionManager
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
-import java.util.concurrent.ConcurrentHashMap
 import kotlin.coroutines.cancellation.CancellationException
-import kotlin.time.Duration
 import kotlin.uuid.Uuid
 
 enum class MatchableEntity(
@@ -49,7 +47,7 @@ data class AutoMatchRequest(
     val entity: MatchableEntity,
     val id: Uuid,
     val libraryId: Uuid,
-    val refusals: Int = 0,
+    val retries: Int = 0,
 )
 
 private val SYSTEM_USER = Uuid.NIL
@@ -68,7 +66,6 @@ class AutoMatcher : KoinComponent {
     private val seriesRepository: SeriesRepository by inject()
 
     private val scope by inject<CoroutineScope>()
-    private val postponed = ConcurrentHashMap.newKeySet<AutoMatchRequest>()
 
     private val log = logger {}
 
@@ -110,25 +107,12 @@ class AutoMatcher : KoinComponent {
             match(request)
         } catch (e: MetadataProviderUnavailableException) {
             val wait = e.retryAfter ?: throw e
-            // One bad request must not use up the tries of all the others
-            val refusals = if (e.paused) request.refusals else request.refusals + 1
-            if (refusals > MAX_RETRIES) throw e
-            postpone(request.copy(refusals = refusals), wait)
+            if (request.retries == MAX_RETRIES) throw e
+            scope.launch {
+                delay(wait)
+                requests.send(request.copy(retries = request.retries + 1))
+            }
             throw MatchPostponedException("${e.message}. This is tried again in ${wait.inWholeSeconds + 1}s.")
-        }
-    }
-
-    private fun postpone(
-        request: AutoMatchRequest,
-        wait: Duration,
-    ) {
-        // The schedule can ask for an item that already waits
-        val item = request.copy(refusals = 0)
-        if (!postponed.add(item)) return
-        scope.launch {
-            delay(wait)
-            postponed -= item
-            requests.send(request)
         }
     }
 

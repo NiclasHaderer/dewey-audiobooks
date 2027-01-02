@@ -7,7 +7,6 @@ import io.ktor.http.Headers
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.Url
-import io.ktor.http.fromHttpToGmtDate
 import io.ktor.http.headers
 import io.ktor.http.isSuccess
 import kotlinx.coroutines.delay
@@ -28,13 +27,12 @@ private const val CACHE_KEY_SEPARATOR = "--dewey--"
 
 /**
  * A provider could not be reached or answered something unusable. Distinct from it not having the requested item.
- * The same request can work again after [retryAfter]. It was not even sent if the provider was already [paused].
+ * The same request can work again after [retryAfter].
  */
 class MetadataProviderUnavailableException(
     message: String,
     cause: Throwable? = null,
     val retryAfter: KotlinDuration? = null,
-    val paused: Boolean = false,
 ) : IOException(message, cause)
 
 /** At most [requests] requests are started within any [window]. */
@@ -85,10 +83,13 @@ internal class MetadataHttpClient(
         extraHeaders: Headers,
     ): String? {
         val backoff = backoffs.computeIfAbsent(url.host) { Backoff() }
-        backoff.ensureOpen(url)
+        backoff.remaining()?.let {
+            throw MetadataProviderUnavailableException(
+                "$providerName is not answering right now, try again in ${it.inWholeSeconds + 1}s",
+                retryAfter = it,
+            )
+        }
         throttle?.awaitSlot()
-        // The host can refuse another request while this one waits for its turn
-        backoff.ensureOpen(url)
         val answer =
             try {
                 val headers =
@@ -129,15 +130,6 @@ internal class MetadataHttpClient(
         return answer.text()
     }
 
-    private fun Backoff.ensureOpen(url: Url) {
-        val wait = remaining() ?: return
-        throw MetadataProviderUnavailableException(
-            "$providerName is not answering right now, try again in ${wait.inWholeSeconds + 1}s",
-            retryAfter = wait,
-            paused = true,
-        )
-    }
-
     private fun Backoff.pause(
         url: Url,
         reason: String,
@@ -162,11 +154,7 @@ internal class MetadataHttpClient(
 private fun HttpStatusCode.isRefusal() =
     this == HttpStatusCode.TooManyRequests || this == HttpStatusCode.Forbidden || value >= 500
 
-private fun Headers.retryAfter(): KotlinDuration? {
-    val value = get(HttpHeaders.RetryAfter) ?: return null
-    return value.toLongOrNull()?.seconds
-        ?: runCatching { (value.fromHttpToGmtDate().timestamp - System.currentTimeMillis()).milliseconds }.getOrNull()
-}
+private fun Headers.retryAfter(): KotlinDuration? = get(HttpHeaders.RetryAfter)?.toLongOrNull()?.seconds
 
 /** Starts requests in the order they arrive. */
 internal class RequestThrottle(
