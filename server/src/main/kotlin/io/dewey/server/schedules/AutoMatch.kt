@@ -17,7 +17,9 @@ import io.dewey.server.repositories.BookRepository
 import io.dewey.server.repositories.SeriesRepository
 import io.github.oshai.kotlinlogging.KotlinLogging.logger
 import io.ktor.http.HttpStatusCode
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import org.jetbrains.exposed.v1.core.Column
 import org.jetbrains.exposed.v1.core.Transaction
 import org.jetbrains.exposed.v1.core.and
@@ -45,19 +47,21 @@ data class AutoMatchRequest(
     val entity: MatchableEntity,
     val id: Uuid,
     val libraryId: Uuid,
+    val refusals: Int = 0,
 )
 
 private val SYSTEM_USER = Uuid.NIL
 
 private const val WORKERS = 2
 
-// With the pauses between them they span about a quarter of an hour
 private const val MAX_RETRIES = 5
 
 class AutoMatcher : KoinComponent {
     private val bookRepository: BookRepository by inject()
     private val authorRepository: AuthorRepository by inject()
     private val seriesRepository: SeriesRepository by inject()
+
+    private val scope by inject<CoroutineScope>()
 
     private val log = logger {}
 
@@ -67,7 +71,7 @@ class AutoMatcher : KoinComponent {
             concurrency = WORKERS,
             subject = { request: AutoMatchRequest -> TaskSubject.Item(request.libraryId, request.entity, request.id) },
         ) { request ->
-            runCatching { matchOnceAvailable(request) }
+            runCatching { matchOrPostpone(request) }
                 .onFailure { if (it !is CancellationException) log.error(it) { "Could not auto match $request" } }
                 .getOrThrow()
         }
@@ -88,16 +92,24 @@ class AutoMatcher : KoinComponent {
         )
     }
 
-    // Nobody waits for the result, so a provider that refuses requests gets all the time it needs
-    private suspend fun matchOnceAvailable(request: AutoMatchRequest) {
-        repeat(MAX_RETRIES) {
-            try {
-                return match(request)
-            } catch (e: MetadataProviderUnavailableException) {
-                delay(e.retryAfter ?: throw e)
+    /**
+     * A request that is refused comes back after the pause. It does not wait for that here, because it would keep the
+     * ones for other providers and libraries waiting too.
+     */
+    private suspend fun matchOrPostpone(request: AutoMatchRequest) {
+        try {
+            match(request)
+        } catch (e: MetadataProviderUnavailableException) {
+            val wait = e.retryAfter ?: throw e
+            // Only what was really asked counts, otherwise one bad request would use up the tries of all the others
+            val refusals = if (e.paused) request.refusals else request.refusals + 1
+            if (refusals > MAX_RETRIES) throw e
+            log.debug { "Matching $request again in $wait: ${e.message}" }
+            scope.launch {
+                delay(wait)
+                requests.send(request.copy(refusals = refusals))
             }
         }
-        match(request)
     }
 
     private suspend fun match(request: AutoMatchRequest) {

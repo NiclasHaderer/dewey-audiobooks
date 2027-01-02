@@ -6,6 +6,7 @@ import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 
 class MetadataAgentWrapperTest {
@@ -139,6 +140,22 @@ class MetadataAgentWrapperTest {
             val match = wrapper().bestBookMatch("a", MetadataRegion.US, asin = "B0")
 
             assertEquals("a", match?.id?.itemID)
+        }
+
+    @Test
+    fun `a search skips an agent that is unavailable and only fails when no other one has a result`() =
+        runBlocking {
+            val paused =
+                FakeMetadataAgent(beforeSearch = { throw MetadataProviderUnavailableException("Audible is paused") })
+
+            val books = MetadataAgentWrapper(listOf(paused, openLibrary)).getBookByName("b", MetadataRegion.US)
+
+            assertEquals(listOf("b"), books.toList().map { it.id.itemID })
+            val nothingElse = MetadataAgentWrapper(listOf(paused, FakeMetadataAgent()))
+            assertFailsWith<MetadataProviderUnavailableException> {
+                nothingElse.getBookByName("b", MetadataRegion.US).toList()
+            }
+            Unit
         }
 
     @Test

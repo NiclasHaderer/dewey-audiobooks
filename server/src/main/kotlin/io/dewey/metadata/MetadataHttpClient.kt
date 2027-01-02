@@ -7,6 +7,7 @@ import io.ktor.http.Headers
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.Url
+import io.ktor.http.fromHttpToGmtDate
 import io.ktor.http.headers
 import io.ktor.http.isSuccess
 import kotlinx.coroutines.delay
@@ -27,12 +28,14 @@ private const val CACHE_KEY_SEPARATOR = "--dewey--"
 
 /**
  * A provider could not be reached or answered something unusable. Distinct from it not having the requested item.
- * With [retryAfter], the provider is left alone for that long, and the same request can work afterwards.
+ * With [retryAfter], the provider is left alone for that long, and the same request can work afterwards. It was not even
+ * sent if the provider was already [paused].
  */
 class MetadataProviderUnavailableException(
     message: String,
     cause: Throwable? = null,
     val retryAfter: KotlinDuration? = null,
+    val paused: Boolean = false,
 ) : IOException(message, cause)
 
 /** At most [requests] requests are started within any [window]. */
@@ -97,19 +100,19 @@ internal class MetadataHttpClient(
                 http.get(url, MAX_METADATA_DOWNLOAD_BYTES, headers, credentials)
             } catch (e: RequestFailed) {
                 log.debug(e) { "$providerName request to $url failed" }
+                // Any other failure is about this one answer, which would be the same next time
+                val wait = if (e.cause is IOException) backoff.pause(url, "could not be reached") else null
                 throw MetadataProviderUnavailableException(
                     "$providerName request to $url failed: ${e.message}",
                     e,
-                    backoff.refused(null),
+                    wait,
                 )
             }
 
         if (answer.status.isRefusal()) {
-            val wait = backoff.refused(answer.headers[HttpHeaders.RetryAfter]?.toLongOrNull()?.seconds)
-            log.warn { "$providerName answered ${answer.status}, so ${url.host} gets no requests for $wait" }
             throw MetadataProviderUnavailableException(
                 "$providerName request to $url returned ${answer.status}",
-                retryAfter = wait,
+                retryAfter = backoff.pause(url, "answered ${answer.status}", answer.headers.retryAfter()),
             )
         }
         backoff.answered()
@@ -132,8 +135,16 @@ internal class MetadataHttpClient(
         throw MetadataProviderUnavailableException(
             "$providerName is not answering right now, ${url.host} can be asked again in ${wait.inWholeSeconds + 1}s",
             retryAfter = wait,
+            paused = true,
         )
     }
+
+    private fun Backoff.pause(
+        url: Url,
+        reason: String,
+        requested: KotlinDuration? = null,
+    ): KotlinDuration =
+        refused(requested).also { log.warn { "$providerName $reason, so ${url.host} gets no requests for $it" } }
 
     /** An answer which is not the expected JSON is a failure and not an empty result. */
     suspend inline fun <reified T : Any> getJson(url: Url): T? =
@@ -151,6 +162,13 @@ internal class MetadataHttpClient(
 
 private fun HttpStatusCode.isRefusal() =
     this == HttpStatusCode.TooManyRequests || this == HttpStatusCode.Forbidden || value >= 500
+
+/** Either a number of seconds or a date. */
+private fun Headers.retryAfter(): KotlinDuration? {
+    val value = get(HttpHeaders.RetryAfter) ?: return null
+    return value.toLongOrNull()?.seconds
+        ?: runCatching { (value.fromHttpToGmtDate().timestamp - System.currentTimeMillis()).milliseconds }.getOrNull()
+}
 
 /** Starts requests in the order they arrive. */
 internal class RequestThrottle(

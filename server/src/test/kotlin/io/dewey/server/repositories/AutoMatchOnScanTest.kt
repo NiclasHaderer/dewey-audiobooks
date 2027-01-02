@@ -28,6 +28,7 @@ import kotlin.io.path.isDirectory
 import kotlin.test.Test
 import kotlin.test.assertTrue
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
@@ -74,6 +75,16 @@ class AutoMatchOnScanTest : DeweyTest() {
         eventually(describe = { "the refused books to be matched, ${matched()} of ${books()} are" }) {
             matched() == books()
         }
+    }
+
+    @Test
+    fun `refused authors and series do not hold up the books`() {
+        val refusal = MetadataProviderUnavailableException("blocked", retryAfter = 1.hours)
+        scanFakeLibrary(
+            FakeMetadataAgent(hits = hits, resolveAuthor = { throw refusal }, resolveSeries = { throw refusal }),
+        )
+
+        eventually(describe = { "the books to be matched, ${matched()} of ${books()} are" }) { matched() == books() }
     }
 
     @Test
