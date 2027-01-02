@@ -78,6 +78,29 @@ class AutoMatchOnScanTest : DeweyTest() {
     }
 
     @Test
+    fun `tries while the provider is paused do not count as refusals`() {
+        val pausedTries = AtomicInteger(40)
+        val agent =
+            FakeMetadataAgent(
+                hits = hits,
+                beforeSearch = {
+                    if (pausedTries.getAndDecrement() > 0) {
+                        throw MetadataProviderUnavailableException(
+                            "paused",
+                            retryAfter = 10.milliseconds,
+                            paused = true,
+                        )
+                    }
+                },
+            )
+        scanFakeLibrary(agent)
+
+        eventually(describe = { "the postponed books to be matched, ${matched()} of ${books()} are" }) {
+            matched() == books()
+        }
+    }
+
+    @Test
     fun `refused authors and series do not hold up the books`() {
         val refusal = MetadataProviderUnavailableException("blocked", retryAfter = 1.hours)
         scanFakeLibrary(

@@ -31,7 +31,9 @@ import org.jetbrains.exposed.v1.jdbc.transactions.TransactionManager
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.coroutines.cancellation.CancellationException
+import kotlin.time.Duration
 import kotlin.uuid.Uuid
 
 enum class MatchableEntity(
@@ -56,12 +58,17 @@ private const val WORKERS = 2
 
 private const val MAX_RETRIES = 5
 
+private class MatchPostponedException(
+    message: String,
+) : Exception(message)
+
 class AutoMatcher : KoinComponent {
     private val bookRepository: BookRepository by inject()
     private val authorRepository: AuthorRepository by inject()
     private val seriesRepository: SeriesRepository by inject()
 
     private val scope by inject<CoroutineScope>()
+    private val postponed = ConcurrentHashMap.newKeySet<AutoMatchRequest>()
 
     private val log = logger {}
 
@@ -72,8 +79,13 @@ class AutoMatcher : KoinComponent {
             subject = { request: AutoMatchRequest -> TaskSubject.Item(request.libraryId, request.entity, request.id) },
         ) { request ->
             runCatching { matchOrPostpone(request) }
-                .onFailure { if (it !is CancellationException) log.error(it) { "Could not auto match $request" } }
-                .getOrThrow()
+                .onFailure {
+                    when (it) {
+                        is CancellationException -> Unit
+                        is MatchPostponedException -> log.debug { "Postponed $request: ${it.message}" }
+                        else -> log.error(it) { "Could not auto match $request" }
+                    }
+                }.getOrThrow()
         }
 
     private val jobs by inject<JobQueue>()
@@ -92,23 +104,31 @@ class AutoMatcher : KoinComponent {
         )
     }
 
-    /**
-     * A request that is refused comes back after the pause. It does not wait for that here, because it would keep the
-     * ones for other providers and libraries waiting too.
-     */
+    /** Does not wait for a paused provider here, because that would block the matches of all the others. */
     private suspend fun matchOrPostpone(request: AutoMatchRequest) {
         try {
             match(request)
         } catch (e: MetadataProviderUnavailableException) {
             val wait = e.retryAfter ?: throw e
-            // Only what was really asked counts, otherwise one bad request would use up the tries of all the others
+            // One bad request must not use up the tries of all the others
             val refusals = if (e.paused) request.refusals else request.refusals + 1
             if (refusals > MAX_RETRIES) throw e
-            log.debug { "Matching $request again in $wait: ${e.message}" }
-            scope.launch {
-                delay(wait)
-                requests.send(request.copy(refusals = refusals))
-            }
+            postpone(request.copy(refusals = refusals), wait)
+            throw MatchPostponedException("${e.message}. This is tried again in ${wait.inWholeSeconds + 1}s.")
+        }
+    }
+
+    private fun postpone(
+        request: AutoMatchRequest,
+        wait: Duration,
+    ) {
+        // The schedule can ask for an item that already waits
+        val item = request.copy(refusals = 0)
+        if (!postponed.add(item)) return
+        scope.launch {
+            delay(wait)
+            postponed -= item
+            requests.send(request)
         }
     }
 
@@ -120,9 +140,10 @@ class AutoMatcher : KoinComponent {
                 MatchableEntity.AUTHOR -> authorRepository.autoMatch(SYSTEM_USER, request.id, request.libraryId)
                 MatchableEntity.SERIES -> seriesRepository.autoMatch(SYSTEM_USER, request.id, request.libraryId)
             }
+            log.info { "Matched ${request.entity} ${request.id}" }
         } catch (e: ErrorResponse) {
             if (e.status != HttpStatusCode.NotFound) throw e
-            log.debug { "No match for ${request.entity} ${request.id}: ${e.error}" }
+            log.info { "No match for ${request.entity} ${request.id}: ${e.error}" }
         }
     }
 
@@ -138,6 +159,7 @@ class AutoMatcher : KoinComponent {
                             .map { AutoMatchRequest(entity, it[table.id].value, library.id) }
                     }
                 }
+            log.info { "Matching ${unmatched.size} items without a match in library ${library.id}" }
             unmatched.forEach(::add)
         }
 

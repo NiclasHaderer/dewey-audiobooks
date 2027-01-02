@@ -28,8 +28,7 @@ private const val CACHE_KEY_SEPARATOR = "--dewey--"
 
 /**
  * A provider could not be reached or answered something unusable. Distinct from it not having the requested item.
- * With [retryAfter], the provider is left alone for that long, and the same request can work afterwards. It was not even
- * sent if the provider was already [paused].
+ * The same request can work again after [retryAfter]. It was not even sent if the provider was already [paused].
  */
 class MetadataProviderUnavailableException(
     message: String,
@@ -100,7 +99,7 @@ internal class MetadataHttpClient(
                 http.get(url, MAX_METADATA_DOWNLOAD_BYTES, headers, credentials)
             } catch (e: RequestFailed) {
                 log.debug(e) { "$providerName request to $url failed" }
-                // Any other failure is about this one answer, which would be the same next time
+                // Other failures are about this one URL and not the host
                 val wait = if (e.cause is IOException) backoff.pause(url, "could not be reached") else null
                 throw MetadataProviderUnavailableException(
                     "$providerName request to $url failed: ${e.message}",
@@ -115,7 +114,7 @@ internal class MetadataHttpClient(
                 retryAfter = backoff.pause(url, "answered ${answer.status}", answer.headers.retryAfter()),
             )
         }
-        backoff.answered()
+        if (backoff.answered()) log.info { "$providerName answers again at ${url.host}" }
 
         if (answer.status == HttpStatusCode.NotFound) {
             log.debug { "$providerName has nothing at $url" }
@@ -133,7 +132,7 @@ internal class MetadataHttpClient(
     private fun Backoff.ensureOpen(url: Url) {
         val wait = remaining() ?: return
         throw MetadataProviderUnavailableException(
-            "$providerName is not answering right now, ${url.host} can be asked again in ${wait.inWholeSeconds + 1}s",
+            "$providerName is not answering right now, try again in ${wait.inWholeSeconds + 1}s",
             retryAfter = wait,
             paused = true,
         )
@@ -163,7 +162,6 @@ internal class MetadataHttpClient(
 private fun HttpStatusCode.isRefusal() =
     this == HttpStatusCode.TooManyRequests || this == HttpStatusCode.Forbidden || value >= 500
 
-/** Either a number of seconds or a date. */
 private fun Headers.retryAfter(): KotlinDuration? {
     val value = get(HttpHeaders.RetryAfter) ?: return null
     return value.toLongOrNull()?.seconds

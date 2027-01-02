@@ -148,8 +148,7 @@ class MetadataAgentWrapper(
     /**
      * Every agent hands out its results best match first, so they are concatenated instead of ranked again: ranking
      * across agents would mean resolving every result of every agent before the first one can be handed out.
-     *
-     * An agent that is unavailable is skipped, and only fails the query if no other one has a result.
+     * An unavailable agent only fails the query if no other one has a result.
      */
     private fun <T> fromEachAgent(query: (MetadataAgent) -> Flow<T>): Flow<T> =
         flow {
@@ -159,7 +158,10 @@ class MetadataAgentWrapper(
                 val results =
                     query(agent)
                         .onEach { hasResult = true }
-                        .catch { failure = it as? MetadataProviderUnavailableException ?: throw it }
+                        .catch {
+                            failure = it as? MetadataProviderUnavailableException ?: throw it
+                            log.warn { "Searching without ${agent.name}: ${it.message}" }
+                        }
                 emitAll(results)
             }
             if (!hasResult) failure?.let { throw it }
