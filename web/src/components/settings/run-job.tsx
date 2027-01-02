@@ -84,11 +84,13 @@ const RunJobForm = ({ job, onStarted }: { job: JobToStart; onStarted: () => void
         </div>
       )}
       {options.type === "auto-match" && (
-        <ControlledCheckboxLine
-          label="Match everything again"
-          value={options.rematch}
-          onChange={rematch => setOptions({ ...options, rematch })}
-        />
+        <div className="flex min-h-8 items-center px-2.5 text-sm">
+          <LabelledCheckbox
+            label="Match everything again"
+            value={options.rematch}
+            onChange={rematch => setOptions({ ...options, rematch })}
+          />
+        </div>
       )}
       <Button className="self-end" onPress={run} isDisabled={chosen.length === 0 || start.isPending}>
         <PlayIcon />
