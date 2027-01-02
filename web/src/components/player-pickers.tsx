@@ -9,6 +9,7 @@ import { useNow } from "@dewey/hooks/use-now"
 import { rowInteraction } from "@dewey/lib/interaction-styles"
 import { playback, usePlayback } from "@dewey/playback"
 import { SLEEP_MINUTES } from "@dewey/playback/playback-constants"
+import { NO_SLEEP } from "@dewey/playback/playback-store"
 import { toReadableTime } from "./track/track-time-format"
 import { Button } from "./ui/button"
 
@@ -71,8 +72,11 @@ const PickerSheet: FC<{
 }
 
 export const SleepTimerPicker: FC = () => {
-  const { minutes, endsAt, afterChapter } = usePlayback(useShallow(s => s.sleep))
-  const now = useNow(endsAt ? 1000 : null)
+  const sleep = usePlayback(useShallow(s => s.sleep))
+  const now = useNow(sleep.endsAt ? 1000 : null)
+  // The countdown that clears the timer stands still while the device sleeps
+  const isOver = sleep.endsAt !== null && sleep.endsAt <= now
+  const { minutes, endsAt, afterChapter } = isOver ? NO_SLEEP : sleep
 
   const active = Boolean(endsAt) || afterChapter
   const remaining = endsAt ? Math.max(0, Math.round((endsAt - now) / 1000)) : 0
