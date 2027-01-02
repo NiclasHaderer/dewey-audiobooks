@@ -114,6 +114,8 @@ class FolderScannerTest {
         assertContentEquals(folderImage, analyze(track).metadata.cover)
         val cover = image("Ada Moss/Tides/CD 1/cover.png", "cover")
         assertContentEquals(cover, analyze(track).metadata.cover)
+        val replaced = image("Ada Moss/Tides/CD 1/cover.png", "another cover")
+        assertContentEquals(replaced, analyze(track).metadata.cover)
         assertNull(analyze("Ada Moss/Other/1.flac").metadata.cover)
     }
 

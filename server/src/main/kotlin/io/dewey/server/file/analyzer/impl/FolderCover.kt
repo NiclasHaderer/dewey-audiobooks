@@ -5,16 +5,19 @@ import io.dewey.server.common.imageContentType
 import io.github.oshai.kotlinlogging.KotlinLogging.logger
 import java.nio.file.LinkOption
 import java.nio.file.Path
+import java.nio.file.attribute.BasicFileAttributes
+import java.nio.file.attribute.FileTime
 import kotlin.io.path.extension
-import kotlin.io.path.fileSize
-import kotlin.io.path.isRegularFile
 import kotlin.io.path.listDirectoryEntries
 import kotlin.io.path.name
 import kotlin.io.path.nameWithoutExtension
+import kotlin.io.path.readAttributes
 import kotlin.io.path.readBytes
 
 private val COVER_NAMES = listOf("cover", "folder")
 private val COVER_EXTENSIONS = setOf("jpg", "jpeg", "png", "webp")
+
+private const val IMAGES_KEPT = 4
 
 private val log = logger {}
 
@@ -24,13 +27,31 @@ internal fun coverIn(folder: Path): ByteArray? =
         .orEmpty()
         .filter { it.nameWithoutExtension.lowercase() in COVER_NAMES && it.extension.lowercase() in COVER_EXTENSIONS }
         .sortedWith(compareBy({ COVER_NAMES.indexOf(it.nameWithoutExtension.lowercase()) }, { it.name }))
-        // A link could lead to a file outside of the library
-        .filter { it.isRegularFile(LinkOption.NOFOLLOW_LINKS) }
-        .firstNotNullOfOrNull { file ->
-            readable(file) { if (fileSize() <= MAX_IMAGE_BYTES) readBytes() else null }
-                ?.takeIf { imageContentType(it) != null }
-        }
+        .firstNotNullOfOrNull { readable(it, ::readImage) }
         ?: if (discNumber(folder.name) != null) coverIn(folder.parent) else null
+
+private data class ImageFile(
+    val path: Path,
+    val lastModified: FileTime,
+    val size: Long,
+)
+
+// Every file of a book asks for the same cover, and loading it each time is slow on a network drive
+private val lastImages =
+    object : LinkedHashMap<ImageFile, ByteArray>() {
+        override fun removeEldestEntry(eldest: Map.Entry<ImageFile, ByteArray>) = size > IMAGES_KEPT
+    }
+
+private fun readImage(path: Path): ByteArray? {
+    // A link could lead to a file outside of the library
+    val attributes = path.readAttributes<BasicFileAttributes>(LinkOption.NOFOLLOW_LINKS)
+    if (!attributes.isRegularFile || attributes.size() > MAX_IMAGE_BYTES) return null
+    val file = ImageFile(path, attributes.lastModifiedTime(), attributes.size())
+    return synchronized(lastImages) {
+        lastImages[file]
+            ?: path.readBytes().takeIf { imageContentType(it) != null }?.also { lastImages[file] = it }
+    }
+}
 
 // A book is worth importing without its cover
 private fun <T> readable(
