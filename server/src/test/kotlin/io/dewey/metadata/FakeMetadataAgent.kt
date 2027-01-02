@@ -8,7 +8,6 @@ import io.dewey.metadata.responses.MetadataChapters
 import io.dewey.metadata.responses.MetadataLanguage
 import io.dewey.metadata.responses.MetadataRegion
 import io.dewey.metadata.responses.MetadataSearchAuthor
-import io.dewey.metadata.responses.MetadataSearchBook
 import io.dewey.metadata.responses.MetadataSearchCount
 import io.dewey.metadata.responses.MetadataSeries
 import java.util.concurrent.CopyOnWriteArrayList
@@ -26,10 +25,8 @@ internal fun searchHit(
     series: List<String> = emptyList(),
     narrators: List<String> = emptyList(),
     provider: String = "fake",
-) = MetadataSearchBook(
-    id = testId(id, provider),
+) = testBook(id, provider).copy(
     title = title,
-    link = null,
     authors =
         authors.map {
             MetadataSearchAuthor(id = testId(it, provider), name = it, link = "link/$it")
@@ -38,9 +35,6 @@ internal fun searchHit(
         series.map {
             MetadataBookSeries(id = testId(it, provider), title = it, link = "link/$it", index = null)
         },
-    language = null,
-    releaseDate = null,
-    coverURL = null,
     narrators = narrators,
 )
 
@@ -96,10 +90,8 @@ internal fun testSeries(
 
 internal class FakeMetadataAgent(
     override val name: String = "fake",
-    private val hits: List<MetadataSearchBook> = emptyList(),
-    private val resolveBook: suspend (String) -> MetadataBook? = { id ->
-        testBook(id).copy(authors = hits.firstOrNull { it.id.itemID == id }?.authors)
-    },
+    private val hits: List<MetadataBook> = emptyList(),
+    private val beforeSearch: suspend () -> Unit = {},
     private val resolveAsin: suspend (String) -> MetadataBook? = { null },
     private val resolveChapters: suspend (String) -> MetadataChapters? = { null },
     private val resolveAuthor: suspend (String) -> MetadataAuthor = { testAuthor(it, name) },
@@ -121,9 +113,10 @@ internal class FakeMetadataAgent(
         narrator: String?,
         language: MetadataLanguage?,
         pageSize: MetadataSearchCount?,
-    ): List<MetadataSearchBook> {
+    ): List<MetadataBook> {
         searchCalls.incrementAndGet()
         searchQueries += SearchQuery(keywords = keywords, title = title, author = author)
+        beforeSearch()
         return hits
     }
 
@@ -142,7 +135,7 @@ internal class FakeMetadataAgent(
         region: MetadataRegion,
     ): MetadataBook? {
         bookLookups += "$bookId@$region"
-        return resolveBook(bookId)
+        return hits.find { it.id.itemID == bookId }
     }
 
     override suspend fun getBookByAsin(

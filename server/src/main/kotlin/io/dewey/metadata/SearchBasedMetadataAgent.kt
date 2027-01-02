@@ -4,15 +4,17 @@ import io.dewey.metadata.responses.MetadataAuthor
 import io.dewey.metadata.responses.MetadataBook
 import io.dewey.metadata.responses.MetadataLanguage
 import io.dewey.metadata.responses.MetadataRegion
-import io.dewey.metadata.responses.MetadataSearchBook
 import io.dewey.metadata.responses.MetadataSearchCount
 import io.dewey.metadata.responses.MetadataSeries
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.asFlow
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.mapNotNull
 import me.xdrop.fuzzywuzzy.FuzzySearch
 
 abstract class SearchBasedMetadataAgent : MetadataAgent {
+    /** The hits are complete, so a book does not have to be looked up again. */
     abstract suspend fun search(
         region: MetadataRegion,
         keywords: String? = null,
@@ -21,7 +23,7 @@ abstract class SearchBasedMetadataAgent : MetadataAgent {
         narrator: String? = null,
         language: MetadataLanguage? = null,
         pageSize: MetadataSearchCount? = null,
-    ): List<MetadataSearchBook>
+    ): List<MetadataBook>
 
     override fun getAuthorByName(
         authorName: String,
@@ -37,7 +39,7 @@ abstract class SearchBasedMetadataAgent : MetadataAgent {
                     .map { it.id.itemID }
                     .distinct()
 
-            emitAll(resolveInWindows(authorIds) { getAuthorByID(providerId = name, authorId = it, region = region) })
+            emitAll(authorIds.asFlow().mapNotNull { getAuthorByID(providerId = name, authorId = it, region = region) })
         }
 
     override fun getBookByName(
@@ -53,15 +55,14 @@ abstract class SearchBasedMetadataAgent : MetadataAgent {
             // edition when a book is tagged with a narrator they spell differently
             val hits =
                 search(region = region, keywords = keywords, title = bookName, author = authorName, language = language)
-            val bookIds =
+            val books =
                 FuzzySearch
                     .extractSorted(bookName, hits) { it.title ?: "" }
                     .map { it.referent }
-                    .narratorFirst(narrator)
-                    .map { it.id.itemID }
-                    .distinct()
+                    .narratorFirst(narrator) { it.narrators }
+                    .distinctBy { it.id.itemID }
 
-            emitAll(resolveInWindows(bookIds) { getBookByID(providerId = name, bookId = it, region = region) })
+            emitAll(books.asFlow())
         }
 
     override fun getSeriesByName(
@@ -80,6 +81,6 @@ abstract class SearchBasedMetadataAgent : MetadataAgent {
                     .map { it.referent.id.itemID }
                     .distinct()
 
-            emitAll(resolveInWindows(seriesIds) { getSeriesByID(providerId = name, seriesId = it, region = region) })
+            emitAll(seriesIds.asFlow().mapNotNull { getSeriesByID(providerId = name, seriesId = it, region = region) })
         }
 }

@@ -80,6 +80,9 @@ internal data class AudibleApiProduct(
     @SerialName("issue_date") val issueDate: String? = null,
     @SerialName("product_images") val productImages: Map<String, String> = emptyMap(),
 ) {
+    /** The ASIN of a series belongs to a placeholder product, which is not a book. */
+    val isSeries get() = contentDeliveryType == "BookSeries"
+
     fun toMetadataBook(
         region: AudibleRegions,
         imageSize: Int,

@@ -4,6 +4,7 @@ import io.dewey.server.common.OutboundHttpClient
 import io.dewey.server.common.RequestFailed
 import io.github.oshai.kotlinlogging.KotlinLogging.logger
 import io.ktor.http.Headers
+import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.Url
 import io.ktor.http.headers
@@ -15,16 +16,23 @@ import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import java.io.IOException
 import java.time.Duration
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.Duration as KotlinDuration
 
 private const val MAX_LOGGED_BODY = 500
 private const val MAX_METADATA_DOWNLOAD_BYTES = 16 * 1024 * 1024L
 private const val CACHE_KEY_SEPARATOR = "--dewey--"
 
-/** A provider could not be reached or answered something unusable. Distinct from it not having the requested item. */
+/**
+ * A provider could not be reached or answered something unusable. Distinct from it not having the requested item.
+ * With [retryAfter], the provider is left alone for that long, and the same request can work afterwards.
+ */
 class MetadataProviderUnavailableException(
     message: String,
     cause: Throwable? = null,
+    val retryAfter: KotlinDuration? = null,
 ) : IOException(message, cause)
 
 /** At most [requests] requests are started within any [window]. */
@@ -38,11 +46,12 @@ internal class MetadataHttpClient(
     throttle: ThrottleConfig? = null,
     private val defaultHeaders: Headers = Headers.Empty,
     private val credentials: Headers = Headers.Empty,
+    private val http: OutboundHttpClient = OutboundHttpClient(),
 ) {
     private val throttle = throttle?.let { RequestThrottle(it) }
     private val cache = ResponseCache()
 
-    private val http = OutboundHttpClient()
+    private val backoffs = ConcurrentHashMap<String, Backoff>()
     private val log = logger {}
 
     val json = Json { ignoreUnknownKeys = true }
@@ -73,7 +82,11 @@ internal class MetadataHttpClient(
         url: Url,
         extraHeaders: Headers,
     ): String? {
+        val backoff = backoffs.computeIfAbsent(url.host) { Backoff() }
+        backoff.ensureOpen(url)
         throttle?.awaitSlot()
+        // The host can refuse another request while this one waits for its turn
+        backoff.ensureOpen(url)
         val answer =
             try {
                 val headers =
@@ -84,8 +97,22 @@ internal class MetadataHttpClient(
                 http.get(url, MAX_METADATA_DOWNLOAD_BYTES, headers, credentials)
             } catch (e: RequestFailed) {
                 log.debug(e) { "$providerName request to $url failed" }
-                throw MetadataProviderUnavailableException("$providerName request to $url failed: ${e.message}", e)
+                throw MetadataProviderUnavailableException(
+                    "$providerName request to $url failed: ${e.message}",
+                    e,
+                    backoff.refused(null),
+                )
             }
+
+        if (answer.status.isRefusal()) {
+            val wait = backoff.refused(answer.headers[HttpHeaders.RetryAfter]?.toLongOrNull()?.seconds)
+            log.warn { "$providerName answered ${answer.status}, so ${url.host} gets no requests for $wait" }
+            throw MetadataProviderUnavailableException(
+                "$providerName request to $url returned ${answer.status}",
+                retryAfter = wait,
+            )
+        }
+        backoff.answered()
 
         if (answer.status == HttpStatusCode.NotFound) {
             log.debug { "$providerName has nothing at $url" }
@@ -98,6 +125,14 @@ internal class MetadataHttpClient(
             throw MetadataProviderUnavailableException("$providerName request to $url returned ${answer.status}")
         }
         return answer.text()
+    }
+
+    private fun Backoff.ensureOpen(url: Url) {
+        val wait = remaining() ?: return
+        throw MetadataProviderUnavailableException(
+            "$providerName is not answering right now, ${url.host} can be asked again in ${wait.inWholeSeconds + 1}s",
+            retryAfter = wait,
+        )
     }
 
     /** An answer which is not the expected JSON is a failure and not an empty result. */
@@ -113,6 +148,9 @@ internal class MetadataHttpClient(
             }
         }
 }
+
+private fun HttpStatusCode.isRefusal() =
+    this == HttpStatusCode.TooManyRequests || this == HttpStatusCode.Forbidden || value >= 500
 
 /** Starts requests in the order they arrive. */
 internal class RequestThrottle(
