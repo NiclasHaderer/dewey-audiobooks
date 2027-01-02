@@ -15,7 +15,8 @@ import io.dewey.server.database.tables.remove
 import io.dewey.server.database.tables.replaceBookSeries
 import io.dewey.server.database.tables.unhide
 import io.dewey.server.file.TrackManager
-import io.dewey.server.file.analyzer.AudioFileAnalysisResultImpl
+import io.dewey.server.file.analyzer.AudioFileAnalysisResult
+import io.dewey.server.file.analyzer.FileMetadata
 import io.dewey.server.file.scanner.LibraryCleanup
 import io.dewey.server.newAuthor
 import io.dewey.server.newBook
@@ -103,10 +104,12 @@ class ChangeEventsTest : DeweyTest() {
     }
 
     private fun file(book: String) =
-        AudioFileAnalysisResultImpl(
-            title = "Chapter 1",
-            authors = listOf("Frank Herbert"),
-            book = book,
+        AudioFileAnalysisResult(
+            metadata = FileMetadata(
+                title = "Chapter 1",
+                authors = listOf("Frank Herbert"),
+                book = book,
+            ),
             durationMs = 60_000,
             path = "/media/lib/1.mp3",
             lastModified = Instant.fromEpochMilliseconds(0),

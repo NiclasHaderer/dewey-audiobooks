@@ -1,12 +1,11 @@
 package io.dewey.server.file.analyzer.impl
 
 import io.dewey.server.file.analyzer.AudioFileAnalysisResult
-import io.dewey.server.file.analyzer.AudioFileAnalysisResultImpl
 import io.dewey.server.file.analyzer.AudioFileAnalyzer
+import io.dewey.server.file.analyzer.FileMetadata
 import io.dewey.server.file.tagger.ReadonlyFileTagger
 import io.github.oshai.kotlinlogging.KotlinLogging.logger
 import java.nio.file.Path
-import java.nio.file.attribute.BasicFileAttributes
 import kotlin.io.path.absolute
 
 class AudioFileAnalyzerWrapper(
@@ -17,55 +16,32 @@ class AudioFileAnalyzerWrapper(
 
     fun analyze(
         filePath: Path,
-        attrs: BasicFileAttributes,
         libraryPath: Path,
     ): AudioFileAnalysisResult? {
         val tags = ReadonlyFileTagger(filePath)
-        var merged: AudioFileAnalysisResult? = null
-        for (analyzer in analyzers) {
-            val result =
+        val results =
+            analyzers.asSequence().mapNotNull { analyzer ->
                 try {
-                    analyzer.analyze(filePath, attrs, tags, libraryPath)
+                    analyzer.analyze(filePath, tags, libraryPath)
                 } catch (e: Exception) {
                     log.error(e) { "Could not analyze file ${filePath.absolute()}" }
                     null
-                } ?: continue
+                }
+            }
+        val metadata =
+            if (combineFields) {
+                results.reduceOrNull(FileMetadata::fillFrom)?.takeIf { it.isComplete }
+            } else {
+                results.firstOrNull { it.isComplete }
+            }
+        if (metadata == null) return null
 
-            if (!combineFields) return result
-            merged = merged?.fillFrom(result) ?: result
-        }
-        return merged
+        return AudioFileAnalysisResult(
+            metadata = metadata,
+            durationMs = tags.durationMs,
+            path = tags.path,
+            lastModified = tags.lastModified,
+            sizeBytes = tags.sizeBytes,
+        )
     }
-}
-
-// An index only means something in the series it came with, so the two are taken together
-private fun AudioFileAnalysisResult.seriesFrom(other: AudioFileAnalysisResult): Pair<String?, Float?> =
-    when {
-        series == null -> other.series to other.seriesIndex
-        series == other.series -> series to (seriesIndex ?: other.seriesIndex)
-        else -> series to seriesIndex
-    }
-
-private fun AudioFileAnalysisResult.fillFrom(other: AudioFileAnalysisResult): AudioFileAnalysisResult {
-    val (series, seriesIndex) = seriesFrom(other)
-    return AudioFileAnalysisResultImpl(
-        title = title.ifBlank { other.title },
-        authors = authors.ifEmpty { other.authors },
-        book = book.ifBlank { other.book },
-        durationMs = durationMs,
-        path = path,
-        lastModified = lastModified,
-        sizeBytes = sizeBytes,
-        description = description ?: other.description,
-        date = date ?: other.date,
-        language = language ?: other.language,
-        trackNr = trackNr ?: other.trackNr,
-        narrators = narrators.ifEmpty { other.narrators },
-        series = series,
-        seriesIndex = seriesIndex,
-        asin = asin ?: other.asin,
-        genres = genres.ifEmpty { other.genres },
-        cover = cover ?: other.cover,
-        chapters = chapters,
-    )
 }

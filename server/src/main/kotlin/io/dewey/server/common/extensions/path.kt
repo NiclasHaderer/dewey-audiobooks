@@ -10,10 +10,7 @@ import kotlin.io.path.createFile
 import kotlin.io.path.exists
 import kotlin.io.path.extension
 import kotlin.io.path.getLastModifiedTime
-import kotlin.io.path.name
 import kotlin.time.Instant
-
-private fun Path.hasParent() = this.parent != null && this.parent.name.isNotEmpty()
 
 // Both sides of a "is this path inside that root" test have to be canonicalised the same way, or a symlinked
 // ancestor (/var on macOS) makes them compare unequal. Unlike toRealPath this also works for a path that does
@@ -36,22 +33,6 @@ fun Path.createOwnerOnly() {
     if (exists() || "posix" !in fileSystem.supportedFileAttributeViews()) return
     createFile(PosixFilePermissions.asFileAttribute(OWNER_ONLY))
 }
-
-fun Path.countParents(): Int {
-    var current = this.normalize()
-    var parents = 0
-    while (current.hasParent()) {
-        current = current.parent
-        parents += 1
-    }
-    return parents
-}
-
-fun Path.parentName() = this.parent.name
-
-fun Path.grandParentName() = this.parent.parent.name
-
-fun Path.grandGrandParentName() = this.parent.parent.parent.name
 
 fun Path.hasAudioExtension(): Boolean = this.extension.lowercase() in AUDIO_TYPES
 

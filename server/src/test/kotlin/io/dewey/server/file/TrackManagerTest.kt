@@ -13,7 +13,8 @@ import io.dewey.server.database.tables.BookTable
 import io.dewey.server.database.tables.ImageTable
 import io.dewey.server.database.tables.TrackTable
 import io.dewey.server.deweyServer
-import io.dewey.server.file.analyzer.AudioFileAnalysisResultImpl
+import io.dewey.server.file.analyzer.AudioFileAnalysisResult
+import io.dewey.server.file.analyzer.FileMetadata
 import io.dewey.server.file.scanner.LibraryRoots
 import io.dewey.server.newLibrary
 import io.dewey.server.pngBytes
@@ -89,7 +90,7 @@ class TrackManagerTest : DeweyTest() {
             newLibrary(
                 "lib",
                 folders = listOf(testResources.absolutePathString()),
-                fileScanners = listOf(FileScanner("AudioTagScanner"), FileScanner("AudioFolderScanner")),
+                fileScanners = listOf(FileScanner("TagScanner"), FileScanner("FolderScanner")),
             )
     }
 
@@ -130,12 +131,14 @@ class TrackManagerTest : DeweyTest() {
             fun volume(
                 book: String,
                 index: Float,
-            ) = AudioFileAnalysisResultImpl(
-                title = book,
-                authors = listOf("Dan Brown"),
-                book = book,
-                series = "Robert Langdon",
-                seriesIndex = index,
+            ) = AudioFileAnalysisResult(
+                metadata = FileMetadata(
+                    title = book,
+                    authors = listOf("Dan Brown"),
+                    book = book,
+                    series = "Robert Langdon",
+                    seriesIndex = index,
+                ),
                 durationMs = 60_000,
                 path = "${bookWithSeries.absolutePathString()}.$book",
                 lastModified = Instant.fromEpochMilliseconds(0),
@@ -175,16 +178,18 @@ class TrackManagerTest : DeweyTest() {
     private fun scanWithCover(
         cover: ByteArray,
         fileName: String = bookWithSeries.absolutePathString(),
-    ) = AudioFileAnalysisResultImpl(
-        title = "Angels and Demons",
-        authors = listOf("Dan Brown"),
-        book = "Angels and Demons",
-        series = "Robert Langdon",
+    ) = AudioFileAnalysisResult(
+        metadata = FileMetadata(
+            title = "Angels and Demons",
+            authors = listOf("Dan Brown"),
+            book = "Angels and Demons",
+            series = "Robert Langdon",
+            cover = cover,
+        ),
         durationMs = 60_000,
         path = fileName,
         lastModified = Instant.fromEpochMilliseconds(0),
         sizeBytes = 0,
-        cover = cover,
     )
 
     @Test
@@ -233,30 +238,53 @@ class TrackManagerTest : DeweyTest() {
         }
 
     private fun taggedWithSeries(series: String?) =
-        AudioFileAnalysisResultImpl(
-            title = "Angels and Demons",
-            authors = listOf("Dan Brown"),
-            book = "Angels and Demons",
-            series = series,
+        AudioFileAnalysisResult(
+            metadata = FileMetadata(
+                title = "Angels and Demons",
+                authors = listOf("Dan Brown"),
+                book = "Angels and Demons",
+                series = series,
+            ),
             durationMs = 60_000,
             path = bookWithSeries.absolutePathString(),
             lastModified = Instant.fromEpochMilliseconds(0),
             sizeBytes = 0,
         )
 
+    @Test
+    fun `the publisher and the ISBN of the tags are kept out of locked fields`() =
+        imported { token ->
+            trackManager.insert(taggedWith(publisher = "Corgi", isbn = "9780552131063"), libId)
+            val book = theBook(token)
+            assertEquals("Corgi" to "9780552131063", book.publisher to book.isbn)
+
+            transaction {
+                BookTable.update({ BookTable.id eq book.id }) { it[locked] = setOf(BookField.PUBLISHER) }
+            }
+            trackManager.insert(taggedWith(publisher = "Other"), libId)
+            assertEquals("Corgi", theBook(token).publisher)
+        }
+
     // The test files carry no tags at all, so a scan result is handed to the importer directly
-    private fun taggedWith(vararg genres: String) =
-        AudioFileAnalysisResultImpl(
+    private fun taggedWith(
+        vararg genres: String,
+        publisher: String? = null,
+        isbn: String? = null,
+    ) = AudioFileAnalysisResult(
+        metadata = FileMetadata(
             title = "Angels and Demons",
             authors = listOf("Dan Brown"),
             book = "Angels and Demons",
             series = "Robert Langdon",
-            durationMs = 60_000,
-            path = bookWithSeries.absolutePathString(),
-            lastModified = Instant.fromEpochMilliseconds(0),
-            sizeBytes = 0,
             genres = genres.toList(),
-        )
+            publisher = publisher,
+            isbn = isbn,
+        ),
+        durationMs = 60_000,
+        path = bookWithSeries.absolutePathString(),
+        lastModified = Instant.fromEpochMilliseconds(0),
+        sizeBytes = 0,
+    )
 
     @Test
     fun `adding a second file of the same book reuses the author and series`() =

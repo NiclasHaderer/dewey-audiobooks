@@ -189,7 +189,7 @@ func libraryBody(t *testing.T, name string) string {
 	return fmt.Sprintf(`{
 		"name": %q, "icon": null, "folders": [%q], "preferEmbeddedMetadata": true,
 		"metadataAgents": [], "combineMetadataAgentFields": false,
-		"fileScanners": [{"name": "AudioFolderScanner"}], "combineFileScannerFields": false, "language": "English",
+		"fileScanners": [{"name": "FolderScanner"}], "combineFileScannerFields": false, "language": "English",
 		"region": "US"
 	}`, name, t.TempDir())
 }

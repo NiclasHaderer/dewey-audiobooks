@@ -45,7 +45,7 @@ class LibraryScannerIgnoreTest : DeweyTest() {
             newLibrary(
                 "lib",
                 folders = listOf(libraryRoot.absolutePathString()),
-                fileScanners = listOf(FileScanner("AudioTagScanner"), FileScanner("AudioFolderScanner")),
+                fileScanners = listOf(FileScanner("TagScanner"), FileScanner("FolderScanner")),
             )
     }
 

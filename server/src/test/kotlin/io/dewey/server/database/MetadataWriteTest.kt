@@ -23,7 +23,8 @@ import io.dewey.server.database.tables.SeriesField
 import io.dewey.server.database.tables.SeriesTable
 import io.dewey.server.database.tables.TrackTable
 import io.dewey.server.file.TrackManager
-import io.dewey.server.file.analyzer.AudioFileAnalysisResultImpl
+import io.dewey.server.file.analyzer.AudioFileAnalysisResult
+import io.dewey.server.file.analyzer.FileMetadata
 import io.dewey.server.file.scanner.LibraryCleanup
 import io.dewey.server.modifyBlocking
 import io.dewey.server.newAuthor
@@ -79,19 +80,21 @@ class MetadataWriteTest : DeweyTest() {
         asin: String? = null,
         book: String = "A Book",
         path: String = "/media/books/A Book/01.mp3",
-    ) = AudioFileAnalysisResultImpl(
-        title = "Chapter 1",
-        authors = authors,
-        book = book,
-        series = series,
-        seriesIndex = seriesIndex,
-        asin = asin,
+    ) = AudioFileAnalysisResult(
+        metadata = FileMetadata(
+            title = "Chapter 1",
+            authors = authors,
+            book = book,
+            series = series,
+            seriesIndex = seriesIndex,
+            asin = asin,
+            description = description,
+            narrators = narrators,
+        ),
         durationMs = 60_000,
         path = path,
         lastModified = Instant.fromEpochMilliseconds(0),
         sizeBytes = 0,
-        description = description,
-        narrators = narrators,
     )
 
     private fun bookId() = transaction { bookRepository.findByTaggedName("A Book", emptyList(), libId)!!.id }

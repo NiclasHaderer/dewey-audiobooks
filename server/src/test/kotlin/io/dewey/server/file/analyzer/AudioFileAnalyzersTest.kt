@@ -1,15 +1,12 @@
 package io.dewey.server.file.analyzer
 
-import io.dewey.server.file.analyzer.impl.AudioFolderScanner
 import io.dewey.server.file.tagger.ReadonlyFileTagger
+import kotlinx.datetime.LocalDate
 import java.nio.file.Path
-import java.nio.file.attribute.BasicFileAttributes
 import kotlin.io.path.isDirectory
-import kotlin.io.path.readAttributes
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
-import kotlin.time.Instant
 
 class AudioFileAnalyzersTest {
     private val testResources: Path =
@@ -23,21 +20,18 @@ class AudioFileAnalyzersTest {
             .resolve("Good Omens")
             .resolve("Good Omens.mp3")
 
-    private val attrs = file.readAttributes<BasicFileAttributes>()
-
     private class StubAnalyzer(
         override val name: String,
-        private val result: AudioFileAnalysisResult?,
+        private val result: FileMetadata?,
     ) : AudioFileAnalyzer {
         var calls = 0
             private set
 
         override fun analyze(
             filePath: Path,
-            attrs: BasicFileAttributes,
             tags: ReadonlyFileTagger,
             libraryPath: Path,
-        ): AudioFileAnalysisResult? {
+        ): FileMetadata? {
             calls++
             return result
         }
@@ -49,14 +43,10 @@ class AudioFileAnalyzersTest {
         narrators: List<String> = emptyList(),
         description: String? = null,
         seriesIndex: Float? = null,
-    ) = AudioFileAnalysisResultImpl(
+    ) = FileMetadata(
         title = "title",
         authors = listOf("author"),
         book = book,
-        durationMs = 1,
-        path = "/track.mp3",
-        lastModified = Instant.fromEpochMilliseconds(0),
-        sizeBytes = 0,
         series = series,
         seriesIndex = seriesIndex,
         narrators = narrators,
@@ -66,7 +56,7 @@ class AudioFileAnalyzersTest {
     private fun combined(vararg items: AudioFileAnalyzer) =
         analyzers(*items)
             .forNames(items.map { it.name }, combineFields = true)
-            .analyze(file, attrs, testResources)
+            .analyze(file, testResources)
 
     private fun analyzers(vararg items: AudioFileAnalyzer) = AudioFileAnalyzers(items.toList())
 
@@ -78,11 +68,19 @@ class AudioFileAnalyzersTest {
 
         assertEquals(
             "from folders",
-            registered.forNames(listOf("folders", "tags")).analyze(file, attrs, testResources)?.book,
+            registered
+                .forNames(listOf("folders", "tags"))
+                .analyze(file, testResources)
+                ?.metadata
+                ?.book,
         )
         assertEquals(
             "from tags",
-            registered.forNames(listOf("tags", "folders")).analyze(file, attrs, testResources)?.book,
+            registered
+                .forNames(listOf("tags", "folders"))
+                .analyze(file, testResources)
+                ?.metadata
+                ?.book,
         )
     }
 
@@ -90,9 +88,9 @@ class AudioFileAnalyzersTest {
     fun `an unknown name is dropped`() {
         val tags = StubAnalyzer("tags", result("from tags"))
 
-        val analyzed = analyzers(tags).forNames(listOf("nope", "tags")).analyze(file, attrs, testResources)
+        val analyzed = analyzers(tags).forNames(listOf("nope", "tags")).analyze(file, testResources)
 
-        assertEquals("from tags", analyzed?.book)
+        assertEquals("from tags", analyzed?.metadata?.book)
     }
 
     @Test
@@ -101,9 +99,9 @@ class AudioFileAnalyzersTest {
         val folders = StubAnalyzer("folders", result("from folders", series = "Discworld"))
 
         val analyzed =
-            analyzers(tags, folders).forNames(listOf("tags", "folders")).analyze(file, attrs, testResources)
+            analyzers(tags, folders).forNames(listOf("tags", "folders")).analyze(file, testResources)
 
-        assertNull(analyzed?.series)
+        assertNull(analyzed?.metadata?.series)
         assertEquals(0, folders.calls, "the lower priority analyzer must not even run")
     }
 
@@ -119,12 +117,12 @@ class AudioFileAnalyzersTest {
         val analyzed =
             analyzers(tags, folders)
                 .forNames(listOf("tags", "folders"), combineFields = true)
-                .analyze(file, attrs, testResources)
+                .analyze(file, testResources)
 
-        assertEquals("from tags", analyzed?.book, "the winner keeps the fields it filled")
-        assertEquals("from tags", analyzed?.description)
-        assertEquals("Discworld", analyzed?.series, "an empty field is taken from the next analyzer")
-        assertEquals(listOf("Stephen Briggs"), analyzed?.narrators)
+        assertEquals("from tags", analyzed?.metadata?.book, "the winner keeps the fields it filled")
+        assertEquals("from tags", analyzed?.metadata?.description)
+        assertEquals("Discworld", analyzed?.metadata?.series, "an empty field is taken from the next analyzer")
+        assertEquals(listOf("Stephen Briggs"), analyzed?.metadata?.narrators)
     }
 
     @Test
@@ -135,45 +133,50 @@ class AudioFileAnalyzersTest {
         val analyzed =
             analyzers(tags, folders)
                 .forNames(listOf("tags", "folders"), combineFields = true)
-                .analyze(file, attrs, testResources)
+                .analyze(file, testResources)
 
-        assertEquals("from folders", analyzed?.book)
-        assertEquals("Discworld", analyzed?.series)
+        assertEquals("from folders", analyzed?.metadata?.book)
+        assertEquals("Discworld", analyzed?.metadata?.series)
     }
 
     @Test
-    fun `combining takes a series index only along with its series`() {
+    fun `combining takes the first series that has an index`() {
         val tags = StubAnalyzer("tags", result("b", series = "Discworld"))
-        val folders = StubAnalyzer("folders", result("b", series = "Wrong", seriesIndex = 3f))
-        val sameSeries = StubAnalyzer("same", result("b", series = "Discworld", seriesIndex = 4f))
+        val folders = StubAnalyzer("folders", result("b", series = "Death", seriesIndex = 3f))
 
-        val mixed = combined(tags, folders)
-        assertEquals("Discworld" to null, mixed?.series to mixed?.seriesIndex)
-        val filled = combined(tags, sameSeries)
-        assertEquals("Discworld" to 4f, filled?.series to filled?.seriesIndex)
+        listOf(combined(tags, folders), combined(folders, tags)).forEach {
+            assertEquals("Death" to 3f, it?.metadata?.series to it?.metadata?.seriesIndex)
+        }
     }
 
     @Test
-    fun `the folder scanner takes the series index from the book folder's number`() {
-        val track =
-            testResources
-                .resolve("Dan Brown")
-                .resolve("Robert Langdon")
-                .resolve("02 - Da Vinci Code")
-                .resolve("01 - Da Vinci Code.mp3")
-
-        val analyzed =
-            AudioFolderScanner().analyze(track, track.readAttributes(), ReadonlyFileTagger(track), testResources)
+    fun `combining keeps what an analyzer without a book found`() {
+        val tags = StubAnalyzer("tags", FileMetadata(description = "from tags"))
+        val folders = StubAnalyzer("folders", result("from folders"))
 
         assertEquals(
-            Triple("Da Vinci Code", "Robert Langdon", 2f),
-            Triple(analyzed?.book, analyzed?.series, analyzed?.seriesIndex),
+            "from folders" to "from tags",
+            combined(tags, folders)?.let { it.metadata.book to it.metadata.description },
         )
+        assertNull(combined(tags))
+        val first = analyzers(tags, folders).forNames(listOf("tags", "folders")).analyze(file, testResources)
+        assertEquals("from folders" to null, first?.let { it.metadata.book to it.metadata.description })
+    }
+
+    @Test
+    fun `combining takes the full date of the year a folder names`() {
+        val folders =
+            StubAnalyzer("folders", FileMetadata(authors = listOf("a"), book = "b", date = LocalDate(1990, 1, 1)))
+        val sameYear = StubAnalyzer("same", FileMetadata(date = LocalDate(1990, 5, 10)))
+        val otherYear = StubAnalyzer("other", FileMetadata(date = LocalDate(2006, 5, 10)))
+
+        assertEquals(LocalDate(1990, 5, 10), combined(folders, sameYear)?.metadata?.date)
+        assertEquals(LocalDate(1990, 1, 1), combined(folders, otherYear)?.metadata?.date)
     }
 
     @Test
     fun `nothing to analyze with has no result`() {
-        val analyzed = analyzers().forNames(listOf("tags")).analyze(file, attrs, testResources)
+        val analyzed = analyzers().forNames(listOf("tags")).analyze(file, testResources)
 
         assertNull(analyzed)
     }

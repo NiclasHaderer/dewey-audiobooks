@@ -419,6 +419,56 @@ class RepositoryTest : DeweyTest() {
     }
 
     @Test
+    fun `discs that each start at track 1 are played one after the other`() {
+        val id = newBook("On discs", libId)
+        listOf("a" to (10 to 1), "b" to (2 to 2), "c" to (2 to 1), "d" to (1 to 1)).forEach { (name, position) ->
+            val (disc, track) = position
+            newTrack(name, "/media/books/On discs/$name.mp3", id, libId, trackNr = track, discNr = disc)
+        }
+        assertEquals(
+            listOf("d" to 1, "c" to 2, "b" to 3, "a" to 4),
+            bookRepository.get(userId, id, libId).tracks.map { it.title to it.trackNr },
+        )
+    }
+
+    @Test
+    fun `numbers that repeat within a folder do not change the order of the names`() {
+        val id = bookWithTracks("Mixed sources", "01.mp3" to 1, "02.mp3" to 2, "03.mp3" to 1, "04.mp3" to 2)
+        assertEquals(
+            listOf("01.mp3", "02.mp3", "03.mp3", "04.mp3"),
+            bookRepository.get(userId, id, libId).tracks.map { it.title },
+        )
+    }
+
+    @Test
+    fun `the only file of a book is track 1`() {
+        val id = bookWithTracks("Single", "3-Body Problem.m4b" to 3)
+        assertEquals(listOf(1), bookRepository.get(userId, id, libId).tracks.map { it.trackNr })
+    }
+
+    @Test
+    fun `discs inside of parts and files next to the parts are played in order`() {
+        val parts = listOf("Part 1/CD 1/a", "Part 1/CD 2/b", "Part 2/CD 1/c", "Part 2/CD 2/d")
+        val nested = bookWithTracks("Nested", *parts.reversed().map { it to 1 }.toTypedArray())
+        assertEquals(parts, bookRepository.get(userId, nested, libId).tracks.map { it.title })
+
+        val mixed = bookWithTracks("Epilogue", "zz epilogue" to 1, "Part 2/b" to 1, "Part 1/a" to 1)
+        assertEquals(
+            listOf("Part 1/a", "Part 2/b", "zz epilogue"),
+            bookRepository.get(userId, mixed, libId).tracks.map { it.title },
+        )
+    }
+
+    @Test
+    fun `discs that are numbered throughout keep their numbers`() {
+        val id = bookWithTracks("On discs", "CD 1/a.mp3" to 1, "CD 2/b.mp3" to 2, "epilogue.mp3" to 3)
+        assertEquals(
+            listOf("CD 1/a.mp3" to 1, "CD 2/b.mp3" to 2, "epilogue.mp3" to 3),
+            bookRepository.get(userId, id, libId).tracks.map { it.title to it.trackNr },
+        )
+    }
+
+    @Test
     fun `series raw works without a surrounding transaction`() {
         val id = seriesRepository.create("Mistborn", libId).id
         assertEquals(id, seriesRepository.raw(id, libId).id)

@@ -6,11 +6,11 @@ import io.dewey.server.common.extensions.canonicalString
 import io.dewey.server.common.extensions.lastModifiedInstant
 import io.dewey.server.common.imageContentType
 import io.dewey.server.database.tables.TrackChapter
+import io.dewey.server.file.analyzer.impl.parseNames
 import io.dewey.taglib.TagLibFile
 import kotlinx.datetime.LocalDate
 import java.nio.file.Path
 import kotlin.io.path.fileSize
-import kotlin.io.path.nameWithoutExtension
 import kotlin.time.Instant
 
 class ReadonlyFileTagger(
@@ -38,54 +38,102 @@ class ReadonlyFileTagger(
         }
     }
 
-    val title: String
-        get() = first("TITLE") ?: Path.of(path).nameWithoutExtension
+    val title: String?
+        get() = first("TITLE")
 
     val description: String?
-        get() = first("PODCASTDESC") ?: first("COMMENT")
+        get() = first("PODCASTDESC") ?: first("DESCRIPTION") ?: first("COMMENT")
 
     val date: LocalDate?
         get() = parseDate(first("ORIGINALDATE") ?: first("RELEASEDATE") ?: first("DATE"))
 
     /** TagLib splits multi-valued fields for us, replacing the NUL separated string jaudiotagger produced. */
     val authors: List<String>?
-        get() = properties["ARTIST"]?.names()?.ifEmpty { null }
+        get() = names("ARTIST").ifEmpty { names("ALBUMARTIST") }.ifEmpty { null }
 
     val book: String?
         get() = first("ALBUM")
 
     val genres: List<String>
-        get() = properties["GENRE"].orEmpty().names()
+        get() = properties["GENRE"].orEmpty().cleaned()
 
     val language: MetadataLanguage?
         get() = MetadataLanguage.fromTag(first("LANGUAGE"))
 
     val trackNr: Int?
-        get() = first("TRACKNUMBER")?.substringBefore('/')?.trim()?.toIntOrNull()
+        get() = numberOf("TRACKNUMBER")
+
+    val discNr: Int?
+        get() = numberOf("DISCNUMBER")
 
     val narrators: List<String>
-        get() =
-            properties["COMPOSER"]
-                .orEmpty()
-                .flatMap { it.split(",") }
-                .names()
+        get() = names("COMPOSER")
+
+    val publisher: String?
+        get() = short("PUBLISHER") ?: short("LABEL")
+
+    val isbn: String?
+        get() = short("ISBN")
 
     val series: String?
-        get() = first("WORK") ?: first("GROUPING") ?: first("SERIES")
+        get() = numberedSeries.first
 
     val seriesIndex: Float?
-        get() = (first("CATALOGNUMBER") ?: first("PART"))?.toFloatOrNull()?.takeIf { it.isFinite() }
+        get() = numberedSeries.second
+
+    private val numberedSeries: Pair<String?, Float?> by lazy {
+        val movement =
+            numbered("MOVEMENTNAME")?.let { (name, number) ->
+                name to (number ?: index("MOVEMENTNUMBER") ?: index("MOVEMENT"))
+            }
+        val candidates = listOfNotNull(numbered("SERIES"), movement, numbered("WORK"), numbered("GROUPING"))
+        val name = candidates.firstOrNull()?.first
+        val number =
+            index("SERIES-PART") ?: index("PART")
+                ?: candidates.filter { it.first.equals(name, ignoreCase = true) }.firstNotNullOfOrNull { it.second }
+                // Publishers also put their own numbers there
+                ?: index("CATALOGNUMBER")
+        name to number
+    }
+
+    /** Only the first of several series, like in "Discworld #3; Death #1". */
+    private fun numbered(key: String): Pair<String, Float?>? =
+        short(key)
+            ?.substringBefore(';')
+            ?.trim()
+            ?.ifEmpty { null }
+            ?.let(::splitSeriesIndex)
 
     val asin: String?
-        get() = first("ASIN") ?: first("AUDIBLE_ASIN")
+        get() = short("ASIN") ?: short("AUDIBLE_ASIN")
+
+    /** Both "3" and "3/12" are the third one. */
+    private fun numberOf(key: String): Int? = first(key)?.substringBefore('/')?.trim()?.toIntOrNull()
+
+    private fun index(key: String): Float? =
+        first(key)
+            ?.split(';', '/')
+            ?.first()
+            ?.trim()
+            ?.toFloatOrNull()
+            ?.takeIf { it in 0f..<1000f }
+
+    private fun names(key: String): List<String> =
+        properties[key]
+            .orEmpty()
+            .flatMap(::parseNames)
+            .cleaned()
 
     private fun first(key: String): String? = properties[key]?.firstOrNull()?.trim()?.ifEmpty { null }
+
+    /** The columns of the publisher, the ISBN and the ASIN take no more. */
+    private fun short(key: String): String? = first(key)?.takeIf { it.length <= 255 }
 
     private companion object {
         /** Every author is looked up and created while the import holds the only write lock of the database. */
         const val MAX_NAMES = 100
 
-        fun List<String>.names(): List<String> = mapNotNull { it.trim().ifBlank { null } }.distinct().take(MAX_NAMES)
+        fun List<String>.cleaned(): List<String> = mapNotNull { it.trim().ifBlank { null } }.distinct().take(MAX_NAMES)
 
         /** Tags carry either a full date or a bare year, depending on the format and tagger. */
         fun parseDate(value: String?): LocalDate? {

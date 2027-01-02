@@ -21,7 +21,6 @@ import io.dewey.openapi.ktor.errors.ErrorResponse
 import io.dewey.server.common.ImageDownloader
 import io.dewey.server.common.extensions.escape
 import io.dewey.server.common.extensions.ilike
-import io.dewey.server.common.extensions.naturalOrder
 import io.dewey.server.database.access.getOrCreateImage
 import io.dewey.server.database.access.imageSizeBytes
 import io.dewey.server.database.rows.BookRow
@@ -43,7 +42,6 @@ import io.dewey.server.database.tables.replaceBookAuthors
 import io.dewey.server.database.tables.replaceBookSeries
 import io.dewey.server.database.tables.seriesIdsLinkedToBook
 import io.dewey.server.database.tables.seriesLinksOfBook
-import io.dewey.server.database.tables.toTrackRow
 import io.dewey.server.file.scanner.LibraryImportPipeline
 import io.dewey.server.schedules.AutoMatchRequest
 import io.dewey.server.schedules.AutoMatcher
@@ -205,22 +203,6 @@ class BookRepositoryImpl :
                     it[this.rating] = rating
                 }
             }
-        }
-    }
-
-    context(_: Transaction)
-    private fun orderedTracks(bookId: Uuid): List<Pair<TrackRow, Int>> {
-        val tracks =
-            TrackTable
-                .selectAll()
-                .where { TrackTable.book eq bookId }
-                .map { it.toTrackRow() }
-        val numbered = tracks.mapNotNull { row -> row.trackNr?.let { row to it } }
-        // Incomplete numbering cannot be trusted, so those books fall back to the file names and are numbered by position
-        return if (numbered.size == tracks.size) {
-            numbered.sortedBy { (_, trackNr) -> trackNr }
-        } else {
-            tracks.sortedWith(compareBy(naturalOrder) { it.path }).mapIndexed { index, row -> row to index + 1 }
         }
     }
 

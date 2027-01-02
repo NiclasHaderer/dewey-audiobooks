@@ -136,7 +136,7 @@ _with-server server command:
         "preferEmbeddedMetadata": false,
         "metadataAgents": [{"name": "audible"}],
         "combineMetadataAgentFields": true,
-        "fileScanners": [{"name": "AudioTagScanner"}, {"name": "AudioFolderScanner"}],
+        "fileScanners": [{"name": "TagScanner"}, {"name": "FolderScanner"}],
         "combineFileScannerFields": true,
         "language": "English",
         "region": "US"
