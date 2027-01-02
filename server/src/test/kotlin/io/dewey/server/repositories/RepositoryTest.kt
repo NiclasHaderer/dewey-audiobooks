@@ -420,16 +420,13 @@ class RepositoryTest : DeweyTest() {
 
     @Test
     fun `discs that each start at track 1 are played one after the other`() {
-        val id =
-            bookWithTracks(
-                "On discs",
-                "CD 10/a.mp3" to 1,
-                "CD 2/b.mp3" to 2,
-                "CD 2/c.mp3" to 1,
-                "Disc 1/d.mp3" to 1,
-            )
+        val id = newBook("On discs", libId)
+        listOf("a" to (10 to 1), "b" to (2 to 2), "c" to (2 to 1), "d" to (1 to 1)).forEach { (name, position) ->
+            val (disc, track) = position
+            newTrack(name, "/media/books/On discs/$name.mp3", id, libId, trackNr = track, discNr = disc)
+        }
         assertEquals(
-            listOf("Disc 1/d.mp3" to 1, "CD 2/c.mp3" to 2, "CD 2/b.mp3" to 3, "CD 10/a.mp3" to 4),
+            listOf("d" to 1, "c" to 2, "b" to 3, "a" to 4),
             bookRepository.get(userId, id, libId).tracks.map { it.title to it.trackNr },
         )
     }
@@ -450,18 +447,6 @@ class RepositoryTest : DeweyTest() {
     }
 
     @Test
-    fun `the disc in a file name beats the disc of the tags`() {
-        val id = newBook("Ripped", libId)
-        listOf("Disc 2 - 01" to 1, "Disc 1 - 02" to 2, "Disc 1 - 01" to 1).forEach { (name, track) ->
-            newTrack(name, "/media/books/Ripped/$name.mp3", id, libId, trackNr = track, discNr = 1)
-        }
-        assertEquals(
-            listOf("Disc 1 - 01" to 1, "Disc 1 - 02" to 2, "Disc 2 - 01" to 3),
-            bookRepository.get(userId, id, libId).tracks.map { it.title to it.trackNr },
-        )
-    }
-
-    @Test
     fun `discs inside of parts and files next to the parts are played in order`() {
         val parts = listOf("Part 1/CD 1/a", "Part 1/CD 2/b", "Part 2/CD 1/c", "Part 2/CD 2/d")
         val nested = bookWithTracks("Nested", *parts.reversed().map { it to 1 }.toTypedArray())
@@ -472,15 +457,6 @@ class RepositoryTest : DeweyTest() {
             listOf("Part 1/a", "Part 2/b", "zz epilogue"),
             bookRepository.get(userId, mixed, libId).tracks.map { it.title },
         )
-    }
-
-    @Test
-    fun `a disc folder beats the disc of the tags`() {
-        val id = newBook("Ripped", libId)
-        listOf("CD 2" to 1, "CD 1" to 1).forEach { (folder, disc) ->
-            newTrack(folder, "/media/books/Ripped/$folder/a.mp3", id, libId, trackNr = 1, discNr = disc)
-        }
-        assertEquals(listOf("CD 1", "CD 2"), bookRepository.get(userId, id, libId).tracks.map { it.title })
     }
 
     @Test

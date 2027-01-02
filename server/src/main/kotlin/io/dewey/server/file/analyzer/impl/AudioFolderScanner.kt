@@ -32,6 +32,7 @@ class AudioFolderScanner : AudioFileAnalyzer {
         return FileMetadata(
             title = track.title,
             trackNr = track.number,
+            discNr = discNumber(filePath.parent.name) ?: discNumberInFileName(filePath.nameWithoutExtension),
             authors = folders.authors,
             book = folders.book,
             series = folders.series,

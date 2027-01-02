@@ -66,18 +66,26 @@ class AudioFolderScannerTest {
         )
     }
 
+    @Test
+    fun `the disc is in the name of the folder or of the file`() {
+        assertEquals(2, analyze("Ada Moss/Tides/CD 2/01.flac").metadata.discNr)
+        assertEquals(3, analyze("Ada Moss/Tides/Disc 3 - 01.flac").metadata.discNr)
+        assertNull(analyze("Ada Moss/Tides/01.flac").metadata.discNr)
+    }
+
     private fun seriesOf(vararg tags: String) =
         analyze("Terry Pratchett/Discworld/4 - Mort/1.flac", *tags, scanners = tagsFirst)
             .let { it.metadata.series to it.metadata.seriesIndex }
 
     @Test
-    fun `the position of the folder counts unless the tags name another one or another series`() {
+    fun `the series comes from the tags unless only the folder has a position`() {
         assertEquals("Discworld" to 4f, seriesOf())
-        assertEquals("discworld" to 4f, seriesOf("SERIES=discworld"))
+        assertEquals("Discworld" to 4f, seriesOf("SERIES=discworld"))
         assertEquals("Discworld" to 4f, seriesOf("CATALOGNUMBER=1234"))
         assertEquals("Discworld" to 5f, seriesOf("SERIES=Discworld", "SERIES-PART=5"))
         assertEquals("Discworld" to 5f, seriesOf("SERIES-PART=5"))
-        assertEquals("Death" to null, seriesOf("SERIES=Death"))
+        assertEquals("Discworld" to 4f, seriesOf("SERIES=Death"))
+        assertEquals("Death" to 1f, seriesOf("SERIES=Death", "SERIES-PART=1"))
     }
 
     @Test

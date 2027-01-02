@@ -28,8 +28,8 @@ class FileMetadata(
     val isComplete get() = authors.isNotEmpty() && book != null
 
     fun fillFrom(other: FileMetadata): FileMetadata {
-        // An index only means something in its own series
-        val isSameSeries = series == null || other.series == null || series.equals(other.series, ignoreCase = true)
+        // A series with an index says more than one without, and the index only means something in its own series
+        val isOtherSeriesMoreComplete = seriesIndex == null && other.seriesIndex != null && other.series != null
         // A folder only names the year, which is stored as its first day
         val isOnlyYear = date != null && date == other.date?.let { LocalDate(it.year, 1, 1) }
         return FileMetadata(
@@ -42,8 +42,8 @@ class FileMetadata(
             trackNr = trackNr ?: other.trackNr,
             discNr = discNr ?: other.discNr,
             narrators = narrators.ifEmpty { other.narrators },
-            series = series ?: other.series,
-            seriesIndex = seriesIndex ?: other.seriesIndex.takeIf { isSameSeries },
+            series = if (isOtherSeriesMoreComplete) other.series else series ?: other.series,
+            seriesIndex = seriesIndex ?: other.seriesIndex,
             asin = asin ?: other.asin,
             isbn = isbn ?: other.isbn,
             publisher = publisher ?: other.publisher,

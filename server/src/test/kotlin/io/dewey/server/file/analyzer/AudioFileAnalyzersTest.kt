@@ -140,15 +140,13 @@ class AudioFileAnalyzersTest {
     }
 
     @Test
-    fun `combining takes a series index only along with its series`() {
+    fun `combining takes the first series that has an index`() {
         val tags = StubAnalyzer("tags", result("b", series = "Discworld"))
-        val folders = StubAnalyzer("folders", result("b", series = "Wrong", seriesIndex = 3f))
-        val sameSeries = StubAnalyzer("same", result("b", series = "Discworld", seriesIndex = 4f))
+        val folders = StubAnalyzer("folders", result("b", series = "Death", seriesIndex = 3f))
 
-        val mixed = combined(tags, folders)
-        assertEquals("Discworld" to null, mixed?.metadata?.series to mixed?.metadata?.seriesIndex)
-        val filled = combined(tags, sameSeries)
-        assertEquals("Discworld" to 4f, filled?.metadata?.series to filled?.metadata?.seriesIndex)
+        listOf(combined(tags, folders), combined(folders, tags)).forEach {
+            assertEquals("Death" to 3f, it?.metadata?.series to it?.metadata?.seriesIndex)
+        }
     }
 
     @Test
