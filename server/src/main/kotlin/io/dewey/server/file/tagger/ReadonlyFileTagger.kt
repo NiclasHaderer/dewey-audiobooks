@@ -7,7 +7,6 @@ import io.dewey.server.common.extensions.lastModifiedInstant
 import io.dewey.server.common.imageContentType
 import io.dewey.server.database.tables.TrackChapter
 import io.dewey.server.file.analyzer.impl.parseNames
-import io.dewey.server.file.analyzer.impl.splitSeriesIndex
 import io.dewey.taglib.TagLibFile
 import kotlinx.datetime.LocalDate
 import java.nio.file.Path

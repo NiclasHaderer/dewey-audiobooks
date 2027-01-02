@@ -2,6 +2,8 @@ package io.dewey.server.file.analyzer
 
 import io.dewey.server.file.analyzer.impl.AudioFolderScanner
 import io.dewey.server.file.analyzer.impl.AudioTagScanner
+import io.dewey.server.file.analyzer.impl.BookName
+import io.dewey.server.file.analyzer.impl.MessyFolderScanner
 import io.dewey.server.file.scanner.hostileFlac
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
@@ -72,6 +74,18 @@ class AudioFolderScannerTest {
         assertEquals(3, analyze("Ada Moss/Tides/Disc 3 - 01.flac").metadata.discNr)
         assertNull(analyze("Ada Moss/Tides/01.flac").metadata.discNr)
     }
+
+    @Test
+    fun `a number belongs to the title without a series folder`() =
+        listOf(AudioFolderScanner(), MessyFolderScanner()).forEach {
+            assertEquals(BookName("4 - Tides", year = 1987), it.readBookName("4 - Tides (1987)", inSeries = false))
+        }
+
+    @Test
+    fun `files can repeat the title with or without the number of the folder`() =
+        listOf("4 - Tides/Tides 03", "4 - Tides (1987)/4 - Tides 03").forEach {
+            assertEquals(3, analyze("Ada Moss/$it.flac").metadata.trackNr, it)
+        }
 
     private fun seriesOf(vararg tags: String) =
         analyze("Terry Pratchett/Discworld/4 - Mort/1.flac", *tags, scanners = tagsFirst)

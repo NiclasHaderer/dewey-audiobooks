@@ -11,6 +11,7 @@ import io.dewey.server.file.TrackManager
 import io.dewey.server.file.analyzer.AudioFileAnalyzers
 import io.dewey.server.file.analyzer.impl.AudioFolderScanner
 import io.dewey.server.file.analyzer.impl.AudioTagScanner
+import io.dewey.server.file.analyzer.impl.MessyFolderScanner
 import io.dewey.server.file.scanner.LibraryCleanup
 import io.dewey.server.file.scanner.LibraryImportPipeline
 import io.dewey.server.file.scanner.LibraryRoots
@@ -51,7 +52,9 @@ fun deweyModule(config: DeweyConfig) =
         single<MetadataAgents> {
             MetadataAgents(listOf(AudibleMetadataAgent(), AudiobookDbMetadataAgent()))
         }
-        single<AudioFileAnalyzers> { AudioFileAnalyzers(listOf(AudioTagScanner(), AudioFolderScanner())) }
+        single<AudioFileAnalyzers> {
+            AudioFileAnalyzers(listOf(AudioTagScanner(), AudioFolderScanner(), MessyFolderScanner()))
+        }
         single { ImageDownloader() }
         single { LibraryRoots() }
         single { LibraryCleanup() }
