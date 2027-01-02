@@ -13,8 +13,8 @@ import io.dewey.server.database.migrations.history.`10_ADD_CONTINUE_LISTENING_WE
 import io.dewey.server.database.migrations.history.`11_ADD_ALLOW_NEW_SIGNUPS`
 import io.dewey.server.database.migrations.history.`12_ADD_AUTO_SLEEP`
 import io.dewey.server.database.migrations.history.`13_ADD_DISC_NR`
-import io.dewey.server.database.migrations.history.`14_ADD_SLEEP_RESET`
 import io.dewey.server.database.migrations.history.`14_RENAME_SCANNERS`
+import io.dewey.server.database.migrations.history.`15_ADD_SLEEP_RESET`
 import io.github.oshai.kotlinlogging.KotlinLogging.logger
 import org.jetbrains.exposed.v1.core.SortOrder
 import org.jetbrains.exposed.v1.jdbc.SchemaUtils
@@ -71,7 +71,7 @@ class DatabaseMigrator {
                 `12_ADD_AUTO_SLEEP`(),
                 `13_ADD_DISC_NR`(),
                 `14_RENAME_SCANNERS`(),
-                `14_ADD_SLEEP_RESET`(),
+                `15_ADD_SLEEP_RESET`(),
             ).map {
                 val versionMatch =
                     classNameMatcher.matchEntire(it.javaClass.simpleName)
