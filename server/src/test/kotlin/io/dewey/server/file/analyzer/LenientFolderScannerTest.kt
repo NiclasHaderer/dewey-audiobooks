@@ -1,14 +1,14 @@
 package io.dewey.server.file.analyzer
 
 import io.dewey.server.file.analyzer.impl.BookName
-import io.dewey.server.file.analyzer.impl.MessyFolderScanner
+import io.dewey.server.file.analyzer.impl.LenientFolderScanner
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-class MessyFolderScannerTest {
+class LenientFolderScannerTest {
     private fun assertNames(vararg expected: Pair<String, BookName>) =
         expected.forEach { (folder, name) ->
-            assertEquals(name, MessyFolderScanner().readBookName(folder, inSeries = true), folder)
+            assertEquals(name, LenientFolderScanner().readBookName(folder, inSeries = true), folder)
         }
 
     @Test
@@ -94,7 +94,7 @@ class MessyFolderScannerTest {
 
     @Test
     fun `a year in front stays when nothing else would tell two titles apart`() {
-        val name = MessyFolderScanner().readBookName("1984 - Book 1 (1949)", inSeries = false)
+        val name = LenientFolderScanner().readBookName("1984 - Book 1 (1949)", inSeries = false)
         assertEquals(BookName("1984 - Book 1", year = 1949), name)
     }
 }

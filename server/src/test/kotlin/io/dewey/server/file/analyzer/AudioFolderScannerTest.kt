@@ -3,7 +3,7 @@ package io.dewey.server.file.analyzer
 import io.dewey.server.file.analyzer.impl.AudioFolderScanner
 import io.dewey.server.file.analyzer.impl.AudioTagScanner
 import io.dewey.server.file.analyzer.impl.BookName
-import io.dewey.server.file.analyzer.impl.MessyFolderScanner
+import io.dewey.server.file.analyzer.impl.LenientFolderScanner
 import io.dewey.server.file.scanner.hostileFlac
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
@@ -77,7 +77,7 @@ class AudioFolderScannerTest {
 
     @Test
     fun `a number belongs to the title without a series folder`() =
-        listOf(AudioFolderScanner(), MessyFolderScanner()).forEach {
+        listOf(AudioFolderScanner(), LenientFolderScanner()).forEach {
             assertEquals(BookName("4 - Tides", year = 1987), it.readBookName("4 - Tides (1987)", inSeries = false))
         }
 
