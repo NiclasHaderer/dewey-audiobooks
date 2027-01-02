@@ -126,6 +126,7 @@ class AudiobookDbApiLiveTest {
             assertEquals("audiobookdb", author.id.provider)
             assertEquals("https://audiobookdb.org/people/$andyWeir", author.link)
             assertEquals(LocalDate(1972, 6, 16), author.birthDate)
+            assertEquals("https://andyweirauthor.com/", author.website)
             assertTrue(author.bornIn?.startsWith("Davis") == true, "bornIn was '${author.bornIn}'")
             assertTrue(!author.biography.isNullOrBlank(), "biography was '${author.biography}'")
         }

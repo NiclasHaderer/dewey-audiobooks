@@ -23,6 +23,7 @@ private const val NARRATOR_ROLE = "Narrator"
 
 // The external filter of the API matches this case-sensitively
 internal const val AUDIBLE_EXTERNAL_CATEGORY = "Audible"
+private const val WEBSITE_EXTERNAL_CATEGORY = "Official Website"
 
 @Serializable
 internal data class AudiobookDbApiIdName(
@@ -79,7 +80,6 @@ internal data class AudiobookDbApiListRelease(
     val image: AudiobookDbApiImage? = null,
     val narrators: List<AudiobookDbApiIdName> = emptyList(),
     val releaseDate: String? = null,
-    val publisher: AudiobookDbApiIdName? = null,
     val language: AudiobookDbApiNamed? = null,
 ) {
     val metadataLanguage: MetadataLanguage?
@@ -129,7 +129,7 @@ internal data class AudiobookDbApiReleaseDetail(
     val isbn: String? = null,
     val releaseDate: String? = null,
     val language: AudiobookDbApiNamed? = null,
-    val publisher: AudiobookDbApiIdName? = null,
+    val publishers: List<AudiobookDbApiIdName> = emptyList(),
     val people: List<AudiobookDbApiCredit> = emptyList(),
     val images: List<AudiobookDbApiImage> = emptyList(),
     val book: AudiobookDbApiIdTitle? = null,
@@ -163,10 +163,10 @@ internal data class AudiobookDbApiReleaseDetail(
             description = htmlToText(description) ?: htmlToText(book?.description),
             narrators = people.filter { it.role?.name == NARRATOR_ROLE }.mapNotNull { it.person?.name },
             providerRating = rating,
-            publisher = publisher?.name,
+            publisher = publishers.mapNotNull { it.name }.joinToString(", ").ifEmpty { null },
             language = MetadataLanguage.fromTag((language ?: book?.originalLanguage)?.name),
             isbn = isbn,
-            asin = external.firstOrNull { it.category?.title == AUDIBLE_EXTERNAL_CATEGORY }?.itemId,
+            asin = external.idIn(AUDIBLE_EXTERNAL_CATEGORY),
         )
 }
 
@@ -175,6 +175,9 @@ internal data class AudiobookDbApiExternal(
     val itemId: String? = null,
     val category: AudiobookDbApiExternalCategory? = null,
 )
+
+private fun List<AudiobookDbApiExternal>.idIn(category: String): String? =
+    firstOrNull { it.category?.title == category }?.itemId
 
 @Serializable
 internal data class AudiobookDbApiExternalCategory(
@@ -200,7 +203,7 @@ internal data class AudiobookDbApiPerson(
     val birthDate: String? = null,
     val birthPlace: String? = null,
     val deathDate: String? = null,
-    val links: List<String> = emptyList(),
+    val external: List<AudiobookDbApiExternal> = emptyList(),
     val images: List<AudiobookDbApiImage> = emptyList(),
 ) {
     fun toMetadataAuthor(): MetadataAuthor =
@@ -210,7 +213,7 @@ internal data class AudiobookDbApiPerson(
             link = authorLink(id),
             imageURL = images.firstOrNull()?.fileUrl,
             biography = htmlToText(description),
-            website = links.firstOrNull(),
+            website = external.idIn(WEBSITE_EXTERNAL_CATEGORY),
             bornIn = birthPlace,
             birthDate = parseDate(birthDate),
             deathDate = parseDate(deathDate),
