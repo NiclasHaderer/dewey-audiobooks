@@ -41,7 +41,7 @@ class JobScheduleTest : DeweyTest() {
                     cron,
                 )
             }
-            assertEquals("0 4 * * *", api.getJobSchedule(admin).body().scanCron)
+            assertEquals("0 4 * * 1", api.getJobSchedule(admin).body().scanCron)
         }
 
     @Test
@@ -50,7 +50,7 @@ class JobScheduleTest : DeweyTest() {
             val admin = bearer(login("admin"))
 
             assert(assertNotNull(api.previewJobSchedule("*/5 * * * *", admin).body().nextScanAt) > Clock.System.now())
-            assertEquals("0 4 * * *", api.getJobSchedule(admin).body().scanCron)
+            assertEquals("0 4 * * 1", api.getJobSchedule(admin).body().scanCron)
         }
 
     @Test
