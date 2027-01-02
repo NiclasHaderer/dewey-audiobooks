@@ -257,7 +257,7 @@ class EventSocketTest : DeweyTest() {
                 newLibrary(
                     "lib",
                     folders = listOf(root.createDirectories().absolutePathString()),
-                    fileScanners = listOf(FileScanner("AudioFolderScanner")),
+                    fileScanners = listOf(FileScanner("FolderScanner")),
                 )
             val pipeline = getKoin().get<LibraryImportPipeline>()
 

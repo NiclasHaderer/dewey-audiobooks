@@ -58,7 +58,7 @@ class LibraryWatcherTest : DeweyTest() {
             newLibrary(
                 "lib",
                 folders = listOf(libraryRoot.absolutePathString()),
-                fileScanners = listOf(FileScanner("AudioTagScanner"), FileScanner("AudioFolderScanner")),
+                fileScanners = listOf(FileScanner("TagScanner"), FileScanner("FolderScanner")),
             )
         // Blocks until the tree is registered; watchAsync still has to get its event loop going after that
         watcher.start()

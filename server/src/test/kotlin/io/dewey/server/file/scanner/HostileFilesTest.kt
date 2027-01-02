@@ -28,7 +28,7 @@ class HostileFilesTest : DeweyTest() {
         newLibrary(
             "lib",
             folders = listOf(root.absolutePathString()),
-            fileScanners = listOf(FileScanner("AudioTagScanner")),
+            fileScanners = listOf(FileScanner("TagScanner")),
         ).also { getKoin().get<LibraryImportPipeline>().scanToEnd(it) }
 
     @Test

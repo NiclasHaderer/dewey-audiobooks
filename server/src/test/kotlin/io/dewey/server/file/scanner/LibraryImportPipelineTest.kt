@@ -93,7 +93,7 @@ class LibraryImportPipelineTest : DeweyTest() {
     private fun library(
         root: Path,
         scanners: List<FileScanner> =
-            listOf(FileScanner("AudioTagScanner"), FileScanner("AudioFolderScanner")),
+            listOf(FileScanner("TagScanner"), FileScanner("FolderScanner")),
     ): Uuid =
         newLibrary(
             "lib-${root.fileName}",
@@ -395,7 +395,7 @@ class LibraryImportPipelineTest : DeweyTest() {
 
         scan(library(root))
 
-        // AudioFolderScanner falls back to the folder names, so an unreadable file still yields a title;
+        // FolderScanner falls back to the folder names, so an unreadable file still yields a title;
         // what matters is that every good file lands and the walk did not stop at the broken folder.
         assertTrue(titles().containsAll(listOf("A Book", "B Book")), "saw ${titles()}")
         assertEquals(

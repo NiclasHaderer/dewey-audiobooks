@@ -1,16 +1,16 @@
 package io.dewey.server.file.analyzer
 
-import io.dewey.server.file.analyzer.impl.AudioFolderScanner
 import io.dewey.server.file.analyzer.impl.BookName
+import io.dewey.server.file.analyzer.impl.FolderScanner
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-class AudioFolderScannerNamesTest {
+class FolderScannerNamesTest {
     private val asin = "B07XK4M2QD"
 
     private fun assertNames(vararg expected: Pair<String, BookName>) =
         expected.forEach { (folder, name) ->
-            assertEquals(name, AudioFolderScanner().readBookName(folder, inSeries = true), folder)
+            assertEquals(name, FolderScanner().readBookName(folder, inSeries = true), folder)
         }
 
     @Test
@@ -63,5 +63,5 @@ class AudioFolderScannerNamesTest {
             "Book 1 and Book 2",
             "Book 1 (Unabridged) - Mort",
             "1984",
-        ).forEach { assertEquals(BookName(it), AudioFolderScanner().readBookName(it, inSeries = true), it) }
+        ).forEach { assertEquals(BookName(it), FolderScanner().readBookName(it, inSeries = true), it) }
 }

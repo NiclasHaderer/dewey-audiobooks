@@ -1,9 +1,9 @@
 package io.dewey.server.file.analyzer
 
-import io.dewey.server.file.analyzer.impl.AudioFolderScanner
-import io.dewey.server.file.analyzer.impl.AudioTagScanner
 import io.dewey.server.file.analyzer.impl.BookName
+import io.dewey.server.file.analyzer.impl.FolderScanner
 import io.dewey.server.file.analyzer.impl.LenientFolderScanner
+import io.dewey.server.file.analyzer.impl.TagScanner
 import io.dewey.server.file.scanner.hostileFlac
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
@@ -19,17 +19,17 @@ import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
-class AudioFolderScannerTest {
+class FolderScannerTest {
     @TempDir
     lateinit var folder: Path
 
     private val root by lazy { folder.toRealPath() }
-    private val analyzers = AudioFileAnalyzers(listOf(AudioTagScanner(), AudioFolderScanner()))
+    private val analyzers = AudioFileAnalyzers(listOf(TagScanner(), FolderScanner()))
 
     private fun analyze(
         path: String,
         vararg tags: String,
-        scanners: List<String> = listOf("AudioFolderScanner"),
+        scanners: List<String> = listOf("FolderScanner"),
     ): AudioFileAnalysisResult {
         val file = hostileFlac(root.resolve(path), tags.toList())
         return analyzers.forNames(scanners, combineFields = true).analyze(file, root)!!
@@ -40,7 +40,7 @@ class AudioFolderScannerTest {
         name: String,
     ) = byteArrayOf(-1, -40, -1).plus(name.toByteArray()).also { root.resolve(path).writeBytes(it) }
 
-    private val tagsFirst = listOf("AudioTagScanner", "AudioFolderScanner")
+    private val tagsFirst = listOf("TagScanner", "FolderScanner")
 
     @Test
     fun `alone it does not use the tags`() {
@@ -77,7 +77,7 @@ class AudioFolderScannerTest {
 
     @Test
     fun `a number belongs to the title without a series folder`() =
-        listOf(AudioFolderScanner(), LenientFolderScanner()).forEach {
+        listOf(FolderScanner(), LenientFolderScanner()).forEach {
             assertEquals(BookName("4 - Tides", year = 1987), it.readBookName("4 - Tides (1987)", inSeries = false))
         }
 
@@ -149,7 +149,7 @@ class AudioFolderScannerTest {
         val permissions = book.getPosixFilePermissions()
         book.setPosixFilePermissions(permissions.filter { it != PosixFilePermission.OWNER_READ }.toSet())
         try {
-            val result = analyzers.forNames(listOf("AudioFolderScanner")).analyze(root.resolve(track), root)
+            val result = analyzers.forNames(listOf("FolderScanner")).analyze(root.resolve(track), root)
             assertEquals("Tides" to null, result?.metadata?.book to result?.metadata?.cover)
         } finally {
             book.setPosixFilePermissions(permissions)

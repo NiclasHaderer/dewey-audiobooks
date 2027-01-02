@@ -59,7 +59,7 @@ fun newLibrary(
     name: String,
     folders: List<String> = listOf("/media/$name"),
     scanIndex: ULong = 0uL,
-    fileScanners: List<FileScanner> = listOf(FileScanner("AudioFolderScanner")),
+    fileScanners: List<FileScanner> = listOf(FileScanner("FolderScanner")),
     combineFileScannerFields: Boolean = true,
     preferEmbeddedMetadata: Boolean = false,
     region: MetadataRegion = MetadataRegion.US,

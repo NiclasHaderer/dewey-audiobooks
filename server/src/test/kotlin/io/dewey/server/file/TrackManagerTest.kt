@@ -90,7 +90,7 @@ class TrackManagerTest : DeweyTest() {
             newLibrary(
                 "lib",
                 folders = listOf(testResources.absolutePathString()),
-                fileScanners = listOf(FileScanner("AudioTagScanner"), FileScanner("AudioFolderScanner")),
+                fileScanners = listOf(FileScanner("TagScanner"), FileScanner("FolderScanner")),
             )
     }
 

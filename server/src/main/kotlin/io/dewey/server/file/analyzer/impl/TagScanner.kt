@@ -5,8 +5,8 @@ import io.dewey.server.file.analyzer.FileMetadata
 import io.dewey.server.file.tagger.ReadonlyFileTagger
 import java.nio.file.Path
 
-class AudioTagScanner : AudioFileAnalyzer {
-    override val name: String = "AudioTagScanner"
+class TagScanner : AudioFileAnalyzer {
+    override val name: String = "TagScanner"
 
     override fun analyze(
         filePath: Path,

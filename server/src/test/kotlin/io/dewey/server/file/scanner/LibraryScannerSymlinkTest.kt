@@ -47,7 +47,7 @@ class LibraryScannerSymlinkTest : DeweyTest() {
         newLibrary(
             "lib",
             folders = listOf(root.absolutePathString()),
-            fileScanners = listOf(FileScanner("AudioTagScanner"), FileScanner("AudioFolderScanner")),
+            fileScanners = listOf(FileScanner("TagScanner"), FileScanner("FolderScanner")),
         )
 
     private fun scan(id: Uuid) = pipeline.scanToEnd(id)
