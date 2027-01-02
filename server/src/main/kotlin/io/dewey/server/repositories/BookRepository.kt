@@ -2,6 +2,7 @@ package io.dewey.server.repositories
 
 import io.dewey.metadata.MetadataAgentWrapper
 import io.dewey.metadata.MetadataAgents
+import io.dewey.metadata.responses.MetadataAgentID
 import io.dewey.metadata.responses.MetadataChapters
 import io.dewey.metadata.responses.MetadataLanguage
 import io.dewey.metadata.responses.MetadataRegion
@@ -351,8 +352,9 @@ class BookRepositoryImpl :
         userId: Uuid,
         id: Uuid,
         libraryId: Uuid,
+        keepMatch: Boolean,
     ): Book {
-        val (metadataWrapper, bookName, region, authorName, language, narrator, asin, preferFile) =
+        val (metadataWrapper, bookName, region, authorName, language, narrator, asin, preferFile, known) =
             transaction {
                 val book = raw(id, libraryId)
                 val library = libraryRepository.raw(libraryId)
@@ -365,6 +367,7 @@ class BookRepositoryImpl :
                     book.narrators?.firstOrNull(),
                     book.asin,
                     library.preferEmbeddedMetadata,
+                    if (keepMatch) matchOf(book.provider, book.providerID) else null,
                 )
             }
 
@@ -376,6 +379,7 @@ class BookRepositoryImpl :
                 narrator = narrator,
                 language = language,
                 asin = asin,
+                known = known,
             ) ?: throw noMatch(bookName)
         val matchedChapters =
             metadataWrapper.getBookChapters(bookMetadata.id.provider, bookMetadata.id.itemID, region)
@@ -430,6 +434,7 @@ class BookRepositoryImpl :
         val narrator: String?,
         val asin: String?,
         val preferFile: Boolean,
+        val known: MetadataAgentID?,
     )
 }
 

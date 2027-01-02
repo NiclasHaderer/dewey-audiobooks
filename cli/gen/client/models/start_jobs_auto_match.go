@@ -5,5 +5,6 @@ package models
 func (StartJobsAutoMatch) isStartJobs() {}
 
 type StartJobsAutoMatch struct {
+	Rematch    bool   `json:"rematch"`
 	LibraryIds []UUID `json:"libraryIds"`
 }

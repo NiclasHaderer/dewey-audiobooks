@@ -36,7 +36,7 @@ fun Routing.jobRouting() {
         for (library in libraries) {
             when (request) {
                 is StartJobs.Scan -> pipeline.scan(library.id, ScanReason.REQUESTED, request.reanalyze)
-                is StartJobs.AutoMatch -> autoMatcher.matchUnmatched(library)
+                is StartJobs.AutoMatch -> autoMatcher.match(library, request.rematch)
             }
         }
     }

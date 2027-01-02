@@ -105,7 +105,7 @@ class LibraryImportPipeline : KoinComponent {
                 // Or one failed lookup of the libraries would end the full scans for good
                 runCatching {
                     scanAll(ScanReason.SCHEDULE)
-                    roots.all().forEach { autoMatcher.matchUnmatched(it) }
+                    roots.all().forEach { autoMatcher.match(it, rematch = false) }
                 }.onFailure { log.error(it) { "Could not start the full scan" } }
             }
         }

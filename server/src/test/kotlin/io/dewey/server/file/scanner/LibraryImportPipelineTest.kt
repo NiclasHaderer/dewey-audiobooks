@@ -223,7 +223,8 @@ class LibraryImportPipelineTest : DeweyTest() {
         eventually(describe = { "a scan and an auto match of the library on schedule" }) {
             val kinds =
                 runBlocking { getKoin().get<JobQueue>().watch(Duration.ZERO).first() }.changed.map { it.kind }
-            JobKind.Scan(id, reanalyze = false, ScanReason.SCHEDULE) in kinds && JobKind.AutoMatch(id) in kinds
+            JobKind.Scan(id, reanalyze = false, ScanReason.SCHEDULE) in kinds &&
+                JobKind.AutoMatch(id, rematch = false) in kinds
         }
     }
 

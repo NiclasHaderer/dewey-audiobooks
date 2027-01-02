@@ -53,7 +53,7 @@ const TASKS: Record<Task, { label: string; description: string; unit: string; st
     label: "Auto match",
     description: "Finds missing metadata",
     unit: "items",
-    start: { type: "auto-match" },
+    start: { type: "auto-match", rematch: false },
   },
   "file-changes": {
     label: "File changes",
@@ -331,6 +331,7 @@ const RunRow: FC<{ job: JobSummary }> = ({ job }) => {
             {libraryId ? <LibraryName libraryId={libraryId} /> : timeAgo(job.startedAt ?? job.createdAt)}
             {kind.type === "scan" && <Badge variant="secondary">{REASONS[kind.reason]}</Badge>}
             {kind.type === "scan" && kind.reanalyze && <Badge variant="outline">Reanalysis</Badge>}
+            {kind.type === "auto-match" && kind.rematch && <Badge variant="outline">Rematch</Badge>}
           </span>
         </ItemTitle>
         <ItemDescription>

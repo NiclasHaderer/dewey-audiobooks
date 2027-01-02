@@ -8,4 +8,5 @@ import kotlin.uuid.Uuid
 @SerialName("auto-match")
 data class StartJobsAutoMatch(
     val libraryIds: List<Uuid>? = null,
+    val rematch: Boolean,
 ) : StartJobs

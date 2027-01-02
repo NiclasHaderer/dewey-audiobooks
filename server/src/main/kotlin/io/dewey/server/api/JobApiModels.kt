@@ -3,6 +3,7 @@ package io.dewey.server.api
 import io.dewey.openapi.ktor.Description
 import io.dewey.openapi.ktor.ValidateObject
 import io.dewey.openapi.ktor.errors.ErrorResponse
+import io.dewey.server.jobqueue.REMATCH
 import io.ktor.server.routing.RoutingContext
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -46,6 +47,8 @@ sealed interface StartJobs : ValidateObject {
     @Serializable
     @SerialName("auto-match")
     data class AutoMatch(
+        @Description(REMATCH)
+        val rematch: Boolean = false,
         override val libraryIds: List<Uuid>? = null,
     ) : StartJobs
 

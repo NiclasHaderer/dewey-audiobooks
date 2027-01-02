@@ -2,6 +2,7 @@ package io.dewey.server.repositories
 
 import io.dewey.metadata.MetadataAgentWrapper
 import io.dewey.metadata.MetadataAgents
+import io.dewey.metadata.responses.MetadataAgentID
 import io.dewey.metadata.responses.MetadataLanguage
 import io.dewey.metadata.responses.MetadataRegion
 import io.dewey.models.ChangeType
@@ -266,8 +267,9 @@ class SeriesRepositoryImpl :
         userId: Uuid,
         id: Uuid,
         libraryId: Uuid,
+        keepMatch: Boolean,
     ): Series {
-        val (metadataWrapper, title, region, authorName, language, preferFile) =
+        val (metadataWrapper, title, region, authorName, language, preferFile, known) =
             transaction {
                 val series = raw(id, libraryId)
                 val library = libraryRepository.raw(libraryId)
@@ -278,11 +280,12 @@ class SeriesRepositoryImpl :
                     seriesAuthorNames(id).joinToString(", "),
                     library.language,
                     library.preferEmbeddedMetadata,
+                    if (keepMatch) matchOf(series.provider, series.providerID) else null,
                 )
             }
 
         val seriesMetadata =
-            metadataWrapper.bestSeriesMatch(title, region, authorName, language) ?: throw noMatch(title)
+            metadataWrapper.bestSeriesMatch(title, region, authorName, language, known) ?: throw noMatch(title)
 
         val newCover = imageDownloader.downloadOrNull(seriesMetadata.coverURL)
         return transaction {
@@ -323,6 +326,7 @@ class SeriesRepositoryImpl :
         val authorName: String,
         val language: MetadataLanguage,
         val preferFile: Boolean,
+        val known: MetadataAgentID?,
     )
 
     override fun total(
