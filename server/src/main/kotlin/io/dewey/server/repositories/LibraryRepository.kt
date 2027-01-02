@@ -1,5 +1,6 @@
 package io.dewey.server.repositories
 
+import io.dewey.metadata.MetadataAgents
 import io.dewey.models.Library
 import io.dewey.openapi.common.ifSet
 import io.dewey.openapi.common.isSet
@@ -15,6 +16,7 @@ import io.dewey.server.database.tables.delete
 import io.dewey.server.database.tables.insert
 import io.dewey.server.database.tables.toLibraryRow
 import io.dewey.server.database.tables.update
+import io.dewey.server.file.analyzer.AudioFileAnalyzers
 import io.dewey.server.file.scanner.LibraryCleanup
 import io.dewey.server.file.scanner.LibraryImportPipeline
 import io.dewey.server.file.scanner.LibraryRoots
@@ -62,8 +64,12 @@ class LibraryRepositoryImpl :
     private val watcher by inject<LibraryWatcher>()
     private val roots by inject<LibraryRoots>()
     private val cleanup by inject<LibraryCleanup>()
+    private val agents by inject<MetadataAgents>()
+    private val analyzers by inject<AudioFileAnalyzers>()
 
-    override fun raw(id: Uuid): Library = transaction { rawRow(id).toModel(bookCount(id)) }
+    override fun raw(id: Uuid): Library = transaction { model(rawRow(id)) }
+
+    private fun model(row: LibraryRow): Library = row.toModel(bookCount(row.id), agents, analyzers)
 
     private fun bookCount(id: Uuid): Long =
         BookTable
@@ -84,7 +90,7 @@ class LibraryRepositoryImpl :
     override fun get(id: Uuid): Library = raw(id)
 
     override fun getAll(): List<Library> =
-        transaction { LibraryTable.selectAll().map { it.toLibraryRow() }.map { it.toModel(bookCount(it.id)) } }
+        transaction { LibraryTable.selectAll().map { it.toLibraryRow() }.map(::model) }
 
     override fun modify(
         id: Uuid,
@@ -119,7 +125,7 @@ class LibraryRepositoryImpl :
                             region = partial.region.orElse(library.region),
                         )
                     LibraryTable.update(updated)
-                    updated.toModel(bookCount(id))
+                    model(updated)
                 }
 
             if (needsScan) pipeline.scan(model.id, ScanReason.LIBRARY_CHANGED, reanalyze)
@@ -147,7 +153,7 @@ class LibraryRepositoryImpl :
                             region = complete.region,
                         )
                     LibraryTable.insert(row)
-                    row.toModel(0)
+                    model(row)
                 }
 
             pipeline.scan(model.id, ScanReason.LIBRARY_CHANGED)

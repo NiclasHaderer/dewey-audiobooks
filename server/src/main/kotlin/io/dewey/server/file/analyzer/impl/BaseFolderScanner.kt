@@ -12,6 +12,7 @@ import kotlin.io.path.nameWithoutExtension
 /** What both folder scanners have in common. They only differ in how they read the name of a book's folder. */
 abstract class BaseFolderScanner(
     override val name: String,
+    override val label: String,
 ) : AudioFileAnalyzer {
     /** A number is only a position if the book is in the folder of a series. Otherwise it belongs to the title. */
     abstract fun readBookName(

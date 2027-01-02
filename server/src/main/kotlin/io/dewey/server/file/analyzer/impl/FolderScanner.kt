@@ -16,7 +16,7 @@ private fun behindTitle(bracket: Regex) = "(?<=.)(?: -)? ?$bracket".toRegex()
 private val BRACKETS = listOf(YEAR_IN_PARENTHESES, ASIN, NARRATORS).map(::behindTitle)
 
 /** Reads folders that are named in one fixed way, and takes everything it does not know for a part of the title. */
-class FolderScanner : BaseFolderScanner("FolderScanner") {
+class FolderScanner : BaseFolderScanner("FolderScanner", "Folder scanner") {
     /**
      * Reads `Position - Title (Year) {Narrator} [ASIN]`, where only the title is required and the brackets can be in any
      * order. Everything else belongs to the title.

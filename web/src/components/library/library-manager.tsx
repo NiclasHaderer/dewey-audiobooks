@@ -49,12 +49,7 @@ export const LibraryManager = () => {
         />
       </div>
       {edit.item && (
-        <EditDialog
-          key={edit.key}
-          isOpen={edit.isOpen}
-          onClose={edit.close}
-          className="sm:max-w-2xl sm:has-data-wide:max-w-[min(95vw,72rem)]"
-        >
+        <EditDialog key={edit.key} isOpen={edit.isOpen} onClose={edit.close} className="sm:max-w-2xl">
           <LibraryForm library={edit.item === "new" ? undefined : edit.item} />
         </EditDialog>
       )}

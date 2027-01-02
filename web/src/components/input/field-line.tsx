@@ -57,10 +57,11 @@ export const FieldRow: FC<{
           </span>
         )}
         <div
-          className={cn(
-            "md:min-w-0 md:grow",
-            inline && "md:bg-card flex md:h-10 md:items-center md:justify-end md:rounded-xl md:px-4"
-          )}
+          className={
+            inline
+              ? "md:bg-card md:border-input flex md:ml-auto md:size-10 md:items-center md:justify-center md:rounded-xl md:border"
+              : "md:min-w-0 md:grow"
+          }
         >
           {children}
         </div>

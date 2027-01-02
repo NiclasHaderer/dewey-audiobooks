@@ -65,6 +65,11 @@ export const unique = <T>(list?: T[]): T[] => {
   return [...new Set(list)]
 }
 
+export const moved = <T>(list: readonly T[], from: number, to: number): T[] => {
+  const rest = list.toSpliced(from, 1)
+  return rest.toSpliced(to, 0, list[from])
+}
+
 export const pluralize = (count: number, singular: string, plural = `${singular}s`): string => {
   return `${count} ${count === 1 ? singular : plural}`
 }

@@ -13,6 +13,7 @@ import { usePasswordToggle } from "@dewey/components/input/password-toggle"
 import { Link } from "@dewey/components/link.tsx"
 import { Button } from "@dewey/components/ui/button"
 import { Form, useForm } from "@dewey/hooks/use-form"
+import { useTouch } from "@dewey/hooks/use-media-query"
 import { href } from "@dewey/hrefs"
 import { queries } from "@dewey/queries/query-definitions"
 import { useRegistration } from "@dewey/queries/user-queries"
@@ -23,6 +24,7 @@ export const LoginRegister: FC<{ type: "register" | "login"; redirectPath?: stri
   const isRegister = type === "register"
   const loggedIn = useSession(s => s.loggedIn)
   const search = useSearch()
+  const isTouch = useTouch()
   // The app asks for the server on this very page, so there is nothing to check yet
   const { data: registration } = useRegistration(!runtime.asksForServer && !loggedIn)
 
@@ -129,7 +131,7 @@ export const LoginRegister: FC<{ type: "register" | "login"; redirectPath?: stri
               autoCapitalize="none"
               autoCorrect="off"
               spellCheck={false}
-              autoFocus={true}
+              autoFocus={!isTouch}
             />
             <ManagedInput
               name="password"

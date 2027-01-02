@@ -10,9 +10,11 @@ class MetadataAgents(
 
     private val byName by lazy { associateBy { it.name } }
 
+    fun named(names: List<String>): List<MetadataAgent> = names.distinct().mapNotNull { byName[it] }
+
     fun forLibrary(library: Library): MetadataAgentWrapper {
-        val libraryAgents = library.metadataAgents.map { it.name }.distinct()
-        val agentsToUse = libraryAgents.mapNotNull { byName[it] }
+        val libraryAgents = library.metadataAgents.map { it.name }
+        val agentsToUse = named(libraryAgents)
         if (agentsToUse.isEmpty()) {
             log.warn {
                 "Library does not reference any available metadata agents " +

@@ -4,5 +4,6 @@ package models
 
 type MetadataAgentApiModel struct {
 	Name             string               `json:"name"`
+	Label            string               `json:"label"`
 	SupportedRegions List[MetadataRegion] `json:"supportedRegions"`
 }

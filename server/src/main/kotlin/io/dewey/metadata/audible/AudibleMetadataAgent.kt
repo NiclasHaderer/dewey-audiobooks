@@ -34,6 +34,7 @@ class AudibleMetadataAgent(
         MetadataHttpClient("Audible", throttle = ThrottleConfig(requests = 1, window = Duration.ofSeconds(3)))
 
     override val name = AUDIBLE_PROVIDER_NAME
+    override val label = "Audible"
 
     override val supportedRegions: List<MetadataRegion>
         get() = AudibleRegions.entries.map { it.region }

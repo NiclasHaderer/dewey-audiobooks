@@ -38,7 +38,7 @@ import type {
   DeweyUser,
   DeweyUserWithPermissions,
   Empty,
-  FileScanner,
+  FileScannerApiModel,
   FileSystemItem,
   Genre,
   GenreDetailed,
@@ -102,7 +102,7 @@ export const createApi = (
 ) => {
   const defaultHeadersImpl = new Headers(defaultHeaders)
   return {
-    apiVersion: "0.0.19",
+    apiVersion: "0.0.20",
     autoMatchAuthor: (
       { id, libraryId }: { id: UUID; libraryId: UUID },
       headers: HeadersInit = {},
@@ -822,7 +822,7 @@ export const createApi = (
     listFileScanners: (
       headers: HeadersInit = {},
       interceptors: ApiInterceptor[] = []
-    ): Promise<ApiResponse<Array<FileScanner>>> => {
+    ): Promise<ApiResponse<Array<FileScannerApiModel>>> => {
       return _request(
         `/api/scanners`,
         "GET",

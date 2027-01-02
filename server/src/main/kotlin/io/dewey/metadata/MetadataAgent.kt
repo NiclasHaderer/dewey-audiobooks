@@ -9,7 +9,11 @@ import io.dewey.metadata.responses.MetadataSeries
 import kotlinx.coroutines.flow.Flow
 
 interface MetadataAgent {
+    /** Libraries and matched books store it, so it has to stay the same */
     val name: String
+
+    /** What users see */
+    val label: String get() = name
     val supportedRegions: List<MetadataRegion>
 
     suspend fun getAuthorByID(

@@ -6,7 +6,11 @@ import io.github.oshai.kotlinlogging.KotlinLogging.logger
 import java.nio.file.Path
 
 interface AudioFileAnalyzer {
+    /** Libraries store it, so it has to stay the same */
     val name: String
+
+    /** What users see */
+    val label: String get() = name
 
     fun analyze(
         filePath: Path,
@@ -22,11 +26,13 @@ class AudioFileAnalyzers(
 
     private val byName by lazy { associateBy { it.name } }
 
+    fun named(names: List<String>): List<AudioFileAnalyzer> = names.distinct().mapNotNull { byName[it] }
+
     fun forNames(
         names: List<String>,
         combineFields: Boolean = false,
     ): AudioFileAnalyzerWrapper {
-        val libAnalyzer = names.distinct().mapNotNull { byName[it] }
+        val libAnalyzer = named(names)
 
         if (libAnalyzer.isEmpty()) {
             log.error {

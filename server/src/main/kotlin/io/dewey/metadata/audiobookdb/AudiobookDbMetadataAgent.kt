@@ -43,6 +43,7 @@ class AudiobookDbMetadataAgent(
         )
 
     override val name = AUDIOBOOKDB_PROVIDER_NAME
+    override val label = "AudiobookDB"
 
     override val supportedRegions = MetadataRegion.entries
 

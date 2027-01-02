@@ -9,7 +9,7 @@ import (
 	"net/url"
 )
 
-const APIVersion = "0.0.19"
+const APIVersion = "0.0.20"
 
 func (c *Client) AutoMatchAuthor(ctx context.Context, libraryID models.UUID, id models.UUID) (models.Author, error) {
 	r := request{
@@ -675,13 +675,13 @@ func (c *Client) ListBooksInAllLibraries(ctx context.Context, opts *ListBooksInA
 	return out, err
 }
 
-func (c *Client) ListFileScanners(ctx context.Context) (models.List[models.FileScanner], error) {
+func (c *Client) ListFileScanners(ctx context.Context) (models.List[models.FileScannerApiModel], error) {
 	r := request{
 		method:  "GET",
 		path:    "/api/scanners",
 		secured: true,
 	}
-	var out models.List[models.FileScanner]
+	var out models.List[models.FileScannerApiModel]
 	err := c.json(ctx, r, &out)
 	return out, err
 }
