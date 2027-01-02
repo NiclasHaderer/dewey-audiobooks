@@ -1,7 +1,5 @@
 import type { AppRuntime } from "../app-runtime"
 import { setHost } from "../host"
-import { registerAppWorker } from "./app-worker"
-import { COVER_CACHE } from "./app-worker-protocol"
 import { connectNativeAudio, nativeAudioOutput } from "./audio-output"
 import { connectBackButton } from "./back-button"
 import { nativeBookFiles } from "./book-files"
@@ -14,16 +12,13 @@ import { checkServerVersion } from "./server-version"
 import { nativeStorage } from "./storage"
 
 export const nativeRuntime: AppRuntime = {
-  start: async host => {
+  start: host => {
     setHost(host)
     repaintOnReturn()
     checkServerVersion()
-    await Promise.all([
-      registerAppWorker(),
-      connectNativeAudio(),
-      followNativePlayStates(),
-      connectBackButton(nativeNavigation),
-    ])
+    void connectNativeAudio()
+    void followNativePlayStates()
+    void connectBackButton(nativeNavigation)
   },
   onRendered: () => void native.launchScreen.hide(),
   storage: nativeStorage,
@@ -38,5 +33,5 @@ export const nativeRuntime: AppRuntime = {
   canDownloadOnWifiOnly: true,
   hasSleepTimerSettings: true,
   hasPagesOffline: () => true,
-  clearCaches: async () => void (await caches.delete(COVER_CACHE)),
+  clearCaches: () => native.covers.clear(),
 }

@@ -42,7 +42,7 @@ window.addEventListener("storage", ({ key }) => {
 
 export const bearerHeader = (token: string) => `Bearer ${token}`
 
-export const authorizationHeader = (): string | undefined => {
+const authorizationHeader = (): string | undefined => {
   const { token } = storedLogin()
   return token && bearerHeader(token)
 }

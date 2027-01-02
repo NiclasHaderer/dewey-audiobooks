@@ -80,6 +80,21 @@ test("a position outlives the page without a download, and is sent by the next o
   await vi.waitFor(async () => expect(await files()).toEqual([]))
 })
 
+test("a position another tab is still listening past is left to that tab", async () => {
+  const listening = await openPage()
+  const written = stored
+  const idle = await openPage()
+  setBookProgress.mockImplementation(() => Promise.reject(offline()))
+  await listening.playStates.setPosition(book, 1_000)
+  await written()
+
+  setBookProgress.mockReset().mockResolvedValue()
+  await idle.playStates.flushAll()
+
+  expect(setBookProgress).not.toHaveBeenCalled()
+  expect(await files()).toEqual([`${id}.json`])
+})
+
 test("a newer position stays when an older one arrives late", async () => {
   const { playStates } = await openPage()
   let arrive = () => {}

@@ -1,7 +1,7 @@
 import { Api, useSession } from "@dewey/client"
 import { invalidate, queryClient } from "@dewey/client/query-client"
 import { serverOrigin, serverUrl } from "@dewey/client/server"
-import { authorizationHeader, authorizedFetch } from "@dewey/client/session"
+import { authorizedFetch } from "@dewey/client/session"
 import { playback } from "@dewey/playback"
 import { seekTimeline, timeline, wholeBookSetting } from "@dewey/playback/timeline"
 import { invalidates, queries } from "@dewey/queries/query-definitions"
@@ -13,7 +13,6 @@ export const runtimeHost: Host = {
   server: {
     origin: serverOrigin,
     url: serverUrl,
-    authorization: authorizationHeader,
     fetch: authorizedFetch,
     onSessionChange: useSession.subscribe,
     setBookProgress: Api.setBookProgress,

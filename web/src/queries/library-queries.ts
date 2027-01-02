@@ -5,7 +5,7 @@ import { invalidates, queries } from "./query-definitions"
 
 export const useLibraries = () => useQuery(queries.libraries)
 
-export const useLibrary = (libraryId: UUID) =>
+export const useLibrary = (libraryId: UUID | undefined) =>
   useQuery({ ...queries.libraries, select: libraries => libraries.find(library => library.id === libraryId) })
 
 export const useCreateLibrary = () =>

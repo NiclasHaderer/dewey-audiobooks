@@ -10,6 +10,7 @@ import { Link } from "@dewey/components/link.tsx"
 import { sectionHref } from "@dewey/components/menu/library-nav"
 import { librariesItem } from "@dewey/components/menu/settings-nav"
 import { SheetTrigger } from "@dewey/components/ui/sheet"
+import { Skeleton } from "@dewey/components/ui/skeleton"
 import { useOpenUntilBack } from "@dewey/hooks/use-close-on-back"
 import { useSwitchLibraryHref } from "@dewey/hooks/use-current-library"
 import { rowInteraction } from "@dewey/lib/interaction-styles"
@@ -18,12 +19,12 @@ import { useLibraries } from "@dewey/queries/library-queries"
 import { chooseLibrary } from "@dewey/state/last-library"
 import { pluralize } from "@dewey/utils/utils"
 
-export const LibraryPicker: FC<{ libraryId: UUID; name: string; className?: string }> = ({
+export const LibraryPicker: FC<{ libraryId: UUID | undefined; name: string; className?: string }> = ({
   libraryId,
   name,
   className,
 }) => {
-  const libraries = useLibraries().data ?? []
+  const { data: libraries = [], isPending } = useLibraries()
   const isAdmin = useCurrentUser().data?.permissions.isAdmin ?? false
   const { isOpen, onOpenChange: setIsOpen } = useOpenUntilBack()
   const switchHref = useSwitchLibraryHref()
@@ -31,7 +32,9 @@ export const LibraryPicker: FC<{ libraryId: UUID; name: string; className?: stri
 
   if (libraries.length <= 1) {
     return (
-      <h1 className={cn("min-h-11 min-w-0 truncate pr-2.5 pl-3 text-2xl leading-11 font-bold", className)}>{name}</h1>
+      <h1 className={cn("min-h-11 min-w-0 truncate pr-2.5 pl-3 text-2xl leading-11 font-bold", className)}>
+        {isPending ? <Skeleton className="my-2 h-7 w-40" /> : name}
+      </h1>
     )
   }
 

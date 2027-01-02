@@ -20,24 +20,23 @@ const NoteRendered: FC = () => {
   return null
 }
 
-void runtime.start(runtimeHost).then(() =>
-  createRoot(document.getElementById("root")!).render(
-    <StrictMode>
-      <UserDataProvider>
-        <NoteRendered />
-        <QueryClientProvider client={queryClient}>
-          <RouterProvider navigate={to => navigate(to)}>
-            <Router hook={useLocation} searchHook={useSearch}>
-              <Routes />
-            </Router>
-            <Toaster
-              position="top-center"
-              mobileOffset={{ top: "calc(env(safe-area-inset-top) + 16px)" }}
-              toastOptions={{ classNames: { toast: "cn-toast", description: "text-muted-foreground!" } }}
-            />
-          </RouterProvider>
-        </QueryClientProvider>
-      </UserDataProvider>
-    </StrictMode>
-  )
+runtime.start(runtimeHost)
+createRoot(document.getElementById("root")!).render(
+  <StrictMode>
+    <UserDataProvider>
+      <NoteRendered />
+      <QueryClientProvider client={queryClient}>
+        <RouterProvider navigate={to => navigate(to)}>
+          <Router hook={useLocation} searchHook={useSearch}>
+            <Routes />
+          </Router>
+          <Toaster
+            position="top-center"
+            mobileOffset={{ top: "calc(env(safe-area-inset-top) + 16px)" }}
+            toastOptions={{ classNames: { toast: "cn-toast", description: "text-muted-foreground!" } }}
+          />
+        </RouterProvider>
+      </QueryClientProvider>
+    </UserDataProvider>
+  </StrictMode>
 )

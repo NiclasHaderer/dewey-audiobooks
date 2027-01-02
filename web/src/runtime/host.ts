@@ -1,6 +1,6 @@
 import type { Api, BookDetailed, useSession } from "@dewey/client"
 import type { serverOrigin, serverUrl } from "@dewey/client/server"
-import type { authorizationHeader, authorizedFetch } from "@dewey/client/session"
+import type { authorizedFetch } from "@dewey/client/session"
 import type { playback } from "@dewey/playback"
 import type { BookRef } from "./book-files"
 
@@ -10,7 +10,6 @@ export interface Host {
   server: {
     origin: typeof serverOrigin
     url: typeof serverUrl
-    authorization: typeof authorizationHeader
     fetch: typeof authorizedFetch
     onSessionChange: typeof useSession.subscribe
     setBookProgress: typeof Api.setBookProgress
