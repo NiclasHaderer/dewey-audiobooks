@@ -28,7 +28,7 @@ import org.jsoup.nodes.Element
 import java.time.Duration
 
 class AudibleMetadataAgent(
-    private val imageSize: Int = 500,
+    private val imageSize: Int = 1200,
 ) : SearchBasedMetadataAgent() {
     private val http =
         MetadataHttpClient("Audible", throttle = ThrottleConfig(requests = 1, window = Duration.ofSeconds(3)))
