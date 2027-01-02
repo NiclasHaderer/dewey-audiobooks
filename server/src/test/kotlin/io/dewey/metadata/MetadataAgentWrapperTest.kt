@@ -1,12 +1,12 @@
 package io.dewey.metadata
 
 import io.dewey.metadata.responses.MetadataRegion
-import io.dewey.metadata.responses.MetadataSearchAuthor
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 
 class MetadataAgentWrapperTest {
@@ -72,13 +72,10 @@ class MetadataAgentWrapperTest {
         authorsByBook: Map<String, String>,
     ) = FakeMetadataAgent(
         name = name,
-        hits = authorsByBook.keys.map { searchHit(it, title = "Playing with Fire", provider = name) },
-        resolveBook = { id ->
-            val author = authorsByBook.getValue(id)
-            testBook(id, name).copy(
-                authors = listOf(MetadataSearchAuthor(testId(author, name), author, "link/$author")),
-            )
-        },
+        hits =
+            authorsByBook.map { (id, author) ->
+                searchHit(id, title = "Playing with Fire", authors = listOf(author), provider = name)
+            },
     )
 
     @Test
@@ -146,25 +143,40 @@ class MetadataAgentWrapperTest {
         }
 
     @Test
+    fun `a search skips an agent that is unavailable and only fails when no other one has a result`() =
+        runBlocking {
+            val paused =
+                FakeMetadataAgent(beforeSearch = { throw MetadataProviderUnavailableException("Audible is paused") })
+
+            val books = MetadataAgentWrapper(listOf(paused, openLibrary)).getBookByName("b", MetadataRegion.US)
+
+            assertEquals(listOf("b"), books.toList().map { it.id.itemID })
+            val nothingElse = MetadataAgentWrapper(listOf(paused, FakeMetadataAgent()))
+            assertFailsWith<MetadataProviderUnavailableException> {
+                nothingElse.getBookByName("b", MetadataRegion.US).toList()
+            }
+            Unit
+        }
+
+    @Test
     fun `combining fills the fields the preferred agent left empty`() =
         runBlocking {
             val preferred =
                 FakeMetadataAgent(
                     name = "audible",
-                    hits = listOf(searchHit("a", provider = "audible")),
-                    resolveBook = { testBook(it, "audible").copy(publisher = "Audible Studios") },
+                    hits = listOf(testBook("a", "audible").copy(publisher = "Audible Studios")),
                 )
             val other =
                 FakeMetadataAgent(
                     name = "openLibrary",
-                    hits = listOf(searchHit("b", provider = "openLibrary")),
-                    resolveBook = {
-                        testBook(it, "openLibrary").copy(
-                            publisher = "Penguin",
-                            isbn = "9780000000000",
-                            narrators = listOf("Ada"),
-                        )
-                    },
+                    hits =
+                        listOf(
+                            testBook("b", "openLibrary").copy(
+                                publisher = "Penguin",
+                                isbn = "9780000000000",
+                                narrators = listOf("Ada"),
+                            ),
+                        ),
                 )
 
             val match =

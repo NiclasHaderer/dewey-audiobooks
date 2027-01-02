@@ -2,6 +2,7 @@ package io.dewey.server.repositories
 
 import io.dewey.metadata.FakeMetadataAgent
 import io.dewey.metadata.MetadataAgents
+import io.dewey.metadata.MetadataProviderUnavailableException
 import io.dewey.metadata.searchHit
 import io.dewey.models.NamedMetadataAgent
 import io.dewey.server.DeweyTest
@@ -21,11 +22,13 @@ import org.jetbrains.exposed.v1.jdbc.transactions.transaction
 import org.koin.dsl.module
 import org.koin.mp.KoinPlatform.getKoin
 import java.nio.file.Path
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.io.path.absolutePathString
 import kotlin.io.path.isDirectory
 import kotlin.test.Test
 import kotlin.test.assertTrue
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
@@ -56,10 +59,39 @@ class AutoMatchOnScanTest : DeweyTest() {
     }
 
     @Test
-    fun `stopping the background work interrupts a match that is waiting on its provider`() {
-        val agent = FakeMetadataAgent(hits = hits, resolveBook = { awaitCancellation() })
+    fun `a match waits for a provider that refuses requests and then tries again`() {
+        val refusals = AtomicInteger(3)
+        val agent =
+            FakeMetadataAgent(
+                hits = hits,
+                beforeSearch = {
+                    if (refusals.getAndDecrement() > 0) {
+                        throw MetadataProviderUnavailableException("busy", retryAfter = 10.milliseconds)
+                    }
+                },
+            )
         scanFakeLibrary(agent)
-        eventually(describe = { "a match to ask the provider for a book" }) { agent.bookLookups.isNotEmpty() }
+
+        eventually(describe = { "the refused books to be matched, ${matched()} of ${books()} are" }) {
+            matched() == books()
+        }
+    }
+
+    @Test
+    fun `refused authors and series do not hold up the books`() {
+        val refusal = MetadataProviderUnavailableException("blocked", retryAfter = 1.hours)
+        scanFakeLibrary(
+            FakeMetadataAgent(hits = hits, resolveAuthor = { throw refusal }, resolveSeries = { throw refusal }),
+        )
+
+        eventually(describe = { "the books to be matched, ${matched()} of ${books()} are" }) { matched() == books() }
+    }
+
+    @Test
+    fun `stopping the background work interrupts a match that is waiting on its provider`() {
+        val agent = FakeMetadataAgent(hits = hits, beforeSearch = { awaitCancellation() })
+        scanFakeLibrary(agent)
+        eventually(describe = { "a match to ask the provider for a book" }) { agent.searchCalls.get() > 0 }
 
         val start = System.nanoTime()
         getKoin().get<CoroutineScope>().stop()

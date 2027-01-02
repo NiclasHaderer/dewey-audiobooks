@@ -58,7 +58,7 @@ class AudiobookDbMetadataAgent(
             // The releases are answered best match first, so the narrator is all that reorders them.
             val hits =
                 searchBooks(region = region, keywords = keywords, title = bookName, language = language)
-                    .narratorFirst(narrator)
+                    .narratorFirst(narrator) { it.narrators }
             emitAll(resolveInWindows(hits.map { it.id.itemID }) { getBookByID(name, it, region) })
         }
 

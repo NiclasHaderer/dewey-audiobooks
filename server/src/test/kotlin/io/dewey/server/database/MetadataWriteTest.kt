@@ -206,20 +206,10 @@ class MetadataWriteTest : DeweyTest() {
 
     @Test
     fun `a match neither touches a locked field nor overwrites the files the library prefers`() {
-        val hit = searchHit("A Book", authors = listOf("An Author"))
-        val agent =
-            FakeMetadataAgent(
-                hits = listOf(hit),
-                resolveBook = {
-                    testBook(it).copy(
-                        title = "Agent Title",
-                        authors = hit.authors,
-                        description = "From the agent",
-                        isbn = "123",
-                        asin = "B000000123",
-                    )
-                },
-            )
+        val hit =
+            searchHit("A Book", title = "Agent Title", authors = listOf("An Author"))
+                .copy(description = "From the agent", isbn = "123", asin = "B000000123")
+        val agent = FakeMetadataAgent(hits = listOf(hit))
         useAgent(agent)
         val preferring =
             newLibrary(
@@ -517,13 +507,8 @@ class MetadataWriteTest : DeweyTest() {
 
     @Test
     fun `an edited field survives a match and follows the next one once unlocked`() {
-        val hit = searchHit("A Book", authors = listOf("An Author"))
-        useAgent(
-            FakeMetadataAgent(
-                hits = listOf(hit),
-                resolveBook = { testBook(it).copy(authors = hit.authors, description = "From the agent") },
-            ),
-        )
+        val hit = searchHit("A Book", authors = listOf("An Author")).copy(description = "From the agent")
+        useAgent(FakeMetadataAgent(hits = listOf(hit)))
         trackManager.insert(scan(description = "From the tags"), libId)
         val id = bookId()
         bookRepository.modifyBlocking(userId, id, libId, bookUpdate(description = "Mine"))

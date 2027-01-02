@@ -1,9 +1,11 @@
 package io.dewey.metadata
 
+import io.dewey.server.common.Answer
 import io.dewey.server.common.OutboundHttpClient
 import io.dewey.server.common.RequestFailed
 import io.github.oshai.kotlinlogging.KotlinLogging.logger
 import io.ktor.http.Headers
+import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.Url
 import io.ktor.http.headers
@@ -15,16 +17,23 @@ import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import java.io.IOException
 import java.time.Duration
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.Duration as KotlinDuration
 
 private const val MAX_LOGGED_BODY = 500
 private const val MAX_METADATA_DOWNLOAD_BYTES = 16 * 1024 * 1024L
 private const val CACHE_KEY_SEPARATOR = "--dewey--"
 
-/** A provider could not be reached or answered something unusable. Distinct from it not having the requested item. */
+/**
+ * A provider could not be reached or answered something unusable. Distinct from it not having the requested item.
+ * [retryAfter] is only set if the same request can work later.
+ */
 class MetadataProviderUnavailableException(
     message: String,
     cause: Throwable? = null,
+    val retryAfter: KotlinDuration? = null,
 ) : IOException(message, cause)
 
 /** At most [requests] requests are started within any [window]. */
@@ -38,11 +47,12 @@ internal class MetadataHttpClient(
     throttle: ThrottleConfig? = null,
     private val defaultHeaders: Headers = Headers.Empty,
     private val credentials: Headers = Headers.Empty,
+    private val http: OutboundHttpClient = OutboundHttpClient(),
 ) {
     private val throttle = throttle?.let { RequestThrottle(it) }
     private val cache = ResponseCache()
 
-    private val http = OutboundHttpClient()
+    private val backoffs = ConcurrentHashMap<String, Backoff>()
     private val log = logger {}
 
     val json = Json { ignoreUnknownKeys = true }
@@ -73,32 +83,76 @@ internal class MetadataHttpClient(
         url: Url,
         extraHeaders: Headers,
     ): String? {
-        throttle?.awaitSlot()
-        val answer =
-            try {
-                val headers =
-                    headers {
-                        appendAll(defaultHeaders)
-                        appendAll(extraHeaders)
-                    }
-                http.get(url, MAX_METADATA_DOWNLOAD_BYTES, headers, credentials)
-            } catch (e: RequestFailed) {
-                log.debug(e) { "$providerName request to $url failed" }
-                throw MetadataProviderUnavailableException("$providerName request to $url failed: ${e.message}", e)
-            }
-
-        if (answer.status == HttpStatusCode.NotFound) {
-            log.debug { "$providerName has nothing at $url" }
-            return null
-        }
+        val answer = sendUnlessPaused(url, extraHeaders)
+        if (answer.status == HttpStatusCode.NotFound) return null
         if (!answer.status.isSuccess()) {
-            log.debug {
-                "$providerName request to $url returned ${answer.status}: ${answer.text().take(MAX_LOGGED_BODY)}"
-            }
             throw MetadataProviderUnavailableException("$providerName request to $url returned ${answer.status}")
         }
         return answer.text()
     }
+
+    /** A host that refuses a request or cannot be reached is paused, and gets no new requests until that is over. */
+    private suspend fun sendUnlessPaused(
+        url: Url,
+        extraHeaders: Headers,
+    ): Answer {
+        val backoff = backoffs.computeIfAbsent(url.host) { Backoff() }
+        backoff.remaining()?.let {
+            throw MetadataProviderUnavailableException(
+                "${url.host} refused a request or could not be reached, so it is paused for another " +
+                    "${it.inWholeSeconds + 1}s",
+                retryAfter = it,
+            )
+        }
+
+        val answer =
+            try {
+                send(url, extraHeaders)
+            } catch (e: RequestFailed) {
+                log.debug(e) { "$providerName request to $url failed" }
+                // Other failures are about this one URL and not the host
+                val wait = if (e.cause is IOException) backoff.pause(url, "could not be reached") else null
+                throw MetadataProviderUnavailableException(
+                    "$providerName request to $url failed: ${e.message}",
+                    e,
+                    wait,
+                )
+            }
+        if (answer.status.isRefusal()) {
+            throw MetadataProviderUnavailableException(
+                "$providerName request to $url returned ${answer.status}",
+                retryAfter = backoff.pause(url, "answered ${answer.status}", answer.headers.retryAfter()),
+            )
+        }
+        if (backoff.answered()) log.info { "$providerName answers again at ${url.host}" }
+        return answer
+    }
+
+    private suspend fun send(
+        url: Url,
+        extraHeaders: Headers,
+    ): Answer {
+        throttle?.awaitSlot()
+        val headers =
+            headers {
+                appendAll(defaultHeaders)
+                appendAll(extraHeaders)
+            }
+        val answer = http.get(url, MAX_METADATA_DOWNLOAD_BYTES, headers, credentials)
+        if (!answer.status.isSuccess()) {
+            log.debug {
+                "$providerName request to $url returned ${answer.status}: ${answer.text().take(MAX_LOGGED_BODY)}"
+            }
+        }
+        return answer
+    }
+
+    private fun Backoff.pause(
+        url: Url,
+        reason: String,
+        requested: KotlinDuration? = null,
+    ): KotlinDuration =
+        refused(requested).also { log.warn { "$providerName $reason, so ${url.host} gets no requests for $it" } }
 
     /** An answer which is not the expected JSON is a failure and not an empty result. */
     suspend inline fun <reified T : Any> getJson(url: Url): T? =
@@ -113,6 +167,11 @@ internal class MetadataHttpClient(
             }
         }
 }
+
+private fun HttpStatusCode.isRefusal() =
+    this == HttpStatusCode.TooManyRequests || this == HttpStatusCode.Forbidden || value >= 500
+
+private fun Headers.retryAfter(): KotlinDuration? = get(HttpHeaders.RetryAfter)?.toLongOrNull()?.seconds
 
 /** Starts requests in the order they arrive. */
 internal class RequestThrottle(

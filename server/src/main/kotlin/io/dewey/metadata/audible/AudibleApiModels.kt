@@ -80,6 +80,9 @@ internal data class AudibleApiProduct(
     @SerialName("issue_date") val issueDate: String? = null,
     @SerialName("product_images") val productImages: Map<String, String> = emptyMap(),
 ) {
+    /** Audible lists a whole series as a product too, next to its books. */
+    val isSeries get() = contentDeliveryType == "BookSeries"
+
     fun toMetadataBook(
         region: AudibleRegions,
         imageSize: Int,

@@ -8,9 +8,11 @@ import io.dewey.metadata.responses.MetadataRegion
 import io.dewey.metadata.responses.MetadataSeries
 import io.github.oshai.kotlinlogging.KotlinLogging.logger
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.onEach
 
 private val log = logger {}
 
@@ -146,10 +148,23 @@ class MetadataAgentWrapper(
     /**
      * Every agent hands out its results best match first, so they are concatenated instead of ranked again: ranking
      * across agents would mean resolving every result of every agent before the first one can be handed out.
+     * An unavailable agent only fails the query if no other one has a result.
      */
     private fun <T> fromEachAgent(query: (MetadataAgent) -> Flow<T>): Flow<T> =
         flow {
-            agentList.forEach { emitAll(query(it)) }
+            var hasResult = false
+            var failure: MetadataProviderUnavailableException? = null
+            agentList.forEach { agent ->
+                val results =
+                    query(agent)
+                        .onEach { hasResult = true }
+                        .catch {
+                            failure = it as? MetadataProviderUnavailableException ?: throw it
+                            log.warn { "Searching without ${agent.name}: ${it.message}" }
+                        }
+                emitAll(results)
+            }
+            if (!hasResult) failure?.let { throw it }
         }
 
     private fun agent(providerId: String): MetadataAgent? {

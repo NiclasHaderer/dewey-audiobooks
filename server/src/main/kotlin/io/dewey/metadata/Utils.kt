@@ -1,6 +1,5 @@
 package io.dewey.metadata
 
-import io.dewey.metadata.responses.MetadataSearchBook
 import io.dewey.metadata.responses.MetadataSearchCount
 import io.github.oshai.kotlinlogging.KotlinLogging.logger
 import io.ktor.http.Parameters
@@ -109,9 +108,12 @@ internal fun <T> resolveInWindows(
         }
     }
 
-internal fun List<MetadataSearchBook>.narratorFirst(narrator: String?): List<MetadataSearchBook> {
+internal fun <T> List<T>.narratorFirst(
+    narrator: String?,
+    narrators: (T) -> List<String>,
+): List<T> {
     if (narrator.isNullOrBlank()) return this
-    return sortedByDescending { hit -> hit.narrators.any { isSameName(narrator, it) } }
+    return sortedByDescending { hit -> narrators(hit).any { isSameName(narrator, it) } }
 }
 
 private const val NAME_MATCH_THRESHOLD = 80

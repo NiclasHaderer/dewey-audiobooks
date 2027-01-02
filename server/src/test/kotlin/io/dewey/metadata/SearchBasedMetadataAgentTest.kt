@@ -2,14 +2,13 @@ package io.dewey.metadata
 
 import io.dewey.metadata.responses.MetadataRegion
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
 /**
- * A lookup by name resolves one provider ID per result, so what matters is how many of them a caller has to pay for.
+ * An author or a series costs a lookup per result, so what matters is how many of them a caller has to pay for.
  */
 class SearchBasedMetadataAgentTest {
     private fun agentFor(vararg hits: String) = FakeMetadataAgent(hits = hits.map { searchHit(it) })
@@ -26,51 +25,31 @@ class SearchBasedMetadataAgentTest {
         }
 
     @Test
-    fun `taking the best match resolves one window instead of every hit`() =
+    fun `the books of a search are not looked up again`() =
         runBlocking {
-            val provider = agentFor(*Array(20) { "book-$it" })
-
-            val best = provider.getBookByName("book-0", MetadataRegion.US).first()
-
-            assertEquals("book-0", best.id.itemID)
-            assertEquals(1, provider.searchCalls.get())
-            assertEquals(5, provider.bookLookups.size)
-        }
-
-    @Test
-    fun `the second window is only resolved once the first one is used up`() =
-        runBlocking {
-            val provider = agentFor(*Array(20) { "book-$it" })
-
-            provider.getBookByName("book-0", MetadataRegion.US).take(6).toList()
-
-            assertEquals(10, provider.bookLookups.size)
-        }
-
-    @Test
-    fun `collecting everything resolves every hit once, best match first`() =
-        runBlocking {
-            val provider = agentFor("Moby Dick", "Dick", "Moby Dick and Friends")
+            val provider = agentFor("Moby Dick", "Dick", "Moby Dick and Friends", "Dick")
 
             val books = provider.getBookByName("Moby Dick", MetadataRegion.US).toList()
 
-            assertEquals("Moby Dick", books.first().id.itemID)
-            assertEquals(3, books.size)
-            assertEquals(3, provider.bookLookups.size)
+            assertEquals(listOf("Moby Dick", "Dick", "Moby Dick and Friends"), books.map { it.id.itemID })
+            assertEquals(1, provider.searchCalls.get())
+            assertEquals(emptyList(), provider.bookLookups)
         }
 
     @Test
-    fun `hits which cannot be resolved are skipped instead of ending the flow`() =
+    fun `the best author is the only one looked up`() =
         runBlocking {
             val provider =
-                FakeMetadataAgent(
-                    hits = listOf("a", "b", "c").map { searchHit(it) },
-                    resolveBook = { if (it == "a") null else testBook(it) },
-                )
+                FakeMetadataAgent(hits = listOf(searchHit("book", authors = listOf("Twain", "Warner", "Paine"))))
 
-            val books = provider.getBookByName("a", MetadataRegion.US).toList()
-
-            assertEquals(listOf("b", "c"), books.map { it.id.itemID })
+            assertEquals(
+                "Twain",
+                provider
+                    .getAuthorByName("Twain", MetadataRegion.US)
+                    .first()
+                    .id.itemID,
+            )
+            assertEquals(listOf("Twain@US"), provider.authorLookups)
         }
 
     @Test

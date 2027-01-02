@@ -1,5 +1,6 @@
 package io.dewey.server.schedules
 
+import io.dewey.metadata.MetadataProviderUnavailableException
 import io.dewey.openapi.ktor.errors.ErrorResponse
 import io.dewey.server.database.tables.AuthorTable
 import io.dewey.server.database.tables.BookTable
@@ -16,6 +17,9 @@ import io.dewey.server.repositories.BookRepository
 import io.dewey.server.repositories.SeriesRepository
 import io.github.oshai.kotlinlogging.KotlinLogging.logger
 import io.ktor.http.HttpStatusCode
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import org.jetbrains.exposed.v1.core.Column
 import org.jetbrains.exposed.v1.core.Transaction
 import org.jetbrains.exposed.v1.core.and
@@ -43,16 +47,21 @@ data class AutoMatchRequest(
     val entity: MatchableEntity,
     val id: Uuid,
     val libraryId: Uuid,
+    val retries: Int = 0,
 )
 
 private val SYSTEM_USER = Uuid.NIL
 
 private const val WORKERS = 2
 
+private const val MAX_RETRIES = 5
+
 class AutoMatcher : KoinComponent {
     private val bookRepository: BookRepository by inject()
     private val authorRepository: AuthorRepository by inject()
     private val seriesRepository: SeriesRepository by inject()
+
+    private val scope by inject<CoroutineScope>()
 
     private val log = logger {}
 
@@ -62,9 +71,7 @@ class AutoMatcher : KoinComponent {
             concurrency = WORKERS,
             subject = { request: AutoMatchRequest -> TaskSubject.Item(request.libraryId, request.entity, request.id) },
         ) { request ->
-            runCatching { match(request) }
-                .onFailure { if (it !is CancellationException) log.error(it) { "Could not auto match $request" } }
-                .getOrThrow()
+            runCatching { match(request) }.onFailure { retryOrLog(request, it) }.getOrThrow()
         }
 
     private val jobs by inject<JobQueue>()
@@ -83,6 +90,23 @@ class AutoMatcher : KoinComponent {
         )
     }
 
+    private fun retryOrLog(
+        request: AutoMatchRequest,
+        failure: Throwable,
+    ) {
+        if (failure is CancellationException) return
+        val wait = (failure as? MetadataProviderUnavailableException)?.retryAfter
+        if (wait == null || request.retries == MAX_RETRIES) {
+            log.error(failure) { "Could not auto match $request" }
+            return
+        }
+        // Waiting in the queue would block all the other matches
+        scope.launch {
+            delay(wait)
+            requests.send(request.copy(retries = request.retries + 1))
+        }
+    }
+
     private suspend fun match(request: AutoMatchRequest) {
         if (transaction { alreadyMatched(request) }) return
         try {
@@ -91,9 +115,10 @@ class AutoMatcher : KoinComponent {
                 MatchableEntity.AUTHOR -> authorRepository.autoMatch(SYSTEM_USER, request.id, request.libraryId)
                 MatchableEntity.SERIES -> seriesRepository.autoMatch(SYSTEM_USER, request.id, request.libraryId)
             }
+            log.info { "Matched ${request.entity} ${request.id}" }
         } catch (e: ErrorResponse) {
             if (e.status != HttpStatusCode.NotFound) throw e
-            log.debug { "No match for ${request.entity} ${request.id}: ${e.error}" }
+            log.info { "No match for ${request.entity} ${request.id}: ${e.error}" }
         }
     }
 
@@ -109,6 +134,7 @@ class AutoMatcher : KoinComponent {
                             .map { AutoMatchRequest(entity, it[table.id].value, library.id) }
                     }
                 }
+            log.info { "Matching ${unmatched.size} items without a match in library ${library.id}" }
             unmatched.forEach(::add)
         }
 

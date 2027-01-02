@@ -13,7 +13,6 @@ import io.dewey.metadata.responses.MetadataBook
 import io.dewey.metadata.responses.MetadataChapters
 import io.dewey.metadata.responses.MetadataLanguage
 import io.dewey.metadata.responses.MetadataRegion
-import io.dewey.metadata.responses.MetadataSearchBook
 import io.dewey.metadata.responses.MetadataSearchCount
 import io.dewey.metadata.responses.MetadataSeries
 import io.dewey.metadata.toResultCount
@@ -29,7 +28,7 @@ import org.jsoup.nodes.Element
 import java.time.Duration
 
 class AudibleMetadataAgent(
-    private val imageSize: Int = 500,
+    private val imageSize: Int = 1200,
 ) : SearchBasedMetadataAgent() {
     private val http =
         MetadataHttpClient("Audible", throttle = ThrottleConfig(requests = 1, window = Duration.ofSeconds(3)))
@@ -47,7 +46,7 @@ class AudibleMetadataAgent(
         narrator: String?,
         language: MetadataLanguage?,
         pageSize: MetadataSearchCount?,
-    ): List<MetadataSearchBook> {
+    ): List<MetadataBook> {
         val audibleRegion = AudibleRegions.from(region)
         val languageName = language?.name?.lowercase()
         val resultCount = pageSize?.toResultCount(AUDIBLE_API_MAX_RESULTS)
@@ -78,8 +77,9 @@ class AudibleMetadataAgent(
         // A marketplace serves more than one language and the catalog endpoint cannot filter by it
         return products
             .filter { languageName == null || it.language.equals(languageName, ignoreCase = true) }
+            .filter { !it.isSeries }
             .let { if (resultCount == null) it else it.take(resultCount) }
-            .map { it.toMetadataSearchBook(audibleRegion, imageSize) }
+            .map { it.toMetadataBook(audibleRegion, imageSize) }
             .filter { !it.title.isNullOrBlank() }
     }
 
@@ -96,8 +96,7 @@ class AudibleMetadataAgent(
     ): MetadataBook? {
         val audibleRegion = AudibleRegions.from(region)
         val product = getProduct(audibleRegion, bookId) ?: return null
-        // The ASIN of a series resolves to a placeholder product, which is not a book
-        if (product.contentDeliveryType == AUDIBLE_SERIES_DELIVERY_TYPE) return null
+        if (product.isSeries) return null
         return product.toMetadataBook(audibleRegion, imageSize)
     }
 
@@ -133,7 +132,7 @@ class AudibleMetadataAgent(
         val audibleRegion = AudibleRegions.from(region)
         val series = getProduct(audibleRegion, seriesId, listOf("relationships")) ?: return null
         // Audible returns a regular product for every ASIN, so make sure this one actually is a series
-        if (series.contentDeliveryType != AUDIBLE_SERIES_DELIVERY_TYPE) return null
+        if (!series.isSeries) return null
 
         val bookAsins = series.seriesBookAsins()
         val books = getProducts(audibleRegion, bookAsins)
@@ -269,8 +268,6 @@ class AudibleMetadataAgent(
         private const val AUDIBLE_API_ASIN_BATCH_SIZE = 50
 
         private const val AUDIBLE_API_MAX_RESULTS = 50
-
-        private const val AUDIBLE_SERIES_DELIVERY_TYPE = "BookSeries"
 
         private val productResponseGroups =
             listOf(

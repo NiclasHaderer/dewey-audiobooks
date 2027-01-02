@@ -212,7 +212,7 @@ class LibraryImportPipelineTest : DeweyTest() {
     }
 
     @Test
-    fun `libraries are scanned when the schedule says so`() {
+    fun `libraries are scanned and their leftovers matched when the schedule says so`() {
         val schedule = ScanSchedule(ClockBeforeNoon())
         getKoin().loadModules(listOf(module { single { schedule } }), allowOverride = true)
         schedule.change("* * * * *")
@@ -220,10 +220,10 @@ class LibraryImportPipelineTest : DeweyTest() {
         // Only added now, so the scan at startup does not know it
         val id = library(dataDir.resolve("library").also { it.createDirectories() })
 
-        eventually(describe = { "a scan of the library on schedule" }) {
-            runBlocking { getKoin().get<JobQueue>().watch(Duration.ZERO).first() }
-                .changed
-                .any { it.kind == JobKind.Scan(id, reanalyze = false, ScanReason.SCHEDULE) }
+        eventually(describe = { "a scan and an auto match of the library on schedule" }) {
+            val kinds =
+                runBlocking { getKoin().get<JobQueue>().watch(Duration.ZERO).first() }.changed.map { it.kind }
+            JobKind.Scan(id, reanalyze = false, ScanReason.SCHEDULE) in kinds && JobKind.AutoMatch(id) in kinds
         }
     }
 

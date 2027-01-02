@@ -10,7 +10,7 @@ class NarratorFirstTest {
     private fun order(
         narrator: String?,
         vararg narrators: Pair<String, String>,
-    ) = hits(*narrators).narratorFirst(narrator).map { it.id.itemID }
+    ) = hits(*narrators).narratorFirst(narrator) { it.narrators }.map { it.id.itemID }
 
     @Test
     fun `the edition read by the narrator comes first`() {
