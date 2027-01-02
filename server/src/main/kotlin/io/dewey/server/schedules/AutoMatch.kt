@@ -26,6 +26,7 @@ import org.jetbrains.exposed.v1.core.and
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.core.isNull
 import org.jetbrains.exposed.v1.core.statements.StatementInterceptor
+import org.jetbrains.exposed.v1.jdbc.andWhere
 import org.jetbrains.exposed.v1.jdbc.select
 import org.jetbrains.exposed.v1.jdbc.transactions.TransactionManager
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
@@ -47,6 +48,7 @@ data class AutoMatchRequest(
     val entity: MatchableEntity,
     val id: Uuid,
     val libraryId: Uuid,
+    val rematch: Boolean = false,
     val retries: Int = 0,
 )
 
@@ -76,7 +78,7 @@ class AutoMatcher : KoinComponent {
 
     private val jobs by inject<JobQueue>()
 
-    private val requests by lazy { jobs.batching(JobKind.AutoMatch(null), matches) }
+    private val requests by lazy { jobs.batching(JobKind.AutoMatch(null, rematch = false), matches) }
 
     // The matcher reads through its own connection, which cannot see the new row before the commit
     context(_: Transaction)
@@ -108,7 +110,7 @@ class AutoMatcher : KoinComponent {
     }
 
     private suspend fun match(request: AutoMatchRequest) {
-        if (transaction { alreadyMatched(request) }) return
+        if (!request.rematch && transaction { alreadyMatched(request) }) return
         try {
             when (request.entity) {
                 MatchableEntity.BOOK -> bookRepository.autoMatch(SYSTEM_USER, request.id, request.libraryId)
@@ -122,20 +124,25 @@ class AutoMatcher : KoinComponent {
         }
     }
 
-    fun matchUnmatched(library: LibraryEntityModel): JobHandle<Unit> =
-        jobs.run(JobKind.AutoMatch(library.id), matches, dedup = true) {
-            val unmatched =
+    /** Matches what has no match yet, or with [rematch] everything in the library. */
+    fun match(
+        library: LibraryEntityModel,
+        rematch: Boolean,
+    ): JobHandle<Unit> =
+        jobs.run(JobKind.AutoMatch(library.id, rematch), matches, dedup = true) {
+            val items =
                 transaction {
                     MatchableEntity.entries.flatMap { entity ->
                         val table = entity.table
                         table
                             .select(table.id)
-                            .where { (table.library eq library.id) and entity.provider.isNull() and table.visible }
-                            .map { AutoMatchRequest(entity, it[table.id].value, library.id) }
+                            .where { (table.library eq library.id) and table.visible }
+                            .apply { if (!rematch) andWhere { entity.provider.isNull() } }
+                            .map { AutoMatchRequest(entity, it[table.id].value, library.id, rematch) }
                     }
                 }
-            log.info { "Matching ${unmatched.size} items without a match in library ${library.id}" }
-            unmatched.forEach(::add)
+            log.info { "Matching ${items.size} items in library ${library.id}, rematch: $rematch" }
+            items.forEach(::add)
         }
 
     context(_: Transaction)

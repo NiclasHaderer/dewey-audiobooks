@@ -57,8 +57,10 @@ sealed interface JobKind {
     @Serializable
     @SerialName("auto-match")
     data class AutoMatch(
-        @Description("The library whose unmatched items were asked for, or none for items that were just added")
+        @Description("The library whose items were asked for, or none for items that were just added")
         val libraryId: Uuid?,
+        @Description("Items that already have a match are matched again")
+        val rematch: Boolean,
     ) : JobKind
 
     fun sameWorkAs(other: JobKind) =

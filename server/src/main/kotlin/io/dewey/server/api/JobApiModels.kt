@@ -46,6 +46,8 @@ sealed interface StartJobs : ValidateObject {
     @Serializable
     @SerialName("auto-match")
     data class AutoMatch(
+        @Description("Match everything again, not only what has no match yet")
+        val rematch: Boolean = false,
         override val libraryIds: List<Uuid>? = null,
     ) : StartJobs
 

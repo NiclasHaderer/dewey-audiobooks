@@ -3,6 +3,10 @@ package io.dewey.server.api
 import io.dewey.client.models.StartJobs
 import io.dewey.client.models.StartJobsAutoMatch
 import io.dewey.client.models.StartJobsScan
+import io.dewey.metadata.FakeMetadataAgent
+import io.dewey.metadata.MetadataAgents
+import io.dewey.metadata.searchHit
+import io.dewey.models.NamedMetadataAgent
 import io.dewey.server.DeweyTest
 import io.dewey.server.api
 import io.dewey.server.bearer
@@ -23,8 +27,10 @@ import io.ktor.server.testing.ApplicationTestBuilder
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import org.jetbrains.exposed.v1.core.eq
+import org.jetbrains.exposed.v1.jdbc.selectAll
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
 import org.jetbrains.exposed.v1.jdbc.update
+import org.koin.dsl.module
 import org.koin.mp.KoinPlatform.getKoin
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -73,11 +79,26 @@ class JobApiTest : DeweyTest() {
             newSeries("A Series", picked)
             newBook("Elsewhere", other)
 
-            assertEquals(HttpStatusCode.Accepted, start(StartJobsAutoMatch(listOf(picked))))
+            assertEquals(HttpStatusCode.Accepted, start(StartJobsAutoMatch(listOf(picked), rematch = false)))
             assertEquals(
-                listOf(JobKind.AutoMatch(picked) to 3),
+                listOf(JobKind.AutoMatch(picked, rematch = false) to 3),
                 finishedAutoMatches().map { it.kind to it.progress.total },
             )
+        }
+
+    @Test
+    fun `a rematch also matches what already has a match`() =
+        deweyServer {
+            val agent = FakeMetadataAgent(hits = listOf(searchHit("Matched")))
+            getKoin().loadModules(listOf(module { single { MetadataAgents(listOf(agent)) } }), allowOverride = true)
+            val library = newLibrary("library", metadataAgents = listOf(NamedMetadataAgent("fake")))
+            val matched = newBook("Matched", library)
+            transaction { BookTable.update({ BookTable.id eq matched }) { it[BookTable.provider] = "audible" } }
+
+            assertEquals(HttpStatusCode.Accepted, start(StartJobsAutoMatch(listOf(library), rematch = true)))
+
+            assertEquals(JobKind.AutoMatch(library, rematch = true), finishedAutoMatches().single().kind)
+            assertEquals("fake", transaction { BookTable.selectAll().single()[BookTable.provider] })
         }
 
     @Test
