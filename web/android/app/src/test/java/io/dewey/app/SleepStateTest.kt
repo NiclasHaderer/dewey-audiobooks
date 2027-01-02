@@ -8,7 +8,7 @@ import org.junit.jupiter.api.Test
 
 class SleepStateTest {
     private val minute = 60_000L
-    private val timer = BookPlayer.SleepState(minutes = 15, endsAt = 15 * minute, afterChapter = false)
+    private val timer = SleepState(minutes = 15, endsAt = 15 * minute, afterChapter = false)
 
     @Test
     fun `a running timer starts over with its full length`() {
@@ -32,13 +32,13 @@ class SleepStateTest {
 
     @Test
     fun `there is nothing to start over without a timer or at the end of the chapter`() {
-        assertNull(BookPlayer.SleepState.OFF.restarted(now = minute))
-        assertNull(BookPlayer.SleepState(null, null, afterChapter = true).restarted(now = minute))
+        assertNull(SleepState.OFF.restarted(now = minute))
+        assertNull(SleepState(null, null, afterChapter = true).restarted(now = minute))
     }
 
     @Test
     fun `no timer and the end of the chapter are never over`() {
-        assertFalse(BookPlayer.SleepState.OFF.isOver(now = minute))
-        assertFalse(BookPlayer.SleepState(null, null, afterChapter = true).isOver(now = minute))
+        assertFalse(SleepState.OFF.isOver(now = minute))
+        assertFalse(SleepState(null, null, afterChapter = true).isOver(now = minute))
     }
 }

@@ -34,18 +34,18 @@ class ListeningSessionTracker {
             this.bookId = bookId
             session = null
         }
-        val current = session
-        val goesOn = current != null &&
-            now - current.endedAt in ZERO_TO_BREAK && abs(positionMs - current.endPositionMs) < JUMP_MS
-        if (current == null || !goesOn) {
+        val last = session
+        val goesOn = last != null &&
+            now - last.endedAt in ZERO_TO_BREAK && abs(positionMs - last.endPositionMs) < JUMP_MS
+        if (last == null || !goesOn) {
             session = ListeningSession(Uuid.random(), now, now, positionMs, positionMs, 0)
         } else {
-            val listenedMs = if (playing) (now - current.endedAt).inWholeMilliseconds else 0
+            val listenedMs = if (playing) (now - last.endedAt).inWholeMilliseconds else 0
             session =
-                current.copy(
+                last.copy(
                     endedAt = now,
                     endPositionMs = positionMs,
-                    listenedMs = current.listenedMs + listenedMs,
+                    listenedMs = last.listenedMs + listenedMs,
                 )
         }
         playing = true

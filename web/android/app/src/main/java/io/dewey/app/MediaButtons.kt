@@ -11,5 +11,5 @@ class MediaButtons : MediaButtonReceiver() {
     override fun shouldStartForegroundService(
         context: Context,
         intent: Intent,
-    ) = BookPlayer.hasBook(context)
+    ) = ProgressSaver.hasBook(context)
 }

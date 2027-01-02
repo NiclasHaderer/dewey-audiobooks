@@ -45,10 +45,9 @@ class BookDownloadWorker(
     override suspend fun doWork(): Result =
         withContext(Dispatchers.IO) {
             // Missing after a cancel, or when the app was killed right after the download finished.
-            val request =
-                runCatching { BookFolders.readRequest(dir) }.getOrNull() ?: return@withContext Result.failure()
+            val request = BookFolders.readRequest(dir) ?: return@withContext Result.failure()
             // Before the turn comes, because Android stops work without a notification after ten minutes.
-            showNotification(request.title, request.downloaded(dir).toFloat() / request.total)
+            showNotification(request.title, request.progress(dir))
             // WorkManager keeps the value of a run it stopped.
             setProgress(workDataOf(HAS_TURN to false))
             turn.withLock {
@@ -64,12 +63,12 @@ class BookDownloadWorker(
                     currentCoroutineContext().ensureActive()
                     when {
                         e is DownloadFailed -> {
-                            fail(e.message!!)
+                            fail(request, e.message!!)
                         }
 
                         isDiskFull(e) -> {
                             deleteFiles(request)
-                            fail(NO_SPACE)
+                            fail(request, NO_SPACE)
                         }
 
                         e is IOException -> {
@@ -77,7 +76,7 @@ class BookDownloadWorker(
                         }
 
                         else -> {
-                            fail(e.message ?: e.toString())
+                            fail(request, e.message ?: e.toString())
                         }
                     }
                 }
@@ -85,9 +84,12 @@ class BookDownloadWorker(
         }
 
     // A full phone cannot store the error either until the space of the deleted files is free, so it is tried again.
-    private fun fail(error: String): Result =
+    private fun fail(
+        request: BookFolders.DownloadRequest,
+        error: String,
+    ): Result =
         try {
-            BookFolders.writeError(dir, error)
+            BookFolders.writeRequest(dir, request.copy(error = error))
             Result.failure()
         } catch (e: IOException) {
             Result.retry()
@@ -127,7 +129,7 @@ class BookDownloadWorker(
         currentCoroutineContext().ensureActive()
         BookFolders.writeRecord(dir, request.record)
         File(dir, BookFolders.REQUEST).delete()
-        BookPlayer.downloaded(BookFolders.bookId(request.record))
+        BookPlayer.downloaded(BookFolders.bookIdOf(request.record))
     }
 
     private suspend fun report(
@@ -135,7 +137,7 @@ class BookDownloadWorker(
         progress: Float,
     ) {
         showNotification(request.title, progress)
-        BookFolders.onProgress?.invoke(dir.name, progress)
+        Downloads.onProgress?.invoke(Downloads.Progress(dir.name, progress))
     }
 
     // Android 12 and later refuse to start a foreground service from the background, which is where a retry after the
@@ -237,8 +239,6 @@ class BookDownloadWorker(
 
     companion object {
         const val DIR = "dir"
-        const val TAG = "book-download"
-
         const val WIFI_TAG = "wifi-only"
 
         // Whether this run has its turn. Until then WorkManager calls it running, but it waits for another book.

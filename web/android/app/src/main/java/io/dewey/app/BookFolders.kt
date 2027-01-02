@@ -15,14 +15,16 @@ object BookFolders {
     const val RECORD = "book.json"
     const val REQUEST = "download.json"
 
-    // Set while the app's page is open. The worker runs without it.
-    @Volatile
-    var onProgress: ((dir: String, progress: Float) -> Unit)? = null
-
     // File work stays off the bridge thread, and in one queue, so a remove cannot overtake the save before it.
     val disk: CoroutineDispatcher = Dispatchers.IO.limitedParallelism(1)
 
     fun root(context: Context) = File(context.filesDir, "books")
+
+    fun all(context: Context) =
+        root(context)
+            .listFiles()
+            .orEmpty()
+            .filter { it.isDirectory }
 
     // The page ends every file name in the id of its track or cover.
     fun findFile(
@@ -75,26 +77,24 @@ object BookFolders {
         val total get() = files.sumOf { it.size }.coerceAtLeast(1)
 
         fun downloaded(dir: File) = files.sumOf { file(dir, it.name).length() }
+
+        fun progress(dir: File) = downloaded(dir).toFloat() / total
     }
 
-    fun readRequest(dir: File): DownloadRequest = appJson.decodeFromString(File(dir, REQUEST).readText())
+    fun readRequest(dir: File): DownloadRequest? =
+        runCatching { appJson.decodeFromString<DownloadRequest>(File(dir, REQUEST).readText()) }.getOrNull()
 
     fun writeRequest(
         dir: File,
         request: DownloadRequest,
     ) = write(dir, REQUEST, appJson.encodeToString(request))
 
-    fun writeError(
-        dir: File,
-        error: String,
-    ) = writeRequest(dir, readRequest(dir).copy(error = error))
-
     fun writeRecord(
         dir: File,
         record: String,
     ) = write(dir, RECORD, record)
 
-    fun readRecord(dir: File): String? = runCatching { File(dir, RECORD).readText().also(::bookId) }.getOrNull()
+    fun readRecord(dir: File): String? = runCatching { File(dir, RECORD).readText().also(::bookIdOf) }.getOrNull()
 
     // All the app itself reads from a record.
     @Serializable
@@ -107,7 +107,7 @@ object BookFolders {
         )
     }
 
-    fun bookId(record: String): String = appJson.decodeFromString<Record>(record).book.id
+    fun bookIdOf(record: String): String = appJson.decodeFromString<Record>(record).book.id
 
     // Renamed into place, so a write cut off halfway leaves the previous version whole. Synced first, because after a
     // power loss the new name could otherwise point to an empty file.
