@@ -6,4 +6,6 @@ type AppSettingsUpdate struct {
 	WholeBookProgress      Patch[bool]              `json:"wholeBookProgress,omitzero"`
 	ContinueListeningWeeks Patch[int32]             `json:"continueListeningWeeks,omitzero"`
 	AutoSleep              Patch[AutoSleepSettings] `json:"autoSleep,omitzero"`
+	ResetSleepOnActivity   Patch[bool]              `json:"resetSleepOnActivity,omitzero"`
+	MotionSensitivity      Patch[MotionSensitivity] `json:"motionSensitivity,omitzero"`
 }

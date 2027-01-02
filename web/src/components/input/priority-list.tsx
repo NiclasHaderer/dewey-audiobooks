@@ -1,37 +1,13 @@
 import { GripVerticalIcon } from "lucide-react"
 import { Reorder, useDragControls } from "motion/react"
-import { FC, KeyboardEvent, ReactNode, useEffect, useId, useState } from "react"
+import { FC, KeyboardEvent, ReactNode, useId, useState } from "react"
 import { LabelledCheckbox } from "@dewey/components/input/checkbox-line"
+import { DisabledHint } from "@dewey/components/input/disabled-hint"
 import { FieldRow } from "@dewey/components/input/field-line"
-import { Tooltip, TooltipTrigger } from "@dewey/components/ui/tooltip"
 import { useField } from "@dewey/hooks/use-form"
 import { moved } from "@dewey/utils/utils"
 
 type Option = { name: string; label: string }
-
-/** Covers a disabled row to explain it. Tooltips ignore touch, so a tap has to open and close it by hand. */
-const DisabledHint: FC<{ children: string }> = ({ children }) => {
-  const [isOpen, setIsOpen] = useState(false)
-
-  useEffect(() => {
-    if (!isOpen) return
-    const close = () => setIsOpen(false)
-    document.addEventListener("pointerdown", close)
-    return () => document.removeEventListener("pointerdown", close)
-  }, [isOpen])
-
-  return (
-    <TooltipTrigger isOpen={isOpen} onOpenChange={setIsOpen}>
-      <button
-        type="button"
-        aria-label="Why is this disabled?"
-        onClick={() => setIsOpen(true)}
-        className="focus-visible:ring-ring/50 absolute inset-0 cursor-help rounded-xl outline-none focus-visible:ring-3"
-      />
-      <Tooltip>{children}</Tooltip>
-    </TooltipTrigger>
-  )
-}
 
 /** A checkbox that belongs to a list, shown below its rows. */
 export const PriorityListCheckbox: FC<{ name: string; label: string; disabledHint?: string }> = ({

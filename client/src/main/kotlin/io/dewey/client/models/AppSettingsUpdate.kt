@@ -10,5 +10,7 @@ import kotlinx.serialization.Serializable
 data class AppSettingsUpdate(
     @EncodeDefault(EncodeDefault.Mode.NEVER) val autoSleep: Patch<AutoSleepSettings> = Patch.Absent,
     @EncodeDefault(EncodeDefault.Mode.NEVER) val continueListeningWeeks: Patch<Int> = Patch.Absent,
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val motionSensitivity: Patch<MotionSensitivity> = Patch.Absent,
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val resetSleepOnActivity: Patch<Boolean> = Patch.Absent,
     @EncodeDefault(EncodeDefault.Mode.NEVER) val wholeBookProgress: Patch<Boolean> = Patch.Absent,
 )

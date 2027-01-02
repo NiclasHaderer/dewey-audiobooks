@@ -6,4 +6,6 @@ type AppSettings struct {
 	WholeBookProgress      bool              `json:"wholeBookProgress"`
 	ContinueListeningWeeks int32             `json:"continueListeningWeeks"`
 	AutoSleep              AutoSleepSettings `json:"autoSleep"`
+	ResetSleepOnActivity   bool              `json:"resetSleepOnActivity"`
+	MotionSensitivity      MotionSensitivity `json:"motionSensitivity"`
 }

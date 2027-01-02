@@ -13,6 +13,10 @@ private const val CONTINUE_LISTENING_WEEKS =
 
 private const val AUTO_SLEEP = "Starts a sleep timer by itself when a book plays in the Android app between two times"
 
+private const val RESET_SLEEP_ON_ACTIVITY = "Restarts the sleep timer when you move, unlock or use your Android phone"
+
+private const val MOTION_SENSITIVITY = "How easily moving the phone restarts the sleep timer"
+
 private val TIME = Regex("([01]\\d|2[0-3]):[0-5]\\d")
 
 @Serializable
@@ -26,6 +30,12 @@ data class AutoSleepSettings(
     val minutes: Int,
 )
 
+enum class MotionSensitivity {
+    LOW,
+    MEDIUM,
+    HIGH,
+}
+
 @Serializable
 data class AppSettings(
     val wholeBookProgress: Boolean,
@@ -33,6 +43,10 @@ data class AppSettings(
     val continueListeningWeeks: Int,
     @Description(AUTO_SLEEP)
     val autoSleep: AutoSleepSettings,
+    @Description(RESET_SLEEP_ON_ACTIVITY)
+    val resetSleepOnActivity: Boolean,
+    @Description(MOTION_SENSITIVITY)
+    val motionSensitivity: MotionSensitivity,
 )
 
 @Serializable
@@ -42,6 +56,10 @@ data class AppSettingsUpdate(
     val continueListeningWeeks: Patch<Int> = Patch.Absent,
     @Description(AUTO_SLEEP)
     val autoSleep: Patch<AutoSleepSettings> = Patch.Absent,
+    @Description(RESET_SLEEP_ON_ACTIVITY)
+    val resetSleepOnActivity: Patch<Boolean> = Patch.Absent,
+    @Description(MOTION_SENSITIVITY)
+    val motionSensitivity: Patch<MotionSensitivity> = Patch.Absent,
 ) : ValidateObject {
     override suspend fun RoutingContext.validateBody() {
         continueListeningWeeks.ifSet {
